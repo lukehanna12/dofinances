@@ -49,7 +49,7 @@ var LatexcelRenderer = (() => {
    const wrapper=await mj.tex2svgPromise(input,{display:true});
    const result=clean(wrapper);
    result.tex=input;
-   result.svg.setAttribute("aria-label","Typeset mathematical expression");
+   result.svg.setAttribute("aria-label","Mathematical expression: "+input);
    const bytes=svgText(result).length*2;
    if(bytes<=CACHE_LIMIT){
      const saved={...result,svg:result.svg.cloneNode(true)};
@@ -75,7 +75,7 @@ var LatexcelRenderer = (() => {
      ctx.drawImage(img,0,0,width,height);
      const data=canvas.toDataURL("image/png");
      if(!data.startsWith("data:image/png;base64,"))throw Error("PNG export failed.");
-     return {base64:data.slice(22),width,height,displayWidth:result.width,displayHeight:result.height};
+     return {base64:data.slice(22),width,height,displayWidth:result.width,displayHeight:result.height,tex:result.tex};
    }finally{URL.revokeObjectURL(url);}
  }
  return Object.freeze({render,svgText,svgBlob,png});

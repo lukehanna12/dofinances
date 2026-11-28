@@ -37,7 +37,7 @@
 <section class="intro"><h2>Mathematics, in your workbook.</h2><p>Compose LaTeX, preview mathematical notation, and insert it without leaving your spreadsheet.</p></section>
 <section class="panel" aria-labelledby="editor-heading">
  <div class="section-head"><h2 id="editor-heading">Equation editor</h2><button type="button" id="read" class="text-button">Read selection</button></div>
- <label for="tex">LaTeX source</label>
+ <div class="editor-tools"><label for="tex">LaTeX source</label><select id="template" aria-label="Load equation template"><option value="">Equation templates</option><option value="fraction">Fraction</option><option value="regression">Linear regression</option><option value="matrix">Matrix</option><option value="calculus">Integral</option><option value="probability">Probability</option><option value="piecewise">Piecewise function</option></select></div>
  <textarea id="tex" rows="4" maxlength="8192" spellcheck="false" aria-describedby="source-hint">\frac{\widehat{\beta}_1}{\sqrt{n}}</textarea>
  <p id="source-hint" class="hint">Your preview is rendered in this pane, without sending the expression to a rendering service. Use Ctrl+Enter or Command+Enter to render.</p>
  <div class="toolbar"><button type="button" id="render" class="primary">Render equation</button><button type="button" id="copy">Copy TeX</button></div>
@@ -50,7 +50,7 @@
  <label for="function">Function</label><select id="function"></select>
  <p id="function-description" class="hint"></p><div id="arguments" class="arguments"></div>
  <div class="toolbar"><button id="compose" type="button" class="primary">Use expression</button><button id="compose-formula" type="button">Insert function</button></div>
- <pre id="function-example" class="code" aria-live="polite"></pre>
+ <div class="formula-controls"><label for="formula-host">Formula syntax</label><select id="formula-host"><option value="sheets">Google Sheets</option><option value="excel">Excel</option></select><button id="copy-formula" type="button">Copy formula</button></div><pre id="function-example" class="code" aria-live="polite" tabindex="0"></pre>
 </section>
 <section class="panel" aria-labelledby="insert-heading">
  <div class="section-head"><h2 id="insert-heading">Workbook</h2><span class="micro" id="target">No cell selected</span></div>
@@ -65,7 +65,7 @@
  <button id="insert-url" type="button" disabled>Insert IMAGE formula</button></details>
 </section>
 <section class="panel help" aria-labelledby="help-heading"><h2 id="help-heading">Formula reference</h2><p class="hint" id="syntax">Functions are pure LaTeX strings; nest them in workbook formulas.</p><div id="reference"></div></section>
-<footer><p>LaTeXceL <span id="version"></span> | Local rendering by default</p><p id="status" role="status" aria-live="polite">Starting...</p></footer>
+<footer><p><a href="https://latexcel.dofinances.com/help.html" id="help-link" target="_blank" rel="noopener noreferrer">Full function reference and installation</a></p><p>LaTeXceL <span id="version"></span> | Local rendering by default</p><p id="status" role="status" aria-live="polite">Starting...</p></footer>
 </main>
 <dialog id="confirm-dialog" aria-labelledby="confirm-title"><form method="dialog"><h2 id="confirm-title">Replace cell contents?</h2><p id="confirm-text"></p><div class="toolbar"><button value="cancel" autofocus>Cancel</button><button class="primary" value="replace">Replace</button></div></form></dialog>
 </body>

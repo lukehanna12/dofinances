@@ -31,12 +31,36 @@ var Latexcel = (() => {
     return map[name];
   }
   function integer(v,label,min,max) {
-    if (v === "" || v === null || v === undefined || typeof v === "boolean" || !Number.isInteger(Number(v)) || Number(v)<min || Number(v)>max)
+    if (!["string","number"].includes(typeof v) || String(v).trim()==="" || !/^[+-]?\d+$/.test(String(v).trim()) || !Number.isInteger(Number(v)) || Number(v)<min || Number(v)>max)
       throw new InputError(label+" must be an integer from "+min+" to "+max+".");
     return Number(v);
   }
   const has = x => x !== "" && x !== undefined && x !== null;
   const bracket = x => "\\left("+text(x)+"\\right)";
+  // Preserve escaped delimiters and delimiters inside TeX groups.
+  function splitStructured(value,delimiter){
+    const input=text(value),parts=[];let depth=0,start=0;
+    for(let i=0;i<input.length;i++){
+      const ch=input[i];
+      if(ch==="\\"){if(i+1<input.length&&!/[A-Za-z]/.test(input[i+1]))i++;continue;}
+      if(ch==="{")depth++;
+      else if(ch==="}"){if(--depth<0)throw new InputError("Unbalanced TeX groups.");}
+      else if(ch===delimiter&&depth===0){parts.push(input.slice(start,i).trim());start=i+1;}
+    }
+    if(depth!==0)throw new InputError("Unbalanced TeX groups.");
+    parts.push(input.slice(start).trim());return parts;
+  }
+  function assertDistinctReferences(target,references){
+    const address=cellReference(String(target).split("!").pop()).replace(/\$/g,"");
+    for(const ref of references)if(cellReference(ref).replace(/\$/g,"")===address)
+      throw new InputError("Choose an equation cell other than the insertion target.");
+  }
+  function sourceText(value){
+    const raw=text(value);
+    if(!raw.trim())throw new InputError("Enter a LaTeX expression first.");
+    return raw;
+  }
+  function workbookLiteral(value){return "'"+sourceText(value);}
   const methods = Object.freeze({
     RM: x=>command("mathrm",x),
     FONT: (x,style)=>command(lookup(fonts,text(style).toLowerCase(),"font"),x),
@@ -83,18 +107,18 @@ var Latexcel = (() => {
     MATRIX: (value,environment)=>{
       const env=text(environment);
       if(!["matrix","pmatrix","bmatrix","Bmatrix","vmatrix","Vmatrix"].includes(env))throw new InputError("Unsupported matrix delimiter.");
-      const rows=text(value).split(";").map(r=>r.split(",").map(c=>c.trim()));
+      const rows=splitStructured(value,";").map(r=>splitStructured(r,","));
       if(rows.length>20||rows[0].length>20||rows.some(r=>r.length!==rows[0].length||r.some(c=>!c)))throw new InputError("Matrix must be rectangular, with 1 to 20 nonempty rows and columns.");
       return "\\begin{"+env+"}"+rows.map(r=>r.join("&")).join("\\\\")+"\\end{"+env+"}";
     },
     CASES: value=>{
-      const rows=text(value).split(";").map(r=>r.split(",").map(c=>c.trim()));
+      const rows=splitStructured(value,";").map(r=>splitStructured(r,","));
       if(rows.length>20||rows.some(r=>r.length!==2||r.some(c=>!c)))throw new InputError("Use expression,condition pairs separated by semicolons.");
       return "\\begin{cases}"+rows.map(r=>r.join("&")).join("\\\\")+"\\end{cases}";
     },
     EQ: (a,b)=>text(a)+"="+text(b),
     ALIGNED: value=>{
-      const rows=text(value).split(";").map(r=>r.trim());
+      const rows=splitStructured(value,";");
       if(rows.length>20||rows.some(r=>!r||!r.includes("&")))throw new InputError("Use & alignment markers and semicolon-separated rows.");
       return "\\begin{aligned}"+rows.join("\\\\")+"\\end{aligned}";
     },
@@ -190,7 +214,7 @@ var Latexcel = (() => {
     if(/\\(?:require|href|url|style|class|cssId|htmlId|htmlClass|htmlStyle|htmlData|includegraphics|input|include|openout|write|read|def|gdef|edef|xdef|newcommand|renewcommand|providecommand|newenvironment|renewenvironment|csname|catcode|let|futurelet|loop|repeat|special|unicode)\b/i.test(s)) throw new InputError("Active links, external resources, and macro definitions are not supported.");
     return s;
   }
-  return Object.freeze({version:"1.0.0-rc.1",MAX,MAX_CELLS,InputError,definitions:Object.freeze(definitions),call,broadcast,text,formulaLiteral,imageFormula,imageFormulaReference,cellReference,functionFormula,decodeLegacyURL,renderInput});
+  return Object.freeze({version:"1.0.0-rc.2",MAX,MAX_CELLS,InputError,sourceText,workbookLiteral,assertDistinctReferences,definitions:Object.freeze(definitions),call,broadcast,text,formulaLiteral,imageFormula,imageFormulaReference,cellReference,functionFormula,decodeLegacyURL,renderInput});
 })();
 if(typeof module!=="undefined"&&module.exports) module.exports=Latexcel;
 

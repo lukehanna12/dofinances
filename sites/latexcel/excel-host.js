@@ -26,12 +26,14 @@ globalThis.LatexcelHost=(()=>{
      if(req.mode!=="png"&&s.occupied&&!req.overwrite)throw Error("The target cell is occupied.");
      const p=req.payload;
      if(req.mode==="source"){
-       const raw=Latexcel.text(p.tex);
-       s.range.values=[[/^[=+\-@']/.test(raw)?"'"+raw:raw]];
+       s.range.values=[[Latexcel.workbookLiteral(p.tex)]];
      }else if(req.mode==="function"){
-       s.range.formulas=[[Latexcel.functionFormula("excel",p.name,p.args)]];
+       const formula=Latexcel.functionFormula("excel",p.name,p.args);
+       Latexcel.assertDistinctReferences(s.address,p.args.filter(a=>a&&typeof a==="object").map(a=>a.address));
+       s.range.formulas=[[formula]];
      }else if(req.mode==="external"){
        if(p.consent!==true)throw Error("External rendering requires consent.");
+       if(p.reference)Latexcel.assertDistinctReferences(s.address,[p.reference]);
        s.range.formulas=[[p.reference?Latexcel.imageFormulaReference(p.reference,"excel"):Latexcel.imageFormula(Latexcel.renderInput(p.tex),"excel")]];
      }else if(req.mode==="png"){
        if(!canInsert)throw Error("ExcelApi 1.9 is required for image insertion.");

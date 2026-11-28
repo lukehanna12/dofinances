@@ -4,7 +4,7 @@
  const $=id=>document.getElementById(id), host=globalThis.LatexcelHost;
  const tex=$("tex"), preview=$("preview"), status=$("status");
  const specs=Latexcel.definitions.filter(s=>s.category!=="External rendering");
- let result=null,revision=0,busy=false,hostReady=false,selected=null;
+ let result=null,revision=0,busy=false,hostReady=false,selected=null,formulaValid=false;
  function say(message,error=false){status.textContent=message;status.dataset.error=String(error);}
  function invalidate(){revision++;result=null;syncButtons();preview.replaceChildren(Object.assign(document.createElement("p"),{textContent:"Render the current expression to preview it."}));}
  function syncButtons(){
@@ -12,9 +12,12 @@
    $("compose").disabled=busy||!$("function").value||args().some(a=>typeof a==="object");
    $("copy").disabled=busy;
    for(const id of ["svg","png"])$(id).disabled=busy||!result;
-   for(const id of ["read","insert-source","compose-formula"])$(id).disabled=busy||!hostReady;
+   $("read").disabled=busy||!hostReady;
+   $("insert-source").disabled=busy||!hostReady||!tex.value.trim();
+   $("compose-formula").disabled=busy||!hostReady||!formulaValid;
+   $("copy-formula").disabled=busy||!formulaValid;
    $("insert-image").disabled=busy||!hostReady||!result||!host.canInsertImage;
-   $("insert-url").disabled=busy||!hostReady||!$("consent").checked;
+   $("insert-url").disabled=busy||!hostReady||!$("consent").checked||!($("source-reference").value.trim()||tex.value.trim());
  }
  async function perform(fn){
    if(busy)return;
@@ -48,8 +51,9 @@
  }
  function args(){return [...$("arguments").querySelectorAll("input")].map((x,i)=>$("arg-mode-"+i).value==="reference"?{kind:"reference",address:x.value}:x.value);}
  function showExample(){
-   try{const mode=host.kind==="excel"?"excel":"sheets";$("function-example").textContent=Latexcel.functionFormula(mode,$("function").value,args());}
-   catch(e){$("function-example").textContent=e.message;}
+   try{const mode=$("formula-host").value;$("function-example").textContent=Latexcel.functionFormula(mode,$("function").value,args());formulaValid=true;}
+   catch(e){$("function-example").textContent=e.message;formulaValid=false;}
+   syncButtons();
    $("compose").disabled=busy||!$("function").value||args().some(a=>typeof a==="object");
  }
  function listFunctions(){
@@ -63,7 +67,7 @@
      $("function").append(opt);
    }
    if([...$("function").options].some(o=>o.value===previous))$("function").value=previous;
-   if(!$("function").value){$("arguments").replaceChildren();$("function-description").textContent="No matching functions."; $("function-example").textContent="";syncButtons();return;}
+   if(!$("function").value){$("arguments").replaceChildren();$("function-description").textContent="No matching functions."; $("function-example").textContent="";formulaValid=false;syncButtons();return;}
    choose($("function").value);
  }
  async function select(){
@@ -81,8 +85,8 @@
      dialog.showModal();
    });
  }
- async function write(mode,payload){
-   const s=await select();
+ async function write(mode,payload,snapshot){
+   const s=snapshot||await select();
    let overwrite=false;
    if(mode!=="png"&&s.occupied){
      overwrite=await confirmReplace(s.address);
@@ -99,6 +103,20 @@
    if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(tex.value);say("LaTeX copied.");return;}catch{}}
    tex.focus();tex.select();if(!document.execCommand("copy"))throw Error("Copy manually from the selected editor text.");say("LaTeX copied.");
  }
+ const templates={
+   fraction:"\\frac{a}{b}",regression:"\\widehat{y}=\\beta_0+\\sum_{j=1}^{p}\\beta_j x_j",matrix:"\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",calculus:"\\int_0^1 x^2\\,\\mathrm{d}x",probability:"\\mathbb{P}(X\\leq x)",piecewise:"\\begin{cases}x&x>0\\\\0&x\\leq0\\end{cases}"
+ };
+ $("template").addEventListener("change",()=>{const key=$("template").value;if(!templates[key])return;const next=templates[key];if(tex.value!==next){tex.value=next;invalidate();perform(render);} $("template").value="";});
+ $("formula-host").value=host.kind==="excel"?"excel":"sheets";
+ $("formula-host").disabled=host.kind!=="demo";
+ $("formula-host").addEventListener("change",showExample);
+ $("copy-formula").onclick=()=>perform(async()=>{
+   const value=$("function-example").textContent;
+   if(!formulaValid)throw Error("Enter valid arguments first.");
+   if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(value);say("Workbook formula copied.");return;}catch{}}
+   const field=document.createElement("textarea");field.value=value;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();
+   try{if(!document.execCommand("copy"))throw Error("Select and copy the formula manually.");say("Workbook formula copied.");}finally{field.remove();$("copy-formula").focus();}
+ });
  $("render").onclick=()=>perform(render);
  $("copy").onclick=()=>perform(copy);
  tex.addEventListener("input",()=>{invalidate();say("Source changed. Render to refresh the preview.");});
@@ -116,9 +134,10 @@
    if(!tex.value){preview.replaceChildren();say("Selected cell is empty.");return;}
    await render();
  });
- $("insert-source").onclick=()=>perform(()=>write("source",{tex:Latexcel.text(tex.value)}));
- $("insert-image").onclick=()=>perform(async()=>{if(!result)throw Error("Render the expression first.");await write("png",await LatexcelRenderer.png(result,Number($("density").value)));});
+ $("insert-source").onclick=()=>perform(()=>write("source",{tex:Latexcel.sourceText(tex.value)}));
+ $("insert-image").onclick=()=>perform(async()=>{if(!result)throw Error("Render the expression first.");const captured=result,density=Number($("density").value);const s=await select();await write("png",await LatexcelRenderer.png(captured,density),s);});
  $("consent").onchange=syncButtons;
+ $("source-reference").addEventListener("input",syncButtons);
  $("insert-url").onclick=()=>perform(()=>write("external",$("source-reference").value.trim()?{reference:Latexcel.cellReference($("source-reference").value),consent:$("consent").checked}:{tex:Latexcel.renderInput(tex.value),consent:$("consent").checked}));
  $("svg").onclick=()=>perform(async()=>{if(!result)throw Error("Render first.");download(LatexcelRenderer.svgBlob(result),"latexcel-equation.svg");say("SVG export prepared.");});
  $("png").onclick=()=>perform(async()=>{if(!result)throw Error("Render first.");const p=await LatexcelRenderer.png(result,Number($("density").value));const bytes=Uint8Array.from(atob(p.base64),c=>c.charCodeAt(0));download(new Blob([bytes],{type:"image/png"}),"latexcel-equation.png");say("PNG export prepared.");});

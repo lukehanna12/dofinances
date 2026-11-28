@@ -1,19 +1,19 @@
 {
-  "version": "1.0.0-rc.1",
-  "sourceCommit": "9960d94aa232de85fd8a3fe607873cefa9b0ab31",
-  "distributionCommit": "325dbee0d4eeb4183f732cb28cb1bbba78f40e72",
+  "version": "1.0.0-rc.2",
+  "sourceCommit": "04f4ce4c31c8ce9e5d1a076e74f3d6e3708640bf",
+  "distributionCommit": "520ec798e6f3865639abda25ef6b175a9f9be77a",
   "mathjax": {
     "version": "3.2.2",
     "integrity": "sha384-KKWa9jJ1MZvssLeOoXG6FiOAZfAgmzsIIfw8BXwI9+kYm0lPCbC6yTQPBC00F1/L"
   },
   "files": {
     "THIRD_PARTY_LICENSE.txt": "55a76131dd0083b2c1a8149b76390b734570ae45d301d081e646fccd09c50ccf",
-    "core.js": "7ddf78591e5c8ab4780e6c54da234db057f93b6fd638e8f51d1070100c50fb7b",
+    "core.js": "99b1689feb49bdd9ae7b4a9915ac6300cc321d0cfaf21ca3f389c98129fd721b",
     "demo-host.js": "64daedc798470c4b2371d9b08a0656eee06db333cdd5b17820f0c1e836fb10ff",
-    "excel-host.js": "367ad63df27902da58b7e413408d6e3657dba4ac2784df67641268f5545517c4",
-    "functions.js": "89e12e4034ac58ea1e1cd930088c72893c7018024b97e492fcddd38a88fb968e",
+    "excel-host.js": "656ee637a8fb1bddf210d902cefc48ee5b6e2124fd08cb4fed96125449c4a7e0",
+    "functions.js": "b69b0544822181dcfadb8a52615d9010ff9b9ec6139e32acc32013cd28e5e0e6",
     "functions.json": "ccdc144f6ffa530673eda7931c5c87a1d2faff1440b68d45df62ebed79065cac",
-    "help.html": "20706796ffdc7535f2cbfae5d1cadb7e2aab8622186167878a43b4afce3a9f98",
+    "help.html": "eeca778db81b3834bbccfaffe54b6a4e553f7c99236bbb22ba85ae54ee2c6a60",
     "icon-120.png": "6280da875caccb576e4bc8d306d05ce52c9f4737f096f323f89f8b867f6a5477",
     "icon-128.png": "83ddcd0037eadf82bfdd98dccb78148b1c36753dfb755d847903018b89a406bb",
     "icon-16.png": "b5b9618ffc60b1c409a065d4364d21a9bba6f319201e37fae5b2889da966aa45",
@@ -25,13 +25,13 @@
     "icon-64.png": "0818ef64cdcdc047b2cd3745c9a0eb3a47ea80487a10e486aa1bbcc6a6cb31f0",
     "icon-80.png": "7d65e2b8f179c424e6162cee35128b9721e2279941d41c1b93d3aec2081812e5",
     "icon-96.png": "2fadd7ec9a2a55367eb97fd2015a40b8aba3c08fe607582dcf0c1263f953a848",
-    "index.html": "b8d9c9062155a4ceb6913d86e929794d9b075a9ec4db92b066a77118ba40c10a",
+    "index.html": "851354b8e3adb8f2e4f36c9d3387d9d0bd55904aa4d80e73ada0496dc58bec9e",
     "logo.svg": "de3e836d8ec21a9b349f9d6de6c5dafbb062cd2befb22aa219343b131eff89df",
-    "manifest.xml": "3aba715dd88bf260e90aca9ea48a5f8c71b20cf85ee5a8ec56a6d32ac43fa1ec",
+    "manifest.xml": "172d8808bd74aca98742640cd7a9847f50937bed4f99e31a77bff52ea974bf1c",
     "math-config.js": "92249047669193b787af8b011c90ddb7b3f0a2a7ed4bfa1beb0157bb2f0f4a48",
-    "pane.css": "92f3a2abd79160f6a948ffdd5af1ee441aa12dc2027abad7099a94dadb65c872",
-    "pane.js": "b360e31c7d22d7c029d91ce756bda6f253f5d160f331f5a5ab513d6bc61bef00",
-    "renderer.js": "1162c23d67bf880a50b17507864c707afc3ce9f7ab39f65b804e6bce411d3135",
-    "taskpane.html": "ef948aca767d21b25b73555db61a81685bea43c0af5d94e3773e48dd8e5e343f"
+    "pane.css": "31fff41389361bee7ea68e78f31398ad904f552ee31ccc7aa990eaf36f6fb658",
+    "pane.js": "6127cb997aa2796d3d5b354bc0726374e91b674028c40b8df4558196ae92225e",
+    "renderer.js": "876690b5a35260711e18d9d606d002d77647226f9cdafe42db5ac94c36e8577e",
+    "taskpane.html": "885cca74183ea438618ac9a5a6b3b5cc90f640404a710d625e27fb4102e9a13b"
   }
 }
