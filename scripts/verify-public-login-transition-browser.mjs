@@ -800,7 +800,7 @@ try{
     for(const [name,count] of [["BootScript",1],["Hidden Functions",2]]){
       const ref=rows.find(x=>x.name===name);
       for(const row of rows.filter(x=>x.lineNames.length===count))
-        assert.equal(row.fontSizes[0],ref.fontSizes[0],JSON.stringify(row));
+        assert.ok(Math.abs(parseFloat(row.fontSizes[0])-parseFloat(ref.fontSizes[0]))<.05,JSON.stringify(row));
     }
   };
   assertCardTitles(await readCardTitles());

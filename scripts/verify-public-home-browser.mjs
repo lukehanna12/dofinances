@@ -509,7 +509,7 @@ try{
  const typography=await evaluate('(()=>{const fields=e=>{const s=getComputedStyle(e),size=parseFloat(s.fontSize);return [s.fontFamily,s.fontWeight,parseFloat(s.lineHeight)/size,parseFloat(s.letterSpacing)/size]};return {logo:fields(document.querySelector("#dashboard-title")),projects:fields(document.querySelector(".public-projects-title"))}})()');
  assert.deepEqual(typography.logo.slice(0,2),typography.projects.slice(0,2));
  for(let i=2;i<4;i++)assert.ok(Math.abs(typography.logo[i]-typography.projects[i])<.001,"Wordmark and Projects typography must match");
- for(const [width,height] of [[1440,900],[1440,480],[1440,1120],[900,1120],[1600,580],[640,760],[390,740],[320,560],[2560,1440]]){
+ for(const [width,height] of [[2560,1440],[1440,900],[1440,480],[1440,1120],[900,1120],[1600,580],[640,760],[390,740],[320,560]]){
    await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
    await evaluate("new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))");
    assert.equal(await evaluate('getComputedStyle(document.getElementById("dashboard-title")).visibility'),"hidden");
