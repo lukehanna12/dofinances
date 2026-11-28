@@ -509,6 +509,9 @@ async function serveAsset(request,env,folder,path,privatePage=false) {
     const headers=new Headers(asset.headers);
     headers.set("X-Content-Type-Options","nosniff");
     if(privatePage||file.endsWith(".html")) headers.set("Cache-Control","no-store");
+    // Equation content is private to the pane; prohibit CDN HTML transformations,
+    // including automatic analytics script injection, on this host alone.
+    if(folder==="latexcel"&&file.endsWith(".html"))headers.set("Cache-Control","no-store, no-transform");
     if(privatePage) {
       headers.set("Vary","Cookie");
       headers.set("X-Frame-Options","DENY");

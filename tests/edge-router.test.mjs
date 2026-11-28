@@ -19,6 +19,8 @@ const mock = {
       "/_www/independent.html":"<h1>Independent www page</h1>",
       "/ci-probe/index.html":"<h1>Probe works</h1>",
       "/ci-probe/assets/status.txt":"probe-marker",
+      "/latexcel/index.html":"<h1>LaTeXceL</h1>",
+      "/latexcel/taskpane.html":"<h1>Equation Studio</h1>",
     };
     return Object.hasOwn(contents,path)
       ? new Response(contents[path],{status:200,headers:{"Content-Type":path.endsWith(".html")?"text/html":"text/plain"}})
@@ -233,4 +235,14 @@ test("DoFinances catalog proxy does not accept unrecognized operation paths",asy
   });
   const result=await handleRequest(req,mock);
   assert.equal(result.status,404);
+});
+
+test("LaTeXceL HTML prevents automatic CDN transformations without changing other hosts",async()=>{
+  for(const path of ["/","/taskpane.html"]){
+    const r=await handleRequest(new Request("https://latexcel.dofinances.com"+path),mock);
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get("Cache-Control"),"no-store, no-transform");
+  }
+  const r=await handleRequest(new Request("https://dofinances.com/"),mock);
+  assert.equal(r.headers.get("Cache-Control"),"no-store");
 });

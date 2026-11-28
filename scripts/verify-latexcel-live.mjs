@@ -17,6 +17,8 @@ for(const [file,digest] of Object.entries(release.files)) {
     if(file.endsWith('.html')) {
       const html=bytes.toString('utf8').replace('<link rel="icon" type="image/svg+xml" href="/favicon.svg">','');
       assert.ok(html.includes('LaTeXceL'),file);
+      assert.doesNotMatch(html,/static\.cloudflareinsights\.com|data-cf-beacon/i,file+' must not inject analytics into the equation interface');
+      assert.match(r.headers.get('cache-control')||'',/\bno-transform\b/i);
       assert.ok(html.includes(logo),file+' canonical logo');
       if(file!=='help.html') assert.ok(html.includes(release.mathjax.integrity),file);
       assert.match(r.headers.get('content-type')||'',/text\/html/);
