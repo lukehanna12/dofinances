@@ -19,7 +19,7 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null},
  {slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"},
  {slug:"hidden-functions",name:"Hidden Functions",kind:"Project",repository:null,status:"in-progress"},
- {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"review"}
+ {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"in-progress"}
 ]);
 // Public-facing editorial copy lives alongside the curated card catalog.
 // Keep proposed features and comparative research distinct from shipped facts.

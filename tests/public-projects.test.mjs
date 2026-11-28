@@ -135,10 +135,10 @@ test("Hidden Functions and LaTeXceL cards and their exact supplied SVGs appear i
     assert.ok(match,"Missing project "+slug);
     assert.equal(match.name,name);
     assert.equal(match.kind,"Project");
-    assert.equal(match.status,slug==="latexcel"?"review":"in-progress");
+    assert.equal(match.status,"in-progress");
     assert.equal(match.repository,null);
-    assert.equal(publicStatus(match),slug==="latexcel"?"Review":"In Progress");
-    assert.equal(privateStatus(PRIVATE_PROJECTS.find(project=>project.slug===slug)),slug==="latexcel"?"Review":"In Progress");
+    assert.equal(publicStatus(match),"In Progress");
+    assert.equal(privateStatus(PRIVATE_PROJECTS.find(project=>project.slug===slug)),"In Progress");
     assert.equal(PUBLIC_ICONS[slug],slug);
     assert.equal(PRIVATE_ICONS[slug],slug);
     const [pub,priv]=await Promise.all([
@@ -584,7 +584,7 @@ test("all sixteen public icon URLs are revisioned by actual SVG bytes and agree 
 });
 
 test("Public and private badge semantics and ordering agree for every project",async()=>{
-  const expected={Ready:[],Review:["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","latexcel"],"In Progress":["liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions"],"Coming Soon":["colosseum","terminal-scalars","apple-adobe-fx","app-caviar"]};
+  const expected={Ready:[],Review:["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board"],"In Progress":["liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel"],"Coming Soon":["colosseum","terminal-scalars","apple-adobe-fx","app-caviar"]};
   for(const [label,slugs] of Object.entries(expected)){
     assert.deepEqual(PUBLIC_PROJECTS.filter(p=>publicStatus(p)===label).map(p=>p.slug),slugs);
     assert.deepEqual(PRIVATE_PROJECTS.filter(p=>privateStatus(p)===label).map(p=>p.slug),slugs);
