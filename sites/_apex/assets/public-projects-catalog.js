@@ -10,7 +10,7 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"chatgpt-chat-save-chrome-extension",name:"ChatStore",kind:"Browser extension",repository:"lukehanna12/chatstore",status:"review",docs:true},
  {slug:"colosseum",name:"Colosseum",kind:"Development platform",repository:"lukehanna12/colosseum",status:"coming-soon"},
  {slug:"apple-hig-reader",name:"Apple HIGs Reader",kind:"Documentation reader",repository:"lukehanna12/apple-higs-reader",status:"review"},
- {slug:"terminal-scalars",name:"Terminal Scalars",kind:"Terminal utility",repository:null},
+ {slug:"terminal-scalars",name:"Terminal Scalars",kind:"Terminal utility",repository:null,status:"review"},
  {slug:"unicode-plus",name:"Unicode Plus",kind:"Unicode utility",repository:"lukehanna12/unicode-plus",status:"review"},
  {slug:"liquid-plexiglass-26",name:"Liquid Plexiglass 26",kind:"Material research",repository:null,status:"in-progress"},
  {slug:"3d-liquid-glass-26-swift-package",name:"3D Liquid Glass",kind:"Swift package",repository:null,status:"in-progress"},
