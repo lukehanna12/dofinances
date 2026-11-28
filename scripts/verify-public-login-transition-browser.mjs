@@ -797,9 +797,10 @@ try{
       assert.equal(new Set(row.fontSizes).size,1);
       assert.equal(row.overflow,false,JSON.stringify(row));
     }
-    for(const [name,fraction] of [["Colosseum",.55],["3D Liquid Glass",.8]]){
-      const row=rows.find(x=>x.name===name);
-      assert.ok(Math.abs(row.fraction-fraction)<.035,JSON.stringify(row));
+    for(const [name,count] of [["BootScript",1],["Hidden Functions",2]]){
+      const ref=rows.find(x=>x.name===name);
+      for(const row of rows.filter(x=>x.lineNames.length===count))
+        assert.equal(row.fontSizes[0],ref.fontSizes[0],JSON.stringify(row));
     }
   };
   assertCardTitles(await readCardTitles());
@@ -812,25 +813,30 @@ try{
       return {top:first.top,bottom:last.bottom,height:last.bottom-first.top};
     };
     const rr=ref.getBoundingClientRect(),tr=titleStack(ref);
-    const referenceGap=8+.9*(rr.bottom-tr.bottom);
-    const referenceRatio=referenceGap/tr.height;
+    const inset=rr.bottom-tr.bottom;
+    const referenceGap=8+.9*inset;
+    const root=ref.closest(".public-projects-root");
+    const originalRatio=Number(getComputedStyle(root).getPropertyValue("--project-terminal-title-ratio"));
+    const originalStack=Math.min(120,(rr.width-inset)*originalRatio*1.04*2);
+    const referenceRatio=referenceGap/originalStack;
     return {referenceRatio,referenceGap,cards:cards.map(c=>{
       const r=c.getBoundingClientRect(),b=c.querySelector(".project-showcase-regular-boundary").getBoundingClientRect();
       const a=c.querySelector(".project-showcase-action");
       const ir=c.querySelector(".project-showcase-lucide").getBoundingClientRect();
       const t=titleStack(c);
-      return {slug:c.dataset.projectSlug,height:b.height,expected:t.height*(1+referenceRatio)+(r.bottom-t.bottom),
+      return {slug:c.dataset.projectSlug,lines:c.querySelectorAll(".project-showcase-title-line").length,height:b.height,expected:t.height*(1+referenceRatio)+(r.bottom-t.bottom),
        titleHeight:t.height,upperGap:t.top-b.top,actionHidden:getComputedStyle(a).visibility==="hidden",icon:ir.width,iconTop:ir.top-r.top,
        iconLeft:ir.left-r.left,label:a.textContent,arrow:!!a.querySelector("svg")};
     })};
   })()`);
   const assertRegionGeometry=regionGeometry=>{
   assert.equal(regionGeometry.cards.length,16);
-  assert.ok(new Set(regionGeometry.cards.map(c=>Math.round(c.height))).size>1,"Title-specific inactive Clear heights must differ");
+  const refs={1:regionGeometry.cards.find(c=>c.slug==="bootscript"),2:regionGeometry.cards.find(c=>c.slug==="hidden-functions")};
+  assert.notEqual(Math.round(refs[1].height),Math.round(refs[2].height),"The two line-count bands remain distinct");
   for(const c of regionGeometry.cards){
     assert.ok(Math.abs(c.height-c.expected)<1.2,JSON.stringify(c));
     assert.ok(Math.abs(c.upperGap-c.titleHeight*regionGeometry.referenceRatio)<1.2,JSON.stringify(c));
-    if(c.slug==="terminal-scalars")assert.ok(Math.abs(c.upperGap-regionGeometry.referenceGap)<1.2,JSON.stringify(c));
+    if(refs[c.lines])assert.ok(Math.abs(c.height-refs[c.lines].height)<.1,JSON.stringify(c));
     assert.ok(c.actionHidden,JSON.stringify(c));
     assert.ok(Math.abs(c.icon-45.5)<.6,JSON.stringify(c));
     assert.ok(Math.abs(c.iconTop-c.iconLeft)<1.1,JSON.stringify(c));
@@ -863,12 +869,12 @@ try{
   assert.ok(iconDeclarations.every(i=>i.registered&&i.tint==="white"&&i.opacity==="0.2"),"Every project icon registers white Clear tint at 20%");
   const badges=await evaluate("[...document.querySelectorAll('.public-projects-root .project-showcase-card')].map(c=>{const b=c.querySelector('.project-showcase-badge');return {slug:c.dataset.projectSlug,label:b.textContent,color:getComputedStyle(b).color};})");
   assert.deepEqual(badges.map(b=>b.slug),["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","apple-adobe-fx","lightworks","3d-liquid-glass-26-swift-package"]);
-  assert.deepEqual(badges.map(b=>b.label),["Coming Soon","Review","Coming Soon","In Progress","Coming Soon","In Progress","Review","Review","Review","Review","Review","Review","In Progress","Coming Soon","Review","In Progress"]);
+  assert.deepEqual(badges.map(b=>b.label),["Coming Soon","Review","Coming Soon","Coming Soon","Review","In Progress","Review","Review","Review","Review","Review","Review","In Progress","Coming Soon","Review","In Progress"]);
   assert.deepEqual(badges[0],{slug:"colosseum",label:"Coming Soon",color:"rgb(44, 103, 197)"});
   assert.ok(badges.filter(b=>b.label==="Review").every(b=>b.color==="rgb(230, 180, 51)"));
   assert.deepEqual(badges[5],{slug:"latexcel",label:"In Progress",color:"rgb(245, 130, 45)"});
   assert.deepEqual(badges[11],{slug:"chatgpt-chat-save-chrome-extension",label:"Review",color:"rgb(230, 180, 51)"});
-  assert.deepEqual(badges.filter(b=>b.label==="In Progress").map(b=>b.slug),["hidden-functions","latexcel","liquid-plexiglass-26","3d-liquid-glass-26-swift-package"]);
+  assert.deepEqual(badges.filter(b=>b.label==="In Progress").map(b=>b.slug),["latexcel","liquid-plexiglass-26","3d-liquid-glass-26-swift-package"]);
   assert.ok(badges.filter(b=>b.label==="In Progress").every(b=>b.color==="rgb(245, 130, 45)"));
   assert.ok(badges.filter(b=>b.label==="Coming Soon").every(b=>b.color==="rgb(44, 103, 197)"));
   // The badge remains a native label, with a right-anchored circular clip.
@@ -907,7 +913,7 @@ try{
     "unlinked:card?.classList.contains('is-coming-soon'),"+
     "src:icon?.getAttribute('src')};}))()");
   assert.deepEqual(newCards,[
-    {slug:"hidden-functions",name:"Hidden Functions",badge:"In Progress",
+    {slug:"hidden-functions",name:"Hidden Functions",badge:"Coming Soon",
       unlinked:true,src:publicProjectIconSource("hidden-functions")},
     {slug:"latexcel",name:"LaTeXceL",badge:"In Progress",
       unlinked:true,src:publicProjectIconSource("latexcel")}

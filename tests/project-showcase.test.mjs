@@ -21,11 +21,11 @@ test("Projects roster applies requested names and progress states without retire
  assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board"),{
   slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"
  });
- for(const [slug,name] of [["hidden-functions","Hidden Functions"],["latexcel","LaTeXceL"]]){
+ for(const [slug,name,status,label] of [["hidden-functions","Hidden Functions","coming-soon","Coming Soon"],["latexcel","LaTeXceL","in-progress","In Progress"]]){
   assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug===slug),{
-   slug,name,kind:"Project",repository:null,status:"in-progress"
+   slug,name,kind:"Project",repository:null,status
   });
-  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug===slug)),"In Progress");
+  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug===slug)),label);
  }
 });
 test("Curated projects link their verified GitHub repositories",()=>{
@@ -49,7 +49,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs&&!p.repository).map(p=>p.slug),[]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="colosseum").status,"coming-soon");
- assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),["liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel"]);
+ assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),["liquid-plexiglass-26","3d-liquid-glass-26-swift-package","latexcel"]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="unicode-plus").status,"review");
  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board")),"Review");
 });

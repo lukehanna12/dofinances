@@ -18,7 +18,7 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"protocol-monitor-pruner",name:"Protocol Monitor Pruner",kind:"Chrome extension and CLI",repository:"lukehanna12/protocol-monitor-pruner",status:"review"},
  {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null},
  {slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"},
- {slug:"hidden-functions",name:"Hidden Functions",kind:"Project",repository:null,status:"in-progress"},
+ {slug:"hidden-functions",name:"Hidden Functions",kind:"Project",repository:null,status:"coming-soon"},
  {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"in-progress"}
 ]);
 // Public-facing editorial copy lives alongside the curated card catalog.

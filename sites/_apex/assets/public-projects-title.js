@@ -43,28 +43,40 @@ export function projectTitleRatio(lines,widths,referenceSize=100){
  const longest=Math.max(...lines.map(projectTitleLength));
  return referenceSize*projectTitleWidthShare(longest)/Math.max(...widths);
 }
+// Gallery sizing uses the original measured ratios of these exact references.
+export const PROJECT_TITLE_REFERENCES=Object.freeze({1:"bootscript",2:"hidden-functions"});
 export function mountProjectTitleSizing(root){
- // Measure real DOM glyph advances including kerning and letter spacing,
- // not a monospaced approximation. Container units track the live card
- // width during viewport changes, expansion, contraction and ghost cloning.
+ // Preserve native glyph advances, kerning and letter spacing. The original
+ // Terminal Scalars ratio is retained solely as the glass clearance baseline.
+ // Container units track live widths through reflow, expansion and ghosts.
  const titles=[...root.querySelectorAll(".project-showcase-title")];
+ const gallery=!!root.querySelector(".project-showcase-grid");
+ const measured=new Map();
  const measure=()=>{
   for(const title of titles){
+   const card=title.closest(".project-showcase-card");
    const lines=[...title.querySelectorAll(".project-showcase-title-line")];
+   if(!card||!lines.length)continue;
+   if(gallery&&!Object.values(PROJECT_TITLE_REFERENCES).includes(card.dataset.projectSlug)&&card.dataset.projectSlug!=="terminal-scalars"&&PROJECT_TITLE_REFERENCES[lines.length])continue;
    title.style.fontSize="100px";
    const widths=lines.map(line=>line.getBoundingClientRect().width);
    title.style.removeProperty("font-size");
    if(widths.every(w=>w>0)){
     const ratio=projectTitleRatio(lines.map(line=>line.textContent),widths);
-    // The card owns the measured ratio, so its title and material
-    // boundary inherit exactly the same typography, including ghost copies.
-    const card=title.closest(".project-showcase-card");
-    card?.style.setProperty("--project-title-ratio",String(ratio));
-    if(card?.dataset.projectSlug==="terminal-scalars"){
+    measured.set(card.dataset.projectSlug,ratio);
+    if(card.dataset.projectSlug==="terminal-scalars"){
      root.style.setProperty("--project-terminal-title-ratio",String(ratio));
      root.style.setProperty("--project-terminal-title-lines",String(lines.length));
     }
    }
+  }
+  for(const title of titles){
+   const card=title.closest(".project-showcase-card");
+   if(!card)continue;
+   const count=title.querySelectorAll(".project-showcase-title-line").length;
+   const reference=gallery?PROJECT_TITLE_REFERENCES[count]:null;
+   const ratio=measured.get(reference??card.dataset.projectSlug);
+   if(ratio!==undefined)card.style.setProperty("--project-title-ratio",String(ratio));
   }
  };
  measure();

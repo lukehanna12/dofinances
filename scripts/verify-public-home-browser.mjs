@@ -509,10 +509,22 @@ try{
  const typography=await evaluate('(()=>{const fields=e=>{const s=getComputedStyle(e),size=parseFloat(s.fontSize);return [s.fontFamily,s.fontWeight,parseFloat(s.lineHeight)/size,parseFloat(s.letterSpacing)/size]};return {logo:fields(document.querySelector("#dashboard-title")),projects:fields(document.querySelector(".public-projects-title"))}})()');
  assert.deepEqual(typography.logo.slice(0,2),typography.projects.slice(0,2));
  for(let i=2;i<4;i++)assert.ok(Math.abs(typography.logo[i]-typography.projects[i])<.001,"Wordmark and Projects typography must match");
- for(const [width,height] of [[1440,900],[1440,480],[1440,1120],[900,1120],[1600,580],[640,760]]){
+ for(const [width,height] of [[1440,900],[1440,480],[1440,1120],[900,1120],[1600,580],[640,760],[390,740],[320,560],[2560,1440]]){
    await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
    await evaluate("new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))");
    assert.equal(await evaluate('getComputedStyle(document.getElementById("dashboard-title")).visibility'),"hidden");
+   const cards=await evaluate('(()=>[...document.querySelectorAll(".project-showcase-grid .project-showcase-card")].map(c=>{const t=c.querySelector(".project-showcase-title"),b=c.querySelector(".project-showcase-regular-boundary"),r=c.getBoundingClientRect();return {slug:c.dataset.projectSlug,lines:t.querySelectorAll(".project-showcase-title-line").length,size:parseFloat(getComputedStyle(t).fontSize),band:b.getBoundingClientRect().height,width:r.width,overflow:[...t.querySelectorAll(".project-showcase-title-line")].some(l=>l.getBoundingClientRect().right>r.right+.5)};}))()');
+   assert.equal(cards.length,16);
+   for(const [slug,lines] of [["bootscript",1],["hidden-functions",2]]){
+    const ref=cards.find(c=>c.slug===slug);
+    for(const c of cards.filter(c=>c.lines===lines)){
+     near(c.width,ref.width,"Card width "+c.slug,width);
+     near(c.size,ref.size,"Standardized title "+c.slug,width);
+     near(c.band,ref.band,"Standardized lower glass "+c.slug,width);
+     assert.equal(c.overflow,false,JSON.stringify({width,...c}));
+    }
+   }
+   process.stdout.write("Project card title and glass groups passed at "+width+"x"+height+"\n");
   }
   const projectsScroll=await evaluate('(()=>{const s=document.getElementById("public-route-content");s.scrollTop=300;return s.scrollTop;})()');
   assert.ok(projectsScroll>0,"Projects grid must scroll when viewport is short");
