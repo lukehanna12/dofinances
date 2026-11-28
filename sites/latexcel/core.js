@@ -214,6 +214,6 @@ var Latexcel = (() => {
     if(/\\(?:require|href|url|style|class|cssId|htmlId|htmlClass|htmlStyle|htmlData|includegraphics|input|include|openout|write|read|def|gdef|edef|xdef|newcommand|renewcommand|providecommand|newenvironment|renewenvironment|csname|catcode|let|futurelet|loop|repeat|special|unicode)\b/i.test(s)) throw new InputError("Active links, external resources, and macro definitions are not supported.");
     return s;
   }
-  return Object.freeze({version:"1.0.0-rc.2",MAX,MAX_CELLS,InputError,sourceText,workbookLiteral,assertDistinctReferences,definitions:Object.freeze(definitions),call,broadcast,text,formulaLiteral,imageFormula,imageFormulaReference,cellReference,functionFormula,decodeLegacyURL,renderInput});
+  return Object.freeze({version:"1.0.0-rc.3",MAX,MAX_CELLS,InputError,sourceText,workbookLiteral,assertDistinctReferences,definitions:Object.freeze(definitions),call,broadcast,text,formulaLiteral,imageFormula,imageFormulaReference,cellReference,functionFormula,decodeLegacyURL,renderInput});
 })();
 if(typeof module!=="undefined"&&module.exports) module.exports=Latexcel;
