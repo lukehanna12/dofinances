@@ -19,7 +19,7 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null},
  {slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"},
  {slug:"hidden-functions",name:"Hidden Functions",kind:"Project",repository:null,status:"in-progress"},
- {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"in-progress"}
+ {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"review"}
 ]);
 const PHOTO_ROUTES=Object.freeze([
  "projects","colosseum/readme","colosseum/utilities","colosseum/collections",

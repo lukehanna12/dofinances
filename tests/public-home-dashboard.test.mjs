@@ -199,6 +199,7 @@ test("sixteen Home mosaic icons share Projects' canonical SVG sources and stay b
  assert.deepEqual(positions,["0:1","0:5","0:8","1:0","1:6","1:9",
    "2:1","2:9","3:0","3:10","4:2","4:5","4:8","5:1","5:6","5:9"]);
  const ordered=sortHomeProjectShowcase(PROJECT_SHOWCASE);
+ assert.deepEqual(ordered.map(p=>p.slug),["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel","colosseum","terminal-scalars","apple-adobe-fx","app-caviar"]);
  assert.ok(ordered.every(p=>publicProjectIconSource(p.slug)===
    "/assets/project-icons/"+PROJECT_CARD_ICONS[p.slug]+".svg?v="+PROJECT_ICON_REVISIONS[PROJECT_CARD_ICONS[p.slug]]));
  for(const project of ordered)assert.ok(

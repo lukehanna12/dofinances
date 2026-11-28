@@ -19,7 +19,7 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null},
  {slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"},
  {slug:"hidden-functions",name:"Hidden Functions",kind:"Project",repository:null,status:"in-progress"},
- {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"in-progress"}
+ {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"review"}
 ]);
 // Public-facing editorial copy lives alongside the curated card catalog.
 // Keep proposed features and comparative research distinct from shipped facts.
@@ -61,8 +61,14 @@ export function projectShowcaseStatus(project){
  return project.repository||project.docs===true?"Ready":"Coming Soon";
 }
 const STATUS_ORDER=Object.freeze({"Ready":0,"Review":1,"In Progress":2,"Coming Soon":3});
+// Home icon slots are independent of editorial badge changes.
+const HOME_RANK=new Map(["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel","colosseum","terminal-scalars","apple-adobe-fx","app-caviar"].map((slug,index)=>[slug,index]));
 export function sortHomeProjectShowcase(projects){
- return [...projects].sort((a,b)=>STATUS_ORDER[projectShowcaseStatus(a)]-STATUS_ORDER[projectShowcaseStatus(b)]);
+ return [...projects].sort((a,b)=>{
+  const ar=HOME_RANK.get(a.slug),br=HOME_RANK.get(b.slug);
+  if(ar!==undefined||br!==undefined)return (ar??Infinity)-(br??Infinity);
+  return STATUS_ORDER[projectShowcaseStatus(a)]-STATUS_ORDER[projectShowcaseStatus(b)];
+ });
 }
 // Curated Projects display order is independent of badge state and Home slots.
 const SHOWCASE_RANK=new Map([

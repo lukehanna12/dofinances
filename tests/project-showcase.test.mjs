@@ -23,9 +23,9 @@ test("Projects roster applies requested names and progress states without retire
  });
  for(const [slug,name] of [["hidden-functions","Hidden Functions"],["latexcel","LaTeXceL"]]){
   assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug===slug),{
-   slug,name,kind:"Project",repository:null,status:"in-progress"
+   slug,name,kind:"Project",repository:null,status:slug==="latexcel"?"review":"in-progress"
   });
-  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug===slug)),"In Progress");
+  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug===slug)),slug==="latexcel"?"Review":"In Progress");
  }
 });
 test("Curated projects link their verified GitHub repositories",()=>{
@@ -41,7 +41,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  assert.equal(PROJECT_SHOWCASE.filter(p=>!p.repository).length,8);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="review").map(p=>p.slug),[
   "bootscript","lightworks","github-readme-chrome-extension",
-  "apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board"
+  "apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","latexcel"
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs).map(p=>p.slug),[
   "bootscript","lightworks","github-readme-chrome-extension",
@@ -49,7 +49,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs&&!p.repository).map(p=>p.slug),[]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="colosseum").status,"coming-soon");
- assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),["chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel"]);
+ assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),["chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions"]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="unicode-plus").status,"review");
  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board")),"Review");
 });
