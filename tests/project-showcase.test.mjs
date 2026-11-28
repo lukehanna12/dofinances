@@ -40,7 +40,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  ]);
  assert.equal(PROJECT_SHOWCASE.filter(p=>!p.repository).length,8);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="review").map(p=>p.slug),[
-  "bootscript","lightworks","github-readme-chrome-extension",
+  "bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension",
   "apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","latexcel"
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs).map(p=>p.slug),[
@@ -49,7 +49,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs&&!p.repository).map(p=>p.slug),[]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="colosseum").status,"coming-soon");
- assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),["chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions"]);
+ assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),["liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions"]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="unicode-plus").status,"review");
  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board")),"Review");
 });

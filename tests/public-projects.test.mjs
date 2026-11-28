@@ -584,7 +584,7 @@ test("all sixteen public icon URLs are revisioned by actual SVG bytes and agree 
 });
 
 test("Public and private badge semantics and ordering agree for every project",async()=>{
-  const expected={Ready:[],Review:["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","latexcel"],"In Progress":["chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions"],"Coming Soon":["colosseum","terminal-scalars","apple-adobe-fx","app-caviar"]};
+  const expected={Ready:[],Review:["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","latexcel"],"In Progress":["liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions"],"Coming Soon":["colosseum","terminal-scalars","apple-adobe-fx","app-caviar"]};
   for(const [label,slugs] of Object.entries(expected)){
     assert.deepEqual(PUBLIC_PROJECTS.filter(p=>publicStatus(p)===label).map(p=>p.slug),slugs);
     assert.deepEqual(PRIVATE_PROJECTS.filter(p=>privateStatus(p)===label).map(p=>p.slug),slugs);
