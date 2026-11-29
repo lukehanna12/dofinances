@@ -65,11 +65,15 @@ export function coverageGeometry(bounds,ownerRect,dismiss=0,targetScale=[1,1],en
  const phaseX=left-ix,phaseY=top-iy,width=Math.ceil(phaseX+pw)+1,height=Math.ceil(phaseY+ph)+1;
  return {width,height,pw,ph,w,h,phaseX,phaseY,sx,sy,rect:[x-phaseX/sx,y-phaseY/sy,sx,sy]};
 }
-function paintCoverage(model,g){
- const canvas=document.createElement("canvas");canvas.width=g.width;canvas.height=g.height;
+function paintCoverage(model,g,canvas){
+ // Reuse the scratch surface across icons; identical final-pixel geometry
+ // and readback. Reset paint state even when dimensions remain unchanged.
+ if(canvas.width!==g.width)canvas.width=g.width;
+ if(canvas.height!==g.height)canvas.height=g.height;
  const ctx=canvas.getContext("2d",{willReadFrequently:true});
  if(!ctx)throw Error("No vector coverage context");
  try{
+  if(typeof ctx.reset==="function")ctx.reset();else canvas.width=g.width;
   const [vx,vy,vw,vh]=model.viewBox;
   const s=Math.min(g.w/vw,g.h/vh);
   // Preserve the owner's anisotropic dismissal transform, after fitting SVG.
@@ -82,12 +86,12 @@ function paintCoverage(model,g){
   const rgba=ctx.getImageData(0,0,g.width,g.height).data,alpha=new Uint8Array(g.width*g.height);
   for(let i=0;i<alpha.length;i++)alpha[i]=rgba[4*i+3];
   return alpha;
- }finally{canvas.width=canvas.height=0;}
+ }finally{ctx.setTransform(1,0,0,1,0,0);}
 }
 export function createVectorCoverageAtlas(device,wake){
  const placeholder=device.createTexture({size:[1,1,1],format:"r8unorm",usage:GPUTextureUsage.TEXTURE_BINDING});
  let texture=null,view=placeholder.createView({dimension:"2d-array"}),side=0,uploads=0;
- const keys=new Map();
+ const keys=new Map(),scratch=document.createElement("canvas");
  function ensure(size){
   if(texture&&size<=side)return;
   const old=texture,previous=side;side=Math.max(64,2**Math.ceil(Math.log2(size)));
@@ -108,12 +112,12 @@ export function createVectorCoverageAtlas(device,wake){
    const key=[img.currentSrc||img.src,g.width,g.height,q(g.w),q(g.h),q(g.sx*256),q(g.sy*256),q(g.phaseX),q(g.phaseY)].join("|");
    const prev=keys.get(slot);
    if(prev===key)return {rect:g.rect,meta:[slot+1,g.width,g.height,0]};
-   const alpha=paintCoverage(entry.model,g);
+   const alpha=paintCoverage(entry.model,g,scratch);
    device.queue.writeTexture({texture,origin:[0,0,slot]},alpha,{bytesPerRow:g.width,rowsPerImage:g.height},[g.width,g.height,1]);
    keys.set(slot,key);uploads++;
    return {rect:g.rect,meta:[slot+1,g.width,g.height,0]};
   }catch(error){console.warn("SVG final coverage:",String(error));return null;}
  }
  return {get view(){return view;},get texture(){return texture;},sync,stats(){return {coverageMode:"canonical-svg-native-pixel",coverageUploads:uploads,coverageSide:side,coverageBytes:side*side*CAPACITY};},
-  dispose(){texture?.destroy();placeholder.destroy();keys.clear();}};
+  dispose(){texture?.destroy();placeholder.destroy();keys.clear();scratch.width=scratch.height=0;}};
 }

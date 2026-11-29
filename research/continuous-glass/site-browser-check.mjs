@@ -185,6 +185,35 @@ try{
   if(mode==="continuous"&&(process.env.LG_TITLE_OUTLINE||process.env.LG_PORTABLE_TITLE||process.env.LG_LOCAL_TITLE)&&!projects.title?.vectorOptics)throw Error("Title vector optics not enabled "+JSON.stringify(projects.title));
   await send("DOM.enable");await send("CSS.enable");const doc=await send("DOM.getDocument");const title=await send("DOM.querySelector",{nodeId:doc.root.nodeId,selector:".public-projects-title"});const font=await send("CSS.getPlatformFontsForNode",{nodeId:title.nodeId});const fontMetrics=await ev(`(()=>{const n=document.querySelector(".public-projects-title"),s=getComputedStyle(n),c=document.createElement("canvas").getContext("2d");c.font=s.fontStyle+" "+s.fontWeight+" "+s.fontSize+" "+s.fontFamily;c.letterSpacing=s.letterSpacing;let m=c.measureText(n.textContent);return {font:c.font,spacing:c.letterSpacing,rect:[n.offsetWidth,n.offsetHeight],width:m.width,ascent:m.fontBoundingBoxAscent,descent:m.fontBoundingBoxDescent,actual:[m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent]};})()`);
   if(["continuous","default"].includes(mode)&&(projects.maskSize!==0||projects.icons.some(x=>!x.vector||!x.coverage)))throw Error("Candidate optical mask regression "+JSON.stringify(projects));
+  if(process.env.LG_RESIZE_CHECK){
+   await wait('document.querySelector(".public-projects-root.is-settled")',"Settled Projects");
+   await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:5,y:5});
+   await send("Emulation.setDeviceMetricsOverride",{width:1250,height:780,deviceScaleFactor:2,mobile:false});
+   await wait('window.__dashboardWebGPU.projectGlass?.projectRegionBackdrop?.reusedBaseMip===true&&document.querySelector("#dashboard-webgpu-scene").width===2500',"Raw mip resize");
+   await sleep(500);
+   const counters=()=>ev('(()=>{const a=window.__dashboardWebGPU;return {frame:a.frameCount,resize:a.resizeSubmissions||0,capture:a.projectGlass.projectRegionBackdrop.frames,reused:a.projectGlass.projectRegionBackdrop.reusedBaseMip,cpu:a.resizeCpuMs,skips:a.redundantInternalMutations||0,errors:a.errors}})()');
+   const before=await counters(),rows=[];
+   for(const width of [1240,1230,1220,1210,1200,1190,1180,1170,1180,1190,1200,1210,1220,1230,1240,1250]){
+    const prior=await counters();
+    await send("Emulation.setDeviceMetricsOverride",{width,height:780,deviceScaleFactor:2,mobile:false});
+    await wait("innerWidth==="+width+"&&window.__dashboardWebGPU.resizeSubmissions>"+prior.resize,"Resize "+width);
+    await sleep(30);
+    rows.push({width,...await counters()});
+   }
+   await sleep(200);
+   const after=await counters();
+   if(after.capture!==before.capture||after.frame-before.frame>20||after.resize-before.resize!==16||after.errors.length)throw Error("Resize feedback or raw-mip capture regression "+JSON.stringify({before,after}));
+   const target=await ev('(()=>{const r=document.querySelector("[data-project-slug=bootscript]").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()');
+   await send("Input.dispatchMouseEvent",{type:"mouseMoved",...target});
+   await wait("window.__dashboardWebGPU.projectGlass.projectRegionBackdrop.reusedBaseMip===false","Artwork capture");
+   await sleep(600);
+   const art=await counters();
+   await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:5,y:5});
+   await wait("window.__dashboardWebGPU.projectGlass.projectRegionBackdrop.reusedBaseMip===true","Raw mip restored");
+   const returned=await counters();
+   if(art.capture<=after.capture||returned.errors.length)throw Error("Artwork capture regression");
+   results.push({mode,before,after,rows,art,returned});continue;
+  }
   if(process.env.LG_PERFORMANCE){
    await send("Performance.enable");
    const readMetrics=async()=>Object.fromEntries((await send("Performance.getMetrics")).metrics.map(x=>[x.name,x.value]));

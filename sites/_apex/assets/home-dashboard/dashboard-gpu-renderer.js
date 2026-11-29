@@ -703,8 +703,8 @@ async function initialize(){
   let tintData=new Float32Array(0),lastTintKey="";
   let materialData=new Float32Array(0);
   let regionData=new Float32Array(0),regionBuffer=null;
-  let projectRegionScene=null,projectRegionSceneView=null,projectRegionCopyGroup=null,projectRegionCaptureGroup=null,
-    projectRegionMips=[],projectRegionWidth=1,projectRegionHeight=1,projectRegionCaptureFrames=0,projectRegionCaptureKey=null;
+  let projectRegionScene=null,projectRegionSceneView=null,projectRegionBaseView=null,projectRegionArtView=null,projectRegionCopyGroup=null,projectRegionCaptureGroup=null,
+    projectRegionMips=[],projectRegionWidth=1,projectRegionHeight=1,projectRegionCaptureFrames=0,projectRegionCaptureKey=null,projectRegionBaseReuses=0;
   const artworkAtlas=createGlassArtworkAtlas(device,mipPipeline,()=>requestRender(),detailMipPipeline);
   const detailSampler=device.createSampler({magFilter:"linear",minFilter:"linear",
     mipmapFilter:"linear",addressModeU:"clamp-to-edge",addressModeV:"clamp-to-edge"});
@@ -728,6 +728,9 @@ async function initialize(){
     audit.storageBufferAllocations=(audit.storageBufferAllocations||0)+1;
     return device.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   }
+  let submittedRouteSize=null;
+  const routeSizeKey=()=>routeMount?
+    [routeMount.clientWidth,routeMount.clientHeight,routeMount.scrollHeight,routeOutlet?.clientHeight||0].join("|"):null;
   function syncAuthCanvasSize(){
     if(!authContext)return;
     // The GLASS framebuffer spans the form's full scrollable height. Its
@@ -745,13 +748,15 @@ async function initialize(){
     if(authCanvas.style.width!==cssWidth)authCanvas.style.width=cssWidth;
     if(authCanvas.style.height!==cssH)authCanvas.style.height=cssH;
     if(authCanvas.width!==physicalWidth||authCanvas.height!==height){
-      authCanvas.width=physicalWidth;authCanvas.height=height;
+      if(authCanvas.width!==physicalWidth)authCanvas.width=physicalWidth;
+      if(authCanvas.height!==height)authCanvas.height=height;
     }
     physicalAuthHeight=height;
     audit.authScrollCanvasHeight=cssHeight;
     audit.authPresentationPixelArea=physicalWidth*physicalAuthHeight;
     audit.authScrollPresentation=authCanvasFixed()
       ?"fixed-viewport":"native-content";
+    submittedRouteSize=routeSizeKey();
   }
   function writeUniform(){
     uniform[0]=physicalWidth;
@@ -1431,8 +1436,8 @@ async function initialize(){
         }else if(foreground){
           // The same DOM card is recycled after every cascade. No inline
           // optical artifacts may survive its arrival or a route exit.
-          foreground.style.removeProperty("opacity");
-          foreground.style.removeProperty("filter");
+          if(foreground.style.opacity)foreground.style.removeProperty("opacity");
+          if(foreground.style.filter)foreground.style.removeProperty("filter");
         }
       }
       cornerInert[slot]=paneOpacity<.025||tileData[p+19]>=1||node.hasAttribute("data-glass-text")||
@@ -1533,15 +1538,19 @@ async function initialize(){
     const sized=w!==physicalWidth||h!==physicalHeight||sourceSized;
     physicalWidth=w;physicalHeight=h;sourceWidth=sw;sourceHeight=sh;sourceDpr=sourceScale;
     if(continuous)audit.sourceLattice={width:sw,height:sh,density:sourceScale,outputWidth:w,outputHeight:h,scope:"fixed logical base and reference optical attachments"};
-    document.body.style.setProperty("--dashboard-scene-top",sceneTop+"px");
+    const sceneTopStyle=sceneTop+"px";
+    if(document.body.style.getPropertyValue("--dashboard-scene-top")!==sceneTopStyle)
+      document.body.style.setProperty("--dashboard-scene-top",sceneTopStyle);
     audit.sceneTopCSS=sceneTop;
     audit.sceneCSSHeight=viewport.height;
-    canvas.style.top=sceneTop+"px";
-    canvas.style.width=window.innerWidth+"px";
-    canvas.style.height=viewport.height+"px";
+    const sceneWidthStyle=window.innerWidth+"px",sceneHeightStyle=viewport.height+"px";
+    if(canvas.style.top!==sceneTopStyle)canvas.style.top=sceneTopStyle;
+    if(canvas.style.width!==sceneWidthStyle)canvas.style.width=sceneWidthStyle;
+    if(canvas.style.height!==sceneHeightStyle)canvas.style.height=sceneHeightStyle;
     syncAuthCanvasSize();
     if(sized){
-      canvas.width=w;canvas.height=h;
+      if(canvas.width!==w)canvas.width=w;
+      if(canvas.height!==h)canvas.height=h;
       // The scroll-anchored auth canvas has a separate, content-sized height.
       if(sourceSized)scene?.destroy();
       compositeScene?.destroy();projectRegionScene?.destroy();
@@ -1565,16 +1574,14 @@ async function initialize(){
       // Never sample the glass-composited Home scene.
       const halfBase=Math.min(1,scene.mipLevelCount-1);
       projectRegionWidth=Math.max(1,sourceWidth>>halfBase);projectRegionHeight=Math.max(1,sourceHeight>>halfBase);
-      projectRegionScene=rgba16Texture(device,projectRegionWidth,projectRegionHeight);
-      projectRegionSceneView=projectRegionScene.createView();
-      projectRegionCopyGroup=device.createBindGroup({layout:compositeBackdropPipeline.getBindGroupLayout(0),
-        entries:[{binding:0,resource:scene.createView({baseMipLevel:halfBase,mipLevelCount:1})}]});
+      // When no artwork or expanded fade contributes, the existing half
+      // mip chain is already the exact raw backdrop. Do not allocate, copy
+      // and downsample a second identical texture on every window width.
+      projectRegionScene=null;projectRegionArtView=null;
+      projectRegionBaseView=scene.createView({baseMipLevel:halfBase});
+      projectRegionSceneView=projectRegionBaseView;
+      projectRegionCopyGroup=null;projectRegionCaptureGroup=null;
       projectRegionMips=[];projectRegionCaptureKey=null;
-      for(let level=1;level<projectRegionScene.mipLevelCount;level++)projectRegionMips.push(device.createBindGroup({
-        layout:mipPipeline.getBindGroupLayout(0),entries:[
-          {binding:0,resource:projectRegionScene.createView({baseMipLevel:level-1,mipLevelCount:1})},
-          {binding:1,resource:projectRegionScene.createView({baseMipLevel:level,mipLevelCount:1})}
-        ]}));
       audit.mipCount=scene.mipLevelCount;
       backgroundGroup=device.createBindGroup({
         layout:backdropPipeline.getBindGroupLayout(0),
@@ -1711,23 +1718,48 @@ async function initialize(){
     audit.sceneBuilds++;
   }
   function renderProjectRegionCapture(encoder){
-    if(!audit.projectGlass?.regions?.length||!projectRegionScene)return;
+    if(!audit.projectGlass?.regions?.length||!projectRegionBaseView)return;
+    // Inspect all contributors, including offscreen animated panes whose
+    // expanded silhouette may touch the viewport. Never alias a composite.
+    const visibleSources=[];
+    for(let i=tileCount;i<instanceCount;i++){
+      const b=i*REGION_FLOATS,p=i*TILE_FLOATS;
+      if(regionData[b]<=0||(regionData[b+3]<=0&&regionData[b+4]<=0))continue;
+      visibleSources.push(...tileData.subarray(p,p+12),...regionData.subarray(b,b+REGION_FLOATS));
+    }
+    const report=audit.projectGlass.projectRegionBackdrop;
+    if(!visibleSources.length){
+      if(projectRegionSceneView!==projectRegionBaseView){
+        projectRegionSceneView=projectRegionBaseView;
+        rebindGlassGroups();
+      }
+      report.baseMipReuses=++projectRegionBaseReuses;
+      report.reusedBaseMip=true;
+      return;
+    }
+    report.reusedBaseMip=false;report.baseMipReuses=projectRegionBaseReuses;
+    if(!projectRegionScene){
+      projectRegionScene=rgba16Texture(device,projectRegionWidth,projectRegionHeight);
+      projectRegionArtView=projectRegionScene.createView();
+      const halfBase=Math.min(1,scene.mipLevelCount-1);
+      projectRegionCopyGroup=device.createBindGroup({layout:compositeBackdropPipeline.getBindGroupLayout(0),
+        entries:[{binding:0,resource:scene.createView({baseMipLevel:halfBase,mipLevelCount:1})}]});
+      for(let level=1;level<projectRegionScene.mipLevelCount;level++)projectRegionMips.push(device.createBindGroup({
+        layout:mipPipeline.getBindGroupLayout(0),entries:[
+          {binding:0,resource:projectRegionScene.createView({baseMipLevel:level-1,mipLevelCount:1})},
+          {binding:1,resource:projectRegionScene.createView({baseMipLevel:level,mipLevelCount:1})}
+        ]}));
+    }
+    if(projectRegionSceneView!==projectRegionArtView){
+      projectRegionSceneView=projectRegionArtView;
+      rebindGlassGroups();
+    }
     if(!projectRegionCaptureGroup)projectRegionCaptureGroup=device.createBindGroup({layout:projectRegionCapturePipeline.getBindGroupLayout(0),entries:[
       {binding:1,resource:{buffer:tileBuffer}},
       {binding:2,resource:{buffer:authGlobalsBuffer}},
       {binding:6,resource:{buffer:regionBuffer}},
       {binding:7,resource:artworkAtlas.view}
     ]});
-    // Static wallpaper with no exposed art is identical across all scroll
-    // positions. Rebuild only when source geometry/opacity actually changes.
-    const visibleSources=[];
-    for(let i=tileCount;i<instanceCount;i++){
-      const b=i*REGION_FLOATS,p=i*TILE_FLOATS;
-      if(regionData[b]<=0||(regionData[b+3]<=0&&regionData[b+4]<=0))continue;
-      const y=tileData[p+1]-authUniform[11],bottom=y+tileData[p+3];
-      if(bottom<0||y>physicalHeight)continue;
-      visibleSources.push(...tileData.subarray(p,p+12),...regionData.subarray(b,b+REGION_FLOATS));
-    }
     const key=[audit.sceneBuilds,authUniform[11],...visibleSources].join(",");
     if(key===projectRegionCaptureKey)return;
     projectRegionCaptureKey=key;
@@ -2143,7 +2175,17 @@ async function initialize(){
   // GPU completion is recorded for telemetry, never used as a color swap.
   // React mounts/unmounts and animates route panes independently.
   // Wake this same GPU frame loop without ever capturing DOM pixels.
-  const authObserver=routeOutlet?new MutationObserver(()=>requestRender()):null;
+  const authObserver=routeOutlet?new MutationObserver(records=>{
+    // These two elements are renderer-owned. Their inline dimensions were
+    // already applied and sampled in the submitting frame. Observing their
+    // own writes used to cause one extra full glass frame per width change.
+    if(records.every(record=>record.type==="attributes"&&record.attributeName==="style"&&
+      (record.target===authCanvas||record.target===projectScrollSpacer))){
+      audit.redundantInternalMutations=(audit.redundantInternalMutations||0)+1;
+      return;
+    }
+    requestRender();
+  }):null;
   if(routeOutlet)authObserver.observe(routeOutlet,{
     childList:true,subtree:true,attributes:true,
     attributeFilter:["style","class","disabled","data-project-art-gpu-ready"]
@@ -2198,7 +2240,16 @@ async function initialize(){
   const materialObserver=new MutationObserver(()=>requestRender());
   materialObserver.observe(document.documentElement,{subtree:true,attributes:true,
     attributeFilter:["data-glass-material"]});
-  const authSizeObserver=routeMount?new ResizeObserver(()=>requestRender()):null;
+  const authSizeObserver=routeMount?new ResizeObserver(()=>{
+    // The resize frame has already measured and submitted these exact
+    // route dimensions. Do not enqueue a second full optical frame for
+    // its post-layout observer notification.
+    if(fixedProjectRoot()&&routeSizeKey()===submittedRouteSize){
+      audit.redundantRouteResizeNotifications=(audit.redundantRouteResizeNotifications||0)+1;
+      return;
+    }
+    requestRender();
+  }):null;
   if(routeMount)authSizeObserver.observe(routeMount);
   let resizeGeneration=0;
   const layoutKey=()=>{

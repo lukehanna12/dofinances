@@ -23,3 +23,24 @@ test("public resize coalesces notifications on the existing RAF and keeps a comp
  assert.match(renderer,/if\(previous\?\.size===size\)return previous/);
  assert.match(renderer,/glassPaneIntersectsViewport\(Array.from\(tileData.subarray\(p,p\+4\)\)/);
 });
+
+test("renderer-owned dimension mutations cannot schedule a duplicate route frame",()=>{
+ const observer=renderer.slice(renderer.indexOf("const authObserver=routeOutlet?"),renderer.indexOf("if(routeOutlet)authObserver.observe"));
+ assert.match(observer,/records\.every\(record=>record\.type==="attributes"&&record\.attributeName==="style"/);
+ assert.match(observer,/record\.target===authCanvas\|\|record\.target===projectScrollSpacer/);
+ assert.match(observer,/redundantInternalMutations[\s\S]*?return;[\s\S]*?requestRender\(\)/);
+ assert.match(renderer,/fixedProjectRoot\(\)&&routeSizeKey\(\)===submittedRouteSize/);
+ assert.match(renderer,/if\(authCanvas\.width!==physicalWidth\)authCanvas\.width=physicalWidth/);
+ assert.match(renderer,/if\(authCanvas\.height!==height\)authCanvas\.height=height/);
+});
+test("settled Projects uses the original half mip chain, with full capture retained for artwork and expanded fades",()=>{
+ assert.match(renderer,/projectRegionBaseView=scene\.createView\(\{baseMipLevel:halfBase\}\)/);
+ const rebuild=renderer.slice(renderer.indexOf("function rebuild("),renderer.indexOf("function buildScene("));
+ assert.doesNotMatch(rebuild,/projectRegionScene=rgba16Texture/);
+ const capture=renderer.slice(renderer.indexOf("function renderProjectRegionCapture("),renderer.indexOf("function paintTrack("));
+ assert.match(capture,/regionData\[b\+3\]<=0&&regionData\[b\+4\]<=0/);
+ assert.match(capture,/if\(!visibleSources\.length\)\{[\s\S]*?projectRegionSceneView=projectRegionBaseView[\s\S]*?return;/);
+ assert.match(capture,/if\(!projectRegionScene\)\{[\s\S]*?projectRegionScene=rgba16Texture/);
+ assert.match(capture,/projectRegionSceneView=projectRegionArtView/);
+ assert.match(capture,/pass\.setPipeline\(projectRegionCapturePipeline\)/);
+});
