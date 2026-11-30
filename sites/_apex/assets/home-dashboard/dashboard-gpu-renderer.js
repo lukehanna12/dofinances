@@ -39,7 +39,7 @@ import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
-import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText,rasterClockAlpha} from "./dashboard-glass-text.js";
+import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText,rasterClockAlpha,clockInkWidth,measureClockInkRight} from "./dashboard-glass-text.js";
 import {DISMISS_MS,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
 
 // Layer zero is the live mosaic. Layer one samples its completed GPU
@@ -402,7 +402,7 @@ function makeLayoutData(tile,scale,sceneTop=0){
   // Shared public geometry: one resolver for squares, cards, capsules,
   // rectangles, circles and foreground content.
   const b=tile.getBoundingClientRect();
-  const live=tile.hasAttribute("data-home-cta-glass")||
+  const live=tile.id==="dashboard-title"||tile.hasAttribute("data-home-cta-glass")||
     glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1;
   const layoutW=Math.max(1,tile.offsetWidth),layoutH=Math.max(1,tile.offsetHeight);
   const w=live?Math.max(1,b.width):layoutW;
@@ -1363,7 +1363,8 @@ async function initialize(){
     // Read the untransformed CSS box, not a succession of resampled glyphs.
     const naturalWidth=title.dataset.publicProjectGlass==="title"?parseFloat(style.width):rect.width;
     const naturalHeight=title.dataset.publicProjectGlass==="title"?parseFloat(style.height):rect.height;
-    const width=Math.max(1,Math.ceil(naturalWidth*dpr)),height=Math.max(1,Math.ceil(naturalHeight*dpr)),text=title.textContent||"";
+    let width=Math.max(1,Math.ceil(naturalWidth*dpr));
+    const height=Math.max(1,Math.ceil(naturalHeight*dpr)),text=title.textContent||"";
     const homeBrand=title.id==="dashboard-title";
     const geometrySignature=JSON.stringify([text,width,height,dpr,style.fontFamily,style.fontSize,
       style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);
@@ -1380,6 +1381,9 @@ async function initialize(){
     if(signature===glyphMaskKey){
       glyphMaskOwner=title;if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";return;
     }
+    // Measure only when the geometry/phase requires a new mask. Home's
+    // large negatively tracked wordmark can overhang its CSS advance.
+    if(homeBrand)width=clockInkWidth(naturalWidth,measureClockInkRight(text,style),dpr);
     if(width>device.limits.maxTextureDimension2D||height>device.limits.maxTextureDimension2D){
       title.removeAttribute("data-glass-text-ready");return;
     }
@@ -1491,6 +1495,12 @@ async function initialize(){
       // Clock-text has no rounded-rectangle radius; its unused radius lane
       // transports only the live geometric scale of the heading.
       if(node.hasAttribute("data-glass-text"))tileData[p+4]=projectHeadingScale(node);
+      // Preserve the actual DOM left edge; the raster extent, not the
+      // rounded CSS advance, owns the Home clock's optical draw bounds.
+      if(node.id==="dashboard-title"&&node===glyphMaskOwner){
+        tileData[p+2]=glyphMaskDimensions[0];
+        tileData[p+3]=glyphMaskDimensions[1];
+      }
       const paneOpacity=node.hasAttribute("data-glass-text")&&node!==glyphMaskOwner?0:(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))?Math.max(0,Math.min(1,
         Number.parseFloat(getComputedStyle(node).opacity)||0)):homeCtas?
         homeGroupOpacity*Math.max(0,Math.min(1,

@@ -70,6 +70,27 @@ export function clockTextField(alpha,width,height,dpr=1){
  return pixels;
 }
 
+// A negative final letter-spacing can make ink extend beyond the CSS
+// advance. Reserve the measured rightmost ink plus one physical AA guard,
+// without changing the font size, DOM width or alignment.
+export function clockInkWidth(layoutWidth,inkRight,dpr){
+ if(!Number.isFinite(layoutWidth)||layoutWidth<=0||!Number.isFinite(dpr)||dpr<=0)throw RangeError("Invalid clock extent");
+ return Math.max(1,Math.ceil(layoutWidth*dpr),Number.isFinite(inkRight)?Math.ceil(inkRight*dpr)+1:0);
+}
+function configureClockFont(ctx,style){
+ ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
+ ctx.direction=style.direction||"ltr";
+ if("letterSpacing" in ctx)ctx.letterSpacing=style.letterSpacing==="normal"?"0px":style.letterSpacing;
+ if("fontKerning" in ctx)ctx.fontKerning=style.fontKerning||"auto";
+ ctx.textAlign=style.direction==="rtl"?"right":"left";
+}
+export function measureClockInkRight(text,style){
+ const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+ if(!ctx)return NaN;
+ configureClockFont(ctx,style);
+ return ctx.measureText(text).actualBoundingBoxRight;
+}
+
 // Shape an entire authored string (including ligatures, marks, RTL and
 // font fallback), never read pixels from the rendered page or wallpaper.
 export function rasterClockAlpha(text,style,width,height,dpr){
@@ -77,14 +98,11 @@ export function rasterClockAlpha(text,style,width,height,dpr){
  const ctx=scratch.getContext("2d",{willReadFrequently:true});if(!ctx)return null;
  try{
   ctx.scale(dpr,dpr);
-  ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
-  ctx.fillStyle="#fff";ctx.textBaseline="alphabetic";ctx.direction=style.direction||"ltr";
-  if("letterSpacing" in ctx)ctx.letterSpacing=style.letterSpacing==="normal"?"0px":style.letterSpacing;
-  if("fontKerning" in ctx)ctx.fontKerning=style.fontKerning||"auto";
+  configureClockFont(ctx,style);
+  ctx.fillStyle="#fff";ctx.textBaseline="alphabetic";
   const metrics=ctx.measureText(text),ascent=metrics.fontBoundingBoxAscent||metrics.actualBoundingBoxAscent||0;
   const descent=metrics.fontBoundingBoxDescent||metrics.actualBoundingBoxDescent||0;
   const baseline=(height/dpr-ascent-descent)*.5+ascent;
-  ctx.textAlign=style.direction==="rtl"?"right":"left";
   ctx.fillText(text,style.direction==="rtl"?width/dpr:0,baseline);
   const rgba=ctx.getImageData(0,0,width,height).data,alpha=new Uint8Array(width*height);let filled=0;
   for(let i=0;i<alpha.length;i++){alpha[i]=rgba[i*4+3];if(alpha[i])filled++;}

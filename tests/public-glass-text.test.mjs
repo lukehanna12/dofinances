@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CLOCK_TEXT_PROFILE as p,clockTextMaterialLanes,encodeClockDistance,decodeClockDistance,floatToHalf,clockTextField,registerGlassText} from "../sites/_apex/assets/home-dashboard/dashboard-glass-text.js";
+import {CLOCK_TEXT_PROFILE as p,clockTextMaterialLanes,encodeClockDistance,decodeClockDistance,floatToHalf,clockTextField,registerGlassText,clockInkWidth} from "../sites/_apex/assets/home-dashboard/dashboard-glass-text.js";
 import {validateGlassMaterial} from "../sites/_apex/assets/home-dashboard/dashboard-glass-material.js";
 test("clock profile carries finite native scalar and matrix witness",()=>{
  assert.equal(validateGlassMaterial("clock-text"),"clock-text");
@@ -56,4 +56,19 @@ test("disconnected glyphs preserve exterior distance and one shared dissolve coo
  assert.match(shader,/let dissolveExtent=select\(tile.rect.zw,vec2<f32>\(min\(tile.rect.z,tile.rect.w\)\),glassTitle\)/);
  assert.match(shader,/smoothstep\(5.0,8.0,max\(signed,0.0\)\/pointScale\)/);
  assert.match(continuous,/let d=pathDistance\(q.p,q.root,q.tol\)\*q.px/);
+});
+
+test("Home clock ink overhang survives negative tracking and fractional layout rounding",()=>{
+ // Mac Chromium measured 157.5px DoFinances: layout advance 760.21875,
+ // actual rightmost ink 761.208740234375. Include an AA guard at any DPR.
+ for(const dpr of [1,2,3,4]){
+  const width=clockInkWidth(760.21875,761.208740234375,dpr);
+  assert.equal(width,Math.ceil(761.208740234375*dpr)+1);
+  assert.ok(width>Math.ceil(760.21875*dpr));
+ }
+ assert.equal(clockInkWidth(100.2,98,2),201);
+ assert.equal(clockInkWidth(100.2,NaN,2),201);
+ const renderer=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
+ assert.match(renderer,/if\(homeBrand\)width=clockInkWidth\(naturalWidth,measureClockInkRight\(text,style\),dpr\)/);
+ assert.match(renderer,/if\(node.id==="dashboard-title"&&node===glyphMaskOwner\)\{\s*tileData\[p\+2\]=glyphMaskDimensions\[0\];/);
 });
