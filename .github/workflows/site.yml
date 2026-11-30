@@ -672,5 +672,11 @@ jobs:
           set -euo pipefail
           node scripts/verify-live-gallery.mjs
 
-      - name: Verify LaTeXceL hosted release and renderer integrity
-        run: node scripts/verify-latexcel-live.mjs
+      - name: Verify retired LaTeXceL subdomain returns 404
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in / /taskpane.html /manifest.xml /functions.js /functions.json /help.html /logo.svg; do
+            code="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://latexcel.dofinances.com$path?retired=${GITHUB_SHA}")"
+            test "$code" = 404
+          done

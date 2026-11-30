@@ -522,9 +522,6 @@ async function serveAsset(request,env,folder,path,privatePage=false) {
           headers.set("Cache-Control","public, max-age=31536000, immutable");
       }
     }
-    // Equation content is private to the pane; prohibit CDN HTML transformations,
-    // including automatic analytics script injection, on this host alone.
-    if(folder==="latexcel"&&file.endsWith(".html"))headers.set("Cache-Control","no-store, no-transform");
     if(privatePage) {
       headers.set("Vary","Cookie");
       headers.set("X-Frame-Options","DENY");
