@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {clockGlyphTransform,groupClockContours,homeClockSupported,HOME_CLOCK_WGSL} from "../sites/_apex/assets/home-dashboard/dashboard-home-clock-vector.js";
+import {clockGlyphTransform,groupClockContours,homeClockSupported,HOME_CLOCK_WGSL,clockGridCandidates} from "../sites/_apex/assets/home-dashboard/dashboard-home-clock-vector.js";
 const style={fontFamily:"system-ui, sans-serif",fontSize:"63px",fontWeight:"550",fontStyle:"normal",direction:"ltr",letterSpacing:"-2.205px"};
 test("only the measured Home wordmark opts into the continuous clock route",()=>{
  assert.equal(homeClockSupported("DoFinances",style,"MacIntel"),true);
@@ -30,4 +30,15 @@ test("direct clock path is independent of an output-sized optical texture",()=>{
  assert.match(HOME_CLOCK_WGSL,/homeClockPath/);
  assert.doesNotMatch(HOME_CLOCK_WGSL,/textureStore|textureLoad/);
  assert.doesNotMatch(continuous.slice(continuous.indexOf("function homeClock("),continuous.indexOf("function cacheField(")),/setTimeout|setInterval|requestIdleCallback/);
+});
+
+test("clock geometric cells retain every possible crossing and closest segment under affine scale",()=>{
+ const g={lo:[0,0],hi:[1,1],items:[[0,0,0,0,0,0,1,0],[1,0,0,0,0,0,1,1],[1,1,0,0,0,0,0,1],[0,1,0,0,0,0,0,0]]};
+ const cells=clockGridCandidates(g,8),lo=-.125,step=1.25/8;
+ const distance=(c,p,s)=>{const a=[(c[0]-p[0])*s[0],(c[1]-p[1])*s[1]],d=[(c[6]-c[0])*s[0],(c[7]-c[1])*s[1]],t=Math.max(0,Math.min(1,-(a[0]*d[0]+a[1]*d[1])/(d[0]**2+d[1]**2)));return Math.hypot(a[0]+t*d[0],a[1]+t*d[1]);};
+ for(let j=0;j<8;j++)for(let i=0;i<8;i++)for(const x of [.01,.25,.5,.99])for(const y of [.01,.25,.5,.99]){
+  const p=[lo+(i+x)*step,lo+(j+y)*step],ids=cells[j*8+i];
+  for(const scale of [[1,1],[1.25,1],[1,1.25]])assert.equal(Math.min(...ids.map(k=>distance(g.items[k],p,scale))),Math.min(...g.items.map(c=>distance(c,p,scale))));
+  for(let k=0;k<g.items.length;k++){const c=g.items[k];if((c[1]<=p[1]&&c[7]>p[1]||c[7]<=p[1]&&c[1]>p[1])&&c[0]+(p[1]-c[1])*(c[6]-c[0])/(c[7]-c[1])>p[0])assert.ok(ids.includes(k));}
+ }
 });

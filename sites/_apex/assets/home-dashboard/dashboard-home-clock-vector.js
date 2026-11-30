@@ -6,6 +6,7 @@ import {prepareVectorPath} from "./dashboard-clock-vector-reference.js";
 import {alphaContours,contourDeviation} from "./dashboard-glass-local-title.js";
 export const HOME_CLOCK_REFERENCE_SIZE=63;
 export const HOME_CLOCK_MAX_GLYPHS=10;
+export const HOME_CLOCK_GRID=16,HOME_CLOCK_GRID_PAD=.125,HOME_CLOCK_GRID_RATIO=1.25;
 export function homeClockSupported(text,style,platform=globalThis.navigator?.platform||""){
  return text==="DoFinances"&&platform.includes("Mac")&&style.direction==="ltr"&&style.fontWeight==="550"&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui")&&Math.abs(parseFloat(style.letterSpacing)+.035*parseFloat(style.fontSize))<.006;
 }
@@ -64,9 +65,32 @@ export function clockGlyphTransform(g,target,dpr){
  if(![sx,sy,dpr].every(x=>Number.isFinite(x)&&x>0))throw RangeError("Invalid clock glyph transform");
  return [(target[0]+(g.origin[0]-r[0])*sx)*dpr,(target[1]+(g.origin[1]-r[1])*sy)*dpr,g.scale*sx*dpr,g.scale*sy*dpr];
 }
+// A geometric spatial index, NOT a sampled distance/normal field. A cell
+// stores original segment identifiers. For every point in the cell the
+// triangle inequality bounds distance by its center distance +/- radius.
+// A candidate cannot be removed if it can be closest under any admitted
+// affine scale ratio. Retain every possible ray crossing independently.
+export function clockGridCandidates(g,n=HOME_CLOCK_GRID){
+ const pad=HOME_CLOCK_GRID_PAD,lo=g.lo.map(x=>x-pad),hi=g.hi.map(x=>x+pad);
+ const dx=(hi[0]-lo[0])/n,dy=(hi[1]-lo[1])/n,radius=Math.hypot(dx,dy)*.5+1e-6;
+ const distance=(c,x,y)=>{
+  const a=c[0]-x,b=c[1]-y,u=c[6]-c[0],v=c[7]-c[1],q=u*u+v*v;
+  const t=q?Math.max(0,Math.min(1,-(a*u+b*v)/q)):0;
+  return Math.hypot(a+t*u,b+t*v);
+ };
+ const cells=[];
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const lx=lo[0]+x*dx,ly=lo[1]+y*dy,hx=lx+dx,hy=ly+dy;
+  const distances=g.items.map(c=>distance(c,(lx+hx)*.5,(ly+hy)*.5));
+  const upper=HOME_CLOCK_GRID_RATIO*(Math.min(...distances)+radius)+radius+1e-6;
+  cells.push(g.items.flatMap((c,i)=>distances[i]<=upper||
+   (Math.min(c[1],c[7])<=hy+1e-6&&Math.max(c[1],c[7])>=ly-1e-6&&Math.max(c[0],c[6])>=lx-1e-6)?[i]:[]));
+ }
+ return cells;
+}
 export function homeClockPlacement(model,text,style,height,dpr){
  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d"),m=metrics(ctx,text,style,height/dpr);
- return model.glyphs.flatMap((g,i)=>[...clockGlyphTransform(g,m.glyphs[i],dpr),...g.lo,...g.hi,g.root,0,0,0]);
+ return model.glyphs.flatMap((g,i)=>[...clockGlyphTransform(g,m.glyphs[i],dpr),...g.lo,...g.hi,g.root,g.gridStart||0,g.gridSize||0,g.pointerStart||0]);
 }
 // Direct final-sample evaluation of the persistent prepared paths. The
 // control-hull hierarchy is the site acceleration of LP26's monotone path
@@ -101,6 +125,33 @@ fn homeClockPath(p:vec2<f32>,scale:vec2<f32>,root:u32,limit:f32)->f32{
  }
  return select(sqrt(best),-sqrt(best),inside);
 }
+fn homeClockPointer(start:u32,i:u32)->u32{
+ let r=curves[start+i/12u];let k=i%12u;
+ if(k<2u){return u32(r.a[k]);}
+ if(k<4u){return u32(r.b[k-2u]);}
+ if(k<6u){return u32(r.c[k-4u]);}
+ if(k<8u){return u32(r.d[k-6u]);}
+ return u32(r.degreeInfo[k-8u]);
+}
+fn homeClockGlyph(g:Curve,p:vec2<f32>,limit:f32)->f32{
+ let n=u32(g.degreeInfo.z);let lo=g.c-vec2<f32>(.125);let hi=g.d+vec2<f32>(.125);
+ let ratio=max(g.b.x,g.b.y)/min(g.b.x,g.b.y);
+ if(n==0u||ratio>1.25||any(p<lo)||any(p>=hi)){
+  return homeClockPath(p,g.b,u32(g.degreeInfo.x),limit);
+ }
+ let cell=min(vec2<u32>((p-lo)/(hi-lo)*f32(n)),vec2<u32>(n-1u));
+ let entry=curves[u32(g.degreeInfo.y)+cell.y*n+cell.x];
+ let first=u32(entry.a.x);let count=u32(entry.a.y);let pointerStart=u32(g.degreeInfo.w);
+ var best=limit;var inside=false;
+ for(var i=0u;i<count;i++){
+  let c=curves[homeClockPointer(pointerStart,first+i)];
+  if(crossing(c,p)){inside=!inside;}
+  let a=(c.a-p)*g.b;let b=(c.d-p)*g.b;let d=b-a;
+  let t=clamp(-dot(a,d)/max(dot(d,d),1e-20),0.0,1.0);let near=a+t*d;
+  best=min(best,dot(near,near));
+ }
+ return select(sqrt(best),-sqrt(best),inside);
+}
 fn homeClockDistance(title:GlassSilhouette,local:vec2<f32>)->f32{
  let h=curves[u32(title.coverageMeta.w)-1u];let start=u32(h.c.x);let count=u32(h.c.y);
  // Seed the search from the closest ink box, not the first letter.
@@ -111,13 +162,13 @@ fn homeClockDistance(title:GlassSilhouette,local:vec2<f32>)->f32{
   if(q<bound){bound=q;nearest=i;}
  }
  let seed=curves[start+nearest];
- let first=homeClockPath((local-seed.a)/seed.b,seed.b,u32(seed.degreeInfo.x),1e30);
+ let first=homeClockGlyph(seed,(local-seed.a)/seed.b,1e30);
  var best=abs(first);var inside=first<0.0;
  for(var i=0u;i<count;i++){
   if(i==nearest){continue;}
   let g=curves[start+i];let p=(local-g.a)/g.b;
   if(homeClockBox2(g.c,g.d,p,g.b)>best*best){continue;}
-  let d=homeClockPath(p,g.b,u32(g.degreeInfo.x),best*best);
+  let d=homeClockGlyph(g,p,best*best);
   if(d<0.0){inside=!inside;}
   best=min(best,abs(d));
  }

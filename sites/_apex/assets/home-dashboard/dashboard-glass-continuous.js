@@ -1,7 +1,7 @@
 import {clockTextField} from "./dashboard-glass-text.js";
 import {readGlassSource} from "./dashboard-glass-startup.js";
 import {prepareTitleWord,portableTitleAlpha} from "./dashboard-glass-title-geometry.js";
-import {HOME_CLOCK_WGSL,prepareHomeClock,homeClockPlacement,homeClockSupported} from "./dashboard-home-clock-vector.js";
+import {HOME_CLOCK_WGSL,HOME_CLOCK_GRID,clockGridCandidates,prepareHomeClock,homeClockPlacement,homeClockSupported} from "./dashboard-home-clock-vector.js";
 // Production selection preserves the prior WebGPU path for unsupported
 // devices and an explicit rollback URL. Research opt-in may exercise f32.
 export function continuousRequested(search=globalThis.location?.search??"",nativeF16=true,limits=null,width=0,height=0){
@@ -54,7 +54,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   rows[i]=[...v.origin,v.scale,v.count,root,v.viewBox[2],v.viewBox[0],v.viewBox[1],v.viewBox[3],0,0,0];
   index.set(name,i+1);
  });
- const titleSlot=rows.length, titleReserve=4096,homeSlot=titleSlot+titleReserve,homeReserve=4096;
+ const titleSlot=rows.length, titleReserve=4096,homeSlot=titleSlot+titleReserve,homeReserve=24576;
  // Preserve the authored font and make the validated browser-local outline
  // the default title geometry whenever the continuous candidate is selected.
  const titleMode=new URLSearchParams(location.search).get("glass-title-vector")??"local-reuse";
@@ -133,7 +133,18 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
     try{
      rows.length=homeSlot;rows.push([0,0,0,0,homeSlot+1,model.glyphs.length,0,0,0,0,0,0]);
      for(const g of model.glyphs)rows.push(Array(12).fill(0));
-     for(const g of model.glyphs)g.root=build(g.items.slice());
+     for(const g of model.glyphs){
+      const start=rows.length;g.root=build(g.items.slice());
+      const indices=new Map();for(let i=start;i<rows.length;i++)indices.set(rows[i],i);
+      const cells=clockGridCandidates(g),pointers=[];
+      g.gridStart=rows.length;g.gridSize=HOME_CLOCK_GRID;
+      for(const cell of cells){
+       rows.push([pointers.length,cell.length,0,0,0,0,0,0,0,0,0,0]);
+       for(const i of cell){const row=indices.get(g.items[i]);if(row===undefined)throw Error("Missing clock curve index");pointers.push(row);}
+      }
+      g.pointerStart=rows.length;
+      for(let i=0;i<pointers.length;i+=12){const row=pointers.slice(i,i+12);while(row.length<12)row.push(0);rows.push(row);}
+     }
      const packed=Float32Array.from(rows.slice(homeSlot).flat());
      if(packed.byteLength>homeReserve*48)throw Error("Home clock geometry budget exceeded");
      device.queue.writeBuffer(buffer,homeSlot*48,packed);
