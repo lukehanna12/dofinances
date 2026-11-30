@@ -67,7 +67,7 @@ import {readFileSync} from "node:fs";
 test("Changing project geometry reuses exact hits but does not rebuild discarded sample fields",()=>{
  const renderer=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
  const continuous=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-glass-continuous.js",import.meta.url),"utf8");
- assert.match(renderer,/if\(projectReflow\|\|tileData\[p\+19\]>0\)movingSlots\.add\(slot\)/);
+ assert.match(renderer,/if\(!sharedReference&&\(projectReflow\|\|tileData\[p\+19\]>0\)\)movingSlots\.add\(slot\)/);
  assert.match(renderer,/cacheField\(lanes,silhouetteAtlas\.coverageView,"display",!movingSlots\.has\(slot\)\)/);
  assert.match(renderer,/cacheField\(q,referenceCoverage\.view,"reference",!movingSlots\.has\(slot\)\)/);
  assert.ok(continuous.indexOf("if(keys.get(cacheSlot)===key)")<continuous.indexOf("if(!allowBuild"));

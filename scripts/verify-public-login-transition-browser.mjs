@@ -752,7 +752,7 @@ try{
     "back:!!root.querySelector('[data-public-project-glass=back]'),"+
     "glass:cards.every(c=>c.dataset.publicProjectGlass==='card'),"+
     "allButtons:cards.every(c=>c.tagName==='ARTICLE'&&c.querySelector(':scope > button.project-showcase-trigger')?.type==='button'&&c.querySelector('a.project-showcase-action')?.tagName==='A'&&!c.querySelector('a.project-showcase-action').closest('button')),"+
-    "firstImageLazy:!first.querySelector('.project-showcase-photo').hasAttribute('src'),"+
+    "firstImageInvisible:Number(getComputedStyle(first.querySelector('.project-showcase-photo')).opacity)===0,"+
     "backTop:root.querySelector('.public-projects-back').getBoundingClientRect().top,"+
     "backBottom:root.querySelector('.public-projects-back').getBoundingClientRect().bottom,"+
     "headingTop:root.querySelector('.public-projects-title').getBoundingClientRect().top,"+
@@ -952,7 +952,7 @@ try{
   assert.equal(projectState.back,true);
   assert.equal(projectState.glass,true);
   assert.equal(projectState.allButtons,true);
-  assert.equal(projectState.firstImageLazy,true);
+  assert.equal(projectState.firstImageInvisible,true);
   assert.equal(projectState.shell,true);
   assert.ok(Math.abs(projectState.titleSize-63)<1,
     "Projects title is 75% of the previous 84px desktop size");
@@ -1472,7 +1472,7 @@ try{
   }
   await evaluate("document.querySelector('.public-projects-root .project-showcase-card').dispatchEvent(new Event('pointerenter'))");
   assert.equal(await evaluate("document.querySelector('.public-projects-root .project-showcase-photo').hasAttribute('src')"),true,
-    "Hover begins loading the exact curated project artwork");
+    "Hover retains the exact curated project artwork source");
   if(await evaluate("document.body.dataset.authGpuScene==='ready'")){
     await until("window.__dashboardWebGPU?.projectGlass?.count===24",70);
     const gpu=await evaluate("window.__dashboardWebGPU.projectGlass");

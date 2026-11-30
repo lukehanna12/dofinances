@@ -196,9 +196,8 @@ function mountProjectGallery(host,{onBack,onExitComplete,onProject}){
   root.append(head,grid);
   host.replaceChildren(root);
   mountProjectTitleSizing(root);
-  // Warm later rows when they approach the visible scrollport, without
-  // revealing their art or triggering card hover. No background polling.
-  const artworkObserver=mobileArtwork.matches&&typeof IntersectionObserver==="function"?
+  // Warm nearby artwork without changing the authored reveal. No polling.
+  const artworkObserver=typeof IntersectionObserver==="function"?
     new IntersectionObserver(entries=>{
       for(const entry of entries)if(entry.isIntersecting){
         entry.target.dispatchEvent(new Event("public-projects:warm-artwork"));

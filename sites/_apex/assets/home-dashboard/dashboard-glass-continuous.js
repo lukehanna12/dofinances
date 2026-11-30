@@ -148,15 +148,15 @@ export function specializeContinuousGlass(s,code){
  // existing surface optics. Preserve the material and interaction stages.
  s=once(s,"fn titleGlyphField(local:vec2<f32>)->vec4<f32>{","fn titleGlyphField(local:vec2<f32>,tileIndex:u32)->vec4<f32>{");
  s=once(s,"let p=clamp(vec2<i32>(floor(local)),vec2<i32>(0),limit);","let underlay=state.tintMeta.z<0.0;let q=select(local,local*(state.raster.xy/state.viewport.xy),underlay);let p=clamp(vec2<i32>(floor(q)),vec2<i32>(0),limit);");
- s=once(s,"let glyph=textureLoad(titleGlyphAlpha,p,0);","let glyph=textureLoad(titleGlyphAlpha,p,0);\n let title= silhouettes[tileIndex];\n if(title.coverageMeta.w>0.0){\n  if(underlay){let f=evaluateContinuousTitleField(title,local);return vec4<f32>(f,glyph.a);}\n  if(all(abs(local-vec2<f32>(p)-title.coverageRect.xy)<vec2<f32>(0.001))||glyph.x>=999.0){return glyph;}\n  let f=evaluateContinuousTitleField(title,local);return vec4<f32>(f,glyph.a);\n }");
- s=once(s,"var glyph=titleGlyphField(in.local);","var glyph=titleGlyphField(in.local,in.tileIndex);");
+ s=once(s,"let glyph=textureLoad(titleGlyphAlpha,p,0);","let glyph=textureLoad(titleGlyphAlpha,p,0);\n let title= silhouettes[tileIndex];\n if(title.coverageMeta.w>0.0){\n  if(underlay&&state.raster.z<0.5){let f=evaluateContinuousTitleField(title,local);return vec4<f32>(f,glyph.a);}\n  if(all(abs(local-vec2<f32>(p)-title.coverageRect.xy)<vec2<f32>(0.001))||glyph.x>=999.0){return glyph;}\n  let f=evaluateContinuousTitleField(title,local);return vec4<f32>(f,glyph.a);\n }");
+ s=once(s,"glyph=titleGlyphField(in.local);","glyph=titleGlyphField(in.local,in.tileIndex);");
  // Transform the existing vector union into the live title geometry.
  // The retained mask is only a conservative near-contour acceleration
  // predicate, never the coverage source for the scaled vector glyphs.
  s=once(s,"fn scaledTitleGlyphField(local:vec2<f32>,tileIndex:u32)->vec4<f32>{",`fn scaledTitleGlyphField(local:vec2<f32>,tileIndex:u32)->vec4<f32>{
  let title=silhouettes[tileIndex];
  if(title.coverageMeta.w>0.0){
-  if(state.tintMeta.z>=0.0){
+  if(state.tintMeta.z>=0.0||state.raster.z>0.5){
    let dims=vec2<i32>(textureDimensions(titleGlyphAlpha,0));
    let p=clamp(vec2<i32>(floor(local)),vec2<i32>(0),dims-1);
    var near=false;

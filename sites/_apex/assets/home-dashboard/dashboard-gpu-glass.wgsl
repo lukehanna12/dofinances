@@ -693,9 +693,12 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   var field:vec3<f32>;
   var glyphCoverage:f32=1.0;
   if(glassTitle){
-    var glyph=titleGlyphField(in.local);
-    if(tile.motion.w>0.0){glyph=titleDismissField(in.local,dimensions,in.tileIndex,glyph);}
+    var glyph:vec4<f32>;
     if(titleScale<1.0){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}
+    else{
+      glyph=titleGlyphField(in.local);
+      if(tile.motion.w>0.0){glyph=titleDismissField(in.local,dimensions,in.tileIndex,glyph);}
+    }
     field=vec3<f32>(glyph.x*titleScale,glyph.yz);
     glyphCoverage=glyph.w;
   }else if(tile.properties.w==6.0){

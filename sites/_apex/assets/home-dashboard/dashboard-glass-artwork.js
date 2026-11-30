@@ -77,7 +77,7 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
   ensureAtlas(ART_LAYERS);
  }
  let disposed=false,clock=0;
- const DETAIL_BUDGET=96*1024*1024;
+ const DETAIL_BUDGET=256*1024*1024;
  function releaseDetail(record){
   const view=record.detailView;
   record.detailTexture?.destroy();

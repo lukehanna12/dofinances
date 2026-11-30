@@ -35,6 +35,7 @@ import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from ".
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
+import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
@@ -500,7 +501,7 @@ async function initialize(){
   if(!OFFSCREEN_CI&&!authContext)throw new Error("No sign-in GPUCanvasContext");
   const format=navigator.gpu.getPreferredCanvasFormat();
   if(context)context.configure({device,format,alphaMode:"opaque"});
-  if(authContext)authContext.configure({device,format,alphaMode:"premultiplied"});
+  if(authContext)authContext.configure({device,format,alphaMode:"premultiplied",usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_DST});
   canvas.id="dashboard-webgpu-scene";
   canvas.setAttribute("aria-hidden","true");
   document.body.insertBefore(canvas,document.getElementById("workspace-shell"));
@@ -677,6 +678,11 @@ async function initialize(){
   audit.glassRenderer=continuous?"continuous-candidate":"baseline";
   if(continuous)audit.continuousVectors={curveCount:continuous.curveCount,bytes:continuous.bytes};
   const {backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline}=pipelines;
+  const routeClearModule=device.createShaderModule({label:"Exact transparent retained-route clear",code:
+    "@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{let uv=vec2<f32>(f32((i<<1u)&2u),f32(i&2u));return vec4<f32>(uv.x*2.0-1.0,1.0-2.0*uv.y,0.0,1.0);}@fragment fn fs()->@location(0) vec4<f32>{return vec4<f32>(0.0);}"});
+  const routeClearPipeline=await device.createRenderPipelineAsync({label:"Transparent retained-route clear",layout:"auto",
+    vertex:{module:routeClearModule,entryPoint:"vs"},fragment:{module:routeClearModule,entryPoint:"fs",targets:[{format}]},
+    primitive:{topology:"triangle-list"}});
   const sampler=device.createSampler({
     magFilter:"linear",minFilter:"linear",mipmapFilter:"nearest",
     addressModeU:"clamp-to-edge",addressModeV:"clamp-to-edge"
@@ -699,6 +705,9 @@ async function initialize(){
   let dropdownSlots=[],dropdownCompositeFrames=0;
   let routeSourceEntries=[],baseSourceEntries=[],baseSourceKey="";
   let routeLayerSlots=[],routeActiveLayers=[],routeLayerSources=new Map();
+  let retainedRoute=null,retainedRouteSnapshot=null,routeGlyphSharesDisplay=false;
+  const retainedStats={fullFrames:0,partialFrames:0,unchangedFrames:0,lastDirtyPixels:0};
+  const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";
   let secondRouteScene=null,secondRouteMips=[],secondRouteCopyGroup=null;
   let tileBuffer=null,tintTileBuffer=null,materialBuffer=null,scene=null,sceneView=null,mipGroups=[],copyGroup=null,
     glassGroup=null,authGlassGroup=null,backgroundGroup=null,offscreenFrame=null,
@@ -951,9 +960,9 @@ async function initialize(){
       const profile=resolveInactiveClearRegion({width:w,height});
       const photo=node.querySelector(".project-showcase-photo");
       const cardRect=node.getBoundingClientRect();
-      const warmMobile=matchMedia("(any-pointer:coarse)").matches&&
+      const warmMobile=(!node.hasAttribute("data-project-detail-hero")||matchMedia("(any-pointer:coarse)").matches)&&
         !node.classList.contains("project-showcase-dissolve-ghost")&&
-        cardRect.bottom>sceneTop-80&&cardRect.top<sceneTop+physicalHeight/dpr+80;
+        cardRect.bottom>sceneTop-80&&cardRect.top<sceneTop+physicalHeight/dpr;
       const needsDetail=!authUsesCompositor()&&
         (warmMobile||node.matches(":hover,:focus-visible,.is-expanded,:has(>.project-showcase-trigger:focus-visible)")||
           Number.parseFloat(getComputedStyle(photo).opacity)>0);
@@ -1021,7 +1030,13 @@ async function initialize(){
     const homeComposite=includeHome&&Boolean(audit.homeCtaGlass?.count)&&
       audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002);
     const referenceActive=!!(continuous&&(routeActiveLayers.length||homeComposite));
-    if(referenceActive&&!referenceCoverage)referenceCoverage=createVectorCoverageAtlas(device,requestRender);
+    // At the reference density the fixed route and the optical underlay
+    // use precisely the same pixel lattice, origin and icon geometry.
+    // Share the actual coverage and analytic sample textures, not a resample.
+    const sharedReference=referenceActive&&!includeHome&&authUniform[11]===0&&
+      sourceWidth===physicalWidth&&sourceHeight===physicalAuthHeight&&physicalAuthHeight===physicalHeight;
+    const separateReference=referenceActive&&!sharedReference;
+    if(separateReference&&!referenceCoverage)referenceCoverage=createVectorCoverageAtlas(device,requestRender);
     const before=silhouetteAtlas.view,beforeCoverage=silhouetteAtlas.coverageView,beforeField=continuous?.fieldView,icons=[],homeIcons=[];
     const movingSlots=new Set();
     const projectReflow=Boolean(document.querySelector(".public-projects-root.is-project-reflowing"));
@@ -1063,8 +1078,8 @@ async function initialize(){
           // A changing pixel phase cannot reuse the previous frame field.
           // Use the same analytic evaluator already used by moving Home
           // squares; retain cache hits but never build throwaway samples.
-          if(projectReflow||tileData[p+19]>0)movingSlots.add(slot);
-          if(referenceActive){const b=Array.from(tileData.subarray(p,p+4));b[1]-=authUniform[11];const ref=referenceCoverage.sync(img,i,Array.from(lanes.subarray(0,4)),b,tileData[p+19],[sourceWidth/physicalWidth,sourceHeight/physicalHeight]);if(ref){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);q.set(lanes);q.set(ref.rect,12);q.set(ref.meta,16);q[19]=lanes[19];}}
+          if(!sharedReference&&(projectReflow||tileData[p+19]>0))movingSlots.add(slot);
+          if(separateReference){const b=Array.from(tileData.subarray(p,p+4));b[1]-=authUniform[11];const ref=referenceCoverage.sync(img,i,Array.from(lanes.subarray(0,4)),b,tileData[p+19],[sourceWidth/physicalWidth,sourceHeight/physicalHeight]);if(ref){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);q.set(lanes);q.set(ref.rect,12);q.set(ref.meta,16);q[19]=lanes[19];}}
         }
         animating ||= icon.animating;
         icons.push({slug:owner.dataset.projectSlug,bounds:icon.bounds,vectorCoverage:icon.vectorCoverage,hover:icon.hover,haze:icon.haze,
@@ -1112,11 +1127,19 @@ async function initialize(){
     if(continuous){
       // Grow once, before binding any dispatch to the exact sample cache.
       const extent=lanes=>{let max=0;for(let slot=0;slot<instanceCount;slot++){const i=slot*GLASS_ICON_FLOATS;if(lanes[i+19]>0&&lanes[i+16]>0){const n=Math.max(lanes[i+17],lanes[i+18]);if(n<=256)max=Math.max(max,n);}}return max;};
-      continuous.ensureField("display",extent(iconData));if(referenceActive)continuous.ensureField("reference",extent(referenceIconData));
+      continuous.ensureField("display",extent(iconData));if(separateReference)continuous.ensureField("reference",extent(referenceIconData));
       continuous.beginCache();try{for(let slot=0;slot<instanceCount;slot++){const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if((slot>=tileCount||!movingSlots.has(slot))&&lanes[19]>0&&lanes[16]>0&&continuous.cacheField(lanes,silhouetteAtlas.coverageView,"display",!movingSlots.has(slot)))lanes[19]*=-1;
-      if(referenceActive){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if((slot>=tileCount||!movingSlots.has(slot))&&q[19]>0&&q[16]>0&&continuous.cacheField(q,referenceCoverage.view,"reference",!movingSlots.has(slot)))q[19]*=-1;}}}finally{continuous.endCache();}}
+      if(separateReference){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if((slot>=tileCount||!movingSlots.has(slot))&&q[19]>0&&q[16]>0&&continuous.cacheField(q,referenceCoverage.view,"reference",!movingSlots.has(slot)))q[19]*=-1;}}}finally{continuous.endCache();}}
     device.queue.writeBuffer(iconBuffer,0,iconData);
-    if(referenceActive){device.queue.writeBuffer(referenceIconBuffer,0,referenceIconData);const a=referenceCoverage.view,b=continuous.fieldFor("reference");if(a!==referenceBindingView||b!==referenceFieldBinding){referenceBindingView=a;referenceFieldBinding=b;rebindGlassGroups();}}
+    if(referenceActive){
+      if(sharedReference)referenceIconData.set(iconData);
+      device.queue.writeBuffer(referenceIconBuffer,0,referenceIconData);
+      const a=sharedReference?silhouetteAtlas.coverageView:referenceCoverage.view,
+        b=sharedReference?continuous.fieldView:continuous.fieldFor("reference");
+      const shareGlyph=sharedReference&&glyphVectorIndex>0;
+      if(a!==referenceBindingView||b!==referenceFieldBinding||shareGlyph!==routeGlyphSharesDisplay){referenceBindingView=a;referenceFieldBinding=b;routeGlyphSharesDisplay=shareGlyph;rebindGlassGroups();}
+    }
+    audit.sharedReferenceIconLattice=sharedReference;
     if(before!==silhouetteAtlas.view||beforeCoverage!==silhouetteAtlas.coverageView||beforeField!==continuous?.fieldView)rebindGlassGroups();
     audit.glassSilhouettes={icons,homeIcons,...silhouetteAtlas.stats(),...(continuous?{continuousSampleCache:continuous.stats()}:{}),backdrop:"current fragment color + original GPU sources"};
     return animating;
@@ -1158,7 +1181,7 @@ async function initialize(){
       {binding:1,resource:{buffer:tileBuffer}},
       {binding:2,resource:{buffer}},
       {binding:3,resource:{buffer:tintTileBuffer}},
-      {binding:4,resource:(reference&&referenceGlyphTexture?referenceGlyphTexture:glyphMaskTexture).createView()},
+      {binding:4,resource:(reference&&referenceGlyphTexture&&!(buffer===routeCompositeGlobalsBuffer&&routeGlyphSharesDisplay)?referenceGlyphTexture:glyphMaskTexture).createView()},
       {binding:5,resource:{buffer:materialBuffer}},
       {binding:6,resource:{buffer:regionBuffer}},
       // Source-only artwork binding 7 belongs exclusively to the capture
@@ -1264,7 +1287,18 @@ async function initialize(){
         Math.ceil(Math.max(1,texture.height>>level)/8),1);mip.end();
     }
   }
-  function renderRouteDropdownBackdrop(encoder){
+  const fullCloseUnderlay=new URLSearchParams(location.search).get("glass-close-underlay")==="full"||new URLSearchParams(location.search).has("glass-source-proof");
+  function projectCloseClip(panes){
+    if(!continuous||fullCloseUnderlay||!fixedProjectRoot()||!audit.projectGlass||routeActiveLayers.length!==1||authUniform[19]!==0||
+      sourceWidth!==physicalWidth||sourceHeight!==physicalAuthHeight)return null;
+    const active=routeActiveLayers[0];
+    const upper=panes.map((node,i)=>({node,i,slot:tileCount+i})).filter(({i,slot})=>routeLayerSlots[i]===active&&tileData[slot*TILE_FLOATS+18]>0);
+    if(upper.length!==1||upper[0].node.dataset.publicProjectGlass!=="expand-close")return null;
+    const slot=upper[0].slot,p=slot*TILE_FLOATS;
+    if(tileData[p+5]!==-7||materialData[slot*MATERIAL_FLOATS]!==0||regionData[slot*REGION_FLOATS]!==0||iconData[slot*GLASS_ICON_FLOATS+16]!==0||iconData[slot*GLASS_ICON_FLOATS+19]!==0)return null;
+    return closeUnderlayClip({rect:Array.from(tileData.subarray(p,p+4)),dismiss:tileData[p+19],motion:Array.from(tileData.subarray(p+16,p+18)),blurWord:tileData[p+6],dpr,viewport:[authUniform[0],authUniform[7]],source:[compositeScene.width,compositeScene.height],offset:authUniform[11]});
+  }
+  function renderRouteDropdownBackdrop(encoder,panes){
     routeLayerSources.clear();
     if(!routeActiveLayers.length)return;
     ensureCompositeScene();
@@ -1274,12 +1308,15 @@ async function initialize(){
     // Exclude icon contrast haze from their mip pyramids, even when a
     // higher glass layer (such as a dropdown) samples this lower layer.
     u[1]=physicalHeight;u[7]=physicalHeight;u[19]=authUniform[11];u[11]=0;u[18]=-1;
-    if(continuous){u[20]=compositeScene.width;u[21]=compositeScene.height;}
+    if(continuous){u[20]=compositeScene.width;u[21]=compositeScene.height;u[22]=routeGlyphSharesDisplay?1:0;}
     device.queue.writeBuffer(routeCompositeGlobalsBuffer,0,u);
     const pass=encoder.beginRenderPass({label:"Completed base route glass + authored foreground",
       colorAttachments:[{view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),
       loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
     pass.setPipeline(compositeBackdropPipeline);pass.setBindGroup(0,compositeBackdropGroup);pass.draw(3);
+    const clip=projectCloseClip(panes);
+    if(clip)pass.setScissorRect(...clip);
+    audit.projectCloseClipFraction=clip?clip[2]*clip[3]/(compositeScene.width*compositeScene.height):1;
     drawRoutePanes(pass,true);pass.end();mipComposite(encoder,compositeScene,compositeMips);
     const source=view=>({view,underlayGroups:new Map(),displayGroups:new Map()});
     routeLayerSources.set(routeActiveLayers[0],source(compositeSceneView));
@@ -1803,7 +1840,7 @@ async function initialize(){
     if(!audit.projectGlass?.regions?.length||!projectRegionBaseView)return;
     // Inspect all contributors, including offscreen animated panes whose
     // expanded silhouette may touch the viewport. Never alias a composite.
-    const visibleSources=[];
+    const visibleSources=[],captureSlots=[];
     for(let i=tileCount;i<instanceCount;i++){
       const b=i*REGION_FLOATS,p=i*TILE_FLOATS;
       if(regionData[b]<=0||(regionData[b+3]<=0&&regionData[b+4]<=0))continue;
@@ -1811,6 +1848,7 @@ async function initialize(){
       const layer=regionData[b+2]-1;
       const revision=layer>=0&&regionData[b+3]>0?artworkAtlas.layerRevision(layer):0;
       visibleSources.push(...tileData.subarray(p,p+12),...regionData.subarray(b,b+REGION_FLOATS),revision);
+      captureSlots.push(i);
     }
     const report=audit.projectGlass.projectRegionBackdrop;
     if(!visibleSources.length){
@@ -1855,7 +1893,12 @@ async function initialize(){
         loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
     pass.setPipeline(compositeBackdropPipeline);pass.setBindGroup(0,projectRegionCopyGroup);pass.draw(3);
     pass.setPipeline(projectRegionCapturePipeline);pass.setBindGroup(0,projectRegionCaptureGroup);
-    pass.draw(6,AUTH_PANE_CAPACITY,0,tileCount);pass.end();
+    for(let i=0;i<captureSlots.length;){
+      const first=captureSlots[i];let end=i+1;
+      while(end<captureSlots.length&&captureSlots[end]===captureSlots[end-1]+1)end++;
+      pass.draw(6,end-i,0,first);i=end;
+    }
+    pass.end();
     for(let level=1;level<projectRegionScene.mipLevelCount;level++){
       const mip=encoder.beginComputePass({label:"Raw Clear region backdrop mip "+level});
       mip.setPipeline(mipPipeline);mip.setBindGroup(0,projectRegionMips[level-1]);
@@ -2020,7 +2063,7 @@ async function initialize(){
       homeCompositeFrames++;
       audit.homeCtaGlass.compositeFrames=homeCompositeFrames;
     }
-    renderRouteDropdownBackdrop(encoder);
+    renderRouteDropdownBackdrop(encoder,panes);
     const pass=encoder.beginRenderPass({
       colorAttachments:[{view:OFFSCREEN_CI?
           offscreenFrame.createView():context.getCurrentTexture().createView(),
@@ -2051,6 +2094,7 @@ async function initialize(){
     // the very same glassPipeline, bind group, per-pane tint and spring data
     // as the mosaic squares, not a second approximation or CSS overlay.
     if(authContext&&!routeOutlet?.hidden){
+      retainedRouteSnapshot=null;
       const authPass=encoder.beginRenderPass({
         colorAttachments:[{view:authContext.getCurrentTexture().createView(),
           loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]
@@ -2085,6 +2129,99 @@ async function initialize(){
   // Auth-only submission for the card's exit Motion and native scroll.
   // Every route pane shares the unchanged homepage WebGPU shader
   // and material. Scroll events submit this pass before their next RAF. 
+  // Retain exact final framebuffer pixels while the gallery geometry is
+  // stable. Only changed panes and every band which can refract changed raw
+  // artwork are redrawn. Movement, scroll, overlays and resource changes
+  // invalidate the snapshot and use the existing complete rendering path.
+  function retainedProjectPlan(panes){
+    const project=fixedProjectRoot();
+    if(!retainRouteEnabled||!continuous||dpr<.5||dpr>4||!project||!project.querySelector(".project-showcase-grid")||
+      !project.classList.contains("is-settled")||project.classList.contains("has-project-expansion")||
+      project.classList.contains("is-exiting")||routeActiveLayers.length||
+      routeSourceEntries.some(a=>a.length)||authUniform[11]!==0||authUniform[19]!==0){
+      retainedRouteSnapshot=null;return null;
+    }
+    const globals=[audit.sceneBuilds,glyphMaskKey,...authUniform.slice(0,2),...authUniform.slice(3,8),...authUniform.slice(11)].join("|");
+    const records=panes.map((node,i)=>{
+      const slot=tileCount+i,p=slot*TILE_FLOATS,b=slot*REGION_FLOATS,m=slot*MATERIAL_FLOATS,ic=slot*GLASS_ICON_FLOATS;
+      const rect=Array.from(tileData.subarray(p,p+4));
+      const art=regionData[b+3]>0||regionData[b+4]>0;
+      return {node,rect,geometry:Array.from(tileData.subarray(p,p+12)).join("|"),
+        opacity:tileData[p+18],dismiss:tileData[p+19],
+        band:regionData[b],artKey:art?[...regionData.subarray(b,b+REGION_FLOATS),artworkAtlas.layerRevision(regionData[b+2]-1)].join("|"):"",
+        key:[...tileData.subarray(p+12,p+20),...regionData.subarray(b,b+REGION_FLOATS),
+          ...materialData.subarray(m,m+MATERIAL_FLOATS),...tintData.subarray(slot*4,slot*4+4),
+          ...iconData.subarray(ic,ic+GLASS_ICON_FLOATS)].join("|"),detail:paneDetailViews[i]};
+    });
+    if(records.some(r=>r.dismiss!==0)){retainedRouteSnapshot=null;return null;}
+    const prior=retainedRouteSnapshot;
+    retainedRouteSnapshot={project,globals,records,width:physicalWidth,height:physicalAuthHeight,
+      coverage:silhouetteAtlas.coverageView,field:continuous?.fieldView,glyph:glyphMaskTexture};
+    const next=retainedRouteSnapshot;
+    if(!retainedRoute||retainedRoute.width!==physicalWidth||retainedRoute.height!==physicalAuthHeight){
+      retainedRoute?.destroy();
+      retainedRoute=device.createTexture({label:"Exact retained Projects display",size:[physicalWidth,physicalAuthHeight,1],format,
+        usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+      return {full:true};
+    }
+    if(!prior||prior.project!==project||prior.globals!==globals||prior.width!==next.width||prior.height!==next.height||
+      prior.coverage!==next.coverage||prior.field!==next.field||prior.glyph!==next.glyph||
+      prior.records.length!==records.length||records.some((r,i)=>r.node!==prior.records[i].node||r.geometry!==prior.records[i].geometry))return {full:true};
+    const changed=new Set();
+    const overlap=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1];
+    // Clear refraction is bounded by 60 logical px, and the half-scale
+    // capture samples at most its first few mip levels. 160 logical px
+    // includes all bilinear/trilinear source support and numerical guards.
+    const opticalGuard=160*dpr;
+    for(let i=0;i<records.length;i++){
+      const a=records[i],b=prior.records[i];
+      if(a.key!==b.key||a.detail!==b.detail||a.artKey!==b.artKey)changed.add(i);
+      if(a.artKey!==b.artKey){
+        const [x,y,w,h]=a.rect,source=[x-opticalGuard,y-opticalGuard,w+2*opticalGuard,h+2*opticalGuard];
+        records.forEach((r,j)=>{
+          if(r.band<=0)return;
+          const [x,y,w,h]=r.rect;
+          if(overlap(source,[x,y+h-r.band,w,r.band]))changed.add(j);
+        });
+      }
+    }
+    const rects=[];
+    for(const i of changed){
+      const a=records[i],b=prior.records[i];if(a.opacity<=0&&b.opacity<=0)continue;
+      const [x,y,w,h]=a.rect;
+      let left=Math.max(0,Math.floor((x-4)/2)*2),top=Math.max(0,Math.floor((y-4)/2)*2);
+      let right=Math.min(physicalWidth,Math.ceil((x+w+4)/2)*2),bottom=Math.min(physicalAuthHeight,Math.ceil((y+h+4)/2)*2);
+      if(right<=left||bottom<=top)continue;
+      let rect=[left,top,right-left,bottom-top];
+      // Merge overlaps; each retained pixel is cleared and rendered only once.
+      for(let j=0;j<rects.length;){
+        const other=rects[j];if(!overlap(rect,other)){j++;continue;}
+        const l=Math.min(rect[0],other[0]),t=Math.min(rect[1],other[1]),r=Math.max(rect[0]+rect[2],other[0]+other[2]),b=Math.max(rect[1]+rect[3],other[1]+other[3]);
+        rect=[l,t,r-l,b-t];rects.splice(j,1);j=0;
+      }
+      rects.push(rect);
+    }
+    const area=rects.reduce((n,r)=>n+r[2]*r[3],0);
+    return area>physicalWidth*physicalAuthHeight*.75?{full:true}:{full:false,rects,area};
+  }
+  function renderRetainedProject(encoder,plan){
+    if(!plan)return false;
+    if(!plan.full&&!plan.rects.length){retainedStats.unchangedFrames++;retainedStats.lastDirtyPixels=0;audit.projectRetained={...retainedStats};return true;}
+    const pass=encoder.beginRenderPass({label:"Retained exact Projects display",colorAttachments:[{
+      view:retainedRoute.createView(),loadOp:plan.full?"clear":"load",clearValue:[0,0,0,0],storeOp:"store"}]});
+    if(plan.full){drawRoutePanes(pass);retainedStats.fullFrames++;retainedStats.lastDirtyPixels=physicalWidth*physicalAuthHeight;}
+    else{
+      for(const rect of plan.rects){
+        pass.setScissorRect(...rect);pass.setPipeline(routeClearPipeline);pass.draw(3);
+        drawRoutePanes(pass);
+      }
+      retainedStats.partialFrames++;retainedStats.lastDirtyPixels=plan.area;
+    }
+    pass.end();
+    encoder.copyTextureToTexture({texture:retainedRoute},{texture:authContext.getCurrentTexture()},[physicalWidth,physicalAuthHeight,1]);
+    audit.projectRetained={...retainedStats};
+    return true;
+  }
   function renderAuthOnly(){
     if(!authContext||!instanceCount||stopped)return false;
     const now=performance.now();
@@ -2107,15 +2244,17 @@ async function initialize(){
     device.queue.writeBuffer(tileBuffer,0,tileData);
     const encoder=device.createCommandEncoder({label:"Public-route-only glass frame"});
     renderProjectRegionCapture(encoder);
-    renderRouteDropdownBackdrop(encoder);
-    const pass=encoder.beginRenderPass({
-      colorAttachments:[{view:authContext.getCurrentTexture().createView(),
-        loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]
-    });
-    pass.setPipeline(glassPipeline);pass.setBindGroup(0,authGlassGroup);
-    if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))drawRoutePanes(pass);
-    else pass.draw(6,AUTH_PANE_CAPACITY,0,tileCount);
-    pass.end();
+    renderRouteDropdownBackdrop(encoder,panes);
+    if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){
+      const pass=encoder.beginRenderPass({
+        colorAttachments:[{view:authContext.getCurrentTexture().createView(),
+          loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]
+      });
+      pass.setPipeline(glassPipeline);pass.setBindGroup(0,authGlassGroup);
+      if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))drawRoutePanes(pass);
+      else pass.draw(6,AUTH_PANE_CAPACITY,0,tileCount);
+      pass.end();
+    }
     device.queue.submit([encoder.finish()]);
     audit.frameCount++;
     audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;
@@ -2133,7 +2272,7 @@ async function initialize(){
   function dispose(){
     tileBuffer?.destroy();tintTileBuffer?.destroy();materialBuffer?.destroy();regionBuffer?.destroy();artworkAtlas.dispose();iconBuffer?.destroy();referenceIconBuffer?.destroy();referenceCoverage?.dispose();referenceGlyphTexture?.destroy();silhouetteAtlas.dispose();continuous?.dispose();
     glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
-    scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
+    scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
     offscreenFrame?.destroy();photo.destroy();
     globalsBuffer.destroy();authGlobalsBuffer.destroy();routeCompositeGlobalsBuffer.destroy();if(continuous)homeCompositeGlobalsBuffer.destroy();routeCompositeDetailGroups.clear();
   }
