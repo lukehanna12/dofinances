@@ -683,7 +683,7 @@ async function initialize(){
   // the explicit rollback retain the original CPU implementation.
   const clockMode=new URLSearchParams(location.search).get("glass-clock-gpu");
   let homeClockGpu=null;
-  if(clockMode==="1"||(clockMode!=="off"&&continuous&&navigator.platform.includes("Mac")&&/Chrome\\//.test(navigator.userAgent))){
+  if(clockMode==="1"||(clockMode!=="off"&&continuous&&navigator.platform.includes("Mac")&&navigator.userAgent.includes("Chrome/"))){
     try{homeClockGpu=await createHomeClockGpu(device);}
     catch(error){audit.homeClockGpuUnavailable=String(error);}
   }
