@@ -181,11 +181,11 @@ test("Projects search and seven multiselect filters use exact slug memberships",
     "MCPs": [
       "Apple HIGs Reader",
       "Terminal Scalars",
-      "Ozoning Board"
+      "Ozoning Board",
+      "Thin Airbrush"
     ],
     "Libraries": [
       "3D Liquid Glass",
-      "Thin Airbrush",
       "Terminal Scalars",
       "Liquid Plexiglass 26"
     ]
