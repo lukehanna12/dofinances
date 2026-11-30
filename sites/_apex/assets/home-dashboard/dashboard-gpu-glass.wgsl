@@ -508,15 +508,19 @@ fn clockBlurDistribution(d:f32)->f32{
  let far=nativeHalf1(ramp(d,0.0,0.0));
  return nativeHalf1(0.5-nativeHalf1(nativeHalf1(nativeHalf1(-0.5*near)+nativeHalf1(0.5*edge))+nativeHalf1(-0.5*far)));
 }
-fn clockTextBase(signed:f32,normal:vec2<f32>,baseUV:vec2<f32>,extent:vec2<f32>,pointScale:f32,profile:MaterialProfile)->vec3<f32>{
+fn clockBackdrop(uv:vec2<f32>,lod:f32,rawArtwork:bool)->vec3<f32>{
+ if(rawArtwork){return projectRegionCaptureSample(uv,lod-1.0).rgb;}
+ return mipSample(uv,lod).rgb;
+}
+fn clockTextBase(signed:f32,normal:vec2<f32>,baseUV:vec2<f32>,extent:vec2<f32>,pointScale:f32,profile:MaterialProfile,rawArtwork:bool)->vec3<f32>{
  let d=nativeHalf1(signed/pointScale);
  let inner=refractionEnvelope(d,profile.optics.y,1.0/profile.optics.z);
  let uv=nativeHalf2(baseUV+nativeHalf2(normal*inner*pointScale/extent));
  let lod=glassLOD(1.2000000476837158,clockBlurDistribution(nativeHalf1(d+inner)))+profile.optics.w;
- let source=nativeHalf3(mipSample(uv,lod).rgb);
+ let source=nativeHalf3(clockBackdrop(uv,lod,rawArtwork));
  let bleed=refractionEnvelope(d,64.0,0.125);
  let buv=nativeHalf2(baseUV+nativeHalf2(normal*bleed*pointScale/extent));
- let raw=nativeHalf3(mipSample(buv,glassLOD(8.0,1.0)+profile.optics.w).rgb);
+ let raw=nativeHalf3(clockBackdrop(buv,glassLOD(8.0,1.0)+profile.optics.w,rawArtwork));
  let bc=nativeHalf3(vec3<f32>(dot(raw,profile.face0.xyz)+profile.face0.w,dot(raw,profile.face1.xyz)+profile.face1.w,dot(raw,profile.face2.xyz)+profile.face2.w));
  let l=nativeHalf1(clamp(dot(source,vec3<f32>(0.2125244140625,0.71533203125,0.07208251953125)),0.0,1.0));
  let dark=nativeHalf1(1.0-l);
@@ -589,7 +593,7 @@ fn silhouetteHaze(luminance:f32,distanceCSS:f32,hover:f32)->f32{
   return 0.16*hover*brightness*exp(-0.5*x*x)*tail;
 }
 fn composeGlassSilhouette(color:vec3<f32>,icon:GlassSilhouette,local:vec2<f32>,
-    dimensions:vec2<f32>,region:GlassRegion,parentInnerUV:vec2<f32>,
+    dimensions:vec2<f32>,region:GlassRegion,parentInnerUV:vec2<f32>,baseUV:vec2<f32>,
     parentLOD:f32,backdropExtent:vec2<f32>,darkFace:bool,split:bool,pointScale:f32)->vec3<f32>{
   if(icon.params.x<=0.0||icon.params.w<=0.0||any(icon.rect.zw<=vec2<f32>(0.0))){return color;}
   // Same 256-content texels and encoded distances, with only redundant
@@ -640,10 +644,15 @@ fn composeGlassSilhouette(color:vec3<f32>,icon:GlassSilhouette,local:vec2<f32>,
   let displacement=normal*inner;
   let lod=glassLOD(icon.params.z,blurDistribution(nativeHalf1(signed+inner),d));
   let sampleUV=nativeHalf2(parentInnerUV+nativeHalf2(displacement/backdropExtent));
+  let rawUV=nativeHalf2(baseUV+nativeHalf2(displacement/backdropExtent));
   // Refract the parent's scene source with the shared Clear face/LOD.
   // Revealed art uses original detail mip levels and live cover transform.
   var source=clearFace(mipSample(sampleUV,max(parentLOD,lod)).rgb,darkFace);
-  if(region.params.x>0.0&&!split&&region.params.z>0.0&&region.params.w>0.0){
+  if(region.optics.y>0.5){
+    // Detail icon samples the raw artwork capture directly, independent
+    // of the inactive Clear band's displacement, blur and face.
+    source=clearFace(projectRegionCaptureSample(rawUV,lod-1.0).rgb,darkFace);
+  }else if(region.params.x>0.0&&!split&&region.params.z>0.0&&region.params.w>0.0){
     let artUV=((local+displacement)/max(dimensions,vec2<f32>(1.0)))*region.artUV.xy+region.artUV.zw;
     let texels=vec2<f32>(textureDimensions(projectArtworkDetail,0));
     let footprint=abs(region.artUV.xy)*texels/max(dimensions,vec2<f32>(1.0));
@@ -855,7 +864,7 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   let darkFace=split || state.tintMeta.y>0.5;
   var color:vec3<f32>;
   if(clockText){
-    let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile);
+    let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);
     color=clockTextVibrancy(base,signed,field.yz,pointScale,nativeWidth);
   }else if(regular){
     let source=mipSample(interactiveInnerUV,innerLOD);
@@ -927,7 +936,7 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   }
   // Silhouette after live artwork, before owner coverage/dismissal.
   if(!clockText){  color=composeGlassSilhouette(color,silhouettes[in.tileIndex],in.local,dimensions,region,
-    interactiveInnerUV,innerLOD,backdropExtent,darkFace,split,pointScale);}
+    interactiveInnerUV,baseUV,innerLOD,backdropExtent,darkFace,split,pointScale);}
 
   // Dedicated full-page hero: the short raw-backdrop gradient still passes
   // through the original glass material. Fade its residual rim to exact

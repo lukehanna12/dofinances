@@ -64,6 +64,15 @@ export function mountProjectTitleSizing(root){
    if(widths.every(w=>w>0)){
     const ratio=projectTitleRatio(lines.map(line=>line.textContent),widths);
     measured.set(card.dataset.projectSlug,ratio);
+    if(!gallery){
+     // Measure cap height in the identical font. The CSS cap unit follows
+     // the same font metrics, so the title and icon share a live size.
+     const style=getComputedStyle(title),ctx=document.createElement("canvas").getContext("2d");
+     ctx.font=style.fontStyle+" "+style.fontWeight+" 100px "+style.fontFamily;
+     const cap=ctx.measureText("B").actualBoundingBoxAscent;
+     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+.8*cap)));
+     card.style.setProperty("--project-detail-title-max-size",120/lines.length/1.04+"px");
+    }
     if(card.dataset.projectSlug==="terminal-scalars"){
      root.style.setProperty("--project-terminal-title-ratio",String(ratio));
      root.style.setProperty("--project-terminal-title-lines",String(lines.length));

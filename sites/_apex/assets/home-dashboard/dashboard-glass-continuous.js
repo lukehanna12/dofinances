@@ -1,7 +1,7 @@
 import {clockTextField} from "./dashboard-glass-text.js";
 import {readGlassSource} from "./dashboard-glass-startup.js";
 import {prepareTitleWord,portableTitleAlpha} from "./dashboard-glass-title-geometry.js";
-import {HOME_CLOCK_WGSL,HOME_CLOCK_GRID,clockGridCandidates,prepareHomeClock,homeClockPlacement,homeClockSupported} from "./dashboard-home-clock-vector.js";
+import {HOME_CLOCK_WGSL,HOME_CLOCK_GRID,clockGridCandidates,prepareHomeClock,prepareDetailClock,homeClockPlacement,homeClockSupported} from "./dashboard-home-clock-vector.js";
 // Production selection preserves the prior WebGPU path for unsupported
 // devices and an explicit rollback URL. Research opt-in may exercise f32.
 export function continuousRequested(search=globalThis.location?.search??"",nativeF16=true,limits=null,width=0,height=0){
@@ -64,7 +64,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
  const titleAsset=(titleMode==="local"||titleMode==="local-reuse")?{schema:"dofinances-local-projects-word-v1",reuse:titleMode==="local-reuse"}:titleMode==="1"||titleMode==="portable"?await fetch(base+(titleMode==="portable"?"continuous-portable-word.json":"continuous-title-outline.json")).then(r=>r.ok?r.json():null):null;
  function rasterTitle(text,style,width,height,dpr){if(titleMode!=="portable"||!titleAsset)return null;const r=portableTitleAlpha(titleAsset,text,style,width,height,dpr);if(!r||!r.filled)return null;return {pixels:clockTextField(r.alpha,width,height,dpr),filled:r.filled};}
  const data=Float32Array.from(rows.flat());
- const buffer=device.createBuffer({label:"Continuous authored vector controls",size:data.byteLength+(titleAsset?(titleReserve+homeReserve*2)*48:0),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+ const buffer=device.createBuffer({label:"Continuous authored vector controls",size:data.byteLength+(titleAsset?(titleReserve+homeReserve*5)*48:0),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
  device.queue.writeBuffer(buffer,0,data);
  const capacity=32,keys=new Map(),uniforms=new Map(),channels=new Map();
  let titleUniform=null;
@@ -126,16 +126,17 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
  // Each clock word owns a separate persistent range; navigation cannot
  // evict the other word or overwrite the legacy route-title geometry.
  const clockModels=new Map();let homeGeometryBuilds=0,homePlacementWrites=0;
- function homeClock(text,style,width,height,dpr){
-  if(!homeReserve||!homeClockSupported(text,style))return null;
-  const slot=homeSlot+(text==="Projects"?homeReserve:0);
-  let state=clockModels.get(text);
-  if(!state){state={model:null,key:"",placementKey:"",geometryBuilds:0,placementWrites:0};clockModels.set(text,state);}
+ function homeClock(text,style,width,height,dpr,detail=false){
+  if(!homeReserve||!homeClockSupported(text,style,navigator.platform,detail))return null;
+  const slot=homeSlot+(detail?2*homeReserve:text==="Projects"?homeReserve:0);
+  const stateKey=detail?"detail-title-slot":text;
+  let state=clockModels.get(stateKey);
+  if(!state){state={model:null,key:"",placementKey:"",geometryBuilds:0,placementWrites:0};clockModels.set(stateKey,state);}
   const key=JSON.stringify([text,style.fontFamily,style.fontStyle,style.fontWeight,style.fontKerning,document.fonts?.status]);
   if(key!==state.key){
    state.key=key;state.model=null;state.placementKey="";
    try{
-    const model=prepareHomeClock(text,style),prior=rows.length;
+    const model=detail?prepareDetailClock(text,style):prepareHomeClock(text,style),prior=rows.length;
     try{
      rows.length=slot;rows.push([0,0,0,0,slot+1,model.glyphs.length,0,0,0,0,0,0]);
      for(const g of model.glyphs)rows.push(Array(12).fill(0));
@@ -152,7 +153,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
       for(let i=0;i<pointers.length;i+=12){const row=pointers.slice(i,i+12);while(row.length<12)row.push(0);rows.push(row);}
      }
      const packed=Float32Array.from(rows.slice(slot).flat());
-     if(packed.byteLength>homeReserve*48)throw Error("Home clock geometry budget exceeded");
+     if(packed.byteLength>homeReserve*(detail?3:1)*48)throw Error("Home clock geometry budget exceeded");
      device.queue.writeBuffer(buffer,slot*48,packed);
      state.model=model;state.geometryBuilds++;homeGeometryBuilds++;
     }finally{rows.length=prior;}
@@ -311,6 +312,10 @@ export function specializeContinuousGlass(s,code){
   let normal=vectorField.yz;
 `+s.slice(iconEnd);
  s=once(s,"let sampleUV=nativeHalf2(parentInnerUV+nativeHalf2(displacement/backdropExtent));","let sampleUV=parentInnerUV+displacement/backdropExtent;");
+ s=once(s,"let rawUV=nativeHalf2(baseUV+nativeHalf2(displacement/backdropExtent));","let rawUV=baseUV+displacement/backdropExtent;");
+ // Continuous source lattice mapping already accounts for the half-size
+ // artwork capture; do not apply the legacy mip-origin shift twice.
+ s=s.replaceAll("projectRegionCaptureSample(uv,lod-1.0)","projectRegionCaptureSample(uv,lod)").replaceAll("projectRegionCaptureSample(rawUV,lod-1.0)","projectRegionCaptureSample(rawUV,lod)");
  // Cancellation-stable real extension; same amount/height parameters.
  const envelope="fn continuousEnvelope(d:f32,amount:f32,invHeight:f32)->f32{let t=clamp(-d*invHeight,0.0,1.0);let q=1.0-t;return amount*q*q/(1.0+sqrt(t*(2.0-t)));}\n";
  s=once(s,"let inner=refractionEnvelope(signed,max(-60.0,-clearD)*pointScale,","let inner=continuousEnvelope(signed,max(-60.0,-clearD)*pointScale,");

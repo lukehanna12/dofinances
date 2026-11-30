@@ -180,7 +180,9 @@ function authPaneElements(){
     !node.hasAttribute("data-project-detail-back")&&
     !node.classList.contains("project-showcase-dissolve-ghost")&&
     !node.classList.contains("is-expanded")&&!node.classList.contains("is-contracting"));
-  return [...ghosts,...base,...contracting,...expanded,...top].slice(0,AUTH_PANE_CAPACITY);
+  // Detail clock overlays the hero, but precedes its independently layered back chip.
+  const detailClocks=base.filter(n=>n.hasAttribute("data-project-detail-clock"));
+  return [...ghosts,...base.filter(n=>!detailClocks.includes(n)),...contracting,...expanded,...detailClocks,...top].slice(0,AUTH_PANE_CAPACITY);
 }
 const authGlassScheme=()=>document.documentElement.dataset.dofTheme==="light"?
   "light":"dark";
@@ -410,7 +412,7 @@ function makeLayoutData(tile,scale,sceneTop=0){
   // rectangles, circles and foreground content.
   const b=tile.getBoundingClientRect();
   const live=tile.hasAttribute("data-home-cta-glass")||
-    glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1||tile.id==="dashboard-title";
+    glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1||tile.id==="dashboard-title"||tile.hasAttribute("data-project-detail-clock");
   const layoutW=Math.max(1,tile.offsetWidth),layoutH=Math.max(1,tile.offsetHeight);
   const w=live?Math.max(1,b.width):layoutW;
   const h=live?Math.max(1,b.height):layoutH;
@@ -956,6 +958,11 @@ async function initialize(){
         regionData[b+7]=Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"))||0));
         continue;
       }
+      if(node.hasAttribute("data-project-detail-clock")){
+        // Mark the clock's optical input as the original artwork capture.
+        regionData[(tileCount+i)*REGION_FLOATS+6]=1;
+        continue;
+      }
       if(node.dataset.publicProjectGlass!=="card"||node.hidden||!node.offsetWidth)continue;
       const boundary=node.querySelector(".project-showcase-regular-boundary");
       if(!boundary)continue;
@@ -1371,7 +1378,8 @@ async function initialize(){
     const naturalWidth=title.dataset.publicProjectGlass==="title"?parseFloat(style.width):rect.width;
     const naturalHeight=title.dataset.publicProjectGlass==="title"?parseFloat(style.height):rect.height;
     let width=Math.max(1,Math.ceil(naturalWidth*dpr));
-    const height=Math.max(1,Math.ceil(naturalHeight*dpr)),text=title.textContent||"";
+    const height=Math.max(1,Math.ceil(naturalHeight*dpr)),detailClock=title.hasAttribute("data-project-detail-clock");
+    const text=detailClock?[...title.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):title.textContent||"";
     const homeBrand=title.id==="dashboard-title";
     const geometrySignature=JSON.stringify([text,width,height,dpr,style.fontFamily,style.fontSize,
       style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);
@@ -1390,14 +1398,14 @@ async function initialize(){
     }
     // Measure only when the geometry/phase requires a new mask. Home's
     // large negatively tracked wordmark can overhang its CSS advance.
-    if(homeBrand)width=clockInkWidth(naturalWidth,measureClockInkRight(text,style),dpr);
+    if(homeBrand||detailClock)width=clockInkWidth(naturalWidth,measureClockInkRight(text,style),dpr);
     if(width>device.limits.maxTextureDimension2D||height>device.limits.maxTextureDimension2D){
       title.removeAttribute("data-glass-text-ready");return;
     }
     try{
       // Registered clock headings use persistent continuous geometry.
       // The actual-size browser coverage texture is NOT an optical field.
-      const homeVector=continuous?.homeClock(text,style,width,height,dpr);
+      const homeVector=continuous?.homeClock(text,style,width,height,dpr,detailClock);
       if(homeVector){
         const raster=rasterClockAlpha(text,style,width,height,dpr);
         if(raster){
@@ -1409,7 +1417,7 @@ async function initialize(){
           // in display coordinates, with independent browser alpha on its
           // own sample lattice. No distance field is generated for either.
           if(!homeBrand){
-            const rw=Math.max(1,Math.ceil(naturalWidth*sourceDpr)),rh=Math.max(1,Math.ceil(naturalHeight*sourceDpr));
+            const rw=detailClock?clockInkWidth(naturalWidth,measureClockInkRight(text,style),sourceDpr):Math.max(1,Math.ceil(naturalWidth*sourceDpr)),rh=Math.max(1,Math.ceil(naturalHeight*sourceDpr));
             const rk="clock-alpha:"+JSON.stringify([text,rw,rh,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);
             if(rk!==referenceGlyphKey){
               const ref=dpr===sourceDpr&&width===rw&&height===rh?raster:rasterClockAlpha(text,style,rw,rh,sourceDpr);
@@ -1504,7 +1512,7 @@ async function initialize(){
       if(node.hasAttribute("data-glass-text"))tileData[p+4]=projectHeadingScale(node);
       // Preserve the actual DOM left edge; the raster extent, not the
       // rounded CSS advance, owns the Home clock's optical draw bounds.
-      if(node.id==="dashboard-title"&&node===glyphMaskOwner){
+      if((node.id==="dashboard-title"||node.hasAttribute("data-project-detail-clock"))&&node===glyphMaskOwner){
         tileData[p+2]=glyphMaskDimensions[0];
         tileData[p+3]=glyphMaskDimensions[1];
       }
@@ -1515,7 +1523,7 @@ async function initialize(){
         projects?Math.max(0,Math.min(1,
           Number.parseFloat(getComputedStyle(node).opacity)||0)):opacity;
       const homeBrand=homeCtas&&node.id==="dashboard-title";
-      tileData[p+18]=paneOpacity*(homeBrand?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.parentElement).opacity)||0)):1);tileData[p+19]=0;
+      tileData[p+18]=paneOpacity*(homeBrand?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.parentElement).opacity)||0)):node.hasAttribute("data-project-detail-clock")?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.closest(".project-detail-hero")).opacity)||0)):1);tileData[p+19]=0;
       if(homeCtas&&!homeBrand&&node.hasAttribute("data-home-cta-glass")&&!touchCtaPaint.matches){
         // At rest the black DOM button completely owns its paint. A GPU
         // pane beneath it can leak a subpixel rim where WebKit's compositor

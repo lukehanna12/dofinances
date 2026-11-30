@@ -299,6 +299,8 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   const heading=el("div","project-detail-heading");
   title.before(heading);
   heading.append(title,marker);
+  registerGlassText(title);
+  title.dataset.projectDetailClock="";
   const details=hero.querySelector(".project-showcase-expanded-detail");
   details.querySelector(".project-showcase-description").removeAttribute("aria-hidden");
   details.querySelector(".project-showcase-diagrams").removeAttribute("aria-hidden");

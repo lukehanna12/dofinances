@@ -1838,12 +1838,15 @@ try{
     const hero=document.querySelector('.project-detail-hero'),body=document.querySelector('.project-detail-body'),r=hero.getBoundingClientRect(),b=body.getBoundingClientRect();
     const menu=document.querySelector('#global-menu'),logo=document.querySelector('#dashboard-title'),back=document.querySelector('.public-projects-back');
     const icon=hero.querySelector('.project-showcase-number').getBoundingClientRect(),title=hero.querySelector('.project-showcase-title').getBoundingClientRect(),backRect=back.getBoundingClientRect();
-    const lines=[...hero.querySelectorAll('.project-showcase-title-line')].map(n=>n.getBoundingClientRect());
+    const titleNode=hero.querySelector('.project-showcase-title'),lines=[...hero.querySelectorAll('.project-showcase-title-line')].map(n=>n.getBoundingClientRect());
+    const st=getComputedStyle(titleNode),ctx=document.createElement("canvas").getContext("2d");
+    ctx.font=st.fontStyle+" "+st.fontWeight+" "+st.fontSize+" "+st.fontFamily;
+    const cap=ctx.measureText("B").actualBoundingBoxAscent;
     return {shell:window.__projectShellIdentity===menu,title:document.title,
       menuBottom:menu.getBoundingClientRect().bottom,heroTop:r.top,logoHidden:getComputedStyle(logo).visibility==='hidden',
       menuVisible:getComputedStyle(menu).visibility==='visible'&&menu.getBoundingClientRect().height>0,
       iconBottom:icon.bottom,lastLineBottom:lines.at(-1).bottom,iconLeft:icon.left,titleLeft:title.left,
-      titleRight:Math.max(...lines.map(x=>x.right)),iconRight:icon.right,iconWidth:icon.width,iconHeight:icon.height,heroLeft:r.left,heroRight:r.right,
+      titleRight:Math.max(...lines.map(x=>x.right)),iconRight:icon.right,iconWidth:icon.width,iconHeight:icon.height,cap,heroLeft:r.left,heroRight:r.right,
       backTop:backRect.top,backLeft:backRect.left,backBottom:backRect.bottom,iconTop:icon.top,
       backHit:back.contains(document.elementFromPoint(backRect.x+backRect.width/2,backRect.y+backRect.height/2)),
       backLayer:back.dataset.glassBackdropLayer,
@@ -1854,8 +1857,8 @@ try{
   assert.ok(shellBefore&&detail.shell&&Math.abs(detail.heroWidth-detail.availableWidth)<1&&detail.fade<=112&&detail.fade>=88&&Math.abs(detail.bodyTop-detail.heroBottom)<1,JSON.stringify(detail));
   assert.equal(detail.bodyColor,"rgb(0, 0, 0)");assert.equal(detail.hasX,false);assert.ok(detail.description>250);
   assert.ok(detail.logoHidden&&detail.menuVisible&&Math.abs(detail.heroTop-detail.menuBottom)<1,JSON.stringify(detail));
-  assert.ok(Math.abs((detail.titleLeft-detail.heroLeft)-(detail.heroRight-detail.iconRight))<1&&Math.abs(detail.iconBottom-detail.lastLineBottom)<1&&detail.iconLeft-detail.titleRight>=11&&detail.backBottom<detail.iconTop,JSON.stringify(detail));
-  assert.ok(Math.abs(detail.iconWidth-113.75)<.1&&Math.abs(detail.iconHeight-113.75)<.1,JSON.stringify(detail));
+  assert.ok(Math.abs((detail.titleLeft-detail.heroLeft)-(detail.heroRight-detail.iconRight))<1&&detail.iconBottom<=detail.lastLineBottom+1&&detail.lastLineBottom-detail.iconBottom<detail.cap&&detail.iconLeft-detail.titleRight>=11&&detail.backBottom<detail.iconTop,JSON.stringify(detail));
+  assert.ok(Math.abs(detail.iconWidth-.8*detail.cap)<1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));
   assert.ok(Math.abs(detail.backLeft-detail.titleLeft)<1&&detail.backTop>=detail.heroTop&&detail.backHit&&detail.backLayer==="1",JSON.stringify(detail));
   assert.ok(detail.title.startsWith("ChatStore | Projects"),detail.title);
   await evaluate("document.querySelector('.public-projects-back').click()");

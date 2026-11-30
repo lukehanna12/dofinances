@@ -7,10 +7,10 @@ import {alphaContours,contourDeviation} from "./dashboard-glass-local-title.js";
 export const HOME_CLOCK_REFERENCE_SIZE=63;
 export const CLOCK_WORDS=Object.freeze(["DoFinances","Projects"]);
 export const HOME_CLOCK_GRID=16,HOME_CLOCK_GRID_PAD=.125,HOME_CLOCK_GRID_RATIO=1.25;
-export function homeClockSupported(text,style,platform=globalThis.navigator?.platform||""){
+export function homeClockSupported(text,style,platform=globalThis.navigator?.platform||"",detail=false){
  const defaults=(!style.fontStretch||["normal","100%"].includes(style.fontStretch))&&(!style.fontVariationSettings||style.fontVariationSettings==="normal")&&(!style.fontFeatureSettings||style.fontFeatureSettings==="normal")&&(!style.fontOpticalSizing||style.fontOpticalSizing==="auto");
  const size=parseFloat(style.fontSize);
- return CLOCK_WORDS.includes(text)&&platform.includes("Mac")&&defaults&&size>0&&style.direction==="ltr"&&style.fontWeight==="550"&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui")&&Math.abs(parseFloat(style.letterSpacing)+.035*size)<.006;
+ return (detail?/^[A-Za-z0-9 ]+(?:\n[A-Za-z0-9 ]+)*$/.test(text)&&text.length<=32:CLOCK_WORDS.includes(text))&&platform.includes("Mac")&&defaults&&size>0&&style.direction==="ltr"&&style.fontWeight===(detail?"700":"550")&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui")&&Math.abs(parseFloat(style.letterSpacing)+.035*size)<.006;
 }
 function configure(ctx,style){
  ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
@@ -43,6 +43,35 @@ export function groupClockContours(contours,bounds){
  }
  if(groups.some(g=>!g.length))throw Error("Empty clock glyph");
  return groups;
+}
+function preparedGlyph(contours,reference){
+ const model=prepareVectorPath(contours,{fillRule:"evenodd",tolerance:.003}),curves=model.curves;
+ const items=Array.from({length:curves.length/12},(_,j)=>Array.from(curves.subarray(j*12,(j+1)*12)));
+ if(items.some(c=>c[8]!==1))throw Error("Unsupported clock reference curve");
+ const pts=items.flatMap(c=>[[c[0],c[1]],[c[6],c[7]]]);
+ return {origin:model.origin,scale:model.scale,reference,items,lo:[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1]))],hi:[Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))]};
+}
+const detailGlyphCache=new Map();
+function detailMetrics(ctx,text,style,height){
+ const lines=text.split("\n"),h=height/lines.length;
+ return lines.flatMap((line,i)=>metrics(ctx,line,style,h).glyphs.flatMap((g,j)=>line[j]===" "?[]:[[g[0],g[1]+i*h,g[2],g[3]+i*h]]));
+}
+export function prepareDetailClock(text,style){
+ const size=HOME_CLOCK_REFERENCE_SIZE,ref={fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,fontSize:size+"px",letterSpacing:(-.035*size)+"px"},height=size*1.12;
+ let deviation=0,segments=0;
+ const glyphs=[...text].filter(ch=>ch!==" "&&ch!=="\n").map(ch=>{
+  const key=JSON.stringify([ref,ch]);let cached=detailGlyphCache.get(key);
+  if(!cached){
+   const coarse=sample(ch,ref,height,8),fine=sample(ch,ref,height,16);
+   const delta=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
+   if(coarse.contours.length!==fine.contours.length||delta>.18)throw Error("Detail clock reference convergence failed");
+   cached={glyph:preparedGlyph(fine.contours,fine.metrics.glyphs[0]),deviation:delta,segments:fine.segments};
+   detailGlyphCache.set(key,cached);
+  }
+  deviation=Math.max(deviation,cached.deviation);segments+=cached.segments;
+  return {...cached.glyph};
+ });
+ return {glyphs,deviation,segments,detail:true};
 }
 export function prepareHomeClock(text,style){
  const size=HOME_CLOCK_REFERENCE_SIZE,ref={fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,fontSize:size+"px",letterSpacing:(-.035*size)+"px"},height=size*1.12;
@@ -92,8 +121,8 @@ export function clockGridCandidates(g,n=HOME_CLOCK_GRID){
  return cells;
 }
 export function homeClockPlacement(model,text,style,height,dpr){
- const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d"),m=metrics(ctx,text,style,height/dpr);
- return model.glyphs.flatMap((g,i)=>[...clockGlyphTransform(g,m.glyphs[i],dpr),...g.lo,...g.hi,g.root,g.gridStart||0,g.gridSize||0,g.pointerStart||0]);
+ const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d"),targets=model.detail?detailMetrics(ctx,text,style,height/dpr):metrics(ctx,text,style,height/dpr).glyphs;
+ return model.glyphs.flatMap((g,i)=>[...clockGlyphTransform(g,targets[i],dpr),...g.lo,...g.hi,g.root,g.gridStart||0,g.gridSize||0,g.pointerStart||0]);
 }
 // Direct final-sample evaluation of the persistent prepared paths. The
 // control-hull hierarchy is the site acceleration of LP26's monotone path

@@ -678,25 +678,23 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 }
 .public-project-detail .project-detail-hero .project-showcase-top{padding-right:0;justify-content:flex-end}
 .public-project-detail .project-detail-hero .project-detail-heading{
-  display:flex;align-items:flex-end;justify-content:space-between;
+  display:flex;align-items:last baseline;justify-content:space-between;
   gap:12px;width:100%;margin-top:auto;margin-bottom:8px;min-width:0;
-  /* 250% of the original 45.5px icon. Fit the title in the remaining
-   * width; the gallery keeps its own sizing and original icon box. */
-  --project-detail-icon-size:113.75px;
-  --project-detail-icon-reserve:calc(var(--project-detail-icon-size) + 12px);
+  font-weight:700;line-height:1.04;
+  font-size:min(calc((100cqw - var(--project-card-inset))*var(--project-title-ratio,.1)),
+    calc((100cqw - 2*var(--project-card-inset) - 12px)*var(--project-detail-heading-fit,.1)),
+    var(--project-detail-title-max-size,115px));
+  --project-detail-icon-size:.8cap;
 }
 .public-project-detail .project-detail-hero .project-showcase-number{
-  margin:0;align-self:flex-end;
+  margin:0;
 }
 .public-project-detail .project-detail-hero .project-showcase-number--icon,
 .public-project-detail .project-detail-hero .project-showcase-lucide{
   width:var(--project-detail-icon-size);height:var(--project-detail-icon-size);
 }
 .public-project-detail .project-detail-hero .project-showcase-title{
-  margin:0;min-width:0;
-  font-size:min(calc((100cqw - var(--project-card-inset))*var(--project-title-ratio,.1)),
-    calc((100cqw - 2*var(--project-card-inset) - var(--project-detail-icon-reserve))*var(--project-title-ratio,.1)/.8),
-    var(--project-title-max-size,115px));
+  margin:0;min-width:0;padding-top:0;font-size:inherit;
 }
 @media(prefers-reduced-motion:reduce){
   .public-projects-root.public-project-detail .project-detail-hero{animation:none!important}

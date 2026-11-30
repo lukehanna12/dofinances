@@ -565,10 +565,10 @@ test("dedicated hero aligns its original silhouette with the final title row and
  const detail=entry.slice(entry.indexOf("function mountProjectDetail("),entry.indexOf("export function mountProjects("));
  assert.match(detail,/const marker=hero\.querySelector\("\.project-showcase-number"\)/);
  assert.match(detail,/title\.before\(heading\);\s*heading\.append\(title,marker\)/);
- assert.match(css,/\.project-detail-heading\{\s*display:flex;align-items:flex-end;justify-content:space-between;\s*gap:12px;width:100%;margin-top:auto;margin-bottom:8px/);
- assert.match(css,/100cqw - 2\*var\(--project-card-inset\) - var\(--project-detail-icon-reserve\)/);
- assert.match(css,/--project-detail-icon-size:113\.75px/);
- assert.match(css,/--project-detail-icon-reserve:calc\(var\(--project-detail-icon-size\) \+ 12px\)/);
+ assert.match(css,/\.project-detail-heading\{\s*display:flex;align-items:last baseline;justify-content:space-between;\s*gap:12px;width:100%;margin-top:auto;margin-bottom:8px/);
+ assert.match(css,/100cqw - 2\*var\(--project-card-inset\) - 12px/);
+ assert.match(css,/--project-detail-icon-size:\.8cap/);
+ assert.match(detail,/registerGlassText\(title\);\s*title.dataset.projectDetailClock/);
  assert.match(css,/\.project-detail-hero \.project-showcase-lucide\{\s*width:var\(--project-detail-icon-size\);height:var\(--project-detail-icon-size\)/);
  assert.match(detail,/back\.dataset\.glassBackdropLayer="1"/);
  assert.doesNotMatch(detail,/projectsLogoPinned|logoParent|syncLogo/);
