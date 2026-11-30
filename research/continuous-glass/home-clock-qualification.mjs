@@ -1,13 +1,13 @@
 // Mac Chromium hardware qualification of the Home-only continuous clock.
 // Serve with the site's original modules at /assets/home-dashboard/.
 // No displayed-page readback; all tests use owned glyph geometry and buffers.
-export async function runHomeClockQualification(base="/assets/home-dashboard/"){
+export async function runHomeClockQualification(base="/assets/home-dashboard/",text="DoFinances"){
  const {loadContinuousGlass}=await import(base+"dashboard-glass-continuous.js");
  const {prepareHomeClock,homeClockPlacement,HOME_CLOCK_WGSL}=await import(base+"dashboard-home-clock-vector.js");
  const {alphaContours,contourDeviation}=await import(base+"dashboard-glass-local-title.js");
- const style0=getComputedStyle(document.querySelector("#dashboard-title"));
+ const style0=getComputedStyle(document.querySelector(text==="Projects"?".public-projects-title":"#dashboard-title"));
  const style=size=>({fontFamily:style0.fontFamily,fontStyle:"normal",fontWeight:"550",fontKerning:style0.fontKerning,direction:"ltr",fontSize:size+"px",letterSpacing:(-.035*size)+"px",lineHeight:size*1.12+"px"});
- const text="DoFinances",reference=prepareHomeClock(text,style(63)),samples=[];
+ const reference=prepareHomeClock(text,style(63)),samples=[];
  const context=(canvas,st)=>{const c=canvas.getContext("2d",{willReadFrequently:true});c.font=st.fontStyle+" "+st.fontWeight+" "+st.fontSize+" "+st.fontFamily;c.letterSpacing=st.letterSpacing;c.fontKerning=st.fontKerning||"auto";c.textBaseline="alphabetic";c.textAlign="left";c.direction="ltr";return c;};
  function fresh(st,height,scale){
   const canvas=document.createElement("canvas"),c=context(canvas,st),m=c.measureText(text),pad=4;
@@ -45,7 +45,7 @@ export async function runHomeClockQualification(base="/assets/home-dashboard/"){
  const make=(data,usage)=>{const buffer=device.createBuffer({size:data.byteLength,usage:usage|B.COPY_DST});device.queue.writeBuffer(buffer,0,data);return buffer;};
  const errors=[];device.addEventListener("uncapturederror",e=>errors.push(e.error.message));
  try{
-  for(const size of [25,35,45,63,70,80,90,110,133.262,157.5]){
+  for(const size of (text==="Projects"?[51.75,55,60,63,65,69.75]:[25,35,45,63,70,80,90,110,133.262,157.5])){
    const st=style(size),m=context(document.createElement("canvas"),st).measureText(text),logicalHeight=size*1.12;
    const placed=homeClockPlacement(reference,text,st,logicalHeight,1);
    const logicalSegments=reference.glyphs.map((g,i)=>{const [x,y,sx,sy]=placed.slice(i*12,i*12+4);return g.items.map(c=>[[x+c[0]*sx,y+c[1]*sy],[x+c[6]*sx,y+c[7]*sy]]);});

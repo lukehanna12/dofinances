@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {clockGlyphTransform,groupClockContours,homeClockSupported,HOME_CLOCK_WGSL,clockGridCandidates} from "../sites/_apex/assets/home-dashboard/dashboard-home-clock-vector.js";
 const style={fontFamily:"system-ui, sans-serif",fontSize:"63px",fontWeight:"550",fontStyle:"normal",direction:"ltr",letterSpacing:"-2.205px"};
-test("only the measured Home wordmark opts into the continuous clock route",()=>{
+test("both authored clock headings opt into the continuous clock route",()=>{
  assert.equal(homeClockSupported("DoFinances",style,"MacIntel"),true);
- assert.equal(homeClockSupported("Projects",style,"MacIntel"),false);
+ assert.equal(homeClockSupported("Projects",style,"MacIntel"),true);
+ assert.equal(homeClockSupported("Other",style,"MacIntel"),false);
  assert.equal(homeClockSupported("DoFinances",style,"Linux"),false);
  assert.equal(homeClockSupported("DoFinances",{...style,letterSpacing:"0px"},"MacIntel"),false);
  assert.equal(homeClockSupported("DoFinances",{...style,fontVariationSettings:"\"opsz\" 24"},"MacIntel"),false);
@@ -22,12 +23,15 @@ test("direct clock path is independent of an output-sized optical texture",()=>{
  const base=new URL("../sites/_apex/assets/home-dashboard/",import.meta.url);
  const renderer=readFileSync(new URL("dashboard-gpu-renderer.js",base),"utf8");
  const continuous=readFileSync(new URL("dashboard-glass-continuous.js",base),"utf8");
- assert.match(renderer,/homeBrand&&continuous\?\.homeClock/);
+ assert.match(renderer,/continuous\?\.homeClock\(text,style,width,height,dpr\)/);
+ assert.match(renderer,/Clock route reference coverage only/);
  assert.match(renderer,/format:"r8unorm",usage:glyphUsage/);
  assert.match(renderer,/if\(glyphHomeContinuous\)lanes\[5\]=1/);
  assert.match(continuous,/homeSlot=titleSlot\+titleReserve/);
- assert.match(continuous,/if\(key!==homeKey\)/);
- assert.match(continuous,/if\(placementKey!==homePlacementKey\)/);
+ assert.match(continuous,/if\(key!==state.key\)/);
+ assert.match(continuous,/slot=homeSlot\+\(text==="Projects"\?homeReserve:0\)/);
+ assert.match(continuous,/if\(placementKey!==state.placementKey\)/);
+ assert.match(continuous,/homeClockField\(title,local,d\),-1.0/);
  assert.match(HOME_CLOCK_WGSL,/homeClockPath/);
  assert.doesNotMatch(HOME_CLOCK_WGSL,/textureStore|textureLoad/);
  assert.doesNotMatch(continuous.slice(continuous.indexOf("function homeClock("),continuous.indexOf("function cacheField(")),/setTimeout|setInterval|requestIdleCallback/);

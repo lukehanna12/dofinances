@@ -1,16 +1,16 @@
-// Homepage-only clock glass adapter. Geometry uses the pinned Liquid
+// Persistent clock glass adapter for the two authored site headings. Geometry uses the pinned Liquid
 // Plexiglass 26 vector preparation, not a pixel-sized optical field.
 // Font outlines are browser-local approximations; no font or glyph asset is
 // exported. Native browser coverage remains independent of the optical field.
 import {prepareVectorPath} from "./dashboard-clock-vector-reference.js";
 import {alphaContours,contourDeviation} from "./dashboard-glass-local-title.js";
 export const HOME_CLOCK_REFERENCE_SIZE=63;
-export const HOME_CLOCK_MAX_GLYPHS=10;
+export const CLOCK_WORDS=Object.freeze(["DoFinances","Projects"]);
 export const HOME_CLOCK_GRID=16,HOME_CLOCK_GRID_PAD=.125,HOME_CLOCK_GRID_RATIO=1.25;
 export function homeClockSupported(text,style,platform=globalThis.navigator?.platform||""){
  const defaults=(!style.fontStretch||["normal","100%"].includes(style.fontStretch))&&(!style.fontVariationSettings||style.fontVariationSettings==="normal")&&(!style.fontFeatureSettings||style.fontFeatureSettings==="normal")&&(!style.fontOpticalSizing||style.fontOpticalSizing==="auto");
  const size=parseFloat(style.fontSize);
- return text==="DoFinances"&&platform.includes("Mac")&&defaults&&size>0&&style.direction==="ltr"&&style.fontWeight==="550"&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui")&&Math.abs(parseFloat(style.letterSpacing)+.035*size)<.006;
+ return CLOCK_WORDS.includes(text)&&platform.includes("Mac")&&defaults&&size>0&&style.direction==="ltr"&&style.fontWeight==="550"&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui")&&Math.abs(parseFloat(style.letterSpacing)+.035*size)<.006;
 }
 function configure(ctx,style){
  ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
@@ -50,7 +50,7 @@ export function prepareHomeClock(text,style){
  const deviation=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
  if(coarse.contours.length!==fine.contours.length||deviation>.18)throw Error("Clock reference convergence failed");
  const groups=groupClockContours(fine.contours,fine.metrics.glyphs);
- if(groups.length!==HOME_CLOCK_MAX_GLYPHS)throw Error("Unexpected Home clock glyph count");
+ if(!CLOCK_WORDS.includes(text)||groups.length!==[...text].length)throw Error("Unexpected clock glyph count");
  const glyphs=groups.map((contours,i)=>{
   const model=prepareVectorPath(contours,{fillRule:"evenodd",tolerance:.003}),curves=model.curves;
   const items=Array.from({length:curves.length/12},(_,j)=>Array.from(curves.subarray(j*12,(j+1)*12)));

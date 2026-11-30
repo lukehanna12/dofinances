@@ -1384,23 +1384,39 @@ async function initialize(){
       title.removeAttribute("data-glass-text-ready");return;
     }
     try{
-      // Only the Home clock wordmark uses persistent continuous geometry.
+      // Registered clock headings use persistent continuous geometry.
       // The actual-size browser coverage texture is NOT an optical field.
-      const homeVector=homeBrand&&continuous?.homeClock(text,style,width,height,dpr);
+      const homeVector=continuous?.homeClock(text,style,width,height,dpr);
       if(homeVector){
         const raster=rasterClockAlpha(text,style,width,height,dpr);
         if(raster){
           const previous=glyphMaskTexture;
           const texture=glyphHomeContinuous&&previous.width>=width&&previous.height>=height?previous:device.createTexture({
-            label:"Home clock browser coverage only",size:[width,height],format:"r8unorm",usage:glyphUsage});
+            label:"Clock browser coverage only",size:[width,height],format:"r8unorm",usage:glyphUsage});
           device.queue.writeTexture({texture},raster.alpha,{bytesPerRow:width,rowsPerImage:height},[width,height]);
+          // The fixed-density route underlay uses the same vector geometry
+          // in display coordinates, with independent browser alpha on its
+          // own sample lattice. No distance field is generated for either.
+          if(!homeBrand){
+            const rw=Math.max(1,Math.ceil(naturalWidth*sourceDpr)),rh=Math.max(1,Math.ceil(naturalHeight*sourceDpr));
+            const rk="clock-alpha:"+JSON.stringify([text,rw,rh,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);
+            if(rk!==referenceGlyphKey){
+              const ref=dpr===sourceDpr&&width===rw&&height===rh?raster:rasterClockAlpha(text,style,rw,rh,sourceDpr);
+              if(!ref)throw Error("Clock reference alpha unavailable");
+              const old=referenceGlyphTexture;
+              referenceGlyphTexture=device.createTexture({label:"Clock route reference coverage only",size:[rw,rh],format:"r8unorm",usage:glyphUsage});
+              device.queue.writeTexture({texture:referenceGlyphTexture},ref.alpha,{bytesPerRow:rw,rowsPerImage:rh},[rw,rh]);
+              referenceGlyphKey=rk;
+              rebindGlassGroups();old?.destroy();
+            }
+          }
           glyphMaskTexture=texture;glyphVectorIndex=homeVector.index;glyphHomeContinuous=true;glyphVectorPhase=phase;
           glyphMaskKey=signature;glyphMaskGeometryKey=geometrySignature;glyphMaskDimensions=[width,height];glyphMaskOwner=title;
           if(previous!==texture){rebindGlassGroups();previous.destroy();}
           if(glyphAlphaTexture&&glyphAlphaTexture!==previous)glyphAlphaTexture.destroy();
           glyphAlphaTexture=null;glyphAlphaKey="";
           if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";
-          audit.projectTitleMask={text,owner:"home-brand",source:"persistent browser-local vector geometry and actual-size coverage",width,height,nonzeroPixels:raster.filled,shaderTag:-8,material:"clock-text",sdfBits:32,distanceRange:null,vectorOptics:true,vectorCurves:homeVector.curves,titleMode:"home-continuous",localEvidence:homeVector,pipeline:"shared-webgpu-glassPipeline",nativeEvidence:"2f4217b4530654e6e9fd432c9834528c0fdd2e89"};
+          audit.projectTitleMask={text,owner:homeBrand?"home-brand":"route-heading",source:"persistent browser-local vector geometry and actual-size coverage",width,height,nonzeroPixels:raster.filled,shaderTag:-8,material:"clock-text",sdfBits:32,distanceRange:null,vectorOptics:true,vectorCurves:homeVector.curves,titleMode:homeBrand?"home-continuous":"clock-continuous",localEvidence:homeVector,pipeline:"shared-webgpu-glassPipeline",nativeEvidence:"2f4217b4530654e6e9fd432c9834528c0fdd2e89"};
           return;
         }
       }

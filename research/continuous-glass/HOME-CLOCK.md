@@ -1,6 +1,6 @@
 # Home clock continuous geometry
 
-Scope: only the public Home wordmark, with the existing clock-text material, backdrop, alpha coverage, and dismissal. The original vector title producer remains authoritative for Projects. Squares, capsules, cards, artwork, sign-in controls, all other glass, and CSS layouts retain their existing material and geometry paths.
+Scope: the public Home wordmark and Projects heading, with the existing clock-text material, backdrop, alpha coverage, and dismissal. Both use the same persistent vector implementation, with separate geometry slots. Squares, capsules, cards, artwork, sign-in controls, all other glass, and CSS layouts retain their existing material and geometry paths.
 
 ## Implementation
 
@@ -17,3 +17,5 @@ Mac Chromium, connected Mac, DPR 1, 2, 3. Independently reconstructed word outli
 Live Retina viewport tests at 650, 900, 1000, 1100 CSS px reported 11.3, 15.9, 27.9, 26.4 ms CPU submission respectively after initialization (uncontrolled browser timing, not a guaranteed frame rate). Earlier trials of the prior path reported about 70-200 ms during size changes. The full scene's sustained cadence remains constrained by its existing GPU backdrop and moving tiles. Initial geometry preparation is one-time synchronous browser-local work; it is not a scheduled background task.
 
 A local Home -> Projects -> Home navigation retained the original Projects `local-reuse` route and returned to the same Home geometry build. No reported WebGPU errors. The finite glyph producer remains available where this qualified domain does not apply.
+
+Projects uses independent reference-lattice alpha for route compositing and direct distance evaluation during heading scale transitions. Both words retain independent geometry across navigation. The legacy diagnostic override applies to both words.
