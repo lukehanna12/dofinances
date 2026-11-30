@@ -26,7 +26,7 @@ export function closeUnderlayClip({rect,dismiss,motion,blurWord,dpr,viewport,sou
  // extra raster guard and f32 coordinate rounding.
  const bloom=dismiss*dismiss*(3-2*dismiss);
  const bx=w*.085*bloom*.5,by=h*.065*bloom*.5;
- const pad=component=>60*dpr+(1.65+1.07*Math.abs(component))*dpr*.5+4;
+ const pad=component=>60*dpr+(1.65+1.07*Math.abs(component))*dpr*.5+12;
  const range=(lo,hi,extent,size)=>{
   let start=size,end=0;
   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
