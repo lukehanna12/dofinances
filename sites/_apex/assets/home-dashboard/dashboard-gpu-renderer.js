@@ -379,8 +379,11 @@ export function sceneViewportHeight(viewportHeight,headerBottom){
 }
 function actualSceneViewport(){
   const bar=document.getElementById("global-menu");
-  return sceneViewportHeight(window.innerHeight,
-    bar?.getBoundingClientRect().bottom ?? 44);
+  const scene=document.querySelector(".dashboard-home")?.getBoundingClientRect();
+  const top=bar?.getBoundingClientRect().bottom ?? 44;
+  // Dynamic mobile browser chrome can change the CSS dvh scene independently
+  // of innerHeight. Match the actual DOM scene used by the wordmark and mask.
+  return sceneViewportHeight(scene&&scene.height>0?scene.bottom:window.innerHeight,top);
 }
 function projectHeadingScale(node){
   return node?.dataset.publicProjectGlass==="title"?
@@ -2327,6 +2330,8 @@ async function initialize(){
   watchResolution();
   const resizeObserver=new ResizeObserver(onSize);
   resizeObserver.observe(root);
+  const homeScene=root.closest(".dashboard-home");
+  if(homeScene)resizeObserver.observe(homeScene);
   device.lost.then(reason=>{
     authObserver?.disconnect();authSizeObserver?.disconnect();materialObserver.disconnect();
     resizeObserver.disconnect();resolutionQuery?.removeEventListener("change",resolutionChanged);

@@ -65,9 +65,25 @@ export function observePublicLogoOval(){
     const margin=32,ctaWidth=150;
     // Keep the 2.5x target unless a narrower desktop would overlap
     // the adjacent CTA stack. Preserve the bottom-left anchor at every size.
-    const size=centered?45*(width/2)/referenceWidth:Math.min(157.5,45*Math.max(1,width-3*margin-ctaWidth)/referenceWidth);
-    document.body.style.setProperty("--public-home-logo-size",size+"px");
-    const logoWidth=title.offsetWidth,logoHeight=title.offsetHeight;
+    let size=centered?45*(width/2)/referenceWidth:Math.min(157.5,45*Math.max(1,width-3*margin-ctaWidth)/referenceWidth);
+    const applySize=value=>document.body.style.setProperty("--public-home-logo-size",value+"px");
+    const measuredWidth=()=>parseFloat(getComputedStyle(title).width)||title.offsetWidth;
+    if(centered){
+      // System fonts can change optical metrics with size, especially on
+      // touch devices. Fit the real untransformed heading, not a 45px extrapolation.
+      const target=width/2,current=measuredWidth();
+      if(Math.abs(current-target)<=.4)size=parseFloat(getComputedStyle(title).fontSize);
+      else{
+        for(let attempt=0;attempt<4;attempt++){
+          applySize(size);
+          const actual=measuredWidth();
+          if(!(actual>0)||Math.abs(actual-target)<=.4)break;
+          size*=target/actual;
+        }
+      }
+    }
+    applySize(size);
+    const logoWidth=measuredWidth(),logoHeight=parseFloat(getComputedStyle(title).height)||title.offsetHeight;
     const bottom=parseFloat(getComputedStyle(title.parentElement).paddingBottom)||margin;
     const next=homeAperture({width,height,logoWidth,logoHeight,centered,margin,bottom,feather:margin*size/63});
     const key=JSON.stringify([next,grid.clientHeight]);
@@ -87,8 +103,10 @@ export function observePublicLogoOval(){
   }
   update();
   if(typeof ResizeObserver!=="undefined"){const ro=new ResizeObserver(update);ro.observe(scene);ro.observe(title);ro.observe(grid);}
-  media.addEventListener("change",update);
+  if(media.addEventListener)media.addEventListener("change",update);
+  else media.addListener?.(update);
   window.addEventListener("resize",update);
+  window.visualViewport?.addEventListener("resize",update,{passive:true});
   new MutationObserver(update).observe(title,{childList:true,characterData:true,subtree:true});
   document.fonts?.ready.then(update);
   document.fonts?.addEventListener?.("loadingdone",update);

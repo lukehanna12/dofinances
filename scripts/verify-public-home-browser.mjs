@@ -298,6 +298,33 @@ try{
   assert.ok(g.scrollWidth<=width+1,"No horizontal page scrolling at "+width);
   process.stdout.write("Public Home geometry passed at "+width+"x"+height+"\n");
  }
+ // Real mobile emulation differs from shrinking a desktop window: touch
+ // media features, DPR, viewport meta behavior and system glyph sizing.
+ await send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
+ await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
+ for(const [width,height] of [[393,852],[320,568],[852,393],[1024,1366]]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:3,mobile:true});
+  await evaluate("new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))");
+  const g=await evaluate(expression);
+  assert.equal(await evaluate('matchMedia("(any-pointer:coarse)").matches && devicePixelRatio===3'),true);
+  assert.equal(g.viewport,width);
+  assert.equal(g.layout,"centered");
+  near(g.logo.width,width/2,"Mobile measured wordmark",width);
+  near(g.logo.center,width/2,"Mobile wordmark center",width);
+  const [about,projects,signIn]=g.items.map(item=>item.rect);
+  near(projects.width,width*5/12,"Mobile Projects width",width);
+  near(projects.center,width/2,"Mobile Projects center without motion lag",width);
+  near(about.width,signIn.width,"Mobile equal secondary buttons",width);
+  near(about.left,projects.left,"Mobile left alignment",width);
+  near(signIn.left+signIn.width,projects.left+projects.width,"Mobile right alignment",width);
+  near(about.top,signIn.top,"Mobile secondary alignment",width);
+  assert.ok(projects.top+projects.height<about.top);
+  assert.ok(g.scrollWidth<=width+1);
+  process.stdout.write("Touch and DPR 3 Home geometry passed at "+width+"x"+height+"\n");
+ }
+ await send("Emulation.setTouchEmulationEnabled",{enabled:false});
+ await send("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
  // This browser script deliberately runs its baseline layout matrix with
  // reduced motion. Temporarily opt IN to motion before measuring a 180ms
  // transition, then restore the original emulation for other checks.

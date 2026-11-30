@@ -603,6 +603,12 @@ body.public-home{
   --public-home-cta-width:150px;
   --public-home-cta-x:0%;
 }
+body.public-home .dashboard-home .cta6-center,
+body.public-home .dashboard-home .cta6-bottom-action{
+  /* iOS text inflation must not override explicitly measured artwork or CTA labels. */
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
 body.public-home .dashboard-home .cta6-center{
   inset:auto;
   left:calc(50% - 50vw);
@@ -633,15 +639,18 @@ body.public-home:not([data-gpu-scene="ready"]) .dashboard-home .cta6-mosaic{
   mask-image:linear-gradient(to right,rgba(0,0,0,.25) 0,#000 var(--public-edge-fade-width),#000 calc(100% - var(--public-edge-fade-width)),rgba(0,0,0,.25) 100%),var(--public-desktop-aperture,linear-gradient(#000,#000));
 }
 @media(max-width:760px),(any-pointer:coarse),(min-width:2560px){
-  body.public-home{--public-home-cta-width:calc(100vw * 5 / 12);--public-home-cta-x:-50%;}
+  body.public-home{--public-home-cta-width:calc(100vw * 5 / 12);--public-home-cta-x:0%;}
   body.public-home .dashboard-home .cta6-center{padding:0;align-items:center;justify-content:center;}
   body.public-home .dashboard-home .cta6-center h1{
     font-size:var(--public-home-logo-size,9vw);
+    width:max-content;flex:none;
     translate:0 calc(-1 * var(--public-home-logo-shift,215.90909px));
   }
   body.public-home .dashboard-home .cta6-bottom-action{
     grid-template-columns:repeat(2,minmax(0,1fr));
-    left:50%;right:auto;
+    /* Center in layout, not via a transitioning horizontal transform.
+       Only the existing route-dismissal Y translation is animated. */
+    left:0;right:0;margin-inline:auto;
     bottom:calc(clamp(42px,5.4vh,66px) + env(safe-area-inset-bottom,0px));
   }
   body.public-home .dashboard-home .cta6-bottom-action button.cta6-action[data-public-target="/projects"]{grid-column:1/-1;}
