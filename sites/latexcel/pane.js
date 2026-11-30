@@ -4,10 +4,38 @@
  const $=id=>document.getElementById(id), host=globalThis.LatexcelHost;
  const tex=$("tex"), preview=$("preview"), status=$("status");
  const specs=Latexcel.definitions.filter(s=>s.category!=="External rendering");
- let result=null,revision=0,busy=false,hostReady=false,selected=null,formulaValid=false;
+ let result=null,revision=0,busy=false,hostReady=false,connecting=false,formulaValid=false;
+ const connection=$("connection-status"),retry=$("retry-host");
+ function connectionState(message,error=false){
+   connection.textContent=message;connection.dataset.error=String(error);
+ }
+ async function connect(){
+   if(connecting||host.kind==="demo")return;
+   connecting=true;hostReady=false;retry.hidden=true;syncButtons();
+   connectionState("Connecting to "+host.label+"...");
+   let timer;
+   try{
+     // Do not time out or replay writes: an in-flight host mutation may
+     // succeed even if its response is lost. Only readiness is bounded.
+     await Promise.race([Promise.resolve().then(()=>host.ready()),new Promise((_,reject)=>{
+       timer=setTimeout(()=>reject(Error("Workbook connection timed out. Check the host and network, then retry.")),12000);
+     })]);
+     hostReady=true;connectionState("Connected to "+host.label+".");
+     if(!host.canInsertImage)$("image-hint").textContent="Local image insertion is unavailable on this Excel client. Export PNG instead.";
+   }catch(error){
+     connectionState(error?.message||String(error),true);retry.hidden=false;
+   }finally{clearTimeout(timer);connecting=false;syncButtons();}
+ }
  function say(message,error=false){status.textContent=message;status.dataset.error=String(error);}
  function invalidate(){revision++;result=null;syncButtons();preview.replaceChildren(Object.assign(document.createElement("p"),{textContent:"Render the current expression to preview it."}));}
  function syncButtons(){
+   // A pending operation owns its captured payload and confirmation.
+   // Do not allow controls to mutate the payload until it settles.
+   tex.readOnly=busy;
+   for(const id of ["template","function-search","function","density","consent","source-reference"])$(id).disabled=busy;
+   for(const field of $("arguments").querySelectorAll("input,select"))field.disabled=busy;
+   $("formula-host").disabled=busy||host.kind!=="demo";
+   retry.disabled=busy||connecting;
    $("render").disabled=busy;
    $("compose").disabled=busy||!$("function").value||args().some(a=>typeof a==="object");
    $("copy").disabled=busy;
@@ -71,10 +99,16 @@
    choose($("function").value);
  }
  async function select(){
-   const s=await host.read();selected=s;
-   $("target").textContent=s.address;
-   $("selected-formula").textContent=s.formula||"No formula in selected cell.";
-   return s;
+   try{
+     const s=await host.read();
+     $("target").textContent=s.address;
+     $("selected-formula").textContent=s.formula||"No formula in selected cell.";
+     return s;
+   }catch(error){
+     $("target").textContent="Selection unavailable";
+     $("selected-formula").textContent="Read a valid single-cell selection.";
+     throw error;
+   }
  }
  function confirmReplace(address){
    const dialog=$("confirm-dialog");
@@ -135,7 +169,7 @@
    await render();
  });
  $("insert-source").onclick=()=>perform(()=>write("source",{tex:Latexcel.sourceText(tex.value)}));
- $("insert-image").onclick=()=>perform(async()=>{if(!result)throw Error("Render the expression first.");const captured=result,density=Number($("density").value);const s=await select();await write("png",await LatexcelRenderer.png(captured,density),s);});
+ $("insert-image").onclick=()=>perform(async()=>{if(!result)throw Error("Render the expression first.");const captured=result,density=Number($("density").value);const s=await select(),payload=await LatexcelRenderer.png(captured,density);try{Latexcel.pngPayload(payload);}catch(error){throw Error(error.message+" Try a lower PNG density or export the image.");}await write("png",payload,s);});
  $("consent").onchange=syncButtons;
  $("source-reference").addEventListener("input",syncButtons);
  $("insert-url").onclick=()=>perform(()=>write("external",$("source-reference").value.trim()?{reference:Latexcel.cellReference($("source-reference").value),consent:$("consent").checked}:{tex:Latexcel.renderInput(tex.value),consent:$("consent").checked}));
@@ -151,6 +185,10 @@
    Latexcel.definitions.filter(s=>s.category===group).forEach(s=>{const p=document.createElement("p"),code=document.createElement("code");code.textContent=prefix+s.name+"("+s.args.join(", ")+")";p.append(code,document.createElement("br"),document.createTextNode(s.description));details.append(p);});$("reference").append(details);
  }
  listFunctions();syncButtons();
- Promise.resolve().then(()=>host.ready()).then(()=>{hostReady=host.kind!=="demo";syncButtons();if(host.kind==="demo")$("image-hint").textContent="This preview is not connected to a workbook. Install the relevant add-on to insert equations.";}).catch(e=>say(e.message,true));
+ retry.onclick=connect;
+ if(host.kind==="demo"){
+   connectionState("Standalone preview | No workbook connected");
+   $("image-hint").textContent="This preview is not connected to a workbook. Install the relevant add-on to insert equations.";
+ }else void connect();
  perform(render);
 })();
