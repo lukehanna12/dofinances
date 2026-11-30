@@ -937,6 +937,11 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   // homepage squares' identical SDF/noise/fringe dissolution below.
   // Sign-in and normal Projects panes preserve their original appearance.
   if(authPane&&dismiss<=0.0){
+    // Mobile CTAs own their black pigment and their optical material in
+    // the same fragment. Their rounded SDF edge is evaluated exactly once.
+    if(tile.properties.y == -9.0 && region.optics.z>0.5){
+      color=mix(vec3<f32>(0.0),color,clamp(region.optics.w,0.0,1.0));
+    }
     return vec4<f32>(color,coverage*clamp(tile.motion.z,0.0,1.0));
   }
   // Public homepage ONLY: attenuate the alpha of glass squares within

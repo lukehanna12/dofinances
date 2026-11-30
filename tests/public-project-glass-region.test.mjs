@@ -185,3 +185,19 @@ test("Fixed Home never pans or paints idle CTA glass, and filter exit avoids nes
  assert.match(renderer,/progress>0&&projectRole!=="filter"\?"blur/);
  assert.match(projects,/is-exiting \.public-projects-filter-button>\.public-projects-icon-morph\{\s*filter:none!important/);
 });
+
+test("Touch button face and optics share a single SDF coverage; filter exit is one unpromoted vector",()=>{
+ const css=src("sites/_apex/assets/public-home.css");
+ const renderer=src("sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js");
+ const shader=src("sites/_apex/assets/home-dashboard/dashboard-gpu-glass.wgsl");
+ const controls=src("sites/_apex/assets/public-projects-controls.js");
+ const projects=src("sites/_apex/assets/public-projects.css");
+ assert.match(css,/\[data-home-cta-paint="gpu"\][\s\S]*?background:transparent!important/);
+ assert.match(renderer,/regionData\[b\+6\]=1/);
+ assert.match(shader,/color=mix\(vec3<f32>\(0.0\),color,clamp\(region.optics.w,0.0,1.0\)\)/);
+ assert.match(renderer,/paintOwner:touchCtaPaint.matches\?"gpu-single-fragment"/);
+ assert.match(controls,/data-filter-exit-glyph><path d="M5 7.5h14 M7 12h10 M9.5 16.5h5"/);
+ assert.match(controls,/filterButton.innerHTML=FILTER_EXIT_ICON/);
+ assert.match(renderer,/setAttribute\("stroke-opacity",alpha.toFixed\(5\)\)/);
+ assert.match(projects,/\[data-filter-exit-glyph\]\{[\s\S]*?transform:none!important;filter:none!important/);
+});

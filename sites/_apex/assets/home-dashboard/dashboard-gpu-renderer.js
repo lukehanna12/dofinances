@@ -130,6 +130,13 @@ const activeTiles=()=>root?[...root.querySelectorAll(
 // dissolving rowmates share this EXACT WebGPU glass pipeline.
 const AUTH_PANE_CAPACITY=32;
 const HOME_CTA_SELECTOR=".cta6-bottom-action > [data-home-cta-glass]";
+const touchCtaPaint=matchMedia("(hover:none) and (pointer:coarse)");
+function syncHomeCtaPaint(){
+  if(touchCtaPaint.matches)document.body.dataset.homeCtaPaint="gpu";
+  else delete document.body.dataset.homeCtaPaint;
+}
+syncHomeCtaPaint();
+touchCtaPaint.addEventListener?.("change",()=>{syncHomeCtaPaint();requestRender();});
 // The Projects header and individually displaced project cards share the
 // homepage squares' actual shader dismissal; login and original tiles stay intact.
 const PROJECT_HEADER_DISMISS_ROLES=new Set([
@@ -919,6 +926,14 @@ async function initialize(){
     let animating=false;
     for(let i=0;i<panes.length;i++){
       const node=panes[i];
+      if(touchCtaPaint.matches&&node.hasAttribute("data-home-cta-glass")){
+        const b=(tileCount+i)*REGION_FLOATS;
+        // Unused region lanes on the CTA only. The same analytic coverage
+        // applies to black pigment and glass, including fractional pixels.
+        regionData[b+6]=1;
+        regionData[b+7]=Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"))||0));
+        continue;
+      }
       if(node.dataset.publicProjectGlass!=="card"||node.hidden||!node.offsetWidth)continue;
       const boundary=node.querySelector(".project-showcase-regular-boundary");
       if(!boundary)continue;
@@ -1365,7 +1380,7 @@ async function initialize(){
           Number.parseFloat(getComputedStyle(node).opacity)||0)):opacity;
       const homeBrand=homeCtas&&node.id==="dashboard-title";
       tileData[p+18]=paneOpacity*(homeBrand?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.parentElement).opacity)||0)):1);tileData[p+19]=0;
-      if(homeCtas&&!homeBrand&&node.hasAttribute("data-home-cta-glass")){
+      if(homeCtas&&!homeBrand&&node.hasAttribute("data-home-cta-glass")&&!touchCtaPaint.matches){
         // At rest the black DOM button completely owns its paint. A GPU
         // pane beneath it can leak a subpixel rim where WebKit's compositor
         // rounds the two surfaces differently. Fade that rim in only when
@@ -1399,6 +1414,15 @@ async function initialize(){
         const blur=tileDismissBlur(progress);
         const scale=tileDismissScale(progress);
         for(const glyph of node.querySelectorAll("svg")){
+          if(projectRole==="filter"&&glyph.hasAttribute("data-filter-exit-glyph")){
+            // No CSS filter, opacity, transform, or promoted SVG child.
+            // Zoom the viewBox about its center and fade the single stroke
+            // directly, on the same optical dismissal clock.
+            const w=24/scale.x,h=24/scale.y;
+            glyph.setAttribute("viewBox",[(24-w)/2,(24-h)/2,w,h].join(" "));
+            glyph.querySelector("path")?.setAttribute("stroke-opacity",alpha.toFixed(5));
+            continue;
+          }
           // A closed filter's up-arrow must STAY hidden. Capture its
           // pre-dismiss base alpha before touching any inline style.
           if(!glyph.hasAttribute("data-project-dismiss-base-alpha")){
@@ -1500,6 +1524,7 @@ async function initialize(){
             nativeClear:projectFiniteNativeClearGlass(
               tileData[p+2]/dpr,tileData[p+3]/dpr),
             content:surfaceContentFromElement(node),opacity:tileData[p+18],
+            paintOwner:touchCtaPaint.matches?"gpu-single-fragment":"dom-pigment-and-gpu-glass",
             tint:Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"))||0};
         })};
       audit.authGlass=null;audit.projectGlass=null;

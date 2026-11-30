@@ -710,3 +710,14 @@ body.public-home .dashboard-home{
     --home-cta-tint:1;
   }
 }
+
+/* Touch CTA paint has exactly one owner: the WebGPU rounded rectangle
+   emits both the black resting pigment and the live optical face. No
+   separately rasterized DOM rectangle can expose an optical edge. */
+body.public-home[data-gpu-scene="ready"][data-home-cta-paint="gpu"]
+ .dashboard-home .cta6-bottom-action .cta6-action{
+  appearance:none!important;-webkit-appearance:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  -webkit-tap-highlight-color:transparent;
+}

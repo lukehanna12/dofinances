@@ -49,6 +49,9 @@ const SEARCH_MORPH_ICON=svg(
 // The filter icon is a three-stroke, narrowing-line filter glyph. The SAME
 // physical strokes rotate/translate into an upward chevron and return on
 // collapse; there are no overlapping SVGs or cross-faded glyph replacements.
+// The ordinary interactive morph remains unchanged. On touch route exit,
+ // replace its independently composited strokes with one neutral path.
+const FILTER_EXIT_ICON='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-filter-exit-glyph><path d="M5 7.5h14 M7 12h10 M9.5 16.5h5" stroke-opacity="1"/></svg>';
 const FILTER_MORPH_ICON=svg(
   '<path class="public-projects-filter-morph-left" d="M5 7.5h14"/>'+
   '<path class="public-projects-filter-morph-right" d="M7 12h10"/>'+
@@ -277,6 +280,9 @@ export function mountProjectControls({root,headingRow,grid,projects,animateGlass
       clearTimeout(searchTimer);
       filterWrap.classList.remove("is-open");
       filterOpen=false;
+      if(matchMedia("(hover:none) and (pointer:coarse)").matches){
+        filterButton.innerHTML=FILTER_EXIT_ICON;
+      }
       filterPanel.inert=true;
       searchWrap.classList.remove("is-ready","is-expanded");
       searchState="closed";input.blur();input.disabled=true;
