@@ -402,8 +402,8 @@ function makeLayoutData(tile,scale,sceneTop=0){
   // Shared public geometry: one resolver for squares, cards, capsules,
   // rectangles, circles and foreground content.
   const b=tile.getBoundingClientRect();
-  const live=tile.id==="dashboard-title"||tile.hasAttribute("data-home-cta-glass")||
-    glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1;
+  const live=tile.hasAttribute("data-home-cta-glass")||
+    glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1||tile.id==="dashboard-title";
   const layoutW=Math.max(1,tile.offsetWidth),layoutH=Math.max(1,tile.offsetHeight);
   const w=live?Math.max(1,b.width):layoutW;
   const h=live?Math.max(1,b.height):layoutH;
