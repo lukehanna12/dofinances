@@ -1125,13 +1125,17 @@ try{
       "const live=[...grid.querySelectorAll('.project-showcase-card:not(.project-showcase-dissolve-ghost)')];"+
       "return ghosts.map(ghost=>{const card=live.find(c=>"+
         "c.dataset.projectSlug===ghost.dataset.projectSlug);"+
-        "const gr=ghost.getBoundingClientRect();"+
+        "const gr=ghost.getBoundingClientRect(),selected=grid.querySelector('.is-expanded').getBoundingClientRect();"+
+        "const foreground=ghost.querySelector('.project-showcase-content');"+
+        "const gpu=document.body.dataset.authGpuScene==='ready'&&document.body.dataset.authGlassMode!=='compositor';"+
+        "const overlap=Math.min(gr.right,selected.right)-Math.max(gr.left,selected.left);"+
         "return {slug:ghost.dataset.projectSlug,paired:!!card,"+
           "ghostTop:gr.top,ghostLeft:gr.left,ghostWidth:gr.width,gridTop:grid.getBoundingClientRect().top,"+
           "gridRow:getComputedStyle(ghost).gridRowStart,"+
           "incomingOpacity:Number.parseFloat(getComputedStyle(card).opacity),"+
           "secondaryOpacity:card.querySelector('.project-showcase-content').style.opacity,"+
-          "ghostAlpha:Number.parseFloat(ghost.querySelector('.project-showcase-content').style.opacity)};"+
+          "ghostAlpha:Number.parseFloat(foreground.style.opacity),gpu,overlap,"+
+          "masked:foreground.hasAttribute('data-native-glass-occluded')&&getComputedStyle(foreground).maskImage!=='none'};"+
       "});})()");
     const visibleColumns=await evaluate("getComputedStyle(document.querySelector('.project-showcase-grid')).gridTemplateColumns.trim().split(/\\s+/).length");
     assert.equal(pairState.length,visibleColumns-1,
@@ -1149,6 +1153,8 @@ try{
         JSON.stringify({pair,original}));
       assert.equal(pair.secondaryOpacity,"",
         "Incoming card must not have a second GPU optical opacity gate");
+      if(pair.gpu&&pair.overlap>20&&pair.ghostAlpha>.05)
+        assert.equal(pair.masked,true,"Visible original-row title and badge must be behind the expanding pane: "+JSON.stringify(pair));
     }
     // At half the shared clock, the eased-in next-row cards should already
     // have visibly entered. The prior double fade delayed them to the end.

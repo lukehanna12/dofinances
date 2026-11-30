@@ -57,3 +57,18 @@ test("higher glass occludes only overlapping native foreground at live opacity",
  assert.doesNotMatch(occlusion,/getImageData|createTexture|drawImage|registerGlassPaint/);
  assert.match(read("../sites/_apex/assets/public-projects.css"),/mask-image:var\(--native-glass-occlusion\)/);
 });
+
+test("ordinary project motion masks only the original-row ghost foreground",()=>{
+ const r=read(base+"dashboard-gpu-renderer.js");
+ const sync=r.slice(r.indexOf("function syncRouteSources("),r.indexOf("function rebindGlassGroups("));
+ assert.match(sync,/rowDissolve=Boolean\(projectMotion&&!retargeting\)/);
+ assert.match(sync,/rowCover=rowDissolve&&role==="card"&&node.classList.contains\("is-expanded"\)/);
+ assert.match(sync,/\.public-projects-root \.project-showcase-dissolve-ghost \.project-showcase-content/);
+ assert.match(sync,/Boolean\(node.closest\("\.project-showcase-dissolve-ghost"\)\)&&node.style.opacity!=="0"/);
+ assert.doesNotMatch(sync,/requestAnimationFrame|animateGlass\(|createTexture|drawImage|getImageData/);
+ const r1={left:200,top:100,width:200,height:240};
+ const expanded={left:20,top:100,width:270,height:300,radius:10,opacity:1};
+ assert.deepEqual(nativeOcclusionHole(r1,200,240,expanded),
+  {x:-180,y:0,width:270,height:300,rx:10,ry:10,opacity:1});
+ assert.equal(nativeOcclusionHole(r1,200,240,{...expanded,width:180}),null);
+});

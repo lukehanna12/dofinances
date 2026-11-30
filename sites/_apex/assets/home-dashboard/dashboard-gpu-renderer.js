@@ -1150,12 +1150,18 @@ async function initialize(){
     // The native HTML foreground is above the entire route canvas. Cut
     // only the overlapping portion out at the same submitted pane opacity
     // and geometry, never re-register it as a GPU paint source.
-    const covers=[],retargeting=Boolean(document.querySelector(".public-projects-root.is-project-retargeting"));
+    const covers=[],projectMotion=document.querySelector(".public-projects-root.is-project-reflowing");
+    const retargeting=Boolean(projectMotion?.classList.contains("is-project-retargeting"));
+    const rowDissolve=Boolean(projectMotion&&!retargeting);
     const paneOrder=retargeting?new Map(panes.map((node,i)=>[node,i])):null;
     if(!authUsesCompositor())for(let i=0;i<panes.length;i++){
       const node=panes[i],role=node.dataset.publicProjectGlass;
       const dropdown=node.hasAttribute("data-glass-dropdown")&&routeLayerSlots[i]>0;
-      if(!dropdown&&!(retargeting&&(role==="card"||role==="expand-close")))continue;
+      // The original-row ghosts are behind the selected GPU pane, but
+      // their native titles and badges are above the canvas. Reuse only
+      // the selected pane's submitted geometry during ordinary motion.
+      const rowCover=rowDissolve&&role==="card"&&node.classList.contains("is-expanded");
+      if(!dropdown&&!rowCover&&!(retargeting&&(role==="card"||role==="expand-close")))continue;
       // A dissolving X sits beneath the arriving native badge; its old
       // full rectangle must not continue masking foreground.
       if(role==="expand-close"&&node.hasAttribute("data-project-close-dismissing"))continue;
@@ -1163,12 +1169,18 @@ async function initialize(){
       if(alpha<=.002||node.hidden)continue;
       covers.push({left:tileData[p]/dpr,top:tileData[p+1]/dpr+authOriginTop(),
         width:tileData[p+2]/dpr,height:tileData[p+3]/dpr,radius:tileData[p+4]/dpr,opacity:alpha,
-        order:i,dropdown});
+        order:i,dropdown,rowCover});
     }
-    // During direct switches, only higher submitted panes occlude lower
-    // native foreground; the selected pane never masks its own text.
-    const occluded=nativeOcclusion.sync(covers.length?document.querySelectorAll(".public-projects-root .project-showcase-content"):[],covers,
-      (cover,node)=>cover.dropdown||cover.order>(paneOrder?.get(node.closest(".project-showcase-card"))??Infinity));
+    // Ordinary expansion/closure only visits the original-row ghosts.
+    // Do not scan the live gallery, change the GPU pass count or schedule
+    // another frame. Direct switches and dropdowns retain their own scope.
+    const foregroundSelector=retargeting||covers.some(cover=>cover.dropdown)?
+      ".public-projects-root .project-showcase-content":
+      ".public-projects-root .project-showcase-dissolve-ghost .project-showcase-content";
+    const occluded=nativeOcclusion.sync(covers.length?document.querySelectorAll(foregroundSelector):[],covers,
+      (cover,node)=>cover.dropdown||(cover.rowCover?
+        Boolean(node.closest(".project-showcase-dissolve-ghost"))&&node.style.opacity!=="0":
+        cover.order>(paneOrder?.get(node.closest(".project-showcase-card"))??Infinity)));
     sourcePainter.sweep();
     audit.sourceComposition={base:baseSourceEntries.length,mosaic:0,route:routeSourceEntries.flat().length,
       routeLayers:[...routeActiveLayers],nativeOccluded:occluded,...sourcePainter.stats(),source:"authored primitives; no captured page pixels"};
