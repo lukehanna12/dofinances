@@ -16,6 +16,10 @@ Mac Chromium, connected Mac, DPR 1, 2, 3. Independently reconstructed word outli
 
 Live Retina viewport tests at 650, 900, 1000, 1100 CSS px reported 11.3, 15.9, 27.9, 26.4 ms CPU submission respectively after initialization (uncontrolled browser timing, not a guaranteed frame rate). Earlier trials of the prior path reported about 70-200 ms during size changes. The full scene's sustained cadence remains constrained by its existing GPU backdrop and moving tiles. Initial geometry preparation is one-time synchronous browser-local work; it is not a scheduled background task.
 
-A local Home -> Projects -> Home navigation retained the original Projects `local-reuse` route and returned to the same Home geometry build. No reported WebGPU errors. The finite glyph producer remains available where this qualified domain does not apply.
+The original Home qualification verified navigation to the then-existing Projects `local-reuse` route and back to the same Home geometry build. No reported WebGPU errors. The finite glyph producer remains available where this qualified domain does not apply.
 
 Projects uses independent reference-lattice alpha for route compositing and direct distance evaluation during heading scale transitions. Both words retain independent geometry across navigation. The legacy diagnostic override applies to both words.
+
+## Projects extension qualification (2026-11-30)
+
+Mac Chromium hardware: six font sizes (51.75 to 69.75 CSS px) at DPR 1, 2 and 3, 13,770 independent field queries, 855 original prepared segments. Maximum measured contour deviation 0.041547 CSS px, maximum distance error 0.000010 CSS px, maximum normal component error 0.000018. One geometry build, 18 placement writes. Live local testing confirmed the independent Projects slot across filter dropdown composition, expanded card with heading scale 0.7, collapse, and Home/Projects navigation at DPR 1 and 2. Both words retained one geometry build and no reported WebGPU errors. No other glass material, layout or interaction implementation was changed. Non-Mac Chromium and unsupported fonts retain the previously qualified fallback.
