@@ -20,10 +20,11 @@ globalThis.LatexcelHost=(()=>{
  }
  async function read(){return Excel.run(async ctx=>{const {range,...s}=await snapshot(ctx);return s;});}
  async function write(req){
+   if(!req||typeof req!=="object"||!req.payload)throw Error("Invalid insertion request.");
    return Excel.run(async ctx=>{
      const s=await snapshot(ctx);
      if(s.token!==req.target)throw Error("Selection changed. Retry at the intended cell.");
-     if(req.mode!=="png"&&s.occupied&&!req.overwrite)throw Error("The target cell is occupied.");
+     if(req.mode!=="png"&&s.occupied&&req.overwrite!==true)throw Error("The target cell is occupied.");
      const p=req.payload;
      if(req.mode==="source"){
        s.range.values=[[Latexcel.workbookLiteral(p.tex)]];
@@ -37,14 +38,15 @@ globalThis.LatexcelHost=(()=>{
        s.range.formulas=[[p.reference?Latexcel.imageFormulaReference(p.reference,"excel"):Latexcel.imageFormula(Latexcel.renderInput(p.tex),"excel")]];
      }else if(req.mode==="png"){
        if(!canInsert)throw Error("ExcelApi 1.9 is required for image insertion.");
-       if(typeof p.base64!=="string"||!p.base64.startsWith("iVBORw0KGgo")||p.base64.length>2700000)throw Error("Invalid or oversized PNG.");
-       if(![p.width,p.height,p.displayWidth,p.displayHeight].every(v=>Number.isFinite(v)&&v>0))throw Error("Invalid image dimensions.");
+       Latexcel.pngPayload(p);
        s.range.load("top,left");await ctx.sync();
        const shape=s.range.worksheet.shapes.addImage(p.base64);
        shape.left=s.range.left;shape.top=s.range.top;
        shape.width=Math.max(1,Math.min(500,p.displayWidth*.75));
        shape.height=Math.max(1,shape.width*p.height/p.width);
        shape.name="LaTeXceL "+Date.now();
+       shape.altTextTitle="LaTeXceL equation";
+       shape.altTextDescription=Latexcel.text(p.tex||"Mathematical expression");
      }else throw Error("Unsupported insertion mode.");
      await ctx.sync();
    });

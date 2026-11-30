@@ -174,6 +174,49 @@ var Latexcel = (() => {
       throw new InputError("Enter a single local A1 cell reference, such as A1 or $B$2.");
     return s;
   }
+  function excelFormulaLiteral(value){
+    const s=text(value),chunks=[];let chunk="",length=0;
+    for(const c of s){
+      const n=c==='"'?2:c.length;
+      if(length+n>255){chunks.push(formulaLiteral(chunk));chunk="";length=0;}
+      chunk+=c;length+=n;
+    }
+    chunks.push(formulaLiteral(chunk));
+    return chunks.length===1?chunks[0]:"("+chunks.join("&")+")";
+  }
+  // Validate the PNG transport before invoking either workbook API. Only
+  // renderer-produced, bounded, canonical base64 and structurally valid PNGs.
+  function pngPayload(p){
+    if(!p||typeof p.base64!=="string"||p.base64.length>2666668||p.base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(p.base64))
+      throw new InputError("Invalid or oversized PNG.");
+    const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const pad=p.base64.endsWith("==")?2:p.base64.endsWith("=")?1:0;
+    const n=p.base64.length/4*3-pad;
+    if(n<45||n>2000000)throw new InputError("Invalid or oversized PNG.");
+    const bytes=new Uint8Array(n);
+    for(let i=0,j=0;i<p.base64.length;i+=4){
+      const a=alphabet.indexOf(p.base64[i]),b=alphabet.indexOf(p.base64[i+1]),c=Math.max(0,alphabet.indexOf(p.base64[i+2])),d=Math.max(0,alphabet.indexOf(p.base64[i+3]));
+      bytes[j++]=(a<<2)|(b>>4);if(j<n)bytes[j++]=(b<<4)|(c>>2);if(j<n)bytes[j++]=(c<<6)|d;
+    }
+    if((pad===2&&(alphabet.indexOf(p.base64.at(-3))&15))||(pad===1&&(alphabet.indexOf(p.base64.at(-2))&3)))throw new InputError("Invalid PNG base64 padding.");
+    const view=new DataView(bytes.buffer);
+    if(![137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v)||view.getUint32(8)!==13||view.getUint32(12)!==0x49484452)
+      throw new InputError("Invalid PNG header.");
+    const width=view.getUint32(16),height=view.getUint32(20);
+    if(width<1||height<1||width*height>4000000||p.width!==width||p.height!==height||![p.displayWidth,p.displayHeight].every(v=>Number.isFinite(v)&&v>0&&v<=1800))
+      throw new InputError("Invalid image dimensions.");
+    let pos=8,idat=false,end=false;
+    while(pos+12<=n){
+      const len=view.getUint32(pos),type=view.getUint32(pos+4),next=pos+12+len;
+      if(next>n||type===0x49484452&&pos!==8)throw new InputError("Invalid PNG chunk.");
+      if(type===0x49444154)idat=true;
+      if(type===0x49454e44){end=len===0&&next===n;break;}
+      pos=next;
+    }
+    if(!idat||!end)throw new InputError("Incomplete PNG.");
+    if(p.tex!==undefined)text(p.tex);
+    return {width,height,bytes:n};
+  }
   function functionFormula(host,name,args) {
     if(!["excel","sheets"].includes(host)) throw new InputError("Unsupported spreadsheet host.");
     const spec=definitions.find(d=>d.name===name);
@@ -185,9 +228,11 @@ var Latexcel = (() => {
         if(a.kind!=="reference"||typeof a.address!=="string")throw new InputError("Invalid reference argument.");
         return cellReference(a.address);
       }
-      return formulaLiteral(a);
+      return host==="excel"?excelFormulaLiteral(a):formulaLiteral(a);
     });
-    return "="+(host==="excel"?"LATEXCEL.":"LATEXCEL_")+name+"("+encoded.join(",")+")";
+    const result="="+(host==="excel"?"LATEXCEL.":"LATEXCEL_")+name+"("+encoded.join(",")+")";
+    if(host==="excel"&&result.length>8192)throw new InputError("Excel formula exceeds 8192 characters. Use a cell reference instead.");
+    return result;
   }
   function imageFormulaReference(reference,host){
     const cell=cellReference(reference);
@@ -214,6 +259,6 @@ var Latexcel = (() => {
     if(/\\(?:require|href|url|style|class|cssId|htmlId|htmlClass|htmlStyle|htmlData|includegraphics|input|include|openout|write|read|def|gdef|edef|xdef|newcommand|renewcommand|providecommand|newenvironment|renewenvironment|csname|catcode|let|futurelet|loop|repeat|special|unicode)\b/i.test(s)) throw new InputError("Active links, external resources, and macro definitions are not supported.");
     return s;
   }
-  return Object.freeze({version:"1.0.0-rc.3",MAX,MAX_CELLS,InputError,sourceText,workbookLiteral,assertDistinctReferences,definitions:Object.freeze(definitions),call,broadcast,text,formulaLiteral,imageFormula,imageFormulaReference,cellReference,functionFormula,decodeLegacyURL,renderInput});
+  return Object.freeze({version:"1.0.0-rc.4",pngPayload,MAX,MAX_CELLS,InputError,sourceText,workbookLiteral,assertDistinctReferences,definitions:Object.freeze(definitions),call,broadcast,text,formulaLiteral,imageFormula,imageFormulaReference,cellReference,functionFormula,decodeLegacyURL,renderInput});
 })();
 if(typeof module!=="undefined"&&module.exports) module.exports=Latexcel;

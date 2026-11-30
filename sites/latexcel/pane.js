@@ -21,7 +21,7 @@
  }
  async function perform(fn){
    if(busy)return;
-   busy=true;syncButtons();
+   busy=true;syncButtons();say("Working...");
    try{await fn();}catch(e){say(e?.message||String(e),true);}
    finally{busy=false;syncButtons();}
  }

@@ -1,19 +1,19 @@
 {
-  "version": "1.0.0-rc.3",
-  "sourceCommit": "e8ef37ce50b01a09b8e26b2e832ff2ecfbcc8268",
-  "distributionCommit": "fa067fe0641b5bacde6671297cd72af6b91d477a",
+  "version": "1.0.0-rc.4",
+  "sourceCommit": "98dc901842401ab992a40ca1cf48fc2f6da7a3e9",
+  "distributionCommit": "5164d125abe7f10e2ac5567c472a800684efedac",
   "mathjax": {
     "version": "3.2.2",
     "integrity": "sha384-KKWa9jJ1MZvssLeOoXG6FiOAZfAgmzsIIfw8BXwI9+kYm0lPCbC6yTQPBC00F1/L"
   },
   "files": {
     "THIRD_PARTY_LICENSE.txt": "55a76131dd0083b2c1a8149b76390b734570ae45d301d081e646fccd09c50ccf",
-    "core.js": "07901502bae74472f4460dcf8f849784694f8af8621acbc0c5bc5bd8f6eb0143",
+    "core.js": "5c8ee5222330be6ac83b8fdf123eeb7c5ddcf86c4b000bbfb51d0d52feaee7bb",
     "demo-host.js": "64daedc798470c4b2371d9b08a0656eee06db333cdd5b17820f0c1e836fb10ff",
-    "excel-host.js": "656ee637a8fb1bddf210d902cefc48ee5b6e2124fd08cb4fed96125449c4a7e0",
-    "functions.js": "87e7d0c206e2da7f98a8ed0d5247da4f72d7cad818796a70ffe75759ae042b95",
+    "excel-host.js": "4059d7e8d51f4dfc0cd9a5dce1f7101c70e2cc9e50c172ac075ebd57feb32e88",
+    "functions.js": "7be3d6e0812cb4940149044f034ca5d4d91063494e21e81156340355a011bbcd",
     "functions.json": "ccdc144f6ffa530673eda7931c5c87a1d2faff1440b68d45df62ebed79065cac",
-    "help.html": "0b5b1c29cd87bb67abc60d94b33e86d8496aa36202e0db91e1cedfda1831364a",
+    "help.html": "bcaf23da094a22e3cf0b2c86dce2cc946f02942c316cfb85d1162d4b8e717302",
     "icon-120.png": "6280da875caccb576e4bc8d306d05ce52c9f4737f096f323f89f8b867f6a5477",
     "icon-128.png": "83ddcd0037eadf82bfdd98dccb78148b1c36753dfb755d847903018b89a406bb",
     "icon-16.png": "b5b9618ffc60b1c409a065d4364d21a9bba6f319201e37fae5b2889da966aa45",
@@ -27,10 +27,10 @@
     "icon-96.png": "2fadd7ec9a2a55367eb97fd2015a40b8aba3c08fe607582dcf0c1263f953a848",
     "index.html": "851354b8e3adb8f2e4f36c9d3387d9d0bd55904aa4d80e73ada0496dc58bec9e",
     "logo.svg": "de3e836d8ec21a9b349f9d6de6c5dafbb062cd2befb22aa219343b131eff89df",
-    "manifest.xml": "b09f3b86389f2f3f0674af78ad5e3ec5863e9b5a28f26eb902cce86ac4ede90d",
+    "manifest.xml": "c51886500d30b4e1ec334f7d26b0f5ffdf92972cccf8633077ffa99260ac6b48",
     "math-config.js": "92249047669193b787af8b011c90ddb7b3f0a2a7ed4bfa1beb0157bb2f0f4a48",
     "pane.css": "31fff41389361bee7ea68e78f31398ad904f552ee31ccc7aa990eaf36f6fb658",
-    "pane.js": "6127cb997aa2796d3d5b354bc0726374e91b674028c40b8df4558196ae92225e",
+    "pane.js": "a4a4a803abf501bc73d5869b5fcedd195bd22895c85f8158b2be0d45142976d2",
     "renderer.js": "876690b5a35260711e18d9d606d002d77647226f9cdafe42db5ac94c36e8577e",
     "taskpane.html": "885cca74183ea438618ac9a5a6b3b5cc90f640404a710d625e27fb4102e9a13b"
   }
