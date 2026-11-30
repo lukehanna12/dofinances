@@ -74,3 +74,30 @@ test("Changing project geometry reuses exact hits but does not rebuild discarded
  assert.ok(continuous.indexOf("if(!allowBuild")<continuous.indexOf("if(cacheBatch?.slots.has(cacheSlot))"));
  assert.match(continuous,/return evaluateContinuousIconField\(icon,local\)/);
 });
+
+import {closeUnderlayClip} from "../sites/_apex/assets/home-dashboard/dashboard-glass-close-clip.js";
+test("Close-only underlay bounds retain every possible mip and displacement sample",()=>{
+ const input={rect:[900,360,40,40],dismiss:1,motion:[-2,2],blurWord:4,dpr:1,viewport:[1200,2000],source:[2400,4000],offset:0};
+ const clip=closeUnderlayClip(input);
+ assert.ok(clip&&clip[2]*clip[3]<2400*4000*.12);
+ // Exhaustively probe the conservative refracted UV box at every possible
+ // mip level. Both bilinear neighbors must have their whole source block.
+ const covers=(c,x,y,w,h)=>x>=c[0]&&y>=c[1]&&x+w<=c[0]+c[2]&&y+h<=c[1]+c[3];
+ for(const dimensions of [[2400,4000],[2401,3999]]){
+  const c=closeUnderlayClip({...input,source:dimensions});
+  for(let level=0;level<=4;level++){
+   const stride=2**level,dx=Math.max(1,Math.floor(dimensions[0]/stride)),dy=Math.max(1,Math.floor(dimensions[1]/stride));
+   for(let x=830;x<=1010;x+=2)for(let y=290;y<=470;y+=2){
+    const ix=Math.max(0,Math.min(dx-1,Math.floor(x/1200*dx-.5)));
+    const iy=Math.max(0,Math.min(dy-1,Math.floor(y/2000*dy-.5)));
+    const ex=Math.min(dimensions[0],(Math.min(dx-1,ix+1)+1)*stride),ey=Math.min(dimensions[1],(Math.min(dy-1,iy+1)+1)*stride);
+    assert.ok(covers(c,ix*stride,iy*stride,ex-ix*stride,ey-iy*stride));
+   }
+  }
+ }
+ assert.equal(closeUnderlayClip({...input,blurWord:5}),null);
+ assert.equal(closeUnderlayClip({...input,motion:[4,0]}),null);
+ assert.equal(closeUnderlayClip({...input,source:[1200,2000]}),null);
+ const edge=closeUnderlayClip({...input,rect:[1190,1990,40,40]});
+ assert.equal(edge[0]+edge[2],2400);assert.equal(edge[1]+edge[3],4000);
+});
