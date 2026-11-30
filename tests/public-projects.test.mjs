@@ -557,13 +557,16 @@ test("Terminal Scalars uses a centered 3% crop without altering the reveal ratio
  assert.ok(Math.abs(1.133/1.03-1.1)<1e-12);
 });
 
-test("dedicated hero places its original silhouette above the title and overlays the shared back chip",async()=>{
+test("dedicated hero aligns its original silhouette with the final title row and overlays the shared back chip",async()=>{
  const [entry,css,renderer]=await Promise.all([
   load("../sites/_apex/assets/public-projects-entry.js"),
   load("../sites/_apex/assets/public-projects.css"),
   load("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js")]);
  const detail=entry.slice(entry.indexOf("function mountProjectDetail("),entry.indexOf("export function mountProjects("));
- assert.match(detail,/title\.before\(hero\.querySelector\("\.project-showcase-number"\)\)/);
+ assert.match(detail,/const marker=hero\.querySelector\("\.project-showcase-number"\)/);
+ assert.match(detail,/title\.before\(heading\);\s*heading\.append\(title,marker\)/);
+ assert.match(css,/\.project-detail-heading\{\s*display:flex;align-items:flex-end;justify-content:space-between;\s*gap:12px;width:100%;margin-top:auto;margin-bottom:8px/);
+ assert.match(css,/100cqw - 2\*var\(--project-card-inset\) - var\(--project-detail-icon-reserve\)/);
  assert.match(detail,/back\.dataset\.glassBackdropLayer="1"/);
  assert.doesNotMatch(detail,/projectsLogoPinned|logoParent|syncLogo/);
  assert.match(css,/\.public-project-detail \.public-projects-header\{\s*position:absolute;top:var\(--project-detail-inset\);left:var\(--project-detail-inset\)/);

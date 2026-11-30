@@ -292,10 +292,13 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   const hero=makeCard(project,index,{detail:true});
   hero.classList.add("is-expanded","project-detail-hero");
   hero.dataset.projectDetailHero="";
-  // The existing silhouette stays registered to its original hero pane;
-  // move the same node directly above the heading rather than cloning it.
+  // Keep the original registered silhouette in the hero pane. A shared
+  // heading row aligns its right edge with the last title line.
   const title=hero.querySelector(".project-showcase-title");
-  title.before(hero.querySelector(".project-showcase-number"));
+  const marker=hero.querySelector(".project-showcase-number");
+  const heading=el("div","project-detail-heading");
+  title.before(heading);
+  heading.append(title,marker);
   const details=hero.querySelector(".project-showcase-expanded-detail");
   details.querySelector(".project-showcase-description").removeAttribute("aria-hidden");
   details.querySelector(".project-showcase-diagrams").removeAttribute("aria-hidden");
