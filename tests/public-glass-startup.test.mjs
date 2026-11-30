@@ -56,3 +56,10 @@ test("Public production does not replace WebGPU with legacy SVG glass",()=>{
  assert.match(renderer,/createRenderPipelineAsync\(/);
  assert.match(renderer,/createComputePipelineAsync\(/);
 });
+
+test("Continuous coverage does not redeclare the aperture variable in WebKit WGSL",()=>{
+ const source=asset("dashboard-glass-continuous.js");
+ assert.match(source,/let coverageMin=max\(in.local-footprint/);
+ assert.match(source,/let covered=clamp\(\(coverageMax-coverageMin\)\/footprint/);
+ assert.doesNotMatch(source,/let a=max\(in.local-footprint/);
+});
