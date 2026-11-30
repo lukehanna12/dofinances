@@ -19,6 +19,15 @@ export function preloadContinuousSources(base){
   readGlassSource(base+"dashboard-glass-continuous.wgsl")
  ]);
 }
+// A title word can introduce new curves long after icon initialization.
+export function createCurveBoundsCache(){
+ const boxes=new WeakMap();
+ return c=>{
+  let box=boxes.get(c);
+  if(!box){box=[Math.min(c[0],c[2],c[4],c[6]),Math.min(c[1],c[3],c[5],c[7]),Math.max(c[0],c[2],c[4],c[6]),Math.max(c[1],c[3],c[5],c[7])];boxes.set(c,box);}
+  return box;
+ };
+}
 export async function loadContinuousGlass(device,base,sources=preloadContinuousSources(base)){
  const [asset,code]=await sources;
  if(asset.schema!=="dofinances-vector-controls-v1"||Object.keys(asset.assets).length!==16)throw Error("Invalid continuous icon catalog");
@@ -28,8 +37,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
  const all=Array.from({length:asset.curveCount},(_,i)=>Array.from({length:12},(_,j)=>view.getFloat32((i*12+j)*4,true)));
  // Curve controls never mutate. Reuse their exact bounding boxes during
  // every recursive partition and sort instead of recalculating each axis.
- const curveBounds=new WeakMap(all.map(c=>[c,[Math.min(c[0],c[2],c[4],c[6]),Math.min(c[1],c[3],c[5],c[7]),Math.max(c[0],c[2],c[4],c[6]),Math.max(c[1],c[3],c[5],c[7])]]));
- const bounds=c=>curveBounds.get(c);
+ const bounds=createCurveBoundsCache();
  // Build a hierarchy of vector bounding boxes, not a spatial raster.
  // Every leaf retains the original degree-elevated curve control points.
  function build(items){

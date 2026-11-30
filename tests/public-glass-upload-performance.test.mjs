@@ -67,3 +67,12 @@ test("Artwork atlas allocates only decoded projects and preserves every mip acro
  assert.equal(atlas.stats().assigned,3);
  atlas.dispose();assert.equal(textures[1].destroyed,true);
 });
+
+import {createCurveBoundsCache} from "../sites/_apex/assets/home-dashboard/dashboard-glass-continuous.js";
+
+test("Exact bounds are cached for original icons and later locally recovered title curves",()=>{
+ const bounds=createCurveBoundsCache();
+ const icon=[0,2,1,-5,3,6,-2,4,0,0,0,0],title=[10,20,11,22,12,21,13,17,0,0,0,0];
+ assert.deepEqual(bounds(icon),[-2,-5,3,6]);assert.strictEqual(bounds(icon),bounds(icon));
+ assert.deepEqual(bounds(title),[10,17,13,22]);assert.strictEqual(bounds(title),bounds(title));
+});
