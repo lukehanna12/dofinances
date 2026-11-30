@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {handleRequest} from "../edge/router.mjs";
 
@@ -89,21 +90,18 @@ test("Mac diagnostics combines storage and native battery into one responsive pa
 
 test("Native Apple battery assets keep their original CoreSVG geometry and semantic colors",async()=>{
  const base="../sites/_apex/app/assets/battery/";
- const originalNames=["0percent","25percent","50percent","75percent","100percent","100percent.bolt"];
- const originals=await Promise.all(originalNames.map(n=>read(base+"battery."+n+".svg")));
- for(const svg of originals){
-  assert.match(svg,/Apple Native CoreSVG 341/);
-  assert.match(svg,/viewBox="0 0 35\.9904 (?:16\.024|20\.0588)"/);
+ // Pin the exact authored bytes of the three SVGs the continuous fill renderer uses.
+ // Git blob digests preserve the native geometry without retaining unused source revisions.
+ const expected={
+  "battery.0percent.svg":"677807f1ff7f7a3cbb5704f46fa5e0f1d29042cc",
+  "battery.fill.100percent.svg":"ba99dbb2753288105d0fda8a56008d2e1c8c6538",
+  "battery.bolt.symbol.svg":"961e9709908bd4fe84505d3fea8296a6f1104c0b"
+ };
+ for(const [name,digest] of Object.entries(expected)){
+  const svg=await read(base+name);
+  const actual=createHash("sha1").update("blob "+Buffer.byteLength(svg)+"\0").update(svg).digest("hex");
+  assert.equal(actual,digest,"Native battery asset changed: "+name);
  }
- for(const n of [25,50,75,100]){
-  const source=originals[n/25];
-  const expected=[...source.matchAll(/<path d="([^"]+)" fill="white" fill-opacity="0\.85"\/>/g)][1]?.[1];
-  const fill=await read(base+"battery.fill."+n+"percent.svg");
-  assert.ok(expected&&fill.includes('d="'+expected+'"'),"native silhouette changed at "+n+"%");
- }
- const bolt=[...originals[5].matchAll(/<path d="([^"]+)" fill="white" fill-opacity="0\.85"\/>/g)][2]?.[1];
- const symbol=await read(base+"battery.bolt.symbol.svg");
- assert.ok(bolt&&symbol.includes('d="'+bolt+'"'));
  const css=await read("../sites/_apex/app/assets/diagnostics.css");
  const js=await read("../sites/_apex/app/assets/diagnostics.js");
  for(const hex of ["#30d158","#ffd600","#ff4245"])assert.ok(css.includes(hex));
