@@ -48,12 +48,16 @@ function requestVectorCoverage(img,wake){
  let entry=assets.get(src);
  if(!entry){
   entry={status:"pending",model:null};assets.set(src,entry);
-  fetch(src,{credentials:"same-origin"}).then(r=>{if(!r.ok)throw Error("SVG fetch failed");return r.text();})
+  entry.ready=fetch(src,{credentials:"same-origin"}).then(r=>{if(!r.ok)throw Error("SVG fetch failed");return r.text();})
    .then(text=>{entry.model=parseSilhouetteSVG(text);entry.status="ready";})
    .catch(error=>{entry.status="unsupported";entry.error=String(error);})
    .finally(wake);
  }
  return entry;
+}
+// Decode the canonical vector geometry in parallel with GPU compilation.
+export function preloadVectorCoverage(images){
+ return Promise.allSettled(images.map(img=>requestVectorCoverage(img,()=>{})?.ready));
 }
 // Match vsGlass owner translation and dismissal scale. Keep the actual
 // fractional framebuffer pixel phase rather than stretching a cached bitmap.

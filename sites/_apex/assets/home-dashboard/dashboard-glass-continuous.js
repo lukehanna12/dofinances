@@ -12,11 +12,14 @@ export function continuousRequested(search=globalThis.location?.search??"",nativ
   limits.maxTextureDimension2D<Math.max(256,width*2,height*2)))return false;
  return true;
 }
-export async function loadContinuousGlass(device,base){
- const [asset,code]=await Promise.all([
+export function preloadContinuousSources(base){
+ return Promise.all([
   fetch(base+"continuous-icon-vectors.json").then(r=>{if(!r.ok)throw Error("Continuous icon data unavailable");return r.json();}),
   fetch(base+"dashboard-glass-continuous.wgsl").then(r=>{if(!r.ok)throw Error("Continuous shader unavailable");return r.text();})
  ]);
+}
+export async function loadContinuousGlass(device,base,sources=preloadContinuousSources(base)){
+ const [asset,code]=await sources;
  if(asset.schema!=="dofinances-vector-controls-v1"||Object.keys(asset.assets).length!==16)throw Error("Invalid continuous icon catalog");
  const entries=Object.entries(asset.assets),n=entries.length,bytes=Uint8Array.from(atob(asset.curves),c=>c.charCodeAt(0));
  if(bytes.length!==asset.curveCount*48)throw Error("Invalid continuous curve buffer");

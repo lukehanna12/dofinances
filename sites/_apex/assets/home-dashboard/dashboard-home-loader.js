@@ -1,6 +1,7 @@
 /* Production-only loader: Home artwork is isolated from authentication and
    other workspace screens. Navigation remains under workspace-nav.js. */
 import {observePublicLogoOval} from "./dashboard-public-icon-fade.js";
+import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable} from "./dashboard-glass-startup.js";
 observePublicLogoOval();
 let dashboardLoaded=false;
 function homeVisible(){
@@ -11,10 +12,12 @@ function activateDashboard(){
   if(dashboardLoaded||!homeVisible())return;
   dashboardLoaded=true;
   void import("./dashboard-gpu-renderer.js").catch(async error=>{
-    console.warn("Dashboard WebGPU unavailable; retaining browser fallback",error);
+    console.warn("Dashboard WebGPU unavailable",error);
+    if(!localGlassFixture()){reportGlassUnavailable(error);return;}
+    // The historic SVG implementation is retained only for local layout fixtures.
     try{await import("./dashboard-optics.js");}
-    catch(fallbackError){console.warn("Dashboard fallback unavailable",fallbackError);}
-    finally{const root=document.getElementById("cta6-mosaic");if(root)root.dataset.glassStartup="fallback";}
+    catch(fallbackError){console.warn("Local glass fixture unavailable",fallbackError);}
+    finally{const root=document.getElementById("cta6-mosaic");if(root)root.dataset.glassStartup="fallback";notifyGlassStartup();}
   });
 }
 activateDashboard();

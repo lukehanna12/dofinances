@@ -34,9 +34,10 @@ import {publicIconSpatialAlpha,currentPublicLogoOvalRadius,currentHomeAperture} 
 import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from "./dashboard-glass-dropdown.js";
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
-import {createVectorCoverageAtlas} from "./dashboard-glass-vector-coverage.js";
+import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
+import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
-import {continuousRequested,loadContinuousGlass,specializeContinuousGlass} from "./dashboard-glass-continuous.js";
+import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
 import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText} from "./dashboard-glass-text.js";
 import {DISMISS_MS,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
 
@@ -343,12 +344,12 @@ async function fallback(reason){
   authCanvas.remove();
   canvas.remove();
   try{engine?.dispose()}catch{}
-  // Avoid a blank preview where WebGPU is not available (e.g. a disabled
-  // enterprise GPU or software adapter). Live DOM sampling still works.
-  // The fallback is the EXISTING earlier SVG glass, not a fake GPU result.
+  // Production never presents the historical approximation as Liquid Glass.
+  if(!localGlassFixture()){audit.status="unavailable";reportGlassUnavailable(reason);return;}
+  // Local non-GPU layout fixtures still exercise the DOM independently.
   try{await import("./dashboard-optics.js")}catch(error){
     audit.errors.push("SVG fallback: "+String(error));
-  }finally{if(root)root.dataset.glassStartup="fallback";}
+  }finally{if(root)root.dataset.glassStartup="fallback";notifyGlassStartup();}
 }
 function compileCheck(module,label){
   return module.getCompilationInfo().then(info=>{
@@ -445,8 +446,15 @@ export function coverUVScale(width,height,imgWidth,imgHeight){
 async function initialize(){
   if(!root)return;
   if(root)root.dataset.gpuPhase="request-adapter";
+  if(!globalThis.isSecureContext&&!localGlassFixture())throw new Error("WebGPU requires HTTPS");
   if(!navigator.gpu)throw new Error("WebGPU API not available");
   const base="/assets/home-dashboard/";
+  const bootStarted=performance.now();
+  const mark=(phase)=>{root.dataset.gpuPhase=phase;(audit.startupTimings??={})[phase]=Math.round(performance.now()-bootStarted);};
+  // Fetch continuous vector data alongside adapter negotiation and AVIF decode.
+  // A rejected optional source is observed immediately; selection handles it.
+  const vectorSources=preloadContinuousSources(base);
+  vectorSources.catch(()=>{});
   const url="/assets/home-dashboard/dashboard-cloud-veiled-colorful-fields.avif";
   // Start independent cold-cache I/O and decoding before requesting the GPU.
   const img=new Image();
@@ -466,7 +474,9 @@ async function initialize(){
     return r.text();
   }));
   // Decode canonical SVGs before entry, so a late icon cannot pop in.
-  const iconsReady=Promise.allSettled([...root.querySelectorAll("img.cta6-icon")].map(icon=>icon.decode()));
+  const iconImages=[...root.querySelectorAll("img.cta6-icon")];
+  const iconsReady=Promise.allSettled(iconImages.map(icon=>icon.decode()));
+  const coverageReady=preloadVectorCoverage(iconImages);
   const deviceReady=(async()=>{
     const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     if(!adapter)throw new Error("No WebGPU adapter available");
@@ -478,7 +488,7 @@ async function initialize(){
   const [{device,nativeF16},,sources]=await Promise.all([deviceReady,ready,sourcesReady]);
   audit.nativeHalfConversion=nativeF16?"shader-f16 at selected AIR half arithmetic/conversion sites":
     "f32 fallback; native LPH half conversion not matched";
-  if(root)root.dataset.gpuPhase="device-ready";
+  mark("device-ready");
   const context=OFFSCREEN_CI?null:canvas.getContext("webgpu");
   const authContext=OFFSCREEN_CI?null:authCanvas.getContext("webgpu");
   if(!OFFSCREEN_CI&&!context)throw new Error("No GPUCanvasContext");
@@ -509,7 +519,7 @@ async function initialize(){
     usage:GPUTextureUsage.TEXTURE_BINDING|
           GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT
   });
-  if(root)root.dataset.gpuPhase="upload-scene-image";
+  mark("upload-scene-image");
   try{
     // Preferred path: browser decodes original AVIF directly into GPU pixels.
     device.queue.copyExternalImageToTexture({source:img},
@@ -561,7 +571,7 @@ async function initialize(){
   // visitor onto a less faithful CSS renderer. The original WebGPU program
   // is still available on the very same device, before any scene is shown.
   async function createPublicPipelines(candidate){
-  if(root)root.dataset.gpuPhase="compile-wgsl";
+  mark("compile-wgsl");
   const glassSource=(nativeF16?"enable f16;\n":"")+(candidate?specializeContinuousGlass(sources[2],candidate.code):sources[2]).replaceAll(
     "__ORACLE_HALF_BODY__",
     nativeF16?"return vec3<f32>(vec3<f16>(v));":"return v;");
@@ -570,10 +580,11 @@ async function initialize(){
   const modules=[sources[0],sources[1],glassSource].map((code,i)=>device.createShaderModule({
     label:["background","explicit mip reduction","oracle glass"][i],code
   }));
-  await Promise.all(modules.map((x,i)=>compileCheck(x,["scene","mips","glass"][i])));
+  const compilation=Promise.all(modules.map((x,i)=>compileCheck(x,["scene","mips","glass"][i])));
+  compilation.catch(()=>{});
   device.pushErrorScope("validation");
   let result;try{
-  const backdropPipeline=device.createRenderPipeline({
+  const backdropPipeline=device.createRenderPipelineAsync({
     label:"GPU-owned scene -> mip0",
     layout:"auto",
     vertex:{module:modules[0],entryPoint:"vsScene"},
@@ -581,7 +592,7 @@ async function initialize(){
       targets:[{format:"rgba16float"}]},
     primitive:{topology:"triangle-list"}
   });
-  const mipPipeline=device.createComputePipeline({
+  const mipPipeline=device.createComputePipelineAsync({
     label:"Explicit 2x2 real GPU mip level",
     layout:"auto",compute:{module:modules[1],entryPoint:"mip2x2"}
   });
@@ -589,10 +600,11 @@ async function initialize(){
   // use the same deterministic 2x2 kernel in compact RGBA8 storage.
   const detailMipModule=device.createShaderModule({label:"Artwork detail mip reduction",
     code:sources[1].replace("rgba16float,write","rgba8unorm,write")});
-  await compileCheck(detailMipModule,"artwork detail mips");
-  const detailMipPipeline=device.createComputePipeline({layout:"auto",
+  const detailCompilation=compileCheck(detailMipModule,"artwork detail mips");
+  detailCompilation.catch(()=>{});
+  const detailMipPipeline=device.createComputePipelineAsync({layout:"auto",
     compute:{module:detailMipModule,entryPoint:"mip2x2"}});
-  const copyPipeline=device.createRenderPipeline({
+  const copyPipeline=device.createRenderPipelineAsync({
     label:"Mip0 scene -> display canvas",
     layout:"auto",
     vertex:{module:modules[2],entryPoint:"vsCopy"},
@@ -605,7 +617,7 @@ async function initialize(){
     color:{srcFactor:"src-alpha",dstFactor:"one-minus-src-alpha",operation:"add"},
     alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha",operation:"add"}
   };
-  const glassPipeline=device.createRenderPipeline({
+  const glassPipeline=device.createRenderPipelineAsync({
     label:"Oracle refraction per instanced tile; manual trilinear mip sampling",
     layout:"auto",
     vertex:{module:modules[2],entryPoint:"vsGlass"},
@@ -613,7 +625,7 @@ async function initialize(){
       format,blend:glassBlend
     }]},primitive:{topology:"triangle-list"}
   });
-  const compositeBackdropPipeline=device.createRenderPipeline({
+  const compositeBackdropPipeline=device.createRenderPipelineAsync({
     label:"Static backdrop -> live Home glass underlay",
     layout:"auto",
     vertex:{module:modules[2],entryPoint:"vsCopy"},
@@ -621,7 +633,7 @@ async function initialize(){
       targets:[{format:"rgba16float"}]},
     primitive:{topology:"triangle-list"}
   });
-  const compositeGlassPipeline=device.createRenderPipeline({
+  const compositeGlassPipeline=device.createRenderPipelineAsync({
     label:"Original moving squares -> live Home glass underlay",
     layout:"auto",
     vertex:{module:modules[2],entryPoint:"vsGlass"},
@@ -629,16 +641,17 @@ async function initialize(){
       format:"rgba16float",blend:glassBlend
     }]},primitive:{topology:"triangle-list"}
   });
-  const projectRegionCapturePipeline=device.createRenderPipeline({
+  const projectRegionCapturePipeline=device.createRenderPipelineAsync({
     label:"Raw project artwork -> half-resolution Clear backdrop (no glass)",
     layout:"auto",vertex:{module:modules[2],entryPoint:"vsProjectRegionCapture"},
     fragment:{module:modules[2],entryPoint:"fsProjectRegionCapture",
       targets:[{format:"rgba16float",blend:glassBlend}]},
     primitive:{topology:"triangle-list"}
   });
-  if(root)root.dataset.gpuPhase="validate-pipelines";
-
-  result={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline};
+  mark("validate-pipelines");
+  const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline};
+  const [resolved]=await Promise.all([Promise.all(Object.values(pending)),compilation,detailCompilation]);
+  result=Object.fromEntries(Object.keys(pending).map((key,i)=>[key,resolved[i]]));
   }finally{
    const pipelineError=await device.popErrorScope();
    if(pipelineError)throw Error("GPU pipeline validation: "+pipelineError.message);
@@ -648,7 +661,7 @@ async function initialize(){
   let continuous=null,pipelines;
   const requested=continuousRequested(location.search,nativeF16,device.limits,innerWidth,innerHeight);
   if(requested){
-    try{continuous=await loadContinuousGlass(device,base);pipelines=await createPublicPipelines(continuous);}
+    try{continuous=await loadContinuousGlass(device,base,vectorSources);pipelines=await createPublicPipelines(continuous);}
     catch(error){
       continuous?.dispose();continuous=null;
       audit.continuousStartupFallback=String(error);
@@ -2049,15 +2062,25 @@ async function initialize(){
     globalsBuffer.destroy();authGlobalsBuffer.destroy();routeCompositeGlobalsBuffer.destroy();if(continuous)homeCompositeGlobalsBuffer.destroy();routeCompositeDetailGroups.clear();
   }
   await iconsReady;
+  await coverageReady;
+  mark("authored-assets-ready");
   await waitForVisibleHome();
   engine={rebuild,render,renderAuthOnly,flushResize,dispose,device};
-  if(root)root.dataset.gpuPhase="submit-first-gpu-frame";
-  rebuild();
-  render();
+  mark("submit-first-gpu-frame");
+  device.pushErrorScope("out-of-memory");
+  device.pushErrorScope("validation");
+  try{
+    rebuild();
+    render();
+  }catch(error){
+    await device.popErrorScope();await device.popErrorScope();throw error;
+  }
   // A valid initial command buffer has been submitted. Reject GPU pipeline
   // errors before removing the CSS fallback background.
-  if(root)root.dataset.gpuPhase="wait-first-gpu-frame";
+  mark("wait-first-gpu-frame");
   await device.queue.onSubmittedWorkDone();
+  const frameValidation=await device.popErrorScope(),frameMemory=await device.popErrorScope();
+  if(frameValidation||frameMemory)throw Error("Initial WebGPU frame: "+(frameValidation||frameMemory).message);
   if(OFFSCREEN_CI){
     // CI-only GPU byte-level output proof (NOT screenshot acceptance and
     // NOT a CPU backdrop copy). Verify that the actual fragment result
@@ -2092,7 +2115,8 @@ async function initialize(){
   root.dataset.gpuRenderer="webgpu";
   root.dataset.gpuPresentation=OFFSCREEN_CI?"offscreen-ci":"visible-canvas";
   root.dataset.gpuStatus="ready";
-  root.dataset.gpuPhase="ready";
+  mark("ready");
+  notifyGlassStartup();
   root.dataset.gpuMipLevels=String(audit.mipCount);
   root.dataset.gpuSdfModes=JSON.stringify(audit.sdfModes);
   root.dataset.gpuTileCount=String(audit.tiles);

@@ -46,3 +46,13 @@ test("cold homepage clock-text is gated until the first completed frame or confi
  assert.match(renderer,/finally\{if\(root\)root\.dataset\.glassStartup="fallback"/);
  assert.match(loader,/finally\{const root=document\.getElementById\("cta6-mosaic"\);if\(root\)root\.dataset\.glassStartup="fallback"/);
 });
+
+test("Public production does not replace WebGPU with legacy SVG glass",()=>{
+ const renderer=asset("dashboard-gpu-renderer.js"),loader=asset("dashboard-home-loader.js");
+ assert.match(renderer,/if\(!localGlassFixture\(\)\)\{audit.status="unavailable";reportGlassUnavailable\(reason\);return;\}/);
+ assert.match(loader,/if\(!localGlassFixture\(\)\)\{reportGlassUnavailable\(error\);return;\}/);
+ assert.match(renderer,/const vectorSources=preloadContinuousSources\(base\)/);
+ assert.match(renderer,/const coverageReady=preloadVectorCoverage\(iconImages\)/);
+ assert.match(renderer,/createRenderPipelineAsync\(/);
+ assert.match(renderer,/createComputePipelineAsync\(/);
+});

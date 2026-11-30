@@ -70,8 +70,8 @@ async function loadModule(path){
     // static, route-owned ESM module. Both obey the same mount/exit contract.
     let module;
     if(def.module){
-      await Promise.all((def.css||[]).map(loadCss));
-      module=await import(def.module);
+      const [loaded]=await Promise.all([import(def.module),...(def.css||[]).map(loadCss)]);
+      module=loaded;
     }else{
       const response=await fetch(def.manifest,{cache:"no-store"});
       if(!response.ok)throw Error("Missing public route manifest");

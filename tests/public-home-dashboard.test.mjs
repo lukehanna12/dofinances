@@ -60,7 +60,7 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(renderer,/authHover\.setPressed\(true,\{tapImpulse:homePress\|\|closePress\}\)/);
   assert.match(renderer,/if\(homeRelease\)pointerPressFramePending=true;/);
   assert.match(renderer,/backdrop:"GPU-composited-moving-squares"/);
-  assert.match(renderer,/compositeGlassPipeline=device\.createRenderPipeline\(/);
+  assert.match(renderer,/compositeGlassPipeline=device\.createRenderPipelineAsync\(/);
   assert.match(renderer,/underlay\.draw\(6,tileCount\)/);
   assert.match(renderer,/mip\.setBindGroup\(0,compositeMips\[level-1\]\)/);
   assert.match(renderer,/homeCompositeActive\?homeCapsuleGroup:glassGroup/);

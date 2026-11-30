@@ -246,3 +246,13 @@ test("LaTeXceL HTML prevents automatic CDN transformations without changing othe
   const r=await handleRequest(new Request("https://dofinances.com/"),mock);
   assert.equal(r.headers.get("Cache-Control"),"no-store");
 });
+
+test("HTTP is redirected before static assets or account APIs are reached",async()=>{
+ for(const path of ["/","/projects?mobile=1","/api/auth/me"]){
+  const res=await handleRequest(new Request("http://dofinances.com"+path),{});
+  assert.equal(res.status,308);
+  assert.equal(res.headers.get("Location"),"https://dofinances.com"+path);
+ }
+ const secure=await handleRequest(new Request("https://dofinances.com/"),mock);
+ assert.equal(secure.headers.get("Strict-Transport-Security"),"max-age=31536000");
+});

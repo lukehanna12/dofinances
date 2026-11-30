@@ -508,6 +508,7 @@ async function serveAsset(request,env,folder,path,privatePage=false) {
     if(asset.status<200||asset.status>=300) return asset;
     const headers=new Headers(asset.headers);
     headers.set("X-Content-Type-Options","nosniff");
+    if(folder==="_apex"||folder==="_www")headers.set("Strict-Transport-Security","max-age=31536000");
     if(privatePage||file.endsWith(".html")) headers.set("Cache-Control","no-store");
     // Equation content is private to the pane; prohibit CDN HTML transformations,
     // including automatic analytics script injection, on this host alone.
@@ -551,6 +552,12 @@ export async function handleRequest(request,env={}) {
   const url=new URL(request.url);
   const folder=siteFolder(url.hostname);
   if(folder===null) return new Response("Unknown host",{status:404,headers:NO_STORE});
+  // WebGPU and account security require a trustworthy HTTPS origin.
+  // Keep this guard even when the zone's Always Use HTTPS rule is enabled.
+  if(url.protocol==="http:"){
+    url.protocol="https:";
+    return new Response(null,{status:308,headers:{...NO_STORE,Location:url.href}});
+  }
   // www has no authentication cookies; preserve canonical apex origin for all auth routes.
   if(folder==="_www" && (/^\/(login|projects|app|dashboard|verify|reset)(\/|$)/.test(url.pathname)||(url.pathname.startsWith("/api/auth/")||url.pathname.startsWith("/api/colosseum/")||url.pathname.startsWith("/api/cloudflare/")||url.pathname.startsWith("/api/projects")||url.pathname.startsWith("/api/github/")))) {
     url.hostname=ROOT;
