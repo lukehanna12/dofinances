@@ -72,7 +72,7 @@ export function clockTextField(alpha,width,height,dpr=1){
 
 // Shape an entire authored string (including ligatures, marks, RTL and
 // font fallback), never read pixels from the rendered page or wallpaper.
-export function rasterClockAlpha(text,style,width,height,dpr){
+export function rasterClockText(text,style,width,height,dpr){
  const scratch=document.createElement("canvas");scratch.width=width;scratch.height=height;
  const ctx=scratch.getContext("2d",{willReadFrequently:true});if(!ctx)return null;
  try{
@@ -88,11 +88,6 @@ export function rasterClockAlpha(text,style,width,height,dpr){
   ctx.fillText(text,style.direction==="rtl"?width/dpr:0,baseline);
   const rgba=ctx.getImageData(0,0,width,height).data,alpha=new Uint8Array(width*height);let filled=0;
   for(let i=0;i<alpha.length;i++){alpha[i]=rgba[i*4+3];if(alpha[i])filled++;}
-  return filled?{alpha,filled}:null;
+  return filled?{pixels:clockTextField(alpha,width,height,dpr),filled}:null;
  }finally{scratch.width=scratch.height=0;}
-}
-
-export function rasterClockText(text,style,width,height,dpr){
- const r=rasterClockAlpha(text,style,width,height,dpr);
- return r?{pixels:clockTextField(r.alpha,width,height,dpr),filled:r.filled}:null;
 }

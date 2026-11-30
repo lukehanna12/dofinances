@@ -143,10 +143,3 @@ export function reusableLocalTitleContours(text,style,logicalHeight){
  return {...template.local,contours,reused:true,placementMs:performance.now()-start};
 }
 
-// Warm only the production Home reference, after initial GPU presentation.
-// Capture the same browser-local font, never a font file or persistent asset.
-export function primeHomeTitleContours(style){
- const reference={fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,direction:style.direction,fontSize:"63px",letterSpacing:(-.035*63)+"px"};
- if(!homeTitleReuseEligible("DoFinances",reference,63*1.12))return null;
- return reusableLocalTitleContours("DoFinances",reference,63*1.12);
-}

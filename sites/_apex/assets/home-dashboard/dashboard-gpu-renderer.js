@@ -39,9 +39,7 @@ import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
-import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText,rasterClockAlpha} from "./dashboard-glass-text.js";
-import {createHomeClockGpu,homeClockGpuEligible} from "./dashboard-glass-clock-gpu.js";
-import {primeHomeTitleContours} from "./dashboard-glass-local-title.js";
+import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText} from "./dashboard-glass-text.js";
 import {DISMISS_MS,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
 
 // Layer zero is the live mosaic. Layer one samples its completed GPU
@@ -679,14 +677,6 @@ async function initialize(){
   if(!pipelines)pipelines=await createPublicPipelines(null);
   audit.glassRenderer=continuous?"continuous-candidate":"baseline";
   if(continuous)audit.continuousVectors={curveCount:continuous.curveCount,bytes:continuous.bytes};
-  // The finite Home path is qualified on Mac Chromium. Other platforms and
-  // the explicit rollback retain the original CPU implementation.
-  const clockMode=new URLSearchParams(location.search).get("glass-clock-gpu");
-  let homeClockGpu=null;
-  if(clockMode==="1"||(clockMode!=="off"&&continuous&&navigator.platform.includes("Mac")&&navigator.userAgent.includes("Chrome/"))){
-    try{homeClockGpu=await createHomeClockGpu(device);}
-    catch(error){audit.homeClockGpuUnavailable=String(error);}
-  }
   const {backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline}=pipelines;
   const routeClearModule=device.createShaderModule({label:"Exact transparent retained-route clear",code:
     "@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{let uv=vec2<f32>(f32((i<<1u)&2u),f32(i&2u));return vec4<f32>(uv.x*2.0-1.0,1.0-2.0*uv.y,0.0,1.0);}@fragment fn fs()->@location(0) vec4<f32>{return vec4<f32>(0.0);}"});
@@ -732,7 +722,7 @@ async function initialize(){
   // A shape-only texture for the *letterforms* of route-owned glass text.
   // It contains font alpha, never photographic pixels, optics or captured DOM.
   // The one shared glassPipeline consumes it only for the title material tag.
-  const glyphUsage=GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|(homeClockGpu?GPUTextureUsage.STORAGE_BINDING:0);
+  const glyphUsage=GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST;
   let glyphMaskTexture=device.createTexture({
     label:"Placeholder alpha for glyph-shaped WebGPU glass",
     size:[1,1,1],format:"rgba16float",usage:glyphUsage
@@ -1397,9 +1387,7 @@ async function initialize(){
         const next=continuous.titleField(text,style,width,height,dpr,glyphAlphaTexture,phase,glyphMaskTexture);
         if(next&&next.texture===glyphMaskTexture){glyphVectorPhase=phase;glyphMaskKey=signature;glyphMaskOwner=title;if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";return;}
       }
-      const gpuClock=homeBrand&&text==="DoFinances"&&homeClockGpu&&homeClockGpuEligible(width,height,parseFloat(style.fontSize),device.limits);
-      const raster=gpuClock?rasterClockAlpha(text,style,width,height,dpr):
-        continuous?.rasterTitle(text,style,width,height,dpr)||rasterClockText(text,style,width,height,dpr);
+      const raster=continuous?.rasterTitle(text,style,width,height,dpr)||rasterClockText(text,style,width,height,dpr);
       // Home title is never sampled by an upper route layer: the Home
       // composite draws only the moving squares. Build the separate optical
       // reference glyph only for an actual route heading.
@@ -1408,11 +1396,8 @@ async function initialize(){
       const resized=width!==glyphMaskDimensions[0]||height!==glyphMaskDimensions[1]||glyphVectorIndex>0,previous=glyphMaskTexture;
       const texture=resized?device.createTexture({label:"Native clock text: 10-bit SDF, normals and full-pixel glyph coverage",
         size:[width,height,1],format:"rgba16float",usage:glyphUsage}):previous;
-      if(gpuClock){homeClockGpu.render(raster.alpha,width,height,dpr,texture);audit.homeClockGpu=homeClockGpu.stats();}
-      else{
-        const pixels=raster.pixels;
-        device.queue.writeTexture({texture},pixels,{offset:0,bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});
-      }
+      const pixels=raster.pixels;
+      device.queue.writeTexture({texture},pixels,{offset:0,bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});
       let vector=null;
       if(continuous?.titleAvailable)vector=continuous.titleField(text,style,width,height,dpr,texture,phase,glyphVectorIndex?previous:null);
       glyphMaskTexture=vector?.texture||texture;glyphVectorIndex=vector?.index||0;glyphVectorPhase=phase;
@@ -1424,7 +1409,7 @@ async function initialize(){
       if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";
       audit.projectTitleMask={text,owner:homeBrand?"home-brand":"route-heading",source:"computed-font contour and alpha only; no DOM or wallpaper capture",
         width,height,nonzeroPixels:raster.filled,shaderTag:-8,material:"clock-text",sdfBits:vector?32:10,distanceRange:vector?null:[-24,1],vectorOptics:!!vector,vectorCurves:vector?.curves||0,titleMode:continuous?.titleMode||"system",localEvidence:vector?.localEvidence,
-        fieldProducer:gpuClock?"gpu-exact-squared-distance":"cpu",pipeline:"shared-webgpu-glassPipeline",nativeEvidence:"2f4217b4530654e6e9fd432c9834528c0fdd2e89"};
+        pipeline:"shared-webgpu-glassPipeline",nativeEvidence:"2f4217b4530654e6e9fd432c9834528c0fdd2e89"};
     }catch(error){title.removeAttribute("data-glass-text-ready");console.warn("Glass heading contour:",String(error));}
   }
   function paintAuthPanes(panes){
@@ -2309,7 +2294,7 @@ async function initialize(){
   }
   function dispose(){
     tileBuffer?.destroy();tintTileBuffer?.destroy();materialBuffer?.destroy();regionBuffer?.destroy();artworkAtlas.dispose();iconBuffer?.destroy();referenceIconBuffer?.destroy();referenceCoverage?.dispose();referenceGlyphTexture?.destroy();silhouetteAtlas.dispose();continuous?.dispose();
-    homeClockGpu?.dispose();glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
+    glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
     scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
     offscreenFrame?.destroy();photo.destroy();
     globalsBuffer.destroy();authGlobalsBuffer.destroy();routeCompositeGlobalsBuffer.destroy();if(continuous)homeCompositeGlobalsBuffer.destroy();routeCompositeDetailGroups.clear();
@@ -2370,17 +2355,6 @@ async function initialize(){
   root.dataset.gpuStatus="ready";
   mark("ready");
   notifyGlassStartup();
-  // Prepare the measured reference once, after first presentation and its
-  // entrance. A settled Home resize then only places existing contours.
-  if(continuous?.titleMode==="local-reuse"&&navigator.platform.includes("Mac")&&!OFFSCREEN_CI){
-    const warm=()=>{
-      if(stopped||audit.resizePending||!routeOutlet?.hidden)return;
-      const title=document.querySelector(".cta6-center > #dashboard-title");if(!title)return;
-      const start=performance.now();const result=primeHomeTitleContours(getComputedStyle(title));
-      audit.homeTitleTemplateWarmMs=performance.now()-start;audit.homeTitleTemplateReady=Boolean(result);
-    };
-    setTimeout(()=>{if(typeof requestIdleCallback==="function")requestIdleCallback(warm);else warm();},1000);
-  }
   root.dataset.gpuMipLevels=String(audit.mipCount);
   root.dataset.gpuSdfModes=JSON.stringify(audit.sdfModes);
   root.dataset.gpuTileCount=String(audit.tiles);
