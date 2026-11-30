@@ -138,13 +138,12 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 .public-projects-root .project-showcase-card[data-project-slug="terminal-scalars"].is-photo-ready:is(:hover,:focus-visible) .project-showcase-photo{
   transform:scale(1.03)
 }
-/* BootScript: show the full left edge of the original artwork, align the
- * source to the top, and retain the 10% reveal zoom above the new 1.1025 endpoint. */
+/* BootScript: center the portrait still life and retain the standard reveal animation. */
 .public-projects-root .project-showcase-card[data-project-slug="bootscript"] .project-showcase-photo{
-  object-position:0% 0%;transform-origin:0% 0%;transform:scale(1.21275)
+  object-position:50% 58%;transform-origin:50% 58%;transform:scale(1.1)
 }
 .public-projects-root .project-showcase-card[data-project-slug="bootscript"].is-photo-ready:is(:hover,:focus-visible) .project-showcase-photo{
-  transform:scale(1.1025)
+  transform:scale(1)
 }
 /* ChatStore: reveal the far-left composition, with a narrow edge crop. */
 .public-projects-root .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"] .project-showcase-photo{
@@ -153,7 +152,7 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 .public-projects-root .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"].is-photo-ready:is(:hover,:focus-visible) .project-showcase-photo{
   transform:scale(1.04)
 }
-.public-projects-root .project-showcase-card[data-project-slug="apple-adobe-fx"] .project-showcase-photo{
+.public-projects-root .project-showcase-card[data-project-slug="thin-airbrush"] .project-showcase-photo{
   object-position:50% 0%;transform-origin:50% 0%
 }
 .public-projects-root .project-showcase-card[data-project-slug="liquid-plexiglass-26"] .project-showcase-photo{
@@ -601,7 +600,7 @@ body.public-home[data-auth-gpu-scene="ready"] .public-projects-root
   transform:scale(1.03)
 }
 .public-projects-root.has-project-expansion .project-showcase-card.is-expanded[data-project-slug="bootscript"].is-photo-ready .project-showcase-photo{
-  transform:scale(1.1025)
+  transform:scale(1)
 }
 .public-projects-root.has-project-expansion .project-showcase-card.is-expanded[data-project-slug="chatgpt-chat-save-chrome-extension"].is-photo-ready .project-showcase-photo{
   transform:scale(1.04)
@@ -709,6 +708,6 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .public-project-detail.is-exiting .project-detail-body{opacity:0;transition:opacity .25s ease}
 .public-projects-root .project-showcase-card.is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{opacity:1;transform:scale(1)}
 .public-projects-root .project-showcase-card[data-project-slug="terminal-scalars"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1.03)}
-.public-projects-root .project-showcase-card[data-project-slug="bootscript"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1.1025)}
+.public-projects-root .project-showcase-card[data-project-slug="bootscript"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1)}
 .public-projects-root .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1.04)}
 .public-projects-root .project-showcase-card[data-project-slug="github-readme-chrome-extension"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:translateY(-.6%) scale(1.04)}

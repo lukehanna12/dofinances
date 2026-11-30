@@ -595,7 +595,7 @@ export const PROJECT_DIAGRAMS=Object.freeze({
       "planned": true
     }
   ],
-  "apple-adobe-fx": [
+  "thin-airbrush": [
     {
       "title": "Reusable visual effect",
       "rows": [

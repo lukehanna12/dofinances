@@ -14,7 +14,7 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"unicode-plus",name:"Unicode Plus",kind:"Unicode utility",repository:"lukehanna12/unicode-plus",status:"review"},
  {slug:"liquid-plexiglass-26",name:"Liquid Plexiglass 26",kind:"Material research",repository:null,status:"in-progress"},
  {slug:"3d-liquid-glass-26-swift-package",name:"3D Liquid Glass",kind:"Swift package",repository:null,status:"in-progress"},
- {slug:"apple-adobe-fx",name:"Apple Adobe FX",kind:"Creative tooling",repository:null},
+ {slug:"thin-airbrush",name:"Thin Airbrush",kind:"Creative tooling",repository:null},
  {slug:"protocol-monitor-pruner",name:"Protocol Monitor Pruner",kind:"Chrome extension and CLI",repository:"lukehanna12/protocol-monitor-pruner",status:"review"},
  {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null},
  {slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"},
@@ -34,7 +34,7 @@ export const PROJECT_DESCRIPTIONS=Object.freeze({
   "unicode-plus": "Unicode Plus is the terminal counterpart to LaTeXceL, a command-line interface (CLI) bringing quick and simple LaTeX notation into everyday command-line work. Supported expressions and symbol commands become readable Unicode text immediately, without a typesetting engine or images. Its verified symbol catalog and reusable converter have broader applications beyond the terminal, with planned integration into other projects that need convenient LaTeX rendering. A companion Mac utility reveals the actual fonts behind the characters you see.",
   "liquid-plexiglass-26": "Liquid Plexiglass 26 is the most faithful reconstruction of macOS 26 Tahoe Liquid Glass on the internet. It includes the entire public interface for macOS 26 Tahoe Liquid Glass and is 100% resolution independent, preserving continuous geometry and optical behavior at any scale or level of magnification. Instead of imitating its appearance from screenshots, it reconstructs the mathematical behavior from direct measurements of native graphics internals, recovered shader operations and reproducible tests. Its Rust and WebGPU libraries bring the material outside macOS while preserving the intricacies of Apple's native optical behavior.",
   "3d-liquid-glass-26-swift-package": "3D Liquid Glass is a planned Swift package that will dramatically expand developers' control over the three-dimensional nature of Liquid Glass in macOS 26 and macOS 27. It will build on the exceptionally comprehensive native reconstruction data from Liquid Plexiglass 26 and its planned successor, Liquid Plexiglass 27, together with Lightworks, which should shed light on the underlying dynamics that scaffold digital glass. The goal is to make sophisticated depth, spatial interaction and optical behavior accessible through one coherent library.",
-  "apple-adobe-fx": "Apple Adobe FX is a library project intended to provide easy access to the most faithful reconstruction of an Apple Photoshop effect. It will be developed using a very recently open-sourced Adobe Photoshop reconstruction, selected for its reported exceptionally high fidelity. The library will make the effect accessible and reusable while preserving the subtle visual details of the original rather than substituting a conventional approximation.",
+  "thin-airbrush": "Thin Airbrush is a library project intended to provide easy access to the most faithful reconstruction of an Apple Photoshop effect. It will be developed using a very recently open-sourced Adobe Photoshop reconstruction, selected for its reported exceptionally high fidelity. The library will make the effect accessible and reusable while preserving the subtle visual details of the original rather than substituting a conventional approximation.",
   "protocol-monitor-pruner": "Protocol Monitor Pruner is a project for Chrome's comparatively new and little-known Protocol Monitor, with a polished Chrome extension in development for direct in-browser control and an independent command-line interface (CLI) for local control. Few specialized tools exist for this area. The CLI already isolates selected messages, preserves their exact original JSON bytes and converts large exports into compact, searchable archives on your computer. Both implementations will live in one repository, sharing code where appropriate while remaining independently usable alternatives for investigation and long-term preservation.",
   "app-caviar": "App Caviar is a planned iPhone application that aims to let anyone build and deploy iOS apps directly from their phone, without a computer or programming experience. It will combine a homegrown AI assistant with exceptionally intuitive visual components, guiding creators from an initial idea through building a working app and publishing it within Apple's platform requirements. The ambition is to make the entire process accessible to people who have never written a line of code.",
   "ozoning-board": "Ozoning Board is a lightweight MCP for building Vite and React applications entirely in-memory, hosted entirely for free on Google servers. Its architecture leverages Google Apps Script's generous usage allowances, backwards-compatible Agent2Agent (A2A) protocols, and recently expanded¹ support for self-contained WASM loader functions to optimize highly efficient Server-Side Rendering (SSR) and cheaply provide AI assistants with both extensive access to build tools and the option of remembered collaborative environments. It rivals the vast majority of cloud-compute tools, since nearly all require payment or impose restrictive free-tier limits; this implementation only requires a user to have a Google Drive account.",
@@ -62,7 +62,7 @@ export function projectShowcaseStatus(project){
 }
 const STATUS_ORDER=Object.freeze({"Ready":0,"Review":1,"In Progress":2,"Coming Soon":3});
 // Home icon slots are independent of editorial badge changes.
-const HOME_RANK=new Map(["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel","colosseum","terminal-scalars","apple-adobe-fx","app-caviar"].map((slug,index)=>[slug,index]));
+const HOME_RANK=new Map(["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel","colosseum","terminal-scalars","thin-airbrush","app-caviar"].map((slug,index)=>[slug,index]));
 export function sortHomeProjectShowcase(projects){
  return [...projects].sort((a,b)=>{
   const ar=HOME_RANK.get(a.slug),br=HOME_RANK.get(b.slug);
@@ -85,7 +85,7 @@ const SHOWCASE_RANK=new Map([
   ["protocol-monitor-pruner",10],
   ["chatgpt-chat-save-chrome-extension",11],
   ["liquid-plexiglass-26",12],
-  ["apple-adobe-fx",13],
+  ["thin-airbrush",13],
   ["lightworks",14],
   ["3d-liquid-glass-26-swift-package",15]
 ]);
@@ -109,7 +109,7 @@ export const PROJECT_CARD_ICONS=Object.freeze({
   "liquid-plexiglass-26":"lens",
   "3d-liquid-glass-26-swift-package":"move-3d",
   "apple-hig-reader":"apple-higs-reader.v4",
-  "apple-adobe-fx":"apple-adobe-fx.v2",
+  "thin-airbrush":"thin-airbrush.v2",
   "protocol-monitor-pruner":"protocol-monitor-pruner.v2",
   "app-caviar":"opacity",
   "ozoning-board":"treehouse-ozoning.v4",
@@ -126,13 +126,14 @@ export function publicProjectIconSource(slug){
  return icon?"/assets/project-icons/"+icon+".svg?v="+PROJECT_ICON_REVISIONS[icon]:null;
 }
 export const PROJECT_CARD_IMAGES=Object.freeze({
-  "bootscript":"/assets/project-art/bootscript-polo-ponies.v1.webp",
+  // Carl Holsøe, Still Life with Classical Column and Statue (Wikimedia Commons, public domain).
+  "bootscript":"/assets/project-art/bootscript-holsoe-still-life.v1.webp",
   "lightworks":"https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/The_Calling_of_Saint_Matthew-Caravaggo_%281599-1600%29.jpg/960px-The_Calling_of_Saint_Matthew-Caravaggo_%281599-1600%29.jpg",
   "github-readme-chrome-extension":"https://upload.wikimedia.org/wikipedia/commons/f/f0/Monet_-_Valley_of_the_Petite_Creuse%2C_1889.jpg",
   // Katsushika Hokusai, A merchant making up the account, public domain (Wikimedia Commons).
   "chatgpt-chat-save-chrome-extension":"/assets/project-art/chatstore-hokusai-merchant.v1.webp",
   // User-provided photograph of a bronze cowboy sculpture.
-  "apple-adobe-fx":"/assets/project-art/apple-adobe-fx-bronze-sculpture.v2.jpg",
+  "thin-airbrush":"/assets/project-art/thin-airbrush-bronze-sculpture.v2.jpg",
   "colosseum":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg/960px-Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg",
   "apple-hig-reader":"https://thisishell-assets.s3.amazonaws.com/uploads/interview/image/784/990RiccardoManzotti.jpg",
   // Source: https://dam-media.fra1.digitaloceanspaces.com/Mohr2020_22_P3010_8_b0152949c4.jpg

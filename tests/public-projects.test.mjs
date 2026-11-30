@@ -35,7 +35,7 @@ test("public Projects is a curated snapshot, not an authenticated API leak",()=>
     "/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp",
     "The attached Manfred Mohr artwork is served locally on the public site");
   assert.equal(publicProjectImage({slug:"chatgpt-chat-save-chrome-extension"},3),"/assets/project-art/chatstore-hokusai-merchant.v1.webp");
-  assert.equal(publicProjectImage({slug:"apple-adobe-fx"},10),"/assets/project-art/apple-adobe-fx-bronze-sculpture.v2.jpg");
+  assert.equal(publicProjectImage({slug:"thin-airbrush"},10),"/assets/project-art/thin-airbrush-bronze-sculpture.v2.jpg");
   assert.equal(publicProjectImage({slug:"app-caviar"},12),"/assets/project-art/app-caviar-source.v2.webp");
   assert.equal(publicProjectImage({slug:"hidden-functions"},14),"/assets/project-art/hidden-functions-rockwell-shadow-artist.v3.jpg");
   assert.equal(publicProjectImage({slug:"latexcel"},15),"https://upload.wikimedia.org/wikipedia/commons/2/21/Night_Windows_Hopper_MOMA_1928.jpg");
@@ -53,7 +53,7 @@ test("supplied project SVGs are identical across public and authenticated views"
     ["terminal-scalars","terminal-scalars.v3",13],
     ["colosseum","colosseum-lucide.v2",14],
     ["lightworks","lightworks.v3",6],
-    ["apple-adobe-fx","apple-adobe-fx.v2",6],
+    ["thin-airbrush","thin-airbrush.v2",6],
     ["ozoning-board","treehouse-ozoning.v4",6],
     ["github-readme-chrome-extension","readme-glp.v2",5],
     ["unicode-plus","unicode-plus.v2",10],
@@ -82,7 +82,7 @@ test("supplied project SVGs are identical across public and authenticated views"
   assert.ok(!lightworks.includes('M17.7 15h.01'));
   assert.ok(!lightworks.includes('m19.1 13.1 1.4.9'));
   assert.ok(!lightworks.includes('M3.08 5.49h1'));
-  const adobe=await load("../sites/_apex/assets/project-icons/apple-adobe-fx.v2.svg");
+  const adobe=await load("../sites/_apex/assets/project-icons/thin-airbrush.v2.svg");
   assert.ok(adobe.includes('M15 16a7 7 0 116.841-8.5'));
   const ozoning=await load("../sites/_apex/assets/project-icons/treehouse-ozoning.v4.svg");
   assert.ok(ozoning.includes('M8 16.5H4.75'));
@@ -119,7 +119,7 @@ test("Named art sources match and the retired Piranesi crop is removed from both
   ]);
   for(const css of [publicCSS,privateCSS]){
     assert.ok(!css.includes('[data-project-slug="hidden-functions"]'),"Remove the old artwork-specific crop");
-    assert.match(css,/\[data-project-slug="apple-adobe-fx"\] \.project-showcase-photo\{\s*object-position:50% 0%;transform-origin:50% 0%/);
+    assert.match(css,/\[data-project-slug="thin-airbrush"\] \.project-showcase-photo\{\s*object-position:50% 0%;transform-origin:50% 0%/);
   }
   assert.deepEqual(PUBLIC_IMAGES,PRIVATE_IMAGES);
 });
@@ -185,7 +185,7 @@ test("Projects search and seven multiselect filters use exact slug memberships",
     ],
     "Libraries": [
       "3D Liquid Glass",
-      "Apple Adobe FX",
+      "Thin Airbrush",
       "Terminal Scalars",
       "Liquid Plexiglass 26"
     ]
@@ -382,16 +382,16 @@ test("independent project panes get isolated hover springs without breaking nest
   assert.equal(hover.controlHovered,false);
 });
 
-test("BootScript framing uses the same top-left cover alignment and 10.25 percent hover zoom in both project views",async()=>{
+test("BootScript framing uses the same centered portrait framing and standard reveal zoom in both project views",async()=>{
  const csses=await Promise.all([
   load("../sites/_apex/assets/public-projects.css"),
   load("../sites/_apex/app/assets/project-showcase.css")
  ]);
  for(const css of csses){
-  assert.match(css,/\[data-project-slug="bootscript"\] \.project-showcase-photo\{\s*object-position:0% 0%;transform-origin:0% 0%;transform:scale\(1\.21275\)/);
-  assert.match(css,/\[data-project-slug="bootscript"\]\.is-photo-ready:is\(:hover,:focus-visible(?:,:focus-within)?\) \.project-showcase-photo\{\s*transform:scale\(1\.1025\)/);
+  assert.match(css,/\[data-project-slug="bootscript"\] \.project-showcase-photo\{\s*object-position:50% 58%;transform-origin:50% 58%;transform:scale\(1\.1\)/);
+  assert.match(css,/\[data-project-slug="bootscript"\]\.is-photo-ready:is\(:hover,:focus-visible(?:,:focus-within)?\) \.project-showcase-photo\{\s*transform:scale\(1\)/);
  }
- assert.match(csses[0],/\.is-expanded\[data-project-slug="bootscript"\]\.is-photo-ready \.project-showcase-photo\{\s*transform:scale\(1\.1025\)/);
+ assert.match(csses[0],/\.is-expanded\[data-project-slug="bootscript"\]\.is-photo-ready \.project-showcase-photo\{\s*transform:scale\(1\)/);
 });
 
 test("search has one persistent native morphing button and a continuously expanding glass field",async()=>{
@@ -460,8 +460,8 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.equal(PROJECT_DIAGRAMS["liquid-plexiglass-26"][0].planned,false);
   assert.match(PROJECT_DESCRIPTIONS["liquid-plexiglass-26"],/Rust and WebGPU/);
   assert.match(PROJECT_DESCRIPTIONS["3d-liquid-glass-26-swift-package"],/Liquid Plexiglass 27/);
-  assert.match(PROJECT_DESCRIPTIONS["apple-adobe-fx"],/most faithful reconstruction/);
-  assert.match(PROJECT_DESCRIPTIONS["apple-adobe-fx"],/recently open-sourced Adobe Photoshop reconstruction/);
+  assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/most faithful reconstruction/);
+  assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/recently open-sourced Adobe Photoshop reconstruction/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/Few specialized tools exist/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/Chrome extension in development for direct in-browser control.*independent command-line interface \(CLI\) for local control/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/one repository, sharing code where appropriate/);
@@ -483,7 +483,7 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.match(PROJECT_DESCRIPTIONS["chatgpt-chat-save-chrome-extension"],/reported near-instant/);
   assert.match(PROJECT_DESCRIPTIONS["ozoning-board"],/Google Apps Script's generous usage allowances/);
   assert.match(PROJECT_DESCRIPTIONS["ozoning-board"],/restrictive free-tier limits/);
-  assert.match(PROJECT_DESCRIPTIONS["apple-adobe-fx"],/reported exceptionally high fidelity/);
+  assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/reported exceptionally high fidelity/);
   assert.match(PROJECT_DESCRIPTIONS["apple-hig-reader"],/keep request volume low/);
   assert.match(PROJECT_DESCRIPTIONS["latexcel"],/In Excel/);
 
@@ -584,12 +584,12 @@ test("all sixteen public icon URLs are revisioned by actual SVG bytes and agree 
 });
 
 test("Public and private badge semantics and ordering agree for every project",async()=>{
-  const expected={Ready:[],Review:["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","apple-hig-reader","terminal-scalars","unicode-plus","protocol-monitor-pruner","ozoning-board"],"In Progress":["liquid-plexiglass-26","3d-liquid-glass-26-swift-package","latexcel"],"Coming Soon":["colosseum","apple-adobe-fx","app-caviar","hidden-functions"]};
+  const expected={Ready:[],Review:["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","apple-hig-reader","terminal-scalars","unicode-plus","protocol-monitor-pruner","ozoning-board"],"In Progress":["liquid-plexiglass-26","3d-liquid-glass-26-swift-package","latexcel"],"Coming Soon":["colosseum","thin-airbrush","app-caviar","hidden-functions"]};
   for(const [label,slugs] of Object.entries(expected)){
     assert.deepEqual(PUBLIC_PROJECTS.filter(p=>publicStatus(p)===label).map(p=>p.slug),slugs);
     assert.deepEqual(PRIVATE_PROJECTS.filter(p=>privateStatus(p)===label).map(p=>p.slug),slugs);
   }
-  const requested=["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","apple-adobe-fx","lightworks","3d-liquid-glass-26-swift-package"];
+  const requested=["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"];
   assert.deepEqual(sortProjectShowcase(PUBLIC_PROJECTS).map(p=>p.slug),requested);
   assert.deepEqual(sortPrivate([...PRIVATE_PROJECTS].reverse()).map(p=>p.slug),requested);
   assert.deepEqual(sortProjectShowcase([...PUBLIC_PROJECTS].reverse()).map(p=>p.slug),requested);

@@ -111,13 +111,12 @@
 .view[data-view="projects"] .project-showcase-card[data-project-slug="terminal-scalars"].is-photo-ready:is(:hover,:focus-visible,:focus-within) .project-showcase-photo{
  transform:scale(1.03)
 }
-/* BootScript: show the full left edge of the original artwork, align the
- * source to the top, and retain the 10% reveal zoom above the new 1.1025 endpoint. */
+/* BootScript: center the portrait still life and retain the standard reveal animation. */
 .view[data-view="projects"] .project-showcase-card[data-project-slug="bootscript"] .project-showcase-photo{
- object-position:0% 0%;transform-origin:0% 0%;transform:scale(1.21275)
+ object-position:50% 58%;transform-origin:50% 58%;transform:scale(1.1)
 }
 .view[data-view="projects"] .project-showcase-card[data-project-slug="bootscript"].is-photo-ready:is(:hover,:focus-visible,:focus-within) .project-showcase-photo{
- transform:scale(1.1025)
+ transform:scale(1)
 }
 /* ChatStore: reveal the far-left composition, with a narrow edge crop. */
 .view[data-view="projects"] .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"] .project-showcase-photo{
@@ -126,7 +125,7 @@
 .view[data-view="projects"] .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"].is-photo-ready:is(:hover,:focus-visible,:focus-within) .project-showcase-photo{
  transform:scale(1.04)
 }
-.view[data-view="projects"] .project-showcase-card[data-project-slug="apple-adobe-fx"] .project-showcase-photo{
+.view[data-view="projects"] .project-showcase-card[data-project-slug="thin-airbrush"] .project-showcase-photo{
   object-position:50% 0%;transform-origin:50% 0%
 }
 .view[data-view="projects"] .project-showcase-card[data-project-slug="liquid-plexiglass-26"] .project-showcase-photo{

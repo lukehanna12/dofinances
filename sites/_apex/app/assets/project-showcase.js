@@ -14,7 +14,7 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"unicode-plus",name:"Unicode Plus",kind:"Unicode utility",repository:"lukehanna12/unicode-plus",status:"review"},
  {slug:"liquid-plexiglass-26",name:"Liquid Plexiglass 26",kind:"Material research",repository:null,status:"in-progress"},
  {slug:"3d-liquid-glass-26-swift-package",name:"3D Liquid Glass",kind:"Swift package",repository:null,status:"in-progress"},
- {slug:"apple-adobe-fx",name:"Apple Adobe FX",kind:"Creative tooling",repository:null},
+ {slug:"thin-airbrush",name:"Thin Airbrush",kind:"Creative tooling",repository:null},
  {slug:"protocol-monitor-pruner",name:"Protocol Monitor Pruner",kind:"Chrome extension and CLI",repository:"lukehanna12/protocol-monitor-pruner",status:"review"},
  {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null},
  {slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"},
@@ -49,7 +49,7 @@ const SHOWCASE_RANK=new Map([
   ["protocol-monitor-pruner",10],
   ["chatgpt-chat-save-chrome-extension",11],
   ["liquid-plexiglass-26",12],
-  ["apple-adobe-fx",13],
+  ["thin-airbrush",13],
   ["lightworks",14],
   ["3d-liquid-glass-26-swift-package",15]
 ]);
@@ -73,7 +73,7 @@ export const PROJECT_CARD_ICONS=Object.freeze({
   "liquid-plexiglass-26":"lens",
   "3d-liquid-glass-26-swift-package":"move-3d",
   "apple-hig-reader":"apple-higs-reader.v4",
-  "apple-adobe-fx":"apple-adobe-fx.v2",
+  "thin-airbrush":"thin-airbrush.v2",
   "protocol-monitor-pruner":"protocol-monitor-pruner.v2",
   "app-caviar":"opacity",
   "ozoning-board":"treehouse-ozoning.v4",
@@ -81,13 +81,14 @@ export const PROJECT_CARD_ICONS=Object.freeze({
   "latexcel":"latexcel"
 });
 export const PROJECT_CARD_IMAGES=Object.freeze({
-  "bootscript":"/assets/project-art/bootscript-polo-ponies.v1.webp",
+  // Carl Holsøe, Still Life with Classical Column and Statue (Wikimedia Commons, public domain).
+  "bootscript":"/assets/project-art/bootscript-holsoe-still-life.v1.webp",
   "lightworks":"https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/The_Calling_of_Saint_Matthew-Caravaggo_%281599-1600%29.jpg/960px-The_Calling_of_Saint_Matthew-Caravaggo_%281599-1600%29.jpg",
   "github-readme-chrome-extension":"https://upload.wikimedia.org/wikipedia/commons/f/f0/Monet_-_Valley_of_the_Petite_Creuse%2C_1889.jpg",
   // Katsushika Hokusai, A merchant making up the account, public domain (Wikimedia Commons).
   "chatgpt-chat-save-chrome-extension":"/assets/project-art/chatstore-hokusai-merchant.v1.webp",
   // User-provided photograph of a bronze cowboy sculpture.
-  "apple-adobe-fx":"/assets/project-art/apple-adobe-fx-bronze-sculpture.v2.jpg",
+  "thin-airbrush":"/assets/project-art/thin-airbrush-bronze-sculpture.v2.jpg",
   "colosseum":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg/960px-Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg",
   "apple-hig-reader":"https://thisishell-assets.s3.amazonaws.com/uploads/interview/image/784/990RiccardoManzotti.jpg",
   // Source: https://dam-media.fra1.digitaloceanspaces.com/Mohr2020_22_P3010_8_b0152949c4.jpg

@@ -8,7 +8,7 @@ test("Projects roster applies requested names and progress states without retire
  assert.deepEqual(PROJECT_SHOWCASE.map(p=>p.name),[
   "BootScript","Lightworks","ReadMe GLP","ChatStore",
   "Colosseum","Apple HIGs Reader","Terminal Scalars","Unicode Plus",
-  "Liquid Plexiglass 26","3D Liquid Glass","Apple Adobe FX",
+  "Liquid Plexiglass 26","3D Liquid Glass","Thin Airbrush",
   "Protocol Monitor Pruner","App Caviar","Ozoning Board",
   "Hidden Functions","LaTeXceL"
  ]);
@@ -141,8 +141,8 @@ test("Verified repository associations backfill once and respect account overrid
 });
 
 test("Curated project display order overrides badges; custom projects retain status sorting",()=>{
- assert.deepEqual(sortProjectShowcase([...PROJECT_SHOWCASE].reverse()).map(p=>p.name),["Colosseum","BootScript","App Caviar","Hidden Functions","Terminal Scalars","LaTeXceL","Apple HIGs Reader","Ozoning Board","Unicode Plus","ReadMe GLP","Protocol Monitor Pruner","ChatStore","Liquid Plexiglass 26","Apple Adobe FX","Lightworks","3D Liquid Glass"]);
- assert.deepEqual(sortProjectShowcase([{slug:"custom-ready",repository:"owner/repo"},...PROJECT_SHOWCASE]).map(p=>p.slug),[...["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","apple-adobe-fx","lightworks","3d-liquid-glass-26-swift-package"],"custom-ready"]);
+ assert.deepEqual(sortProjectShowcase([...PROJECT_SHOWCASE].reverse()).map(p=>p.name),["Colosseum","BootScript","App Caviar","Hidden Functions","Terminal Scalars","LaTeXceL","Apple HIGs Reader","Ozoning Board","Unicode Plus","ReadMe GLP","Protocol Monitor Pruner","ChatStore","Liquid Plexiglass 26","Thin Airbrush","Lightworks","3D Liquid Glass"]);
+ assert.deepEqual(sortProjectShowcase([{slug:"custom-ready",repository:"owner/repo"},...PROJECT_SHOWCASE]).map(p=>p.slug),[...["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"],"custom-ready"]);
  assert.equal(projectShowcaseStatus({repository:"owner/repo",status:"review"}),"Review");
  assert.equal(projectShowcaseStatus({repository:"owner/repo",status:"coming-soon"}),"Coming Soon");
  assert.equal(projectShowcaseStatus({repository:"owner/repo",status:"in-progress"}),"In Progress");
@@ -194,14 +194,14 @@ test("Curated icon and art assignments remain bound to permanent project slugs",
  "liquid-plexiglass-26": "lens",
  "3d-liquid-glass-26-swift-package": "move-3d",
  "apple-hig-reader": "apple-higs-reader.v4",
- "apple-adobe-fx": "apple-adobe-fx.v2",
+ "thin-airbrush": "thin-airbrush.v2",
  "protocol-monitor-pruner": "protocol-monitor-pruner.v2",
  "app-caviar": "opacity",
  "ozoning-board": "treehouse-ozoning.v4",
  "hidden-functions": "hidden-functions",
  "latexcel": "latexcel"
 };
- const artworkSlugs=["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","apple-adobe-fx","colosseum","apple-hig-reader","terminal-scalars","app-caviar","hidden-functions","latexcel","unicode-plus","protocol-monitor-pruner","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","ozoning-board"];
+ const artworkSlugs=["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","thin-airbrush","colosseum","apple-hig-reader","terminal-scalars","app-caviar","hidden-functions","latexcel","unicode-plus","protocol-monitor-pruner","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","ozoning-board"];
  assert.deepEqual(PROJECT_CARD_ICONS,iconNames);
  assert.deepEqual(Object.keys(PROJECT_CARD_IMAGES),artworkSlugs);
  const slugs=new Set(PROJECT_SHOWCASE.map(project=>project.slug));
@@ -215,7 +215,7 @@ test("Curated icon and art assignments remain bound to permanent project slugs",
   assert.equal(url,"/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp");
  }else if(slug==="app-caviar"){
   assert.equal(url,"/assets/project-art/app-caviar-source.v2.webp");
- }else if(["apple-adobe-fx","hidden-functions"].includes(slug)){
+ }else if(["thin-airbrush","hidden-functions"].includes(slug)){
   assert.ok(url.startsWith("/assets/project-art/")&&url.endsWith(".jpg"));
  }else if(["bootscript","chatgpt-chat-save-chrome-extension","ozoning-board","liquid-plexiglass-26","3d-liquid-glass-26-swift-package"].includes(slug)){
   assert.ok(url.startsWith("/assets/project-art/")&&url.endsWith(".webp"));
@@ -272,7 +272,7 @@ test("ChatStore and Colosseum use verified images of their actual artworks",()=>
  const mural=PROJECT_CARD_IMAGES["chatgpt-chat-save-chrome-extension"];
  const pastoral=PROJECT_CARD_IMAGES.colosseum;
  assert.equal(mural,"/assets/project-art/chatstore-hokusai-merchant.v1.webp");
- assert.equal(PROJECT_CARD_IMAGES["apple-adobe-fx"],"/assets/project-art/apple-adobe-fx-bronze-sculpture.v2.jpg");
+ assert.equal(PROJECT_CARD_IMAGES["thin-airbrush"],"/assets/project-art/thin-airbrush-bronze-sculpture.v2.jpg");
  assert.equal(pastoral,"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg/960px-Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg");
  for(const slug of ["chatgpt-chat-save-chrome-extension"]){
   const asset=PROJECT_CARD_IMAGES[slug];
@@ -390,7 +390,7 @@ test("Lightworks painting and requested App Caviar/Liquid Plexiglass 26 icon han
 });
 
 test("Upgraded art uses real higher-resolution WebP within bounded budgets",()=>{
- for(const [slug,minW,minH,maxBytes] of [["terminal-scalars",2136,2133,500000],["bootscript",1000,700,180000],["ozoning-board",1016,1280,180000],["liquid-plexiglass-26",1800,2237,300000],["3d-liquid-glass-26-swift-package",2048,1546,300000]]){
+ for(const [slug,minW,minH,maxBytes] of [["terminal-scalars",2136,2133,500000],["bootscript",1050,1261,180000],["ozoning-board",1016,1280,180000],["liquid-plexiglass-26",1800,2237,300000],["3d-liquid-glass-26-swift-package",2048,1546,300000]]){
   const url=PROJECT_CARD_IMAGES[slug],bytes=readFileSync(new URL("../sites/_apex"+url,import.meta.url));
   assert.equal(bytes.toString("ascii",0,4),"RIFF");assert.equal(bytes.toString("ascii",8,12),"WEBP");
   assert.ok(bytes.length<=maxBytes,slug+" asset budget");
@@ -425,7 +425,7 @@ test("Lightworks has one canonical slug and an atomic data migration",()=>{
 
 // The two local JPEG assets retain their original composition within the artwork budget.
 test("Replaced project artwork has valid JPEG signatures and synchronized lightweight files",()=>{
- for(const [slug,name,width,height] of [["apple-adobe-fx","apple-adobe-fx-bronze-sculpture.v2.jpg",1087,1440],["hidden-functions","hidden-functions-rockwell-shadow-artist.v3.jpg",545,550]]){
+ for(const [slug,name,width,height] of [["thin-airbrush","thin-airbrush-bronze-sculpture.v2.jpg",1087,1440],["hidden-functions","hidden-functions-rockwell-shadow-artist.v3.jpg",545,550]]){
   const a=readFileSync(new URL("../sites/_apex/assets/project-art/"+name,import.meta.url));
   const b=readFileSync(new URL("../public/assets/project-art/"+name,import.meta.url));
   assert.equal(a[0],0xff);assert.equal(a[1],0xd8);assert.equal(a[a.length-2],0xff);assert.equal(a[a.length-1],0xd9);
