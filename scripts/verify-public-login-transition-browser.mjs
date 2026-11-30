@@ -1416,6 +1416,7 @@ try{
   // Direct switch, including retarget during an unfinished switch. No
   // intermediate collapsed frame or serial 1240ms transition.
   const atlasBefore=await evaluate("window.__dashboardWebGPU?.projectGlass?.artworkStorage??null");
+  const motionCacheBefore=await evaluate("window.__dashboardWebGPU?.glassSilhouettes?.continuousSampleCache?.movingBypasses??null");
   const switched=await evaluate(`(async()=>{
     const root=document.querySelector('.public-projects-root'),cards=[...root.querySelectorAll('.project-showcase-card:not(.project-showcase-dissolve-ghost)')];
     const click=n=>n.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
@@ -1453,6 +1454,10 @@ try{
   assert.equal(switched.closed,true);assert.equal(switched.focusedCard,false);
   assert.equal(switched.hiddenDescriptions,true);
   assert.equal(switched.contractingAfter,0);
+  if(motionCacheBefore!==null){
+    const motionCacheAfter=await evaluate("window.__dashboardWebGPU?.glassSilhouettes?.continuousSampleCache?.movingBypasses??null");
+    assert.ok(motionCacheAfter>motionCacheBefore,"Moving project vector samples must bypass throwaway cache builds");
+  }
   if(atlasBefore){
     const atlasAfter=await evaluate("window.__dashboardWebGPU?.projectGlass?.artworkStorage??null");
     assert.equal(atlasBefore.galleryReserved,true);

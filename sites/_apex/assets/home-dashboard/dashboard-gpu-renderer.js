@@ -1024,6 +1024,7 @@ async function initialize(){
     if(referenceActive&&!referenceCoverage)referenceCoverage=createVectorCoverageAtlas(device,requestRender);
     const before=silhouetteAtlas.view,beforeCoverage=silhouetteAtlas.coverageView,beforeField=continuous?.fieldView,icons=[],homeIcons=[];
     const movingSlots=new Set();
+    const projectReflow=Boolean(document.querySelector(".public-projects-root.is-project-reflowing"));
     let animating=false;
     if(!authUsesCompositor()){
       const scheme=authGlassScheme();
@@ -1056,6 +1057,10 @@ async function initialize(){
         if(continuous){
           const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);
           lanes[19]=continuous.indexFor(img);
+          // A changing pixel phase cannot reuse the previous frame field.
+          // Use the same analytic evaluator already used by moving Home
+          // squares; retain cache hits but never build throwaway samples.
+          if(projectReflow||tileData[p+19]>0)movingSlots.add(slot);
           if(referenceActive){const b=Array.from(tileData.subarray(p,p+4));b[1]-=authUniform[11];const ref=referenceCoverage.sync(img,i,Array.from(lanes.subarray(0,4)),b,tileData[p+19],[sourceWidth/physicalWidth,sourceHeight/physicalHeight]);if(ref){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);q.set(lanes);q.set(ref.rect,12);q.set(ref.meta,16);q[19]=lanes[19];}}
         }
         animating ||= icon.animating;
@@ -1105,8 +1110,8 @@ async function initialize(){
       // Grow once, before binding any dispatch to the exact sample cache.
       const extent=lanes=>{let max=0;for(let slot=0;slot<instanceCount;slot++){const i=slot*GLASS_ICON_FLOATS;if(lanes[i+19]>0&&lanes[i+16]>0){const n=Math.max(lanes[i+17],lanes[i+18]);if(n<=256)max=Math.max(max,n);}}return max;};
       continuous.ensureField("display",extent(iconData));if(referenceActive)continuous.ensureField("reference",extent(referenceIconData));
-      continuous.beginCache();try{for(let slot=0;slot<instanceCount;slot++){const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(!movingSlots.has(slot)&&lanes[19]>0&&lanes[16]>0&&continuous.cacheField(lanes,silhouetteAtlas.coverageView))lanes[19]*=-1;
-      if(referenceActive){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(!movingSlots.has(slot)&&q[19]>0&&q[16]>0&&continuous.cacheField(q,referenceCoverage.view,"reference"))q[19]*=-1;}}}finally{continuous.endCache();}}
+      continuous.beginCache();try{for(let slot=0;slot<instanceCount;slot++){const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(lanes[19]>0&&lanes[16]>0&&continuous.cacheField(lanes,silhouetteAtlas.coverageView,"display",!movingSlots.has(slot)))lanes[19]*=-1;
+      if(referenceActive){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(q[19]>0&&q[16]>0&&continuous.cacheField(q,referenceCoverage.view,"reference",!movingSlots.has(slot)))q[19]*=-1;}}}finally{continuous.endCache();}}
     device.queue.writeBuffer(iconBuffer,0,iconData);
     if(referenceActive){device.queue.writeBuffer(referenceIconBuffer,0,referenceIconData);const a=referenceCoverage.view,b=continuous.fieldFor("reference");if(a!==referenceBindingView||b!==referenceFieldBinding){referenceBindingView=a;referenceFieldBinding=b;rebindGlassGroups();}}
     if(before!==silhouetteAtlas.view||beforeCoverage!==silhouetteAtlas.coverageView||beforeField!==continuous?.fieldView)rebindGlassGroups();

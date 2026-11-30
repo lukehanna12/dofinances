@@ -85,7 +85,8 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
  const parallelCache=new URLSearchParams(location.search).get("glass-cache")!=="serial";
  const cachePipelineReady=device.createComputePipelineAsync({layout:"auto",compute:{module:cacheModule,entryPoint:parallelCache?"cacheParallel":"cacheMain"}});
  cachePipelineReady.catch(()=>{});
- let builds=0,hits=0,misses=0,titleBuilds=0,cacheSubmissions=0,cacheBatch=null;
+ let builds=0,hits=0,misses=0,titleBuilds=0,cacheSubmissions=0,cacheBatch=null,movingBypasses=0;
+ const buildMotionCache=new URLSearchParams(location.search).get("glass-motion-cache")==="build";
  function beginCache(){if(cacheBatch)throw Error('Nested vector cache batch');cacheBatch={cmd:null,slots:new Set()};}
  function endCache(){const batch=cacheBatch;cacheBatch=null;if(batch?.cmd){device.queue.submit([batch.cmd.finish()]);cacheSubmissions++;}}
  let titlePipeline=null,titleGeometryKey=null,titleGeometry=null,titleGeometryBuilds=0,titlePipelineReady=Promise.resolve(null);
@@ -118,13 +119,16 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   const enc=device.createCommandEncoder(),pass=enc.beginComputePass();pass.setPipeline(titlePipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(width/8),Math.ceil(height/4));pass.end();device.queue.submit([enc.finish()]);
   titleBuilds++;return {texture,index:id,...titleGeometry};
  }
- function cacheField(lanes,coverageView,channel="display"){
+ function cacheField(lanes,coverageView,channel="display",allowBuild=true){
   const slot=lanes[16]-1,w=lanes[17],h=lanes[18],side=channels.get(channel)?.side||128;
   if(slot<0||slot>=capacity||!lanes[19]||w>side||h>side||w<1||h<1){misses++;return false;}
   // Relative icon and exact physical sample lattice only: no appearance,
   // material, pointer, time, or backdrop is cached.
   const key=[...lanes.slice(0,4),...lanes.slice(12,20)].join(","),cacheSlot=channel+":"+slot;
   if(keys.get(cacheSlot)===key){hits++;return true;}
+  // Direct continuous evaluation is exact at the changing sample phase.
+  // The diagnostic override enables A/B profiling of the original policy.
+  if(!allowBuild&&!buildMotionCache){movingBypasses++;return false;}
   // A slot must not be overwritten before its earlier dispatch consumes it.
   if(cacheBatch?.slots.has(cacheSlot))throw Error('Duplicate vector cache slot in batch');
   let u=uniforms.get(cacheSlot);if(!u){u=device.createBuffer({size:80,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});uniforms.set(cacheSlot,u);}
@@ -135,7 +139,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   if(cacheBatch)cacheBatch.slots.add(cacheSlot);else{device.queue.submit([cmd.finish()]);cacheSubmissions++;}
   keys.set(cacheSlot,key);builds++;return true;
  }
- return {buffer,code:code+"\n@group(0) @binding(16) var continuousOutputField:texture_2d_array<f32>;\nfn continuousIconField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>{\n if(icon.coverageMeta.w<0.0&&icon.coverageMeta.x>0.0){\n  let q=(local-icon.coverageRect.xy)*icon.coverageRect.zw;let p=floor(q);\n  // Only consume a cached evaluation at the SAME framebuffer sample.\n  // Nonmatching phase, large output and changed geometry evaluate directly.\n  if(all(p>=vec2<f32>(0.0))&&all(p<icon.coverageMeta.yz)&&all(abs(q-p-vec2<f32>(0.5))<vec2<f32>(0.001))){\n   let v=textureLoad(continuousOutputField,vec2<i32>(p),i32(icon.coverageMeta.x)-1,0);\n   if(v.w==1.0){return v.xyz;}\n  }\n }\n return evaluateContinuousIconField(icon,local);\n}\n",get fieldView(){return fieldFor("display");},fieldFor,ensureField,cacheField,beginCache,endCache,titleField,rasterTitle,titleMode,titleAvailable:Boolean(titleAsset),stats(){return {builds,hits,misses,titleBuilds,titleGeometryBuilds,cacheSubmissions,parallelCache,bytes:[...channels.values()].reduce((n,c)=>n+c.side*c.side*capacity*16,0),sides:Object.fromEntries([...channels].map(([n,c])=>[n,c.side]))};},curveCount:asset.curveCount,bytes:data.byteLength,indexFor(img){const name=new URL(img.currentSrc||img.src,location.href).pathname.split("/").at(-1).replace(/\.svg$/,"");return index.get(name)||0;},dispose(){buffer.destroy();for(const c of channels.values())c.texture.destroy();channels.clear();titleUniform?.destroy();for(const u of uniforms.values())u.destroy();}};
+ return {buffer,code:code+"\n@group(0) @binding(16) var continuousOutputField:texture_2d_array<f32>;\nfn continuousIconField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>{\n if(icon.coverageMeta.w<0.0&&icon.coverageMeta.x>0.0){\n  let q=(local-icon.coverageRect.xy)*icon.coverageRect.zw;let p=floor(q);\n  // Only consume a cached evaluation at the SAME framebuffer sample.\n  // Nonmatching phase, large output and changed geometry evaluate directly.\n  if(all(p>=vec2<f32>(0.0))&&all(p<icon.coverageMeta.yz)&&all(abs(q-p-vec2<f32>(0.5))<vec2<f32>(0.001))){\n   let v=textureLoad(continuousOutputField,vec2<i32>(p),i32(icon.coverageMeta.x)-1,0);\n   if(v.w==1.0){return v.xyz;}\n  }\n }\n return evaluateContinuousIconField(icon,local);\n}\n",get fieldView(){return fieldFor("display");},fieldFor,ensureField,cacheField,beginCache,endCache,titleField,rasterTitle,titleMode,titleAvailable:Boolean(titleAsset),stats(){return {builds,hits,misses,movingBypasses,titleBuilds,titleGeometryBuilds,cacheSubmissions,parallelCache,bytes:[...channels.values()].reduce((n,c)=>n+c.side*c.side*capacity*16,0),sides:Object.fromEntries([...channels].map(([n,c])=>[n,c.side]))};},curveCount:asset.curveCount,bytes:data.byteLength,indexFor(img){const name=new URL(img.currentSrc||img.src,location.href).pathname.split("/").at(-1).replace(/\.svg$/,"");return index.get(name)||0;},dispose(){buffer.destroy();for(const c of channels.values())c.texture.destroy();channels.clear();titleUniform?.destroy();for(const u of uniforms.values())u.destroy();}};
  }catch(error){buffer.destroy();for(const c of channels.values())c.texture.destroy();titleUniform?.destroy();throw error;}
 }
 function once(s,a,b){if(!s.includes(a)||s.indexOf(a)!==s.lastIndexOf(a))throw Error("Continuous specialization mismatch: "+a.slice(0,100));return s.replace(a,b);}
