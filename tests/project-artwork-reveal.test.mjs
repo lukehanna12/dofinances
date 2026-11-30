@@ -73,3 +73,13 @@ test("both project views share decoded-image reveal; zoom geometry and duration 
     assert.match(css,/opacity:1;transform:scale\(1\)/);
   }
 });
+
+test("an already loaded mobile artwork is decoded without waiting for another load event",async()=>{
+ const {classes,frames,resolve}=setup();
+ await Promise.resolve();
+ resolve();
+ await Promise.resolve();
+ assert.equal(frames.length,1);
+ frames.shift()();frames.shift()();
+ assert.equal(classes.has("is-photo-ready"),true);
+});

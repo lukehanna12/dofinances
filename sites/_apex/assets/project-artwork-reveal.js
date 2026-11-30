@@ -33,5 +33,8 @@ export function mountProjectArtworkReveal(photo,card,frame=requestAnimationFrame
     });
   };
   photo.addEventListener("load",onLoad);
-  if(photo.complete&&photo.naturalWidth>0)queueMicrotask(onLoad);
+  if(photo.complete&&photo.naturalWidth>0)queueMicrotask(()=>{
+    // An actual load event may already have started this same decode.
+    if(generation===0)void onLoad();
+  });
 }
