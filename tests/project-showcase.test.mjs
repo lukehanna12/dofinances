@@ -271,7 +271,7 @@ test("App Caviar uses the attached local WebP and the requested artworks are ass
 test("ChatStore and Colosseum use verified images of their actual artworks",()=>{
  const mural=PROJECT_CARD_IMAGES["chatgpt-chat-save-chrome-extension"];
  const pastoral=PROJECT_CARD_IMAGES.colosseum;
- assert.equal(mural,"/assets/project-art/chatstore-hiroshige-writing-table.v1.webp");
+ assert.equal(mural,"/assets/project-art/chatstore-hiroshige-writing-table.v2.webp");
  assert.equal(PROJECT_CARD_IMAGES["thin-airbrush"],"/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp");
  assert.equal(pastoral,"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg/960px-Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg");
  for(const slug of ["chatgpt-chat-save-chrome-extension","github-readme-chrome-extension","thin-airbrush"]){
@@ -441,4 +441,17 @@ test("Replaced project artwork has valid JPEG signatures and synchronized lightw
   assert.deepEqual(dimensions,[width,height]);
   assert.deepEqual(a,b);assert.equal(PROJECT_CARD_IMAGES[slug],"/assets/project-art/"+name);
  }
+});
+
+test("ChatStore artwork is cropped inside the original scan borders",()=>{
+ const bytes=readFileSync(new URL("../sites/_apex"+PROJECT_CARD_IMAGES["chatgpt-chat-save-chrome-extension"],import.meta.url));
+ let dimensions=null;
+ for(let offset=12;offset+8<=bytes.length;){
+  const chunk=bytes.toString("ascii",offset,offset+4),size=bytes.readUInt32LE(offset+4),at=offset+8;
+  if(chunk==="VP8X"&&size>=10){dimensions=[bytes.readUIntLE(at+4,3)+1,bytes.readUIntLE(at+7,3)+1];break;}
+  if(chunk==="VP8 "&&size>=10){dimensions=[bytes.readUInt16LE(at+6)&0x3fff,bytes.readUInt16LE(at+8)&0x3fff];break;}
+  offset=at+size+(size&1);
+ }
+ assert.deepEqual(dimensions,[717,831]);
+ assert.ok(bytes.length<=250000);
 });

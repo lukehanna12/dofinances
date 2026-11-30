@@ -34,7 +34,7 @@ test("public Projects is a curated snapshot, not an authenticated API leak",()=>
   assert.equal(publicProjectImage({slug:"terminal-scalars"},6),
     "/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp",
     "The attached Manfred Mohr artwork is served locally on the public site");
-  assert.equal(publicProjectImage({slug:"chatgpt-chat-save-chrome-extension"},3),"/assets/project-art/chatstore-hiroshige-writing-table.v1.webp");
+  assert.equal(publicProjectImage({slug:"chatgpt-chat-save-chrome-extension"},3),"/assets/project-art/chatstore-hiroshige-writing-table.v2.webp");
   assert.equal(publicProjectImage({slug:"thin-airbrush"},10),"/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp");
   assert.equal(publicProjectImage({slug:"app-caviar"},12),"/assets/project-art/app-caviar-source.v2.webp");
   assert.equal(publicProjectImage({slug:"hidden-functions"},14),"/assets/project-art/hidden-functions-rockwell-shadow-artist.v3.jpg");

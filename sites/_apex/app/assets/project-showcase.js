@@ -87,7 +87,7 @@ export const PROJECT_CARD_IMAGES=Object.freeze({
   // Claude Monet, Misty Morning on the Seine in Blue, 1897.
   "github-readme-chrome-extension":"/assets/project-art/readme-glp-monet-misty-seine-blue.v1.webp",
   // Utagawa Hiroshige, Writing Table with Silver Rabbit paperweight, 1819.
-  "chatgpt-chat-save-chrome-extension":"/assets/project-art/chatstore-hiroshige-writing-table.v1.webp",
+  "chatgpt-chat-save-chrome-extension":"/assets/project-art/chatstore-hiroshige-writing-table.v2.webp",
   // Yoshida Hiroshi, Nakabusa River, 1926 (cropped to the printed image).
   "thin-airbrush":"/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp",
   "colosseum":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg/960px-Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg",
