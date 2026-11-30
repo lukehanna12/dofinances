@@ -57,3 +57,10 @@ test("Home never builds an unused secondary title reference field",()=>{
  assert.match(fn,/if\(continuous&&!homeBrand\)\{const rw=/);
  assert.match(renderer,/primeHomeTitleContours\(getComputedStyle\(title\)\)/);
 });
+
+test("large Home field compute retains the same glyph and material binding",()=>{
+ const fn=renderer.slice(renderer.indexOf("function syncGlassTextMask("),renderer.indexOf("function paintAuthPanes("));
+ assert.match(fn,/homeBrand&&text==="DoFinances"&&homeClockGpu&&homeClockGpuEligible/);
+ assert.match(fn,/gpuClock\?rasterClockAlpha/);assert.match(fn,/homeClockGpu.render\(raster.alpha,width,height,dpr,texture\)/);
+ assert.match(fn,/glyphMaskTexture=vector\?\.texture\|\|texture/);
+});

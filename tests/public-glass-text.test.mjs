@@ -57,3 +57,14 @@ test("disconnected glyphs preserve exterior distance and one shared dissolve coo
  assert.match(shader,/smoothstep\(5.0,8.0,max\(signed,0.0\)\/pointScale\)/);
  assert.match(continuous,/let d=pathDistance\(q.p,q.root,q.tol\)\*q.px/);
 });
+
+import {CLOCK_FIELD_GPU_WGSL,homeClockGpuEligible} from "../sites/_apex/assets/home-dashboard/dashboard-glass-clock-gpu.js";
+test("large Home GPU fields remain exact-size, bounded and separate from small vectors",()=>{
+ const limits={maxTextureDimension2D:8192,maxBufferSize:268435456,maxStorageBufferBindingSize:134217728};
+ assert.equal(homeClockGpuEligible(1522,354,157.5,limits),true);
+ assert.equal(homeClockGpuEligible(650,150,66.9,limits),false);
+ assert.equal(homeClockGpuEligible(8000,8000,157.5,limits),false);
+ assert.equal(homeClockGpuEligible(1522,354,157.5,{...limits,maxStorageBufferBindingSize:1000000}),false);
+ assert.match(CLOCK_FIELD_GPU_WGSL,/fn row\(/);assert.match(CLOCK_FIELD_GPU_WGSL,/fn column\(/);assert.match(CLOCK_FIELD_GPU_WGSL,/fn pack\(/);
+ assert.match(CLOCK_FIELD_GPU_WGSL,/start=n\/d\+1/);assert.match(CLOCK_FIELD_GPU_WGSL,/pack2x16float/);
+});
