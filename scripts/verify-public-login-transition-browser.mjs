@@ -1415,6 +1415,7 @@ try{
     "Mid-motion reverse must clean all square-dissolve optical timestamps");
   // Direct switch, including retarget during an unfinished switch. No
   // intermediate collapsed frame or serial 1240ms transition.
+  const atlasBefore=await evaluate("window.__dashboardWebGPU?.projectGlass?.artworkStorage??null");
   const switched=await evaluate(`(async()=>{
     const root=document.querySelector('.public-projects-root'),cards=[...root.querySelectorAll('.project-showcase-card:not(.project-showcase-dissolve-ghost)')];
     const click=n=>n.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
@@ -1452,6 +1453,12 @@ try{
   assert.equal(switched.closed,true);assert.equal(switched.focusedCard,false);
   assert.equal(switched.hiddenDescriptions,true);
   assert.equal(switched.contractingAfter,0);
+  if(atlasBefore){
+    const atlasAfter=await evaluate("window.__dashboardWebGPU?.projectGlass?.artworkStorage??null");
+    assert.equal(atlasBefore.galleryReserved,true);
+    assert.equal(atlasBefore.capacity,16);
+    assert.equal(atlasAfter.allocations,atlasBefore.allocations,"Rapid expand, switch and collapse must not reallocate the artwork atlas");
+  }
   await evaluate("document.querySelector('.public-projects-root .project-showcase-card').dispatchEvent(new Event('pointerenter'))");
   assert.equal(await evaluate("document.querySelector('.public-projects-root .project-showcase-photo').hasAttribute('src')"),true,
     "Hover begins loading the exact curated project artwork");

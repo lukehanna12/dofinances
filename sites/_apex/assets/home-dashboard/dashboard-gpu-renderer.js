@@ -35,7 +35,6 @@ import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from ".
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
-import {createChangedFloatWriter} from "./dashboard-gpu-uploads.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
@@ -492,7 +491,6 @@ async function initialize(){
     return {device,nativeF16};
   })();
   const [{device,nativeF16},,sources]=await Promise.all([deviceReady,ready,sourcesReady]);
-  const upload=createChangedFloatWriter(device.queue);
   audit.nativeHalfConversion=nativeF16?"shader-f16 at selected AIR half arithmetic/conversion sites":
     "f32 fallback; native LPH half conversion not matched";
   mark("device-ready");
@@ -802,7 +800,7 @@ async function initialize(){
     const homeAperture=currentHomeAperture();
     uniform.set(homeAperture,continuous?24:20);
     audit.homeAperture=Array.from(homeAperture);
-    upload.write(globalsBuffer,uniform);
+    device.queue.writeBuffer(globalsBuffer,0,uniform);
     if(authContext){
       authUniform.set(uniform);
       authUniform[1]=physicalAuthHeight;
@@ -821,7 +819,7 @@ async function initialize(){
       audit.authBackdropCanvasTopCSS=actualCanvasTop;
       audit.authBackdropScrollTopCSS=routeOutlet?.scrollTop||0;
       audit.authBackdropDisplacementCSS=offsetCSS-audit.authBackdropScrollTopCSS;
-      upload.write(authGlobalsBuffer,authUniform);
+      device.queue.writeBuffer(authGlobalsBuffer,0,authUniform);
     }
   }
   function syncTileTints(force=false,panes=authPaneElements()){
@@ -849,7 +847,7 @@ async function initialize(){
       tintData[at]=m.rgb[0];tintData[at+1]=m.rgb[1];
       tintData[at+2]=m.rgb[2];tintData[at+3]=m.active?m.opacity:0;
     }
-    if(tintData.length)upload.write(tintTileBuffer,tintData);
+    if(tintData.length)device.queue.writeBuffer(tintTileBuffer,0,tintData);
     audit.tintCounts=counts;
     audit.tintShowcase=value.name==="showcase"?
       {hues:[...SHOWCASE_TINTS],opacityTiers:[...SHOWCASE_OPACITIES]}:null;
@@ -915,7 +913,7 @@ async function initialize(){
           tileData[p+2]/dpr,tileData[p+3]/dpr),1,.25);
       }
     }
-    if(changed)upload.write(materialBuffer,materialData);
+    if(changed)device.queue.writeBuffer(materialBuffer,0,materialData);
     audit.materials={regular:regularCount,clockText:clockTextCount,clear:nodes.length-regularCount-clockTextCount-dropdownSlots.filter(Boolean).length,
       dropdown:dropdownSlots.filter(Boolean).length,scheme,roles,sharedPipeline:true};
     audit.dropdownGlass={visible:dropdowns,backdrop:"completed GPU route underlay",compositeFrames:dropdownCompositeFrames,sharedPipeline:true};
@@ -927,8 +925,10 @@ async function initialize(){
   function syncGlassRegions(panes){
     regionData.fill(0);paneDetailViews=[];
     const regions=[],usedDetails=new Set();
-    // Reserve decoded artwork layers before any pane captures a texture view.
-    artworkAtlas.prepare(panes.filter(node=>node.dataset.publicProjectGlass==="card"&&!node.hidden));
+    // Reserve the fixed gallery capacity on entry, not when a new hover
+    // completes decoding. Keep the compact dedicated-project allocation.
+    if(!artworkAtlas.galleryReserved&&panes.some(node=>node.dataset.publicProjectGlass==="card"&&!node.hasAttribute("data-project-detail-hero")))
+      artworkAtlas.reserveGallery();
     let animating=false;
     for(let i=0;i<panes.length;i++){
       const node=panes[i];
@@ -991,7 +991,7 @@ async function initialize(){
     }
     // Evict only unused detail sources; the lower refraction atlas is retained.
     for(const view of artworkAtlas.trimDetails(usedDetails)){detailGroups.delete(view);routeCompositeDetailGroups.delete(view);}
-    upload.write(regionBuffer,regionData);
+    device.queue.writeBuffer(regionBuffer,0,regionData);
     if(audit.projectGlass){
       audit.projectGlass.regions=regions;
       audit.projectGlass.artworkStorage=artworkAtlas.stats();
@@ -1107,8 +1107,8 @@ async function initialize(){
       continuous.ensureField("display",extent(iconData));if(referenceActive)continuous.ensureField("reference",extent(referenceIconData));
       continuous.beginCache();try{for(let slot=0;slot<instanceCount;slot++){const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(!movingSlots.has(slot)&&lanes[19]>0&&lanes[16]>0&&continuous.cacheField(lanes,silhouetteAtlas.coverageView))lanes[19]*=-1;
       if(referenceActive){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(!movingSlots.has(slot)&&q[19]>0&&q[16]>0&&continuous.cacheField(q,referenceCoverage.view,"reference"))q[19]*=-1;}}}finally{continuous.endCache();}}
-    upload.write(iconBuffer,iconData);
-    if(referenceActive){upload.write(referenceIconBuffer,referenceIconData);const a=referenceCoverage.view,b=continuous.fieldFor("reference");if(a!==referenceBindingView||b!==referenceFieldBinding){referenceBindingView=a;referenceFieldBinding=b;rebindGlassGroups();}}
+    device.queue.writeBuffer(iconBuffer,0,iconData);
+    if(referenceActive){device.queue.writeBuffer(referenceIconBuffer,0,referenceIconData);const a=referenceCoverage.view,b=continuous.fieldFor("reference");if(a!==referenceBindingView||b!==referenceFieldBinding){referenceBindingView=a;referenceFieldBinding=b;rebindGlassGroups();}}
     if(before!==silhouetteAtlas.view||beforeCoverage!==silhouetteAtlas.coverageView||beforeField!==continuous?.fieldView)rebindGlassGroups();
     audit.glassSilhouettes={icons,homeIcons,...silhouetteAtlas.stats(),...(continuous?{continuousSampleCache:continuous.stats()}:{}),backdrop:"current fragment color + original GPU sources"};
     return animating;
@@ -1743,14 +1743,14 @@ async function initialize(){
     };
     audit.sdfModes.mode5=tileCount-audit.sdfModes.mode4;
     tileBuffer=storageBuffer(tileBuffer,Math.max(48,data.byteLength));
-    if(data.length)upload.write(tileBuffer,data);
+    if(data.length)device.queue.writeBuffer(tileBuffer,0,data);
     tintTileBuffer=storageBuffer(tintTileBuffer,Math.max(16,tintData.byteLength));
     materialBuffer=storageBuffer(materialBuffer,Math.max(MATERIAL_FLOATS*4,materialData.byteLength));
-    upload.write(materialBuffer,materialData);
+    device.queue.writeBuffer(materialBuffer,0,materialData);
     regionBuffer=storageBuffer(regionBuffer,Math.max(REGION_FLOATS*4,regionData.byteLength));
-    upload.write(regionBuffer,regionData);
+    device.queue.writeBuffer(regionBuffer,0,regionData);
     iconBuffer=storageBuffer(iconBuffer,Math.max(GLASS_ICON_FLOATS*4,iconData.byteLength));if(continuous)referenceIconBuffer=storageBuffer(referenceIconBuffer,Math.max(GLASS_ICON_FLOATS*4,iconData.byteLength));
-    upload.write(iconBuffer,iconData);
+    device.queue.writeBuffer(iconBuffer,0,iconData);
     lastTintKey="";
     syncTileTints(true);
     rebindGlassGroups();
@@ -1786,7 +1786,10 @@ async function initialize(){
     for(let i=tileCount;i<instanceCount;i++){
       const b=i*REGION_FLOATS,p=i*TILE_FLOATS;
       if(regionData[b]<=0||(regionData[b+3]<=0&&regionData[b+4]<=0))continue;
-      visibleSources.push(...tileData.subarray(p,p+12),...regionData.subarray(b,b+REGION_FLOATS));
+      // Only a source actually sampled by this capture can invalidate it.
+      const layer=regionData[b+2]-1;
+      const revision=layer>=0&&regionData[b+3]>0?artworkAtlas.layerRevision(layer):0;
+      visibleSources.push(...tileData.subarray(p,p+12),...regionData.subarray(b,b+REGION_FLOATS),revision);
     }
     const report=audit.projectGlass.projectRegionBackdrop;
     if(!visibleSources.length){
@@ -1823,7 +1826,7 @@ async function initialize(){
       {binding:6,resource:{buffer:regionBuffer}},
       {binding:7,resource:artworkView}
     ]});
-    const key=[audit.sceneBuilds,authUniform[11],artworkAtlas.revision,...visibleSources].join(",");
+    const key=[audit.sceneBuilds,authUniform[11],...visibleSources].join(",");
     if(key===projectRegionCaptureKey)return;
     projectRegionCaptureKey=key;
     const pass=encoder.beginRenderPass({label:"Raw wallpaper + original project artwork (no glass)",
@@ -1957,7 +1960,7 @@ async function initialize(){
         tileData[i*TILE_FLOATS+18]=trackOpacity[i];
         tileData[i*TILE_FLOATS+19]=dismissProgress[i];
       }
-      upload.write(tileBuffer,tileData);
+      device.queue.writeBuffer(tileBuffer,0,tileData);
     }
     const encoder=device.createCommandEncoder({label:"Glass only frame"});
     renderProjectRegionCapture(encoder);
@@ -2038,7 +2041,6 @@ async function initialize(){
     }
     device.queue.submit([encoder.finish()]);
     audit.frameCount++;
-    audit.bufferUploads=upload.stats();
     audit.focusedTile=interaction.focusedTile;
     audit.pressed=interaction.isPressed;
     audit.tint=tint.state;
@@ -2081,7 +2083,7 @@ async function initialize(){
     syncRouteSources(panes);
     const hoverAnimating=authHover.advance(dt,reducedMotion.matches);
     authHover.writeTo(tileData,tileCount);
-    upload.write(tileBuffer,tileData);
+    device.queue.writeBuffer(tileBuffer,0,tileData);
     const encoder=device.createCommandEncoder({label:"Public-route-only glass frame"});
     renderProjectRegionCapture(encoder);
     renderRouteDropdownBackdrop(encoder);
@@ -2095,7 +2097,6 @@ async function initialize(){
     pass.end();
     device.queue.submit([encoder.finish()]);
     audit.frameCount++;
-    audit.bufferUploads=upload.stats();
     audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;
     if(audit.projectGlass){
       audit.projectGlass.hovered=authHover.activeControl>=0;

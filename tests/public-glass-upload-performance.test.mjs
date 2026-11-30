@@ -1,35 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createChangedFloatWriter} from "../sites/_apex/assets/home-dashboard/dashboard-gpu-uploads.js";
+import {createGlassArtworkAtlas,ART_SIZE,ART_LAYERS} from "../sites/_apex/assets/home-dashboard/dashboard-glass-artwork.js";
 
-test("GPU upload suppression preserves the exact original float bit patterns",()=>{
- const calls=[],gpu=new WeakMap();
- const queue={writeBuffer(buffer,offset,data,start,count){
-  const copy=new Uint32Array(data.buffer,data.byteOffset,data.length).slice(start,start+count);
-  let dest=gpu.get(buffer);if(!dest){dest=new Uint32Array(data.length);gpu.set(buffer,dest);}
-  dest.set(copy,offset/4);calls.push([offset,start,count]);
- }};
- const writer=createChangedFloatWriter(queue),buffer={},replacement={};
- const data=new Float32Array([1,2,3,4,5,6]);
- writer.write(buffer,data);writer.write(buffer,data);
- assert.deepEqual(calls,[[0,0,6]]);
- data[2]=-0;data[3]=Math.fround(.1);writer.write(buffer,data);
- assert.deepEqual(calls[1],[8,2,2]);
- assert.deepEqual(gpu.get(buffer),new Uint32Array(data.buffer));
- data[2]=0;writer.write(buffer,data);
- assert.deepEqual(calls[2],[8,2,1]);
- const bits=new Uint32Array(data.buffer);bits[4]=0x7fc00001;writer.write(buffer,data);
- bits[4]=0x7fc00002;writer.write(buffer,data);
- assert.deepEqual(gpu.get(buffer),bits);
- writer.write(replacement,data);
- assert.deepEqual(calls.at(-1),[0,0,6]);
- assert.equal(writer.stats().skipped,1);
- assert.ok(writer.stats().avoidedBytes>0);
-});
-
-import {createGlassArtworkAtlas,ART_SIZE} from "../sites/_apex/assets/home-dashboard/dashboard-glass-artwork.js";
-
-test("Artwork atlas allocates only decoded projects and preserves every mip across growth",async t=>{
+test("Gallery reserves once and never reallocates during hover or expansion; direct detail keeps a compact atlas",async t=>{
  const beforeUsage=globalThis.GPUTextureUsage,beforeBitmap=globalThis.createImageBitmap;
  globalThis.GPUTextureUsage={TEXTURE_BINDING:1,COPY_DST:2,COPY_SRC:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16};
  globalThis.createImageBitmap=async photo=>({source:photo.currentSrc,close(){}});
@@ -48,12 +21,12 @@ test("Artwork atlas allocates only decoded projects and preserves every mip acro
  const makeCard=slug=>{const attrs=new Set(),photo={currentSrc:"/"+slug+".webp",complete:true,naturalWidth:100,naturalHeight:100};
   return {dataset:{projectSlug:slug},querySelector:()=>photo,removeAttribute:n=>attrs.delete(n),setAttribute:n=>attrs.add(n),hasAttribute:n=>attrs.has(n)};};
  const first=makeCard("bootscript"),second=makeCard("colosseum"),third=makeCard("terminal-scalars");
- atlas.prepare([]);assert.equal(textures.length,0);
- atlas.prepare([first]);assert.equal(textures[0].desc.size[2],1);
+ assert.equal(textures.length,0);
  atlas.sync(first,false,false);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(textures[0].desc.size[2],1);
  assert.equal(atlas.sync(first,false,false).layer,0);
- const single=atlas.stats().opticalBytes,old=atlas.view;
- atlas.prepare([second,third,first]);assert.equal(textures[1].desc.size[2],4);
+ const single=atlas.stats().opticalBytes,old=atlas.view,firstRevision=atlas.layerRevision(0);
+ atlas.reserveGallery();assert.equal(textures[1].desc.size[2],ART_LAYERS);
  assert.notEqual(atlas.view,old);assert.equal(textures[0].destroyed,true);
  assert.equal(copies.length,10);
  for(let level=0;level<copies.length;level++){const c=copies[level],side=Math.max(1,ART_SIZE>>level);
@@ -63,9 +36,22 @@ test("Artwork atlas allocates only decoded projects and preserves every mip acro
  assert.equal(atlas.sync(second,false,false).layer,1);
  assert.equal(atlas.sync(third,false,false).layer,2);
  assert.equal(uploads.length,3);
- assert.equal(atlas.stats().opticalBytes,4*single);
+ assert.equal(atlas.stats().opticalBytes,ART_LAYERS*single);
  assert.equal(atlas.stats().assigned,3);
+ assert.equal(atlas.layerRevision(0),firstRevision,"Unrelated image uploads must not invalidate a visible capture");
+ for(let i=0;i<32;i++){atlas.reserveGallery();atlas.sync([first,second,third][i%3],false,false);}
+ assert.equal(atlas.stats().allocations,2);
+ assert.equal(textures.length,2);
+ assert.equal(copies.length,10,"No additional mip copies during rapid switches");
  atlas.dispose();assert.equal(textures[1].destroyed,true);
+ const coldGallery=createGlassArtworkAtlas(device,pipeline,()=>{},pipeline);
+ coldGallery.reserveGallery();const view=coldGallery.view;
+ coldGallery.sync(first,false,false);coldGallery.sync(second,false,false);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(coldGallery.stats().allocations,1);
+ assert.equal(coldGallery.view,view);
+ assert.equal(copies.length,10);
+ coldGallery.dispose();
 });
 
 import {createCurveBoundsCache} from "../sites/_apex/assets/home-dashboard/dashboard-glass-continuous.js";

@@ -37,12 +37,13 @@ export function artworkDetailSize(width,height,limit=4096){
 }
 export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipeline){
  const levels=Math.log2(ART_SIZE)+1;
- let texture=null,view=null,capacity=0,revision=0;
+ let texture=null,view=null,capacity=0,revision=0,allocations=0,galleryReserved=false;
  const slots=new Map(),layers=new Map();
  function ensureAtlas(required=1){
   if(texture&&capacity>=required)return;
   const previous=texture,oldCapacity=capacity;
-  capacity=Math.min(ART_LAYERS,2**Math.ceil(Math.log2(Math.max(1,required))));
+  capacity=galleryReserved?ART_LAYERS:Math.min(ART_LAYERS,2**Math.ceil(Math.log2(Math.max(1,required))));
+  allocations++;
   texture=device.createTexture({label:"Public artwork source layers (lazy upload)",
    size:[ART_SIZE,ART_SIZE,capacity],mipLevelCount:levels,format:"rgba16float",
    usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC|
@@ -67,10 +68,13 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
   const source=photo?.currentSrc||photo?.getAttribute("src");
   return PROJECT_SLUGS.has(card.dataset.projectSlug)&&source&&photo.complete&&photo.naturalWidth?{photo,source}:null;
  }
- function prepare(cards){
-  const additional=new Set();
-  for(const card of cards)if(!layers.has(card.dataset.projectSlug)&&decodedSource(card))additional.add(card.dataset.projectSlug);
-  if(additional.size)ensureAtlas(layers.size+additional.size);
+ // Gallery entry reserves a stable atlas once, before any card interaction.
+ // A cold dedicated project keeps its single-layer allocation until the
+ // gallery is entered. Home and login still allocate no artwork storage.
+ function reserveGallery(){
+  if(galleryReserved)return;
+  galleryReserved=true;
+  ensureAtlas(ART_LAYERS);
  }
  let disposed=false,clock=0;
  const DETAIL_BUDGET=96*1024*1024;
@@ -144,7 +148,7 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
       const size=Math.max(1,ART_SIZE>>level);pass.dispatchWorkgroups(Math.ceil(size/8),Math.ceil(size/8));pass.end();
      }
      device.queue.submit([encoder.finish()]);
-     record.ready=true;revision++;wake();
+     record.ready=true;record.revision=++revision;wake();
     }finally{bitmap.close();}
    }).catch(error=>{record.failed=true;console.warn("Project artwork GPU source",String(error));wake();});
   }
@@ -175,9 +179,10 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
   }
   return released;
  }
- return {get view(){ensureAtlas();return view;},get revision(){return revision;},prepare,sync,trimDetails,
-  stats(){let texels=0;for(let level=0;level<levels;level++)texels+=Math.max(1,ART_SIZE>>level)**2;
-   return {capacity,assigned:layers.size,opticalBytes:texels*capacity*8,detailBytes:[...slots.values()].reduce((n,r)=>n+(r.detailBytes||0),0)};},dispose(){
+ const texels=Array.from({length:levels},(_,level)=>Math.max(1,ART_SIZE>>level)**2).reduce((a,b)=>a+b,0);
+ return {get view(){ensureAtlas();return view;},get galleryReserved(){return galleryReserved;},reserveGallery,sync,trimDetails,
+  layerRevision(layer){return slots.get(layer)?.revision||0;},
+  stats(){return {capacity,allocations,assigned:layers.size,galleryReserved,opticalBytes:texels*capacity*8,detailBytes:[...slots.values()].reduce((n,r)=>n+(r.detailBytes||0),0)};},dispose(){
   disposed=true;for(const r of slots.values())releaseDetail(r);texture?.destroy();slots.clear();layers.clear();
  }};
 }

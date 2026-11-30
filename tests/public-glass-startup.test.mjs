@@ -34,6 +34,9 @@ test("startup defers unused GPU resources without lowering quality",()=>{
  assert.match(renderer,/const fixed=!!continuous/);
  assert.match(asset("dashboard-glass-artwork.js"),/get view\(\)\{ensureAtlas\(\);return view/);
  assert.match(asset("dashboard-glass-artwork.js"),/size:\[ART_SIZE,ART_SIZE,capacity\]/);
+ assert.match(renderer,/artworkAtlas\.reserveGallery\(\)/);
+ assert.match(renderer,/device\.queue\.writeBuffer\(tileBuffer,0,tileData\)/);
+ assert.doesNotMatch(renderer,/upload\.write\(/);
  assert.match(asset("dashboard-glass-artwork.js"),/copyTextureToTexture\(\{texture:previous,mipLevel\},\{texture,mipLevel\}/);
 });
 
