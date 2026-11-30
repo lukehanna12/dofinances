@@ -1110,8 +1110,8 @@ async function initialize(){
       // Grow once, before binding any dispatch to the exact sample cache.
       const extent=lanes=>{let max=0;for(let slot=0;slot<instanceCount;slot++){const i=slot*GLASS_ICON_FLOATS;if(lanes[i+19]>0&&lanes[i+16]>0){const n=Math.max(lanes[i+17],lanes[i+18]);if(n<=256)max=Math.max(max,n);}}return max;};
       continuous.ensureField("display",extent(iconData));if(referenceActive)continuous.ensureField("reference",extent(referenceIconData));
-      continuous.beginCache();try{for(let slot=0;slot<instanceCount;slot++){const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(lanes[19]>0&&lanes[16]>0&&continuous.cacheField(lanes,silhouetteAtlas.coverageView,"display",!movingSlots.has(slot)))lanes[19]*=-1;
-      if(referenceActive){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(q[19]>0&&q[16]>0&&continuous.cacheField(q,referenceCoverage.view,"reference",!movingSlots.has(slot)))q[19]*=-1;}}}finally{continuous.endCache();}}
+      continuous.beginCache();try{for(let slot=0;slot<instanceCount;slot++){const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if((slot>=tileCount||!movingSlots.has(slot))&&lanes[19]>0&&lanes[16]>0&&continuous.cacheField(lanes,silhouetteAtlas.coverageView,"display",!movingSlots.has(slot)))lanes[19]*=-1;
+      if(referenceActive){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if((slot>=tileCount||!movingSlots.has(slot))&&q[19]>0&&q[16]>0&&continuous.cacheField(q,referenceCoverage.view,"reference",!movingSlots.has(slot)))q[19]*=-1;}}}finally{continuous.endCache();}}
     device.queue.writeBuffer(iconBuffer,0,iconData);
     if(referenceActive){device.queue.writeBuffer(referenceIconBuffer,0,referenceIconData);const a=referenceCoverage.view,b=continuous.fieldFor("reference");if(a!==referenceBindingView||b!==referenceFieldBinding){referenceBindingView=a;referenceFieldBinding=b;rebindGlassGroups();}}
     if(before!==silhouetteAtlas.view||beforeCoverage!==silhouetteAtlas.coverageView||beforeField!==continuous?.fieldView)rebindGlassGroups();

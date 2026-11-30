@@ -379,7 +379,7 @@ test("home mosaic registers the same glass silhouette optics without a flat dupl
  assert.match(renderer,/trackIconBounds=all\.map/);
  assert.match(renderer,/homeIcons\.push\(/);
  assert.match(renderer,/boundsOverride:bounds/);
- assert.match(renderer,/!movingSlots\.has\(slot\)&&lanes\[19\]>0/);
+ assert.match(renderer,/\(slot>=tileCount\|\|!movingSlots\.has\(slot\)\)&&lanes\[19\]>0/);
  assert.match(style,/\.cta6-icon\[data-glass-icon-owned\]\{\s*clip-path:inset\(50%\)!important/);
  assert.match(style,/user-select:none/);
 });
