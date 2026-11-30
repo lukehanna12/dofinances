@@ -39,7 +39,7 @@ import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
-import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText} from "./dashboard-glass-text.js";
+import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText,rasterClockAlpha} from "./dashboard-glass-text.js";
 import {DISMISS_MS,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
 
 // Layer zero is the live mosaic. Layer one samples its completed GPU
@@ -729,7 +729,7 @@ async function initialize(){
   });
   let referenceGlyphTexture=null,referenceGlyphKey="";
   let glyphAlphaTexture=null,glyphAlphaKey="";
-  let glyphMaskKey="",glyphMaskGeometryKey="",glyphMaskDimensions=[1,1],glyphMaskOwner=null,glyphVectorIndex=0,glyphVectorPhase=[.5,.5];
+  let glyphMaskKey="",glyphMaskGeometryKey="",glyphMaskDimensions=[1,1],glyphMaskOwner=null,glyphVectorIndex=0,glyphVectorPhase=[.5,.5],glyphHomeContinuous=false;
   let tintData=new Float32Array(0),lastTintKey="";
   let materialData=new Float32Array(0);
   let regionData=new Float32Array(0),regionBuffer=null;
@@ -1049,6 +1049,7 @@ async function initialize(){
         if(continuous&&owner===glyphMaskOwner&&glyphVectorIndex){
           const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);
           lanes.set([0,0,...glyphMaskDimensions,dpr],0);lanes.set(glyphVectorPhase,12);lanes[19]=glyphVectorIndex;
+          if(glyphHomeContinuous)lanes[5]=1;
         }
         if(referenceActive&&owner===glyphMaskOwner&&glyphVectorIndex)referenceIconData.set(iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS),slot*GLASS_ICON_FLOATS);
         if(!img)continue;
@@ -1369,7 +1370,7 @@ async function initialize(){
     // The finite clock field is entirely title-local: translation and pixel
     // phase do not enter its rasterization. Do not regenerate it or retry
     // an ineligible vector reconstruction just because the window moved.
-    if(!glyphVectorIndex&&geometrySignature===glyphMaskGeometryKey){
+    if((!glyphVectorIndex||glyphHomeContinuous)&&geometrySignature===glyphMaskGeometryKey){
       glyphMaskOwner=title;if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";
       audit.titlePositionOnlyReuses=(audit.titlePositionOnlyReuses||0)+1;return;
     }
@@ -1383,6 +1384,26 @@ async function initialize(){
       title.removeAttribute("data-glass-text-ready");return;
     }
     try{
+      // Only the Home clock wordmark uses persistent continuous geometry.
+      // The actual-size browser coverage texture is NOT an optical field.
+      const homeVector=homeBrand&&continuous?.homeClock(text,style,width,height,dpr);
+      if(homeVector){
+        const raster=rasterClockAlpha(text,style,width,height,dpr);
+        if(raster){
+          const previous=glyphMaskTexture;
+          const texture=glyphHomeContinuous&&previous.width>=width&&previous.height>=height?previous:device.createTexture({
+            label:"Home clock browser coverage only",size:[width,height],format:"r8unorm",usage:glyphUsage});
+          device.queue.writeTexture({texture},raster.alpha,{bytesPerRow:width,rowsPerImage:height},[width,height]);
+          glyphMaskTexture=texture;glyphVectorIndex=homeVector.index;glyphHomeContinuous=true;glyphVectorPhase=phase;
+          glyphMaskKey=signature;glyphMaskGeometryKey=geometrySignature;glyphMaskDimensions=[width,height];glyphMaskOwner=title;
+          if(previous!==texture){rebindGlassGroups();previous.destroy();}
+          if(glyphAlphaTexture&&glyphAlphaTexture!==previous)glyphAlphaTexture.destroy();
+          glyphAlphaTexture=null;glyphAlphaKey="";
+          if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";
+          audit.projectTitleMask={text,owner:"home-brand",source:"persistent browser-local vector geometry and actual-size coverage",width,height,nonzeroPixels:raster.filled,shaderTag:-8,material:"clock-text",sdfBits:32,distanceRange:null,vectorOptics:true,vectorCurves:homeVector.curves,titleMode:"home-continuous",localEvidence:homeVector,pipeline:"shared-webgpu-glassPipeline",nativeEvidence:"2f4217b4530654e6e9fd432c9834528c0fdd2e89"};
+          return;
+        }
+      }
       if(glyphVectorIndex&&glyphAlphaTexture&&glyphAlphaKey===geometrySignature&&continuous?.titleAvailable){
         const next=continuous.titleField(text,style,width,height,dpr,glyphAlphaTexture,phase,glyphMaskTexture);
         if(next&&next.texture===glyphMaskTexture){glyphVectorPhase=phase;glyphMaskKey=signature;glyphMaskOwner=title;if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";return;}
@@ -1400,7 +1421,7 @@ async function initialize(){
       device.queue.writeTexture({texture},pixels,{offset:0,bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});
       let vector=null;
       if(continuous?.titleAvailable)vector=continuous.titleField(text,style,width,height,dpr,texture,phase,glyphVectorIndex?previous:null);
-      glyphMaskTexture=vector?.texture||texture;glyphVectorIndex=vector?.index||0;glyphVectorPhase=phase;
+      glyphMaskTexture=vector?.texture||texture;glyphVectorIndex=vector?.index||0;glyphVectorPhase=phase;glyphHomeContinuous=false;
       glyphMaskKey=signature;glyphMaskGeometryKey=geometrySignature;glyphMaskDimensions=[width,height];glyphMaskOwner=title;
       audit.titleRasterBuilds=(audit.titleRasterBuilds||0)+1;
       if(glyphMaskTexture!==previous){rebindGlassGroups();if(previous!==texture||!vector)previous.destroy();}

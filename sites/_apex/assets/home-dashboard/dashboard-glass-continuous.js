@@ -1,6 +1,7 @@
 import {clockTextField} from "./dashboard-glass-text.js";
 import {readGlassSource} from "./dashboard-glass-startup.js";
 import {prepareTitleWord,portableTitleAlpha} from "./dashboard-glass-title-geometry.js";
+import {HOME_CLOCK_WGSL,prepareHomeClock,homeClockPlacement,homeClockSupported} from "./dashboard-home-clock-vector.js";
 // Production selection preserves the prior WebGPU path for unsupported
 // devices and an explicit rollback URL. Research opt-in may exercise f32.
 export function continuousRequested(search=globalThis.location?.search??"",nativeF16=true,limits=null,width=0,height=0){
@@ -53,14 +54,14 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   rows[i]=[...v.origin,v.scale,v.count,root,v.viewBox[2],v.viewBox[0],v.viewBox[1],v.viewBox[3],0,0,0];
   index.set(name,i+1);
  });
- const titleSlot=rows.length, titleReserve=4096;
+ const titleSlot=rows.length, titleReserve=4096,homeSlot=titleSlot+titleReserve,homeReserve=4096;
  // Preserve the authored font and make the validated browser-local outline
  // the default title geometry whenever the continuous candidate is selected.
  const titleMode=new URLSearchParams(location.search).get("glass-title-vector")??"local-reuse";
  const titleAsset=(titleMode==="local"||titleMode==="local-reuse")?{schema:"dofinances-local-projects-word-v1",reuse:titleMode==="local-reuse"}:titleMode==="1"||titleMode==="portable"?await fetch(base+(titleMode==="portable"?"continuous-portable-word.json":"continuous-title-outline.json")).then(r=>r.ok?r.json():null):null;
  function rasterTitle(text,style,width,height,dpr){if(titleMode!=="portable"||!titleAsset)return null;const r=portableTitleAlpha(titleAsset,text,style,width,height,dpr);if(!r||!r.filled)return null;return {pixels:clockTextField(r.alpha,width,height,dpr),filled:r.filled};}
  const data=Float32Array.from(rows.flat());
- const buffer=device.createBuffer({label:"Continuous authored vector controls",size:data.byteLength+(titleAsset?titleReserve*48:0),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+ const buffer=device.createBuffer({label:"Continuous authored vector controls",size:data.byteLength+(titleAsset?(titleReserve+homeReserve)*48:0),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
  device.queue.writeBuffer(buffer,0,data);
  const capacity=32,keys=new Map(),uniforms=new Map(),channels=new Map();
  let titleUniform=null;
@@ -119,6 +120,36 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   const enc=device.createCommandEncoder(),pass=enc.beginComputePass();pass.setPipeline(titlePipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(width/8),Math.ceil(height/4));pass.end();device.queue.submit([enc.finish()]);
   titleBuilds++;return {texture,index:id,...titleGeometry};
  }
+ // The Home clock owns a separate, persistent path range. Route title
+ // rebuilds cannot overwrite it. Only its ten affine placement rows change.
+ let homeModel=null,homeKey="",homePlacementKey="",homeGeometryBuilds=0,homePlacementWrites=0;
+ function homeClock(text,style,width,height,dpr){
+  if(titleMode!=="local-reuse"||new URLSearchParams(location.search).get("glass-home-clock")==="legacy"||!homeClockSupported(text,style))return null;
+  const key=JSON.stringify([text,style.fontFamily,style.fontStyle,style.fontWeight,style.fontKerning,document.fonts?.status]);
+  if(key!==homeKey){
+   homeKey=key;homeModel=null;homePlacementKey="";
+   try{
+    const model=prepareHomeClock(text,style),prior=rows.length;
+    try{
+     rows.length=homeSlot;rows.push([0,0,0,0,homeSlot+1,model.glyphs.length,0,0,0,0,0,0]);
+     for(const g of model.glyphs)rows.push(Array(12).fill(0));
+     for(const g of model.glyphs)g.root=build(g.items.slice());
+     const packed=Float32Array.from(rows.slice(homeSlot).flat());
+     if(packed.byteLength>homeReserve*48)throw Error("Home clock geometry budget exceeded");
+     device.queue.writeBuffer(buffer,homeSlot*48,packed);
+     homeModel=model;homeGeometryBuilds++;
+    }finally{rows.length=prior;}
+   }catch(error){console.warn("Home clock vector geometry:",String(error));}
+  }
+  if(!homeModel)return null;
+  const placementKey=JSON.stringify([style.fontSize,style.letterSpacing,height,dpr]);
+  if(placementKey!==homePlacementKey){
+   const placement=homeClockPlacement(homeModel,text,style,height,dpr);
+   device.queue.writeBuffer(buffer,(homeSlot+1)*48,Float32Array.from(placement));
+   homePlacementKey=placementKey;homePlacementWrites++;
+  }
+  return {index:homeSlot+1,curves:homeModel.segments,deviation:homeModel.deviation,geometryBuilds:homeGeometryBuilds,placementWrites:homePlacementWrites};
+ }
  function cacheField(lanes,coverageView,channel="display",allowBuild=true){
   const slot=lanes[16]-1,w=lanes[17],h=lanes[18],side=channels.get(channel)?.side||128;
   if(slot<0||slot>=capacity||!lanes[19]||w>side||h>side||w<1||h<1){misses++;return false;}
@@ -139,7 +170,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   if(cacheBatch)cacheBatch.slots.add(cacheSlot);else{device.queue.submit([cmd.finish()]);cacheSubmissions++;}
   keys.set(cacheSlot,key);builds++;return true;
  }
- return {buffer,code:code+"\n@group(0) @binding(16) var continuousOutputField:texture_2d_array<f32>;\nfn continuousIconField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>{\n if(icon.coverageMeta.w<0.0&&icon.coverageMeta.x>0.0){\n  let q=(local-icon.coverageRect.xy)*icon.coverageRect.zw;let p=floor(q);\n  // Only consume a cached evaluation at the SAME framebuffer sample.\n  // Nonmatching phase, large output and changed geometry evaluate directly.\n  if(all(p>=vec2<f32>(0.0))&&all(p<icon.coverageMeta.yz)&&all(abs(q-p-vec2<f32>(0.5))<vec2<f32>(0.001))){\n   let v=textureLoad(continuousOutputField,vec2<i32>(p),i32(icon.coverageMeta.x)-1,0);\n   if(v.w==1.0){return v.xyz;}\n  }\n }\n return evaluateContinuousIconField(icon,local);\n}\n",get fieldView(){return fieldFor("display");},fieldFor,ensureField,cacheField,beginCache,endCache,titleField,rasterTitle,titleMode,titleAvailable:Boolean(titleAsset),stats(){return {builds,hits,misses,movingBypasses,titleBuilds,titleGeometryBuilds,cacheSubmissions,parallelCache,bytes:[...channels.values()].reduce((n,c)=>n+c.side*c.side*capacity*16,0),sides:Object.fromEntries([...channels].map(([n,c])=>[n,c.side]))};},curveCount:asset.curveCount,bytes:data.byteLength,indexFor(img){const name=new URL(img.currentSrc||img.src,location.href).pathname.split("/").at(-1).replace(/\.svg$/,"");return index.get(name)||0;},dispose(){buffer.destroy();for(const c of channels.values())c.texture.destroy();channels.clear();titleUniform?.destroy();for(const u of uniforms.values())u.destroy();}};
+ return {buffer,code:code+"\n@group(0) @binding(16) var continuousOutputField:texture_2d_array<f32>;\nfn continuousIconField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>{\n if(icon.coverageMeta.w<0.0&&icon.coverageMeta.x>0.0){\n  let q=(local-icon.coverageRect.xy)*icon.coverageRect.zw;let p=floor(q);\n  // Only consume a cached evaluation at the SAME framebuffer sample.\n  // Nonmatching phase, large output and changed geometry evaluate directly.\n  if(all(p>=vec2<f32>(0.0))&&all(p<icon.coverageMeta.yz)&&all(abs(q-p-vec2<f32>(0.5))<vec2<f32>(0.001))){\n   let v=textureLoad(continuousOutputField,vec2<i32>(p),i32(icon.coverageMeta.x)-1,0);\n   if(v.w==1.0){return v.xyz;}\n  }\n }\n return evaluateContinuousIconField(icon,local);\n}\n",get fieldView(){return fieldFor("display");},fieldFor,ensureField,cacheField,beginCache,endCache,titleField,homeClock,rasterTitle,titleMode,titleAvailable:Boolean(titleAsset),stats(){return {builds,hits,misses,movingBypasses,titleBuilds,titleGeometryBuilds,homeGeometryBuilds,homePlacementWrites,cacheSubmissions,parallelCache,bytes:[...channels.values()].reduce((n,c)=>n+c.side*c.side*capacity*16,0),sides:Object.fromEntries([...channels].map(([n,c])=>[n,c.side]))};},curveCount:asset.curveCount,bytes:data.byteLength,indexFor(img){const name=new URL(img.currentSrc||img.src,location.href).pathname.split("/").at(-1).replace(/\.svg$/,"");return index.get(name)||0;},dispose(){buffer.destroy();for(const c of channels.values())c.texture.destroy();channels.clear();titleUniform?.destroy();for(const u of uniforms.values())u.destroy();}};
  }catch(error){buffer.destroy();for(const c of channels.values())c.texture.destroy();titleUniform?.destroy();throw error;}
 }
 function once(s,a,b){if(!s.includes(a)||s.indexOf(a)!==s.lastIndexOf(a))throw Error("Continuous specialization mismatch: "+a.slice(0,100));return s.replace(a,b);}
@@ -148,7 +179,7 @@ export function specializeContinuousGlass(s,code){
  // existing surface optics. Preserve the material and interaction stages.
  s=once(s,"fn titleGlyphField(local:vec2<f32>)->vec4<f32>{","fn titleGlyphField(local:vec2<f32>,tileIndex:u32)->vec4<f32>{");
  s=once(s,"let p=clamp(vec2<i32>(floor(local)),vec2<i32>(0),limit);","let underlay=state.tintMeta.z<0.0;let q=select(local,local*(state.raster.xy/state.viewport.xy),underlay);let p=clamp(vec2<i32>(floor(q)),vec2<i32>(0),limit);");
- s=once(s,"let glyph=textureLoad(titleGlyphAlpha,p,0);","let glyph=textureLoad(titleGlyphAlpha,p,0);\n let title= silhouettes[tileIndex];\n if(title.coverageMeta.w>0.0){\n  if(underlay&&state.raster.z<0.5){let f=evaluateContinuousTitleField(title,local);return vec4<f32>(f,glyph.a);}\n  if(all(abs(local-vec2<f32>(p)-title.coverageRect.xy)<vec2<f32>(0.001))||glyph.x>=999.0){return glyph;}\n  let f=evaluateContinuousTitleField(title,local);return vec4<f32>(f,glyph.a);\n }");
+ s=once(s,"let glyph=textureLoad(titleGlyphAlpha,p,0);","let glyph=textureLoad(titleGlyphAlpha,p,0);\n let title= silhouettes[tileIndex];\n if(title.params.y==1.0&&title.coverageMeta.w>0.0){\n  let inside=all(local>=vec2<f32>(0.0))&&all(local<title.rect.zw);\n  let a=select(0.0,glyph.r,inside);\n  if(a<=0.0){return vec4<f32>(1000.0,0.0,0.0,0.0);}\n  let d=homeClockDistance(title,local);return vec4<f32>(homeClockField(title,local,d),a);\n }\n if(title.coverageMeta.w>0.0){\n  if(underlay&&state.raster.z<0.5){let f=evaluateContinuousTitleField(title,local);return vec4<f32>(f,glyph.a);}\n  if(all(abs(local-vec2<f32>(p)-title.coverageRect.xy)<vec2<f32>(0.001))||glyph.x>=999.0){return glyph;}\n  let f=evaluateContinuousTitleField(title,local);return vec4<f32>(f,glyph.a);\n }");
  s=once(s,"glyph=titleGlyphField(in.local);","glyph=titleGlyphField(in.local,in.tileIndex);");
  // Transform the existing vector union into the live title geometry.
  // The retained mask is only a conservative near-contour acceleration
@@ -172,6 +203,12 @@ export function specializeContinuousGlass(s,code){
  // At dismissal, evaluate the true exterior glyph-union distance from
  // the same positioned curves, including counters and the fringe guard.
  s=once(s," let samplePoint=clamp(vec2<i32>(floor(local)),vec2<i32>(0),limit);",` let title= silhouettes[tileIndex];
+ if(title.params.y==1.0&&title.coverageMeta.w>0.0){
+  if(glyph.w>0.0){return glyph;}
+  let d=homeClockDistance(title,local);
+  if(d>=8.0*state.viewport.w){return vec4<f32>(d,0.0,0.0,0.0);}
+  return vec4<f32>(homeClockField(title,local,d),0.0);
+ }
  if(title.coverageMeta.w>0.0){
   let outside=any(local<vec2<f32>(0.0))||any(local>dimensions);
   if(!outside&&glyph.x<999.0){return glyph;}
@@ -277,5 +314,5 @@ export function specializeContinuousGlass(s,code){
  s=once(s,"-signed/11.0","-signed/(11.0*referenceDensity())");
  s=once(s,"exp(-abs(signed)*0.18)","exp(-abs(signed)/referenceDensity()*0.18)");
  const density="fn geometryPosition(p:vec2<f32>)->vec2<f32>{return p*(state.viewport.xy/max(state.raster.xy,vec2<f32>(1.0)));}\nfn referenceDensity()->f32{return max(state.viewport.w,0.001)*0.5;}\nfn nativeCornerCompare(x:f32)->f32{return unpack2x16float(pack2x16float(vec2<f32>(x,0.0))).x;}\n";
- return s+"\n"+density+envelope+code;
+ return s+"\n"+density+envelope+code+HOME_CLOCK_WGSL;
 }
