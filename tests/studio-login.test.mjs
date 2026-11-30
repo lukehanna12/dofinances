@@ -214,7 +214,7 @@ test("Sign-in preserves the opt-in exact WebGPU shader and supports native scrol
   assert.match(renderer,/const source=makeTileFloatData\(all,dpr,sceneTop\)/);
   assert.match(renderer,/data\.set\(source\)/);
   assert.match(renderer,/interaction\.configure\(\[/);
-  assert.match(renderer,/const authAnimating=paintAuthPanes\(\)/);
+  assert.match(renderer,/const panes=authPaneElements\(\);\s*const authAnimating=paintAuthPanes\(panes\)/);
   assert.match(renderer,/interaction\.retargetRects\(tileData,cornerInert\)/);
   assert.match(renderer,/interaction\.advance\(dt,reducedMotion\.matches\)/);
   assert.match(renderer,/import \{createAuthGlassHoverController\} from "\.\/dashboard-auth-hover\.js";/,

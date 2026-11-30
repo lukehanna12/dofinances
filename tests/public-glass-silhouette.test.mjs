@@ -66,8 +66,8 @@ test("shared silhouette registration uses Clear tint and same owner fragment",()
  assert.match(shader,/let d=min\(icon\.rect\.z,icon\.rect\.w\)/);
  assert.match(shader,/clearTint\(clearFace\(base,darkFace\),icon.tint,0\.25\)/);
  assert.ok(shader.indexOf("color=mix(color,paint.rgb,clamp(paint.a*region.params.w")<shader.indexOf("color=composeGlassSilhouette(color"));
- assert.match(r,/const iconAnimating=syncGlassIcons\(authDt\)/);
- assert.match(r,/const iconAnimating=syncGlassIcons\(dt,false\)/);
+ assert.match(r,/const iconAnimating=syncGlassIcons\(authDt,true,panes\)/);
+ assert.match(r,/const iconAnimating=syncGlassIcons\(dt,false,panes\)/);
  assert.match(r,/suppressHover:suppressed/);
  assert.match(r,/owner.matches\("\.is-expanded,\.project-showcase-dissolve-ghost"\)/);
  assert.match(asset("dashboard-glass-source-paint.js"),/if\(el.hasAttribute\("data-glass-icon-owned"\)\)return/);
