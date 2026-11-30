@@ -25,7 +25,7 @@ export const PROJECT_CATEGORIES_BY_SLUG=Object.freeze({
   "terminal-scalars":Object.freeze(["MCPs","Libraries"]),
   "ozoning-board":Object.freeze(["MCPs"]),
   "3d-liquid-glass-26-swift-package":Object.freeze(["Libraries"]),
-  "thin-airbrush":Object.freeze(["Libraries"]),
+  "thin-airbrush":Object.freeze(["MCPs"]),
   "liquid-plexiglass-26":Object.freeze(["Libraries"])
 });
 export function projectMatchesFilters(project,query="",selectedCategories=new Set()){
