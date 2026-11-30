@@ -84,11 +84,12 @@ export const PROJECT_CARD_IMAGES=Object.freeze({
   // Carl Holsøe, Still Life with Classical Column and Statue (Wikimedia Commons, public domain).
   "bootscript":"/assets/project-art/bootscript-holsoe-still-life.v1.webp",
   "lightworks":"https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/The_Calling_of_Saint_Matthew-Caravaggo_%281599-1600%29.jpg/960px-The_Calling_of_Saint_Matthew-Caravaggo_%281599-1600%29.jpg",
-  "github-readme-chrome-extension":"https://upload.wikimedia.org/wikipedia/commons/f/f0/Monet_-_Valley_of_the_Petite_Creuse%2C_1889.jpg",
-  // Katsushika Hokusai, A merchant making up the account, public domain (Wikimedia Commons).
-  "chatgpt-chat-save-chrome-extension":"/assets/project-art/chatstore-hokusai-merchant.v1.webp",
-  // User-provided photograph of a bronze cowboy sculpture.
-  "thin-airbrush":"/assets/project-art/thin-airbrush-bronze-sculpture.v2.jpg",
+  // Claude Monet, Misty Morning on the Seine in Blue, 1897.
+  "github-readme-chrome-extension":"/assets/project-art/readme-glp-monet-misty-seine-blue.v1.webp",
+  // Utagawa Hiroshige, Writing Table with Silver Rabbit paperweight, 1819.
+  "chatgpt-chat-save-chrome-extension":"/assets/project-art/chatstore-hiroshige-writing-table.v1.webp",
+  // Yoshida Hiroshi, Nakabusa River, 1926 (cropped to the printed image).
+  "thin-airbrush":"/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp",
   "colosseum":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg/960px-Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg",
   "apple-hig-reader":"https://thisishell-assets.s3.amazonaws.com/uploads/interview/image/784/990RiccardoManzotti.jpg",
   // Source: https://dam-media.fra1.digitaloceanspaces.com/Mohr2020_22_P3010_8_b0152949c4.jpg

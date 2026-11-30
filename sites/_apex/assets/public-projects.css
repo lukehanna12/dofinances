@@ -145,27 +145,12 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 .public-projects-root .project-showcase-card[data-project-slug="bootscript"].is-photo-ready:is(:hover,:focus-visible) .project-showcase-photo{
   transform:scale(1)
 }
-/* ChatStore: reveal the far-left composition, with a narrow edge crop. */
-.public-projects-root .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"] .project-showcase-photo{
-  object-position:0% 50%;transform-origin:50% 50%;transform:scale(1.144)
-}
-.public-projects-root .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"].is-photo-ready:is(:hover,:focus-visible) .project-showcase-photo{
-  transform:scale(1.04)
-}
-.public-projects-root .project-showcase-card[data-project-slug="thin-airbrush"] .project-showcase-photo{
-  object-position:50% 0%;transform-origin:50% 0%
+/* ReadMe GLP: anchor the painting left throughout the standard reveal. */
+.public-projects-root .project-showcase-card[data-project-slug="github-readme-chrome-extension"] .project-showcase-photo{
+  object-position:0% 50%;transform-origin:0% 50%
 }
 .public-projects-root .project-showcase-card[data-project-slug="liquid-plexiglass-26"] .project-showcase-photo{
   object-position:50% 66%
-}
-/* ReadMe GLP / Monet: crop the hairline edges at the top and bottom
- * without changing the underlying artwork. Shift slightly upward; keep
- * the same 1.1x entrance-to-rest relationship as the other cards. */
-.public-projects-root .project-showcase-card[data-project-slug="github-readme-chrome-extension"] .project-showcase-photo{
-  transform:translateY(-.6%) scale(1.144)
-}
-.public-projects-root .project-showcase-card[data-project-slug="github-readme-chrome-extension"].is-photo-ready:is(:hover,:focus-visible) .project-showcase-photo{
-  transform:translateY(-.6%) scale(1.04)
 }
 .public-projects-root .project-showcase-content{
   position:relative;z-index:1;display:flex;flex:1;flex-direction:column;
@@ -613,12 +598,6 @@ body.public-home[data-auth-gpu-scene="ready"] .public-projects-root
 .public-projects-root.has-project-expansion .project-showcase-card.is-expanded[data-project-slug="bootscript"].is-photo-ready .project-showcase-photo{
   transform:scale(1)
 }
-.public-projects-root.has-project-expansion .project-showcase-card.is-expanded[data-project-slug="chatgpt-chat-save-chrome-extension"].is-photo-ready .project-showcase-photo{
-  transform:scale(1.04)
-}
-.public-projects-root.has-project-expansion .project-showcase-card.is-expanded[data-project-slug="github-readme-chrome-extension"].is-photo-ready .project-showcase-photo{
-  transform:translateY(-.6%) scale(1.04)
-}
 .public-projects-root .project-showcase-expanded-slot{min-height:clamp(215px,18vw,250px);pointer-events:none}
 .public-projects-root .project-showcase-expand-close{
   position:absolute;z-index:6;display:grid;place-items:center;
@@ -720,8 +699,6 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .public-projects-root .project-showcase-card.is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{opacity:1;transform:scale(1)}
 .public-projects-root .project-showcase-card[data-project-slug="terminal-scalars"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1.03)}
 .public-projects-root .project-showcase-card[data-project-slug="bootscript"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1)}
-.public-projects-root .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1.04)}
-.public-projects-root .project-showcase-card[data-project-slug="github-readme-chrome-extension"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:translateY(-.6%) scale(1.04)}
 
 /* The exit glyph stays a single ordinary SVG paint, with no stale
    independently promoted stroke layers or nested SVG blur surface. The

@@ -215,9 +215,9 @@ test("Curated icon and art assignments remain bound to permanent project slugs",
   assert.equal(url,"/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp");
  }else if(slug==="app-caviar"){
   assert.equal(url,"/assets/project-art/app-caviar-source.v2.webp");
- }else if(["thin-airbrush","hidden-functions"].includes(slug)){
+ }else if(["hidden-functions"].includes(slug)){
   assert.ok(url.startsWith("/assets/project-art/")&&url.endsWith(".jpg"));
- }else if(["bootscript","chatgpt-chat-save-chrome-extension","ozoning-board","liquid-plexiglass-26","3d-liquid-glass-26-swift-package"].includes(slug)){
+ }else if(["bootscript","chatgpt-chat-save-chrome-extension","github-readme-chrome-extension","thin-airbrush","ozoning-board","liquid-plexiglass-26","3d-liquid-glass-26-swift-package"].includes(slug)){
   assert.ok(url.startsWith("/assets/project-art/")&&url.endsWith(".webp"));
  }else assert.ok(url.startsWith("https://"),"External image must use HTTPS");
  }
@@ -271,10 +271,10 @@ test("App Caviar uses the attached local WebP and the requested artworks are ass
 test("ChatStore and Colosseum use verified images of their actual artworks",()=>{
  const mural=PROJECT_CARD_IMAGES["chatgpt-chat-save-chrome-extension"];
  const pastoral=PROJECT_CARD_IMAGES.colosseum;
- assert.equal(mural,"/assets/project-art/chatstore-hokusai-merchant.v1.webp");
- assert.equal(PROJECT_CARD_IMAGES["thin-airbrush"],"/assets/project-art/thin-airbrush-bronze-sculpture.v2.jpg");
+ assert.equal(mural,"/assets/project-art/chatstore-hiroshige-writing-table.v1.webp");
+ assert.equal(PROJECT_CARD_IMAGES["thin-airbrush"],"/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp");
  assert.equal(pastoral,"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg/960px-Cole_Thomas_The_Course_of_Empire_The_Arcadian_or_Pastoral_State_1836.jpg");
- for(const slug of ["chatgpt-chat-save-chrome-extension"]){
+ for(const slug of ["chatgpt-chat-save-chrome-extension","github-readme-chrome-extension","thin-airbrush"]){
   const asset=PROJECT_CARD_IMAGES[slug];
   const bytes=readFileSync(new URL("../sites/_apex"+asset,import.meta.url));
   assert.equal(bytes.toString("ascii",0,4),"RIFF");
@@ -367,10 +367,10 @@ test("Rembrandt artwork uses its own cover alignment and no Warhol-specific zoom
  assert.ok(read("sites/_apex/app/index.html").includes('/app/assets/project-showcase.css?artwork=rembrandt-cotan-v1-badges-v2'));
 });
 
-test("ReadMe GLP uses Monet Gorge of the Petite Creuse from MFA Boston",()=>{
+test("ReadMe GLP uses the local Monet Misty Morning on the Seine in Blue",()=>{
  const url=PROJECT_CARD_IMAGES["github-readme-chrome-extension"];
- assert.equal(url,"https://upload.wikimedia.org/wikipedia/commons/f/f0/Monet_-_Valley_of_the_Petite_Creuse%2C_1889.jpg");
- assert.match(url,/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\//);
+ assert.equal(url,"/assets/project-art/readme-glp-monet-misty-seine-blue.v1.webp");
+ assert.ok(url.startsWith("/assets/project-art/"));
  assert.equal(PROJECT_CARD_ICONS["github-readme-chrome-extension"],"readme-glp.v2","Use the supplied ReadMe GLP icon");
  const js=read("sites/_apex/app/assets/project-showcase.js");
  assert.match(js,/PROJECT_CARD_IMAGES\[project\.slug\]/,"ReadMe GLP shares the standard image reveal");
@@ -423,9 +423,9 @@ test("Lightworks has one canonical slug and an atomic data migration",()=>{
  assert.ok(store.includes("lightworks-custom-"));
 });
 
-// The two local JPEG assets retain their original composition within the artwork budget.
+// The remaining local JPEG retains its original composition within the artwork budget.
 test("Replaced project artwork has valid JPEG signatures and synchronized lightweight files",()=>{
- for(const [slug,name,width,height] of [["thin-airbrush","thin-airbrush-bronze-sculpture.v2.jpg",1087,1440],["hidden-functions","hidden-functions-rockwell-shadow-artist.v3.jpg",545,550]]){
+ for(const [slug,name,width,height] of [["hidden-functions","hidden-functions-rockwell-shadow-artist.v3.jpg",545,550]]){
   const a=readFileSync(new URL("../sites/_apex/assets/project-art/"+name,import.meta.url));
   const b=readFileSync(new URL("../public/assets/project-art/"+name,import.meta.url));
   assert.equal(a[0],0xff);assert.equal(a[1],0xd8);assert.equal(a[a.length-2],0xff);assert.equal(a[a.length-1],0xd9);

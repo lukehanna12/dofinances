@@ -34,8 +34,8 @@ test("public Projects is a curated snapshot, not an authenticated API leak",()=>
   assert.equal(publicProjectImage({slug:"terminal-scalars"},6),
     "/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp",
     "The attached Manfred Mohr artwork is served locally on the public site");
-  assert.equal(publicProjectImage({slug:"chatgpt-chat-save-chrome-extension"},3),"/assets/project-art/chatstore-hokusai-merchant.v1.webp");
-  assert.equal(publicProjectImage({slug:"thin-airbrush"},10),"/assets/project-art/thin-airbrush-bronze-sculpture.v2.jpg");
+  assert.equal(publicProjectImage({slug:"chatgpt-chat-save-chrome-extension"},3),"/assets/project-art/chatstore-hiroshige-writing-table.v1.webp");
+  assert.equal(publicProjectImage({slug:"thin-airbrush"},10),"/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp");
   assert.equal(publicProjectImage({slug:"app-caviar"},12),"/assets/project-art/app-caviar-source.v2.webp");
   assert.equal(publicProjectImage({slug:"hidden-functions"},14),"/assets/project-art/hidden-functions-rockwell-shadow-artist.v3.jpg");
   assert.equal(publicProjectImage({slug:"latexcel"},15),"https://upload.wikimedia.org/wikipedia/commons/2/21/Night_Windows_Hopper_MOMA_1928.jpg");
@@ -105,12 +105,10 @@ test("artwork zoom retains its compositor layer at the final hover frame across 
       "Preserve the exact final size and composition");
   }
 });
-test("ReadMe GLP artwork is gently enlarged and shifted up on public Projects only",async()=>{
- const publicCSS=await load("../sites/_apex/assets/public-projects.css");
- const path='[data-project-slug="github-readme-chrome-extension"]';
- assert.match(publicCSS,/\[data-project-slug="github-readme-chrome-extension"\] \.project-showcase-photo\{\s*transform:translateY\(-\.6%\) scale\(1\.144\)/);
- assert.match(publicCSS,/\[data-project-slug="github-readme-chrome-extension"\]\.is-photo-ready:is\(:hover,:focus-visible\) \.project-showcase-photo\{\s*transform:translateY\(-\.6%\) scale\(1\.04\)/);
- assert.ok(path.length>0);
+test("ReadMe GLP artwork stays anchored to the left in both views",async()=>{
+ for(const css of await Promise.all([load("../sites/_apex/assets/public-projects.css"),load("../sites/_apex/app/assets/project-showcase.css")])){
+  assert.match(css,/\[data-project-slug="github-readme-chrome-extension"\] \.project-showcase-photo\{\s*object-position:0% 50%;transform-origin:0% 50%/);
+ }
 });
 test("Named art sources match and the retired Piranesi crop is removed from both routes",async()=>{
   const [publicCSS,privateCSS]=await Promise.all([
@@ -119,7 +117,7 @@ test("Named art sources match and the retired Piranesi crop is removed from both
   ]);
   for(const css of [publicCSS,privateCSS]){
     assert.ok(!css.includes('[data-project-slug="hidden-functions"]'),"Remove the old artwork-specific crop");
-    assert.match(css,/\[data-project-slug="thin-airbrush"\] \.project-showcase-photo\{\s*object-position:50% 0%;transform-origin:50% 0%/);
+    assert.ok(!css.includes('[data-project-slug="thin-airbrush"]'),"Use the default crop for the borderless river print");
   }
   assert.deepEqual(PUBLIC_IMAGES,PRIVATE_IMAGES);
 });
@@ -601,16 +599,8 @@ test("Public and private badge semantics and ordering agree for every project",a
   assert.match(css,/\.project-showcase-badge--progress\{\s*background:color\(srgb 0\.98 0\.45 0\.08 \/ 0\.09\);color:rgb\(245, 130, 45\)/);
 });
 
-test("ChatStore aligns artwork to the left with a small border crop in every reveal state",async()=>{
- const csses=await Promise.all([
-   load("../sites/_apex/assets/public-projects.css"),
-   load("../sites/_apex/app/assets/project-showcase.css")
- ]);
- for(const css of csses){
-   assert.match(css,/\[data-project-slug="chatgpt-chat-save-chrome-extension"\] \.project-showcase-photo\{\s*object-position:0% 50%;transform-origin:50% 50%;transform:scale\(1\.144\)/);
-   assert.match(css,/\[data-project-slug="chatgpt-chat-save-chrome-extension"\]\.is-photo-ready:is\(:hover,:focus-visible(?:,:focus-within)?\) \.project-showcase-photo\{\s*transform:scale\(1\.04\)/);
+test("ChatStore uses the standard centered reveal for its new artwork",async()=>{
+ for(const css of await Promise.all([load("../sites/_apex/assets/public-projects.css"),load("../sites/_apex/app/assets/project-showcase.css")])){
+  assert.ok(!css.includes('[data-project-slug="chatgpt-chat-save-chrome-extension"]'),"Remove the old composition-specific crop");
  }
- assert.match(csses[0],/\.is-expanded\[data-project-slug="chatgpt-chat-save-chrome-extension"\]\.is-photo-ready \.project-showcase-photo\{\s*transform:scale\(1\.04\)/);
- assert.match(csses[0],/\[data-project-slug="chatgpt-chat-save-chrome-extension"\]\.is-photo-ready:has\(>\.project-showcase-trigger:focus-visible\) \.project-showcase-photo\{transform:scale\(1\.04\)/);
- assert.ok(Math.abs(1.144/1.04-1.1)<1e-12);
 });
