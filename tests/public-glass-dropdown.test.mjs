@@ -33,7 +33,7 @@ test("dropdown uses shared GPU material and prior-layer texture in both frame pa
  assert.match(r,/querySelectorAll\("\[data-glass-dropdown\]"\)/);
  assert.match(c,/registerGlassDropdown\(filterPanel/);
  assert.match(r,/if\(slotLayer!==layer\)/);
- assert.equal((r.match(/renderRouteDropdownBackdrop\(encoder,panes\);/g)||[]).length,2);
+ assert.equal((r.match(/renderRouteDropdownBackdrop\(encoder\);/g)||[]).length,2);
  assert.match(r,/entries:entries\(authGlobalsBuffer,compositeSceneView\)/);
  assert.match(r,/routeLayerSources\.set\(routeActiveLayers\[0\],source\(compositeSceneView\)\)/);
  assert.match(s,/let dropdown=profile\.optics\.x>1\.5/);

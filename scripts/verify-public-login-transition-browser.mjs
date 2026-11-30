@@ -1284,6 +1284,12 @@ try{
   if(await evaluate("document.body.dataset.authGpuScene==='ready'")){
     await until("window.__dashboardWebGPU?.projectGlass?.regions?.some(r=>r.shadeAlpha>.999&&r.regularHeight>=150)",80);
     assert.ok(await evaluate("window.__dashboardWebGPU.projectGlass.projectRegionBackdrop.glassDrawsInCapture===0"));
+    await until("document.querySelector('.public-projects-root').classList.contains('is-settled')",80,30);
+    await sleep(550);
+    const idleStart=await evaluate("window.__dashboardWebGPU.frameCount");
+    await sleep(300);
+    const idleEnd=await evaluate("window.__dashboardWebGPU.frameCount");
+    assert.ok(idleEnd-idleStart<=2,"A settled expanded heading at 70% opacity must not sustain GPU submissions: "+(idleEnd-idleStart));
   }
   assert.equal(expandedFirst.expanded,"true");
   assert.equal(expandedFirst.closeVisible,true);

@@ -35,7 +35,6 @@ import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from ".
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
-import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
@@ -1039,6 +1038,9 @@ async function initialize(){
         if(referenceActive&&owner===glyphMaskOwner&&glyphVectorIndex)referenceIconData.set(iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS),slot*GLASS_ICON_FLOATS);
         if(!img)continue;
         if(owner.hidden||tileData[p+18]<=.001){img.removeAttribute("data-glass-icon-owned");continue;}
+        // A completely dissolved ghost remains in the DOM only for the
+        // exact reverse animation. Its GPU alpha is zero until restoration.
+        if(tileData[p+19]>=1)continue;
         // Final SVG coverage is exact at the physical pixel phase. Only
         // request it for a pane that can contribute to a visible attachment.
         // Include the optical underlay's offset and the full dismissal bloom.
@@ -1197,13 +1199,20 @@ async function initialize(){
   function drawRouteLayer(pass,layer,underlay){
     const pipeline=underlay?compositeGlassPipeline:glassPipeline;
     const source=routeLayerSources.get(layer);
+    const dissolved=index=>tileData[(tileCount+index)*TILE_FLOATS+19]>=1;
     let first=0;
     while(first<AUTH_PANE_CAPACITY){
       const menu=Boolean(dropdownSlots[first]),view=paneDetailViews[first],slotLayer=routeLayerSlots[first]||0;
       if(slotLayer!==layer){first++;continue;}
       const paint=routeSourceEntries[first]||[];
+      // fsGlass returns zero alpha for completed dismissal. Keep any
+      // independently authored foreground draw, but omit invisible glass.
+      if(dissolved(first)){
+        sourcePainter.draw(pass,paint,underlay?"scene":"route",underlay?"offscreen":"screen");
+        first++;continue;
+      }
       let end=first+1;
-      while(!paint.length&&end<AUTH_PANE_CAPACITY&&(routeLayerSlots[end]||0)===layer&&
+      while(!paint.length&&end<AUTH_PANE_CAPACITY&&!dissolved(end)&&(routeLayerSlots[end]||0)===layer&&
         paneDetailViews[end]===view&&Boolean(dropdownSlots[end])===menu&&!routeSourceEntries[end]?.length)end++;
       let group=underlay?routeCompositeBaseGroup:authGlassGroup;
       if(source){
@@ -1255,19 +1264,7 @@ async function initialize(){
         Math.ceil(Math.max(1,texture.height>>level)/8),1);mip.end();
     }
   }
-  const fullCloseUnderlay=new URLSearchParams(location.search).get("glass-close-underlay")==="full";
-  function projectCloseClip(panes){
-    if(!continuous||fullCloseUnderlay||!fixedProjectRoot()||!audit.projectGlass||routeActiveLayers.length!==1||authUniform[19]!==0)return null;
-    const active=routeActiveLayers[0];
-    const upper=panes.map((node,i)=>({node,i,slot:tileCount+i})).filter(({i,slot})=>routeLayerSlots[i]===active&&tileData[slot*TILE_FLOATS+18]>0);
-    if(upper.length!==1||upper[0].node.dataset.publicProjectGlass!=="expand-close")return null;
-    const slot=upper[0].slot,p=slot*TILE_FLOATS;
-    // The bounded dependency is only valid for the undecorated Clear
-    // close pane. A future material, region, or icon uses the full scene.
-    if(tileData[p+5]!==-7||materialData[slot*MATERIAL_FLOATS]!==0||regionData[slot*REGION_FLOATS]!==0||iconData[slot*GLASS_ICON_FLOATS+16]!==0||iconData[slot*GLASS_ICON_FLOATS+19]!==0)return null;
-    return closeUnderlayClip({rect:Array.from(tileData.subarray(p,p+4)),dismiss:tileData[p+19],motion:Array.from(tileData.subarray(p+16,p+18)),blurWord:tileData[p+6],dpr,viewport:[authUniform[0],authUniform[7]],source:[compositeScene.width,compositeScene.height],offset:authUniform[11]});
-  }
-  function renderRouteDropdownBackdrop(encoder,panes){
+  function renderRouteDropdownBackdrop(encoder){
     routeLayerSources.clear();
     if(!routeActiveLayers.length)return;
     ensureCompositeScene();
@@ -1283,8 +1280,6 @@ async function initialize(){
       colorAttachments:[{view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),
       loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
     pass.setPipeline(compositeBackdropPipeline);pass.setBindGroup(0,compositeBackdropGroup);pass.draw(3);
-    const clip=projectCloseClip(panes);
-    if(clip)pass.setScissorRect(...clip);
     drawRoutePanes(pass,true);pass.end();mipComposite(encoder,compositeScene,compositeMips);
     const source=view=>({view,underlayGroups:new Map(),displayGroups:new Map()});
     routeLayerSources.set(routeActiveLayers[0],source(compositeSceneView));
@@ -1307,7 +1302,7 @@ async function initialize(){
     }
     if(audit.dropdownGlass?.visible.length)audit.dropdownGlass.compositeFrames=++dropdownCompositeFrames;
     audit.sourceComposition.completedLayers=[...routeActiveLayers];
-    if(continuous)audit.routeCompositeLattice={width:compositeScene.width,height:compositeScene.height,referenceIcons:referenceIconData.filter((_,i)=>i%20===19).filter(v=>v!==0).length,referenceGlyph:!!referenceGlyphTexture,closeClip:clip,closeClipFraction:clip?clip[2]*clip[3]/(compositeScene.width*compositeScene.height):1};
+    if(continuous)audit.routeCompositeLattice={width:compositeScene.width,height:compositeScene.height,referenceIcons:referenceIconData.filter((_,i)=>i%20===19).filter(v=>v!==0).length,referenceGlyph:!!referenceGlyphTexture};
   }
   function syncGlassTextMask(panes){
     const title=panes.find(node=>node.hasAttribute("data-glass-text"));
@@ -1509,9 +1504,10 @@ async function initialize(){
           tileData[p+1]+=drift.y*dpr;
           tileData[p+19]=progress;
           if(foreground){
-            foreground.style.opacity=String(tileDismissIconOpacity(progress));
-            foreground.style.filter=progress>0?
-              "blur("+tileDismissBlur(progress).toFixed(3)+"px)":"";
+            const opacity=String(tileDismissIconOpacity(progress));
+            const filter=progress>0?"blur("+tileDismissBlur(progress).toFixed(3)+"px)":"";
+            if(foreground.style.opacity!==opacity)foreground.style.opacity=opacity;
+            if(foreground.style.filter!==filter)foreground.style.filter=filter;
           }
         }else if(foreground){
           // The same DOM card is recycled after every cascade. No inline
@@ -1583,11 +1579,16 @@ async function initialize(){
         }:null,
         hovered:authHover.activeControl>=0};
       audit.authGlass=null;
-      return Boolean(card&&(!document.querySelector(".public-projects-root.is-settled")||
+      // The expanded heading is intentionally at 70% opacity at rest.
+      // Its route-owned animation clock is already represented by
+      // is-settled. Treating its fixed alpha as ongoing motion caused
+      // perpetual full-resolution GPU submissions until the X was clicked.
+      return Boolean(card&&(!projectRoot.classList.contains("is-settled")||
         panes.some(node=>{
+          if(node.dataset.publicProjectGlass==="title")return false;
           const value=Number.parseFloat(getComputedStyle(node).opacity);
           return value>.001&&value<.999;
-        })||document.querySelector(".public-projects-root.is-exiting")));
+        })||projectRoot.classList.contains("is-exiting")));
     }
     audit.projectGlass=null;
     audit.authGlass={renderer:authUsesCompositor()?
@@ -2019,7 +2020,7 @@ async function initialize(){
       homeCompositeFrames++;
       audit.homeCtaGlass.compositeFrames=homeCompositeFrames;
     }
-    renderRouteDropdownBackdrop(encoder,panes);
+    renderRouteDropdownBackdrop(encoder);
     const pass=encoder.beginRenderPass({
       colorAttachments:[{view:OFFSCREEN_CI?
           offscreenFrame.createView():context.getCurrentTexture().createView(),
@@ -2106,7 +2107,7 @@ async function initialize(){
     device.queue.writeBuffer(tileBuffer,0,tileData);
     const encoder=device.createCommandEncoder({label:"Public-route-only glass frame"});
     renderProjectRegionCapture(encoder);
-    renderRouteDropdownBackdrop(encoder,panes);
+    renderRouteDropdownBackdrop(encoder);
     const pass=encoder.beginRenderPass({
       colorAttachments:[{view:authContext.getCurrentTexture().createView(),
         loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]
