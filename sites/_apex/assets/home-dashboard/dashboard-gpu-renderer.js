@@ -1409,7 +1409,10 @@ async function initialize(){
       const texture=resized?device.createTexture({label:"Native clock text: 10-bit SDF, normals and full-pixel glyph coverage",
         size:[width,height,1],format:"rgba16float",usage:glyphUsage}):previous;
       if(gpuClock){homeClockGpu.render(raster.alpha,width,height,dpr,texture);audit.homeClockGpu=homeClockGpu.stats();}
-      else device.queue.writeTexture({texture},raster.pixels,{offset:0,bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});
+      else{
+        const pixels=raster.pixels;
+        device.queue.writeTexture({texture},pixels,{offset:0,bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});
+      }
       let vector=null;
       if(continuous?.titleAvailable)vector=continuous.titleField(text,style,width,height,dpr,texture,phase,glyphVectorIndex?previous:null);
       glyphMaskTexture=vector?.texture||texture;glyphVectorIndex=vector?.index||0;glyphVectorPhase=phase;
