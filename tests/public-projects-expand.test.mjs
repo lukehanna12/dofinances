@@ -153,7 +153,14 @@ test("expanded project cards retain GPU-owned material and route-local lifecycle
     asset("public-projects.css")
   ]);
   assert.match(entry,/mountProjectExpansion\(\{root,grid,animateGlass\}\)/);
-  assert.match(entry,/expansion\.close\(\{immediate:true,restoreFocus:false\}\)/);
+  assert.match(entry,/expansion\.prepareExit\(\)/);
+  assert.doesNotMatch(entry,/expansion\.close\(\{immediate:true,restoreFocus:false\}\)/);
+  const exit=controller.slice(controller.indexOf("function prepareExit("),controller.indexOf("function close({"));
+  assert.match(exit,/current\.phase="exiting"/);
+  assert.match(exit,/motion\.cancel\(\)/);
+  assert.match(exit,/--project-exit-transform/);
+  assert.match(exit,/--project-reverse-index/);
+  assert.doesNotMatch(exit,/discard\(|clearInline\(|setHeadingScale\(|animate\(/);
   assert.match(entry,/expansion\.unmount\(\)/);
   assert.match(controls,/public-projects:before-filter/);
   assert.match(controller,/tileDismissProgress|projectCardDismissAt/);

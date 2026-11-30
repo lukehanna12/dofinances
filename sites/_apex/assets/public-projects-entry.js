@@ -236,7 +236,7 @@ function mountProjectGallery(host,{onBack,onExitComplete,onProject}){
   return {
     exit(){
       if(closed||exiting)return;
-      exiting=true;expansion.close({immediate:true,restoreFocus:false});
+      exiting=true;expansion.prepareExit();
       controls.closeForExit();root.classList.add("is-exiting");
       // In the same time window previously occupied by the header's plain
       // fade, use the HOME SQUARES' single DISMISS_MS optical decoherence.

@@ -625,8 +625,62 @@ export function mountProjectExpansion({root,grid,animateGlass}){
     },EXPAND_MS+16));
     animateGlass(EXPAND_MS+90);
   }
+  // Transfer the currently presented expansion into the route's reverse
+  // stagger. Commit only animated properties, once, before releasing WAAPI.
+  // Grid tracks, placeholder, regular material and heading stay in place
+  // until unmount; no collapsed frame or extra animation clock is needed.
+  function prepareExit(){
+    if(!state||disposed||state.phase==="exiting")return;
+    const current=state;
+    current.phase="exiting";
+    for(const timeout of current.timers)clearTimeout(timeout);
+    current.timers.length=0;
+    abort.abort();
+    const motions=[...current.animations,headingMotion].filter(motion=>motion&&motion.playState!=="idle");
+    const snapshots=new Map();
+    // Read all presentation values before writing or cancelling any effect.
+    for(const motion of motions){
+      const node=motion.effect?.target;
+      if(!node)continue;
+      let values=snapshots.get(node);
+      if(!values){values=new Map();snapshots.set(node,values);}
+      const style=getComputedStyle(node);
+      for(const frame of motion.effect.getKeyframes())for(const key of Object.keys(frame)){
+        if(["offset","computedOffset","easing","composite"].includes(key))continue;
+        const property=key.startsWith("--")?key:key.replace(/[A-Z]/g,c=>"-"+c.toLowerCase());
+        if(!values.has(property))values.set(property,style.getPropertyValue(property));
+      }
+    }
+    const exits=[...cards.filter(card=>!card.hidden),...(!closeButton.hidden?[closeButton]:[])].map(node=>{
+      const style=getComputedStyle(node);
+      return {node,opacity:style.opacity,transform:style.transform==="none"?translate(0,0):style.transform};
+    });
+    for(const [node,values] of snapshots)for(const [property,value] of values)
+      node.style.setProperty(property,value);
+    for(const motion of motions)motion.cancel();
+    current.animations.length=0;headingMotion=null;
+    for(const {node,opacity,transform} of exits){
+      node.style.setProperty("--project-exit-opacity",opacity);
+      node.style.setProperty("--project-exit-transform",transform);
+    }
+    // If the user exits during an interrupted X-close, never let a pending
+    // original-row restoration bring a ghost back during the route exit.
+    const now=performance.now();
+    for(const ghost of current.ghosts){
+      const restoreAt=Number.parseFloat(ghost.dataset.projectCardRestoreAt);
+      if(!Number.isFinite(restoreAt))continue;
+      const from=Number.parseFloat(ghost.dataset.projectCardRestoreFrom);
+      const elapsed=Math.max(0,now-restoreAt);
+      ghost.removeAttribute("data-project-card-restore-at");
+      ghost.removeAttribute("data-project-card-restore-from");
+      ghost.dataset.projectCardDismissAt=String(now-Math.max(0,(Number.isFinite(from)?from:DISMISS_MS)-elapsed));
+    }
+    closeButton.style.setProperty("--project-reverse-index",current.card.style.getPropertyValue("--project-reverse-index"));
+    closeButton.tabIndex=-1;
+    root.inert=true;
+  }
   function close({immediate=false,restoreFocus=false}={}){
-    if(!state||disposed)return;
+    if(!state||disposed||state.phase==="exiting")return;
     if(immediate||hasReduce()||state.immediate){
       discard({focus:restoreFocus});
       animateGlass(90);
@@ -755,14 +809,14 @@ export function mountProjectExpansion({root,grid,animateGlass}){
     resizeScheduled=true;
     requestAnimationFrame(()=>{
       resizeScheduled=false;
-      if(!state||disposed)return;
+      if(!state||disposed||state.phase==="exiting")return;
       const card=state.card,closing=state.phase==="closing";
       close({immediate:true,restoreFocus:false});
       if(!closing&&!card.hidden){open(card,{immediate:true});state.immediate=false;state.direct=true;}
     });
   },{signal:abort.signal});
   return {
-    close,
+    close,prepareExit,
     unmount(){
       if(disposed)return;
       discard();

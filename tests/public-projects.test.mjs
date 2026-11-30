@@ -324,7 +324,8 @@ test("projects glass uses the exact existing WebGPU pane pipeline, not CSS optic
   assert.match(css,/@keyframes project-showcase-enter\{from\{opacity:0;transform:translateY\(24px\)\}to\{opacity:var\(--project-enter-alpha,1\);transform:translateY\(0\)\}\}/);
   assert.match(css,/\.public-projects-title,\s*\.public-projects-search-button,\s*\.public-projects-filter-button,\s*\.public-projects-github-button\{\s*animation:project-showcase-enter \.5s both;\s*animation-delay:var\(--project-heading-enter-delay,165ms\)/);
   assert.match(css,/animation-delay:calc\(var\(--project-first-card-enter-delay,330ms\) \+ min\(var\(--project-index,0\),15\)\*65ms\)/);
-  assert.match(css,/@keyframes project-showcase-exit\{from\{opacity:1;transform:translateY\(0\)\}to\{opacity:0;transform:translateY\(24px\)\}\}/);
+  assert.match(css,/@keyframes project-showcase-exit\{\s*from\{opacity:var\(--project-exit-opacity,1\);transform:translateY\(0\) var\(--project-exit-transform,translate3d\(0,0,0\)\)\}\s*to\{opacity:0;transform:translateY\(24px\) var\(--project-exit-transform,translate3d\(0,0,0\)\)\}/);
+  assert.match(css,/\.public-projects-root\.is-exiting \.project-showcase-expand-close\{\s*animation:project-showcase-exit \.42s both;\s*animation-delay:calc\(var\(--project-reverse-index,0\)\*45ms\)/);
   assert.match(css,/\.public-projects-header\{\s*display:flex;flex-direction:column;align-items:flex-start;/);
   assert.match(css,/font-size:clamp\(51\.75px,4\.5vw,69\.75px\)/);
   assert.match(css,/\.public-projects-heading-row\{\s*display:flex;align-items:flex-start;justify-content:space-between;/);

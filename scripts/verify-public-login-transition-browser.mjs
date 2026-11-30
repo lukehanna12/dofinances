@@ -1734,7 +1734,31 @@ try{
         "rgba(0, 0, 0, 0)","Real GPU glass is visible behind the "+name+" surface");
     }
   }
-  await evaluate("document.querySelector('.public-projects-back').click()");
+  // Exit with a full-width card still open. Its size, compact heading,
+  // description and X must survive the route's entire reverse stagger.
+  await evaluate("document.querySelector('.project-showcase-card[data-project-slug=bootscript]').click()");
+  await until("document.querySelector('.project-showcase-card.is-expanded')&&!document.querySelector('.public-projects-root').classList.contains('is-project-reflowing')",100,30);
+  const expandedExit=await evaluate(`(()=>{
+    const root=document.querySelector(".public-projects-root"),card=root.querySelector(".is-expanded"),
+      x=root.querySelector(".project-showcase-expand-close");
+    const read=()=>{const r=card.getBoundingClientRect(),b=x.getBoundingClientRect(),cs=getComputedStyle(card),xs=getComputedStyle(x);
+      return {width:r.width,height:r.height,heading:+getComputedStyle(root).getPropertyValue("--project-heading-scale"),
+        relativeX:b.left-r.left,relativeY:b.top-r.top,expanded:card.classList.contains("is-expanded"),
+        slot:!!root.querySelector(".project-showcase-expanded-slot"),hidden:x.hidden,
+        cardDelay:cs.animationDelay,xDelay:xs.animationDelay,xAnimation:xs.animationName,
+        regular:+cs.getPropertyValue("--project-regular-progress")};};
+    const before=read();root.querySelector(".public-projects-back").click();
+    return {before,after:read()};
+  })()`);
+  assert.equal(expandedExit.after.expanded,true);
+  assert.equal(expandedExit.after.slot,true);
+  assert.equal(expandedExit.after.hidden,false);
+  assert.equal(expandedExit.after.regular,1);
+  assert.equal(expandedExit.after.heading,expandedExit.before.heading);
+  assert.ok(Math.abs(expandedExit.after.width-expandedExit.before.width)<1&&Math.abs(expandedExit.after.height-expandedExit.before.height)<1,JSON.stringify(expandedExit));
+  assert.ok(Math.abs(expandedExit.after.relativeX-expandedExit.before.relativeX)<1&&Math.abs(expandedExit.after.relativeY-expandedExit.before.relativeY)<1,JSON.stringify(expandedExit));
+  assert.equal(expandedExit.after.xAnimation,"project-showcase-exit");
+  assert.equal(expandedExit.after.cardDelay,expandedExit.after.xDelay);
   assert.equal(await evaluate("window.__dofPublicRouter.state"),"exiting");
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.public-projects-root .public-projects-back')).animationName"),"none",
     "Back arrow must not use a second DOM fade/slide in place of square dissolution");
@@ -1742,6 +1766,8 @@ try{
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.public-projects-root .project-showcase-card')).animationDuration"),"0.42s",
     "Project card reverse motion should be slightly quicker than entrance");
   await until("document.querySelector('.public-projects-root.is-dissolving-header')",30,30);
+  assert.equal(await evaluate("!!document.querySelector('.public-projects-root.has-project-expansion .project-showcase-card.is-expanded')"),true,
+    "The expansion must survive until the route is unmounted");
   const dismissal=await evaluate("(()=>{const p=document.querySelector('.public-projects-root');"+
     "return {stamp:Number(p.dataset.projectHeaderDismissAt),"+
     "backAnimation:getComputedStyle(p.querySelector('.public-projects-back')).animationName,"+

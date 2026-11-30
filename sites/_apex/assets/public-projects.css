@@ -357,13 +357,23 @@ body.public-home[data-auth-gpu-scene="ready"] .public-projects-root :is(.public-
   box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important
 }
 @keyframes project-showcase-enter{from{opacity:0;transform:translateY(24px)}to{opacity:var(--project-enter-alpha,1);transform:translateY(0)}}
-@keyframes project-showcase-exit{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(24px)}}
+@keyframes project-showcase-exit{
+  from{opacity:var(--project-exit-opacity,1);transform:translateY(0) var(--project-exit-transform,translate3d(0,0,0))}
+  to{opacity:0;transform:translateY(24px) var(--project-exit-transform,translate3d(0,0,0))}
+}
 /* A slightly quicker reverse: 420ms per card, 45ms between siblings.
  * Last-to-first order remains unchanged. The header then exits as one unit.
  * Total route-owned exit ~1.02s versus the previous ~1.35s. */
 .public-projects-root.is-exiting .project-showcase-card{
   animation:project-showcase-exit .42s both;
   animation-delay:calc(var(--project-reverse-index,0)*45ms)
+}
+/* The X is a separate GPU pane but leaves on the exact same clock and
+ * translation as its expanded card. No X-close or layout reflow on exit. */
+.public-projects-root.is-exiting .project-showcase-expand-close{
+  animation:project-showcase-exit .42s both;
+  animation-delay:calc(var(--project-reverse-index,0)*45ms);
+  pointer-events:none
 }
 /* Unlike the cards' reversed stagger, the header is dismissed through
  * the HOMEPAGE SQUARES' exact WGSL dissolve and shared progress functions.
@@ -394,6 +404,7 @@ body.public-home:not([data-auth-gpu-scene="ready"])
 }
 @media(prefers-reduced-motion:reduce){
   .public-projects-root .project-showcase-card,
+  .public-projects-root .project-showcase-expand-close,
   .public-projects-root .public-projects-back,
   .public-projects-root .public-projects-title,
   .public-projects-root .public-projects-search-button,
