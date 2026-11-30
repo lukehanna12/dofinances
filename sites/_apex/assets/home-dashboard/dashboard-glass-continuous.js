@@ -54,10 +54,13 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   rows[i]=[...v.origin,v.scale,v.count,root,v.viewBox[2],v.viewBox[0],v.viewBox[1],v.viewBox[3],0,0,0];
   index.set(name,i+1);
  });
- const titleSlot=rows.length, titleReserve=4096,homeSlot=titleSlot+titleReserve,homeReserve=24576;
+ const titleSlot=rows.length, titleReserve=4096,homeSlot=titleSlot+titleReserve;
  // Preserve the authored font and make the validated browser-local outline
  // the default title geometry whenever the continuous candidate is selected.
  const titleMode=new URLSearchParams(location.search).get("glass-title-vector")??"local-reuse";
+ // Activate only on the measured Mac Chromium backend. Other browser and
+ // diagnostic modes retain their existing allocations and rendering path.
+ const homeReserve=titleMode==="local-reuse"&&navigator.platform.includes("Mac")&&navigator.userAgent.includes("Chrome/")&&new URLSearchParams(location.search).get("glass-home-clock")!=="legacy"?24576:0;
  const titleAsset=(titleMode==="local"||titleMode==="local-reuse")?{schema:"dofinances-local-projects-word-v1",reuse:titleMode==="local-reuse"}:titleMode==="1"||titleMode==="portable"?await fetch(base+(titleMode==="portable"?"continuous-portable-word.json":"continuous-title-outline.json")).then(r=>r.ok?r.json():null):null;
  function rasterTitle(text,style,width,height,dpr){if(titleMode!=="portable"||!titleAsset)return null;const r=portableTitleAlpha(titleAsset,text,style,width,height,dpr);if(!r||!r.filled)return null;return {pixels:clockTextField(r.alpha,width,height,dpr),filled:r.filled};}
  const data=Float32Array.from(rows.flat());
@@ -124,7 +127,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
  // rebuilds cannot overwrite it. Only its ten affine placement rows change.
  let homeModel=null,homeKey="",homePlacementKey="",homeGeometryBuilds=0,homePlacementWrites=0;
  function homeClock(text,style,width,height,dpr){
-  if(titleMode!=="local-reuse"||new URLSearchParams(location.search).get("glass-home-clock")==="legacy"||!homeClockSupported(text,style))return null;
+  if(!homeReserve||!homeClockSupported(text,style))return null;
   const key=JSON.stringify([text,style.fontFamily,style.fontStyle,style.fontWeight,style.fontKerning,document.fonts?.status]);
   if(key!==homeKey){
    homeKey=key;homeModel=null;homePlacementKey="";
@@ -155,9 +158,11 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   if(!homeModel)return null;
   const placementKey=JSON.stringify([style.fontSize,style.letterSpacing,height,dpr]);
   if(placementKey!==homePlacementKey){
-   const placement=homeClockPlacement(homeModel,text,style,height,dpr);
-   device.queue.writeBuffer(buffer,(homeSlot+1)*48,Float32Array.from(placement));
-   homePlacementKey=placementKey;homePlacementWrites++;
+   try{
+    const placement=homeClockPlacement(homeModel,text,style,height,dpr);
+    device.queue.writeBuffer(buffer,(homeSlot+1)*48,Float32Array.from(placement));
+    homePlacementKey=placementKey;homePlacementWrites++;
+   }catch(error){console.warn("Home clock placement:",String(error));return null;}
   }
   return {index:homeSlot+1,curves:homeModel.segments,deviation:homeModel.deviation,geometryBuilds:homeGeometryBuilds,placementWrites:homePlacementWrites};
  }

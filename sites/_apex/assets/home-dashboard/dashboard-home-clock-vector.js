@@ -8,7 +8,9 @@ export const HOME_CLOCK_REFERENCE_SIZE=63;
 export const HOME_CLOCK_MAX_GLYPHS=10;
 export const HOME_CLOCK_GRID=16,HOME_CLOCK_GRID_PAD=.125,HOME_CLOCK_GRID_RATIO=1.25;
 export function homeClockSupported(text,style,platform=globalThis.navigator?.platform||""){
- return text==="DoFinances"&&platform.includes("Mac")&&style.direction==="ltr"&&style.fontWeight==="550"&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui")&&Math.abs(parseFloat(style.letterSpacing)+.035*parseFloat(style.fontSize))<.006;
+ const defaults=(!style.fontStretch||["normal","100%"].includes(style.fontStretch))&&(!style.fontVariationSettings||style.fontVariationSettings==="normal")&&(!style.fontFeatureSettings||style.fontFeatureSettings==="normal")&&(!style.fontOpticalSizing||style.fontOpticalSizing==="auto");
+ const size=parseFloat(style.fontSize);
+ return text==="DoFinances"&&platform.includes("Mac")&&defaults&&size>0&&style.direction==="ltr"&&style.fontWeight==="550"&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui")&&Math.abs(parseFloat(style.letterSpacing)+.035*size)<.006;
 }
 function configure(ctx,style){
  ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
@@ -48,6 +50,7 @@ export function prepareHomeClock(text,style){
  const deviation=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
  if(coarse.contours.length!==fine.contours.length||deviation>.18)throw Error("Clock reference convergence failed");
  const groups=groupClockContours(fine.contours,fine.metrics.glyphs);
+ if(groups.length!==HOME_CLOCK_MAX_GLYPHS)throw Error("Unexpected Home clock glyph count");
  const glyphs=groups.map((contours,i)=>{
   const model=prepareVectorPath(contours,{fillRule:"evenodd",tolerance:.003}),curves=model.curves;
   const items=Array.from({length:curves.length/12},(_,j)=>Array.from(curves.subarray(j*12,(j+1)*12)));

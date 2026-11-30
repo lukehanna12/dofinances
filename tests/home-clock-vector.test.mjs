@@ -8,6 +8,7 @@ test("only the measured Home wordmark opts into the continuous clock route",()=>
  assert.equal(homeClockSupported("Projects",style,"MacIntel"),false);
  assert.equal(homeClockSupported("DoFinances",style,"Linux"),false);
  assert.equal(homeClockSupported("DoFinances",{...style,letterSpacing:"0px"},"MacIntel"),false);
+ assert.equal(homeClockSupported("DoFinances",{...style,fontVariationSettings:"\"opsz\" 24"},"MacIntel"),false);
 });
 test("glyph placement maps original bounds independently at arbitrary density",()=>{
  const g={origin:[3,4],scale:4,reference:[1,2,5,6]};
