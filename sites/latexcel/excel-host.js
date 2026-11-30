@@ -6,7 +6,10 @@ globalThis.LatexcelHost=(()=>{
    if(typeof Office==="undefined")throw Error("Open this add-in in Microsoft Excel.");
    const info=await Office.onReady();
    if(info.host!==Office.HostType.Excel)throw Error("Open this add-in in Microsoft Excel.");
-   canInsert=Office.context.requirements.isSetSupported("ExcelApi","1.9");
+   const supports=(name,version)=>Office.context.requirements.isSetSupported(name,version);
+   if(!supports("SharedRuntime","1.1")||!supports("CustomFunctionsRuntime","1.2")||!supports("ExcelApi","1.1"))
+     throw Error("This Excel client does not support the required runtime or workbook APIs. Update Excel or use a supported Microsoft 365 client.");
+   canInsert=supports("ExcelApi","1.9");
  }
  async function snapshot(ctx){
    const range=ctx.workbook.getSelectedRange();
