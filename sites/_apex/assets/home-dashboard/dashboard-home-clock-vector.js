@@ -103,8 +103,18 @@ fn homeClockPath(p:vec2<f32>,scale:vec2<f32>,root:u32,limit:f32)->f32{
 }
 fn homeClockDistance(title:GlassSilhouette,local:vec2<f32>)->f32{
  let h=curves[u32(title.coverageMeta.w)-1u];let start=u32(h.c.x);let count=u32(h.c.y);
- var best=1e10;var inside=false;
+ // Seed the search from the closest ink box, not the first letter.
+ // Otherwise a pixel in the final letter solves every intervening path.
+ var nearest=0u;var bound=1e30;
  for(var i=0u;i<count;i++){
+  let g=curves[start+i];let q=homeClockBox2(g.c,g.d,(local-g.a)/g.b,g.b);
+  if(q<bound){bound=q;nearest=i;}
+ }
+ let seed=curves[start+nearest];
+ let first=homeClockPath((local-seed.a)/seed.b,seed.b,u32(seed.degreeInfo.x),1e30);
+ var best=abs(first);var inside=first<0.0;
+ for(var i=0u;i<count;i++){
+  if(i==nearest){continue;}
   let g=curves[start+i];let p=(local-g.a)/g.b;
   if(homeClockBox2(g.c,g.d,p,g.b)>best*best){continue;}
   let d=homeClockPath(p,g.b,u32(g.degreeInfo.x),best*best);
