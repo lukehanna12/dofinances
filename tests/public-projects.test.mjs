@@ -567,6 +567,9 @@ test("dedicated hero aligns its original silhouette with the final title row and
  assert.match(detail,/title\.before\(heading\);\s*heading\.append\(title,marker\)/);
  assert.match(css,/\.project-detail-heading\{\s*display:flex;align-items:flex-end;justify-content:space-between;\s*gap:12px;width:100%;margin-top:auto;margin-bottom:8px/);
  assert.match(css,/100cqw - 2\*var\(--project-card-inset\) - var\(--project-detail-icon-reserve\)/);
+ assert.match(css,/--project-detail-icon-size:113\.75px/);
+ assert.match(css,/--project-detail-icon-reserve:calc\(var\(--project-detail-icon-size\) \+ 12px\)/);
+ assert.match(css,/\.project-detail-hero \.project-showcase-lucide\{\s*width:var\(--project-detail-icon-size\);height:var\(--project-detail-icon-size\)/);
  assert.match(detail,/back\.dataset\.glassBackdropLayer="1"/);
  assert.doesNotMatch(detail,/projectsLogoPinned|logoParent|syncLogo/);
  assert.match(css,/\.public-project-detail \.public-projects-header\{\s*position:absolute;top:var\(--project-detail-inset\);left:var\(--project-detail-inset\)/);
