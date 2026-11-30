@@ -51,22 +51,31 @@ export function observePublicLogoOval(){
   const media=matchMedia(HOME_CENTERED_QUERY),probe=document.createElement("span");
   Object.assign(probe.style,{position:"absolute",visibility:"hidden",pointerEvents:"none",display:"inline-block",width:"max-content",whiteSpace:"nowrap"});
   title.parentElement.append(probe);
-  let previous="";
-  function update(){
+  let previous="",lastInputs="",referenceKey="",referenceWidth=0;
+  function update(force=false){
     const width=scene.clientWidth,height=scene.clientHeight;
     if(!width||!height)return;
     const style=getComputedStyle(title),centered=media.matches;
-    probe.textContent=title.textContent;
-    for(const property of ["fontFamily","fontWeight","fontStyle","fontStretch","fontVariant","fontKerning","fontFeatureSettings","fontVariationSettings","textTransform"])probe.style[property]=style[property];
-    probe.style.fontSize="45px";
-    probe.style.letterSpacing=(parseFloat(style.letterSpacing)/parseFloat(style.fontSize)*45)+"px";
-    const referenceWidth=probe.getBoundingClientRect().width;
+    const properties=["fontFamily","fontWeight","fontStyle","fontStretch","fontVariant","fontKerning","fontFeatureSettings","fontVariationSettings","textTransform"];
+    const referenceSpacing=(parseFloat(style.letterSpacing)/parseFloat(style.fontSize)*45)+"px";
+    const fontKey=JSON.stringify([title.textContent,...properties.map(property=>style[property]),referenceSpacing]);
+    const bottom=parseFloat(getComputedStyle(title.parentElement).paddingBottom)||32;
+    const inputs=()=>JSON.stringify([width,height,centered,grid.clientHeight,bottom,style.fontSize,style.width,style.height]);
+    // Window, visual viewport and the three observed elements can report
+    // the same layout. A settled measurement is not another fitting pass.
+    if(!force&&fontKey===referenceKey&&inputs()===lastInputs)return;
+    if(force||fontKey!==referenceKey){
+      probe.textContent=title.textContent;
+      for(const property of properties)probe.style[property]=style[property];
+      probe.style.fontSize="45px";probe.style.letterSpacing=referenceSpacing;
+      referenceWidth=probe.getBoundingClientRect().width;referenceKey=fontKey;
+    }
     if(!(referenceWidth>0))return;
     const margin=32,ctaWidth=150;
     // Keep the 2.5x target unless a narrower desktop would overlap
     // the adjacent CTA stack. Preserve the bottom-left anchor at every size.
     let size=centered?45*(width/2)/referenceWidth:Math.min(157.5,45*Math.max(1,width-3*margin-ctaWidth)/referenceWidth);
-    const applySize=value=>document.body.style.setProperty("--public-home-logo-size",value+"px");
+    const applySize=value=>{const css=value+"px";if(document.body.style.getPropertyValue("--public-home-logo-size")!==css)document.body.style.setProperty("--public-home-logo-size",css);};
     const measuredWidth=()=>parseFloat(getComputedStyle(title).width)||title.offsetWidth;
     if(centered){
       // System fonts can change optical metrics with size, especially on
@@ -84,7 +93,7 @@ export function observePublicLogoOval(){
     }
     applySize(size);
     const logoWidth=measuredWidth(),logoHeight=parseFloat(getComputedStyle(title).height)||title.offsetHeight;
-    const bottom=parseFloat(getComputedStyle(title.parentElement).paddingBottom)||margin;
+    lastInputs=inputs();
     const next=homeAperture({width,height,logoWidth,logoHeight,centered,margin,bottom,feather:margin*size/63});
     const key=JSON.stringify([next,grid.clientHeight]);
     if(previous===key)return;
@@ -102,14 +111,15 @@ export function observePublicLogoOval(){
     window.dispatchEvent(new Event("dofinances:logo-oval-change"));
   }
   update();
-  if(typeof ResizeObserver!=="undefined"){const ro=new ResizeObserver(update);ro.observe(scene);ro.observe(title);ro.observe(grid);}
-  if(media.addEventListener)media.addEventListener("change",update);
-  else media.addListener?.(update);
-  window.addEventListener("resize",update);
-  window.visualViewport?.addEventListener("resize",update,{passive:true});
-  new MutationObserver(update).observe(title,{childList:true,characterData:true,subtree:true});
-  document.fonts?.ready.then(update);
-  document.fonts?.addEventListener?.("loadingdone",update);
+  const onLayout=()=>update(),onFontOrText=()=>update(true);
+  if(typeof ResizeObserver!=="undefined"){const ro=new ResizeObserver(onLayout);ro.observe(scene);ro.observe(title);ro.observe(grid);}
+  if(media.addEventListener)media.addEventListener("change",onLayout);
+  else media.addListener?.(onLayout);
+  window.addEventListener("resize",onLayout,{passive:true});
+  window.visualViewport?.addEventListener("resize",onLayout,{passive:true});
+  new MutationObserver(onFontOrText).observe(title,{childList:true,characterData:true,subtree:true});
+  document.fonts?.ready.then(onFontOrText);
+  document.fonts?.addEventListener?.("loadingdone",onFontOrText);
 }
 export function publicIconSpatialAlpha(centerX,centerY,tileWidth,sceneWidth,sceneHeight,dpr=1,a=null){
   if([centerX,centerY,tileWidth,sceneWidth,sceneHeight,dpr].some(v=>!Number.isFinite(v))||tileWidth<=0||sceneWidth<=0||sceneHeight<=0||dpr<=0)throw new RangeError("Positive finite scene dimensions and finite coordinates required");

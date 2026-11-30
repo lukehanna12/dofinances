@@ -729,7 +729,7 @@ async function initialize(){
   });
   let referenceGlyphTexture=null,referenceGlyphKey="";
   let glyphAlphaTexture=null,glyphAlphaKey="";
-  let glyphMaskKey="",glyphMaskDimensions=[1,1],glyphMaskOwner=null,glyphVectorIndex=0,glyphVectorPhase=[.5,.5];
+  let glyphMaskKey="",glyphMaskGeometryKey="",glyphMaskDimensions=[1,1],glyphMaskOwner=null,glyphVectorIndex=0,glyphVectorPhase=[.5,.5];
   let tintData=new Float32Array(0),lastTintKey="";
   let materialData=new Float32Array(0);
   let regionData=new Float32Array(0),regionBuffer=null;
@@ -1364,10 +1364,17 @@ async function initialize(){
     const naturalHeight=title.dataset.publicProjectGlass==="title"?parseFloat(style.height):rect.height;
     const width=Math.max(1,Math.ceil(naturalWidth*dpr)),height=Math.max(1,Math.ceil(naturalHeight*dpr)),text=title.textContent||"";
     const homeBrand=title.id==="dashboard-title";
-    const layout=continuous?.titleAvailable?makeLayoutData(title,dpr,homeBrand?sceneTop:authOriginTop()):null;
-    const phase=layout&&headingScale===1?layout.slice(0,2).map(v=>{const n=.5-Math.fround(v);return n-Math.floor(n);}):[.5,.5];
     const geometrySignature=JSON.stringify([text,width,height,dpr,style.fontFamily,style.fontSize,
       style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);
+    // The finite clock field is entirely title-local: translation and pixel
+    // phase do not enter its rasterization. Do not regenerate it or retry
+    // an ineligible vector reconstruction just because the window moved.
+    if(!glyphVectorIndex&&geometrySignature===glyphMaskGeometryKey){
+      glyphMaskOwner=title;if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";
+      audit.titlePositionOnlyReuses=(audit.titlePositionOnlyReuses||0)+1;return;
+    }
+    const layout=continuous?.titleAvailable?makeLayoutData(title,dpr,homeBrand?sceneTop:authOriginTop()):null;
+    const phase=layout&&headingScale===1?layout.slice(0,2).map(v=>{const n=.5-Math.fround(v);return n-Math.floor(n);}):[.5,.5];
     const signature=geometrySignature+JSON.stringify(phase);
     if(signature===glyphMaskKey){
       glyphMaskOwner=title;if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";return;
@@ -1391,7 +1398,8 @@ async function initialize(){
       let vector=null;
       if(continuous?.titleAvailable)vector=continuous.titleField(text,style,width,height,dpr,texture,phase,glyphVectorIndex?previous:null);
       glyphMaskTexture=vector?.texture||texture;glyphVectorIndex=vector?.index||0;glyphVectorPhase=phase;
-      glyphMaskKey=signature;glyphMaskDimensions=[width,height];glyphMaskOwner=title;
+      glyphMaskKey=signature;glyphMaskGeometryKey=geometrySignature;glyphMaskDimensions=[width,height];glyphMaskOwner=title;
+      audit.titleRasterBuilds=(audit.titleRasterBuilds||0)+1;
       if(glyphMaskTexture!==previous){rebindGlassGroups();if(previous!==texture||!vector)previous.destroy();}
       if(glyphAlphaTexture&&glyphAlphaTexture!==texture)glyphAlphaTexture.destroy();
       glyphAlphaTexture=vector?texture:null;glyphAlphaKey=vector?geometrySignature:"";

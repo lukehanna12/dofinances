@@ -44,3 +44,10 @@ test("settled Projects uses the original half mip chain, with full capture retai
  assert.match(capture,/projectRegionSceneView=projectRegionArtView/);
  assert.match(capture,/pass\.setPipeline\(projectRegionCapturePipeline\)/);
 });
+
+test("position-only title updates retain the exact existing finite glyph field",()=>{
+ const fn=renderer.slice(renderer.indexOf("function syncGlassTextMask("),renderer.indexOf("function paintAuthPanes("));
+ assert.ok(fn.indexOf("!glyphVectorIndex&&geometrySignature===glyphMaskGeometryKey")<fn.indexOf("makeLayoutData(title"));
+ assert.match(fn,/glyphMaskGeometryKey=geometrySignature/);
+ assert.match(fn,/glyphVectorIndex&&glyphAlphaTexture&&glyphAlphaKey===geometrySignature/);
+});

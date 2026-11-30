@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {alphaContours,contourDeviation} from "../../sites/_apex/assets/home-dashboard/dashboard-glass-local-title.js";
+import {alphaContours,contourDeviation,localTitleContours} from "../../sites/_apex/assets/home-dashboard/dashboard-glass-local-title.js";
 function grid(w,h,fn){return Uint8Array.from({length:w*h},(_,i)=>fn(i%w,Math.floor(i/w))?255:0);}
 function inside(contours,x,y){let parity=false;for(const c of contours)for(const [[ax,ay],[bx,by]] of c)if((ay>y)!==(by>y)&&x<ax+(y-ay)*(bx-ax)/(by-ay))parity=!parity;return parity;}
 test("local title contour retains holes and closed boundaries",()=>{
@@ -24,4 +24,15 @@ test("logical contour coordinates remain scale-independent",()=>{
  const a=make(8),b=make(16);
  assert.ok(contourDeviation(a,b)<.07);assert.ok(contourDeviation(b,a)<.07);
  for(const c of [a,b]){assert.equal(inside(c,6,6),true);assert.equal(inside(c,1,1),false);}
+});
+
+test("oversized fine contour rejects before any coarse raster readback",()=>{
+ const original=globalThis.document;let reads=0,canvases=0;
+ globalThis.document={fonts:{status:"loaded"},createElement(){canvases++;return {getContext(){return {measureText(){return {width:900,actualBoundingBoxRight:900,fontBoundingBoxAscent:125,fontBoundingBoxDescent:25};},getImageData(){reads++;throw Error("Unexpected raster readback");}};}};}};
+ try{
+  const style={direction:"ltr",fontFamily:"resize-test",fontSize:"150px",fontWeight:"550",fontStyle:"normal",letterSpacing:"-5.25px"};
+  assert.equal(localTitleContours("DoFinances",style,153),null);
+  assert.equal(localTitleContours("DoFinances",style,153),null);
+  assert.equal(reads,0);assert.equal(canvases,1);
+ }finally{if(original===undefined)delete globalThis.document;else globalThis.document=original;}
 });

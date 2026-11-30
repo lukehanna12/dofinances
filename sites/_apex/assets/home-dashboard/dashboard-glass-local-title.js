@@ -48,12 +48,15 @@ export function alphaContours(alpha,w,h,scale,tol=.035,offset=[0,0]){
  if(!contours.length)throw Error("Empty glyph outline");
  return {contours,rawVertices,segments:contours.reduce((n,c)=>n+c.length,0)};
 }
-function capture(text,style,logicalHeight,scale,tol){
+function capture(text,style,logicalHeight,scale,tol,budgetScale=scale){
  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
  const configure=()=>{ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;ctx.letterSpacing=style.letterSpacing==="normal"?"0px":style.letterSpacing;ctx.fontKerning=style.fontKerning||"auto";ctx.textBaseline="alphabetic";ctx.textAlign="left";ctx.direction="ltr";};
  configure();const m=ctx.measureText(text),padding=4,baseline=(logicalHeight-m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)*.5+m.fontBoundingBoxAscent;
- const w=Math.ceil((Math.max(m.width,m.actualBoundingBoxRight)+2*padding)*scale),h=Math.ceil((logicalHeight+2*padding)*scale);
- if(w*h>10000000)throw Error("Glyph source budget exceeded");
+ const logicalWidth=Math.max(m.width,m.actualBoundingBoxRight)+2*padding,paddedHeight=logicalHeight+2*padding;
+ // Both convergence samples are mandatory. Reject before allocating or
+ // scanning the coarse image if the fine image cannot fit the same budget.
+ if(Math.ceil(logicalWidth*budgetScale)*Math.ceil(paddedHeight*budgetScale)>10000000)return null;
+ const w=Math.ceil(logicalWidth*scale),h=Math.ceil(paddedHeight*scale);
  canvas.width=w;canvas.height=h;
  try{configure();ctx.scale(scale,scale);ctx.fillStyle="#fff";ctx.fillText(text,padding,padding+baseline);
   const data=ctx.getImageData(0,0,w,h).data,alpha=new Uint8Array(w*h);
@@ -76,10 +79,15 @@ export function localTitleContours(text,style,logicalHeight){
  if(cache.has(key))return cache.get(key);
  const t=performance.now();let result=null;
  try{
-  const coarse=capture(text,style,logicalHeight,8,.035),middle=performance.now(),fine=capture(text,style,logicalHeight,16,.035),after=performance.now();
-  const deviation=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
-  if(coarse.contours.length!==fine.contours.length||fine.segments>1024||deviation>.18)throw Error("Font contour convergence failed: "+JSON.stringify({deviation,coarse:coarse.segments,fine:fine.segments}));
-  result={...fine,deviation,coarseSegments:coarse.segments,buildMs:performance.now()-t,timing:[middle-t,after-middle,performance.now()-after]};
+  const coarse=capture(text,style,logicalHeight,8,.035,16),middle=performance.now();
+  if(coarse){
+   const fine=capture(text,style,logicalHeight,16,.035),after=performance.now();
+   if(fine){
+    const deviation=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
+    if(coarse.contours.length!==fine.contours.length||fine.segments>1024||deviation>.18)throw Error("Font contour convergence failed: "+JSON.stringify({deviation,coarse:coarse.segments,fine:fine.segments}));
+    result={...fine,deviation,coarseSegments:coarse.segments,buildMs:performance.now()-t,timing:[middle-t,after-middle,performance.now()-after]};
+   }
+  }
  }catch(error){console.warn("Local heading outline:",String(error));}
  if(cache.size>=8)cache.delete(cache.keys().next().value);cache.set(key,result);return result;
 }
