@@ -309,6 +309,11 @@ try{
   assert.equal(await evaluate('matchMedia("(any-pointer:coarse)").matches && devicePixelRatio===3'),true);
   assert.equal(g.viewport,width);
   assert.equal(g.layout,"centered");
+  if(g.gpuReady&&await evaluate('matchMedia("(hover:none) and (pointer:coarse)").matches')){
+   assert.equal(await evaluate("document.body.dataset.homeCtaPaint"),"gpu");
+   assert.ok(g.items.every(item=>item.background==="rgba(0, 0, 0, 0)"),
+     "Touch CTA pigment must be GPU-owned, not a separate DOM surface");
+  }
   near(g.logo.width,width/2,"Mobile measured wordmark",width);
   near(g.logo.center,width/2,"Mobile wordmark center",width);
   const [about,projects,signIn]=g.items.map(item=>item.rect);
