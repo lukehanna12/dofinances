@@ -41,7 +41,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  assert.equal(PROJECT_SHOWCASE.filter(p=>!p.repository).length,8);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="review").map(p=>p.slug),[
   "bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension",
-  "apple-hig-reader","terminal-scalars","unicode-plus","protocol-monitor-pruner","ozoning-board","latexcel"
+  "apple-hig-reader","terminal-scalars","unicode-plus","thin-airbrush","protocol-monitor-pruner","ozoning-board","latexcel"
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs).map(p=>p.slug),[
   "bootscript","lightworks","github-readme-chrome-extension",
