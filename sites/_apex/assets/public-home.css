@@ -578,6 +578,13 @@ body.public-home #cta6-mosaic[data-glass-startup="pending"] .cta6-icon{
   opacity:var(--public-icon-spatial-alpha,0);
 }
 
+/* The GPU owns the entire Home clock entrance, including its geometry.
+ * Do not compound its reverse dissolve with the generic center slide/fade.
+ * The existing CSS animation remains available in non-GPU fallback. */
+body.public-home #cta6-mosaic:is([data-glass-startup="pending"],[data-glass-startup="ready"]) + .cta6-center{
+  animation:none!important;
+}
+
 /* Cold Home follows the mosaic's existing first-frame startup gate.
  * The native heading stays measurable and accessible, but never paints
  * flat letters ahead of the completed GPU clock-text frame. A confirmed

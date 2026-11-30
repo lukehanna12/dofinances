@@ -40,7 +40,7 @@ import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSou
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
 import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText,rasterClockAlpha,clockInkWidth,measureClockInkRight} from "./dashboard-glass-text.js";
-import {DISMISS_MS,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
+import {DISMISS_MS,clockEntryDismissElapsed,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
 
 // Layer zero is the live mosaic. Layer one samples its completed GPU
 // composite. A layer never samples the texture it is writing.
@@ -249,6 +249,9 @@ let trackSeconds=0,trackRunning=false,lastMotionSubmission=0;
 let dismissStart=document.body.dataset.publicRoute==="leaving"
   ? performance.now()-DISMISS_MS : null;
 let restoreStart=null;
+// The initial logo entrance is independent of the mosaic's normal entry.
+// Route transitions take ownership permanently once navigation begins.
+let brandEntryCancelled=dismissStart!==null,brandDismissOffset=0;
 // Independent of tile visibility: resume the track clock immediately when
 // the route-owned sign-in card begins its reversed exit.
 let trackResumeRequested=false;
@@ -261,7 +264,10 @@ const AUTH_ELASTIC_SETTLE_MS=900;
 // is pending; the CSS-only fallback remains available if GPU never starts.
 window.addEventListener("dofinances:home-dismiss",event=>{
   if(dismissStart!==null&&restoreStart===null)return;
-  dismissStart=performance.now()-(event.detail?.durationMs===0?DISMISS_MS:0);
+  const now=performance.now();
+  brandDismissOffset=brandEntryCancelled?0:clockEntryDismissElapsed(introStart===null?null:now-introStart,reducedMotion.matches);
+  brandEntryCancelled=true;
+  dismissStart=now-(event.detail?.durationMs===0?DISMISS_MS:0);
   restoreStart=null;trackResumeRequested=false;trackRunning=false;
   requestRender();
 });
@@ -277,6 +283,7 @@ window.addEventListener("dofinances:home-track-resume",()=>{
 window.addEventListener("dofinances:home-restore",event=>{
   if(dismissStart===null&&restoreStart===null)return;
   dismissStart=null;
+  brandEntryCancelled=true;brandDismissOffset=0;
   restoreStart=performance.now()-(event.detail?.durationMs===0?DISMISS_MS:0);
   trackResumeRequested=true;
   trackRunning=!reducedMotion.matches;
@@ -1518,8 +1525,11 @@ async function initialize(){
         tileData[p+18]*=reveal;
       }
       if(homeBrand){
-        const elapsed=audit.track?.dismissElapsed??-1;
-        const progress=elapsed<0?0:tileDismissProgress(elapsed,0,5);
+        const routeElapsed=audit.track?.dismissElapsed??-1;
+        const elapsed=routeElapsed>=0
+          ? routeElapsed+(restoreStart===null&&dismissStart!==null?brandDismissOffset:0)
+          : brandEntryCancelled?0:clockEntryDismissElapsed(introStart===null?null:performance.now()-introStart,reducedMotion.matches);
+        const progress=tileDismissProgress(elapsed,0,5);
         const drift=tileDismissDrift(progress,0,5,tileData[p],tileData[p+2],physicalWidth,dpr);
         tileData[p]+=drift.x*dpr;tileData[p+1]+=drift.y*dpr;
         tileData[p+19]=progress;

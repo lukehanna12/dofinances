@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {glassEntrance} from "../sites/_apex/assets/home-dashboard/dashboard-glass-model.js";
+import {DISMISS_MS,clockEntryDismissElapsed,tileDismissProgress} from "../sites/_apex/assets/home-dashboard/dashboard-public-dismiss.js";
 const asset=name=>readFileSync(new URL("../sites/_apex/assets/home-dashboard/"+name,import.meta.url),"utf8");
 
 test("shared entry uses the same stagger, smoothstep and scale as WGSL",()=>{
@@ -76,4 +77,21 @@ test("Cold document starts and shares shader requests without duplicate fetch pr
  assert.match(startup,/sources\.delete\(path\)/);
  assert.match(renderer,/readGlassSource\(base\+name\)/);
  assert.match(asset("dashboard-glass-continuous.js"),/readGlassSource\(base\+"continuous-icon-vectors.json"\)/);
+});
+
+test("cold clock entrance reverses the exact route dismissal without moving other glass",()=>{
+ assert.equal(clockEntryDismissElapsed(null),DISMISS_MS);
+ assert.equal(clockEntryDismissElapsed(0),DISMISS_MS);
+ for(const ms of [0,1,110,220,330,439,440,500]){
+  assert.equal(tileDismissProgress(clockEntryDismissElapsed(ms),0,5),tileDismissProgress(Math.max(0,DISMISS_MS-ms),0,5));
+ }
+ assert.equal(clockEntryDismissElapsed(null,true),0);
+ assert.equal(clockEntryDismissElapsed(120,true),0);
+ assert.equal(clockEntryDismissElapsed(1000),0);
+ const renderer=asset("dashboard-gpu-renderer.js");
+ assert.match(renderer,/brandEntryCancelled\?0:clockEntryDismissElapsed\(introStart===null\?null:performance.now\(\)-introStart,reducedMotion.matches\)/);
+ assert.match(renderer,/brandEntryCancelled=true;brandDismissOffset=0/);
+ assert.match(renderer,/tileDismissDrift\(progress,0,5,tileData\[p\]/);
+ const css=readFileSync(new URL("../sites/_apex/assets/public-home.css",import.meta.url),"utf8");
+ assert.match(css,/#cta6-mosaic:is\(\[data-glass-startup="pending"\],\[data-glass-startup="ready"\]\) \+ \.cta6-center\{\s*animation:none!important/);
 });

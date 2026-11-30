@@ -10,6 +10,14 @@
  * Do not confuse X-close with a swipe or timed banner expiry.
  */
 export const DISMISS_MS=440;
+// The cold wordmark follows the exact dismissal time domain in reverse.
+// A null entry clock represents the first, fully dissolved GPU frame.
+export function clockEntryDismissElapsed(elapsed,reducedMotion=false){
+  if(reducedMotion)return 0;
+  if(elapsed===null)return DISMISS_MS;
+  if(!Number.isFinite(elapsed))throw new RangeError("Invalid clock entrance time");
+  return Math.max(0,Math.min(DISMISS_MS,DISMISS_MS-elapsed));
+}
 const clamp01=v=>Math.max(0,Math.min(1,v));
 const ease=v=>{const t=clamp01(v);return t*t*(3-2*t)};
 export function tileDismissProgress(ms,row,col){
