@@ -230,7 +230,7 @@ test("Sign-in preserves the opt-in exact WebGPU shader and supports native scrol
   assert.doesNotMatch(interaction,/data\[p\+6\]=0|data\[p\+7\]=0/,
     "Hover spring must never erase the GPU sign-in material opacity or dismissal");
   assert.match(renderer,/pass\.setPipeline\(glassPipeline\);pass\.setBindGroup\(0,glassGroup\);\s*pass\.draw\(6,tileCount\);/);
-  assert.match(renderer,/authContext\.configure\(\{device,format,alphaMode:"premultiplied"\}\)/);
+  assert.match(renderer,/authContext\.configure\(\{device,format,alphaMode:"premultiplied",usage:GPUTextureUsage\.RENDER_ATTACHMENT\|GPUTextureUsage\.COPY_DST\}\)/);
   assert.match(renderer,/authPass\.setPipeline\(glassPipeline\);authPass\.setBindGroup\(0,authGlassGroup\);\s*if\(audit.projectGlass\|\|dropdownSlots.some\(Boolean\)\|\|routeSourceEntries.some\(a=>a.length\)\)drawRoutePanes\(authPass\);\s*else authPass\.draw\(6,AUTH_PANE_CAPACITY,0,tileCount\);/);
   assert.match(renderer,/document\.body\.dataset\.authGpuScene="ready"/);
   assert.match(homepageCss,/#public-route-content > #dashboard-auth-glass-scene\{/);
