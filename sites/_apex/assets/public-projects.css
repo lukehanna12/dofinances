@@ -687,7 +687,7 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
   --project-detail-icon-size:.8cap;
 }
 .public-project-detail .project-detail-hero .project-showcase-number{
-  margin:0;
+  margin:0;font-size:inherit;
 }
 .public-project-detail .project-detail-hero .project-showcase-number--icon,
 .public-project-detail .project-detail-hero .project-showcase-lucide{

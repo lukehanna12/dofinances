@@ -69,6 +69,17 @@ test("Home clock ink overhang survives negative tracking and fractional layout r
  assert.equal(clockInkWidth(100.2,98,2),201);
  assert.equal(clockInkWidth(100.2,NaN,2),201);
  const renderer=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
- assert.match(renderer,/if\(homeBrand\)width=clockInkWidth\(naturalWidth,measureClockInkRight\(text,style\),dpr\)/);
- assert.match(renderer,/if\(node.id==="dashboard-title"&&node===glyphMaskOwner\)\{\s*tileData\[p\+2\]=glyphMaskDimensions\[0\];/);
+ assert.match(renderer,/if\(homeBrand\|\|detailClock\)width=clockInkWidth\(naturalWidth,measureClockInkRight\(text,style\),dpr\)/);
+ assert.match(renderer,/if\(\(node.id==="dashboard-title"\|\|node.hasAttribute\("data-project-detail-clock"\)\)&&node===glyphMaskOwner\)\{\s*tileData\[p\+2\]=glyphMaskDimensions\[0\];/);
+});
+
+test("detail clock and icon read the raw artwork capture without inactive glass",()=>{
+ const base=new URL("../sites/_apex/assets/home-dashboard/",import.meta.url);
+ const shader=readFileSync(new URL("dashboard-gpu-glass.wgsl",base),"utf8");
+ const renderer=readFileSync(new URL("dashboard-gpu-renderer.js",base),"utf8");
+ assert.match(shader,/if\(rawArtwork\)\{return projectRegionCaptureSample\(uv,lod-1.0\).rgb;\}/);
+ assert.match(shader,/clockTextBase\(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5\)/);
+ assert.match(shader,/let rawUV=nativeHalf2\(baseUV\+nativeHalf2\(displacement\/backdropExtent\)\)/);
+ assert.match(shader,/source=clearFace\(projectRegionCaptureSample\(rawUV,lod-1.0\).rgb,darkFace\)/);
+ assert.match(renderer,/if\(node.hasAttribute\("data-project-detail-clock"\)\)\{[\s\S]*?regionData\[\(tileCount\+i\)\*REGION_FLOATS\+6\]=1/);
 });

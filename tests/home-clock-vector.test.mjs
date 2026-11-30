@@ -23,13 +23,13 @@ test("direct clock path is independent of an output-sized optical texture",()=>{
  const base=new URL("../sites/_apex/assets/home-dashboard/",import.meta.url);
  const renderer=readFileSync(new URL("dashboard-gpu-renderer.js",base),"utf8");
  const continuous=readFileSync(new URL("dashboard-glass-continuous.js",base),"utf8");
- assert.match(renderer,/continuous\?\.homeClock\(text,style,width,height,dpr\)/);
+ assert.match(renderer,/continuous\?\.homeClock\(text,style,width,height,dpr,detailClock\)/);
  assert.match(renderer,/Clock route reference coverage only/);
  assert.match(renderer,/format:"r8unorm",usage:glyphUsage/);
  assert.match(renderer,/if\(glyphHomeContinuous\)lanes\[5\]=1/);
  assert.match(continuous,/homeSlot=titleSlot\+titleReserve/);
  assert.match(continuous,/if\(key!==state.key\)/);
- assert.match(continuous,/slot=homeSlot\+\(text==="Projects"\?homeReserve:0\)/);
+ assert.match(continuous,/slot=homeSlot\+\(detail\?2\*homeReserve:text==="Projects"\?homeReserve:0\)/);
  assert.match(continuous,/if\(placementKey!==state.placementKey\)/);
  assert.match(continuous,/homeClockField\(title,local,d\),-1.0/);
  assert.match(HOME_CLOCK_WGSL,/homeClockPath/);
@@ -46,4 +46,17 @@ test("clock geometric cells retain every possible crossing and closest segment u
   for(const scale of [[1,1],[1.25,1],[1,1.25]])assert.equal(Math.min(...ids.map(k=>distance(g.items[k],p,scale))),Math.min(...g.items.map(c=>distance(c,p,scale))));
   for(let k=0;k<g.items.length;k++){const c=g.items[k];if((c[1]<=p[1]&&c[7]>p[1]||c[7]<=p[1]&&c[1]>p[1])&&c[0]+(p[1]-c[1])*(c[6]-c[0])/(c[7]-c[1])>p[0])assert.ok(ids.includes(k));}
  }
+});
+
+test("detail clock supports explicit wrapped bold catalog headings and reuses glyph control geometry",()=>{
+ const detail={...style,fontWeight:"700"};
+ assert.equal(homeClockSupported("Protocol\nMonitor Pruner",detail,"MacIntel",true),true);
+ assert.equal(homeClockSupported("COE",detail,"MacIntel",true),true);
+ assert.equal(homeClockSupported("COE",detail,"MacIntel"),false);
+ const base=new URL("../sites/_apex/assets/home-dashboard/",import.meta.url);
+ const vector=readFileSync(new URL("dashboard-home-clock-vector.js",base),"utf8");
+ const renderer=readFileSync(new URL("dashboard-gpu-renderer.js",base),"utf8");
+ assert.match(vector,/const detailGlyphCache=new Map/);
+ assert.match(vector,/model.detail\?detailMetrics/);
+ assert.match(renderer,/title.querySelectorAll\("\.project-showcase-title-line"\)/);
 });
