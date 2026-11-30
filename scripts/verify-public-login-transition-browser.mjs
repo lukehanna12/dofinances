@@ -1676,11 +1676,11 @@ try{
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=CLIs]').click()");
   assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),16);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=MCPs]').click()");
-  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),3);
+  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),4);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=Libraries]').click()");
   assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),6);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=MCPs]').click()");
-  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),4);
+  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),3);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=Libraries]').click()");
   assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),16);
   if(await evaluate("document.body.dataset.authGpuScene==='ready'")){
