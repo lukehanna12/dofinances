@@ -4,11 +4,12 @@
  *
  * Decode first, then establish the untouched (opacity:0, zoomed) CSS state
  * across a rendering frame before enabling the hover transition. This keeps
- * the exact existing zoom and fade timings and never fetches before hover.
+ * the exact existing zoom and fade timings. A prewarmed mobile image
+ * may already be decoded when the route mounts.
  */
 export function mountProjectArtworkReveal(photo,card,frame=requestAnimationFrame){
   let generation=0;
-  photo.addEventListener("load",async()=>{
+  const onLoad=async()=>{
     const revision=++generation;
     const source=photo.currentSrc||photo.src;
     try{
@@ -30,5 +31,7 @@ export function mountProjectArtworkReveal(photo,card,frame=requestAnimationFrame
         if(valid())card.classList.add("is-photo-ready");
       });
     });
-  });
+  };
+  photo.addEventListener("load",onLoad);
+  if(photo.complete&&photo.naturalWidth>0)queueMicrotask(onLoad);
 }

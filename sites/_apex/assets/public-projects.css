@@ -711,3 +711,13 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .public-projects-root .project-showcase-card[data-project-slug="bootscript"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1)}
 .public-projects-root .project-showcase-card[data-project-slug="chatgpt-chat-save-chrome-extension"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1.04)}
 .public-projects-root .project-showcase-card[data-project-slug="github-readme-chrome-extension"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:translateY(-.6%) scale(1.04)}
+
+/* The exit glyph stays a single ordinary SVG paint, with no stale
+   independently promoted stroke layers or nested SVG blur surface. The
+   shared GPU pane still uses its original optical dissolution. */
+.public-projects-root.is-exiting .public-projects-filter-button>.public-projects-icon-morph{
+  filter:none!important;will-change:auto;
+}
+.public-projects-root.is-exiting .public-projects-icon-morph>path{
+  will-change:auto;
+}

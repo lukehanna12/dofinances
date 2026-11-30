@@ -35,6 +35,22 @@ const el=(tag,className,text)=>{
   if(text!==undefined)node.textContent=text;
   return node;
 };
+const mobileArtwork=matchMedia("(any-pointer:coarse)");
+const preparedArtwork=new Map();
+// Start the first visible row and the next row during route dismissal.
+// Reuse the same image elements, so even a cold mobile network requests
+// each source only once. Desktop hover-only artwork remains unchanged.
+export function prepareMobileProjectArtwork(){
+  if(!mobileArtwork.matches)return;
+  sortProjectShowcase(PROJECT_SHOWCASE).slice(0,4).forEach((project,index)=>{
+    const src=publicProjectArtworkSource(project,index);
+    if(preparedArtwork.has(src))return;
+    const image=new Image();
+    image.loading="eager";image.decoding="async";
+    image.fetchPriority=index<2?"auto":"low";
+    image.src=src;preparedArtwork.set(src,image);
+  });
+}
 function makeCard(project,index,{detail=false}={}){
   const status=projectShowcaseStatus(project);
   const active=Boolean(project.repository||project.docs===true);
@@ -58,9 +74,12 @@ function makeCard(project,index,{detail=false}={}){
   card.style.setProperty("--project-index",String(index));
   card.style.setProperty("--project-reverse-index",String(Math.min(PROJECT_SHOWCASE.length-1-index,15)));
   // The same artwork and project catalog serve both public presentations.
-  const photo=el("img","project-showcase-photo");
-  photo.alt="";photo.loading="lazy";photo.decoding="async";
   const src=publicProjectArtworkSource(project,index);
+  const prepared=preparedArtwork.get(src);
+  if(prepared)preparedArtwork.delete(src);
+  const photo=prepared||el("img","project-showcase-photo");
+  photo.className="project-showcase-photo";
+  photo.alt="";photo.loading=prepared?"eager":"lazy";photo.decoding="async";
   const preferred=PROJECT_CARD_IMAGES[project.slug];
   photo.addEventListener("error",()=>{
     if(preferred&&photo.getAttribute("src")===src){
@@ -69,8 +88,11 @@ function makeCard(project,index,{detail=false}={}){
   },{once:true});
   mountProjectArtworkReveal(photo,card);
   const reveal=()=>{if(!photo.hasAttribute("src"))photo.src=src;};
+  const warm=()=>{photo.loading="eager";reveal();};
+  card.addEventListener("public-projects:warm-artwork",warm,{once:true});
   for(const name of ["pointerenter","focusin","pointerdown","click"])
-    card.addEventListener(name,reveal,{once:true});
+    card.addEventListener(name,warm,{once:true});
+  if(mobileArtwork.matches&&index<4)warm();
   const artwork=el("span","project-showcase-artwork");
   artwork.setAttribute("aria-hidden","true");
   artwork.append(photo);
@@ -171,6 +193,16 @@ function mountProjectGallery(host,{onBack,onExitComplete,onProject}){
   root.append(head,grid);
   host.replaceChildren(root);
   mountProjectTitleSizing(root);
+  // Warm later rows when they approach the visible scrollport, without
+  // revealing their art or triggering card hover. No background polling.
+  const artworkObserver=mobileArtwork.matches&&typeof IntersectionObserver==="function"?
+    new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){
+        entry.target.dispatchEvent(new Event("public-projects:warm-artwork"));
+        artworkObserver.unobserve(entry.target);
+      }
+    },{rootMargin:"180px 0px"}):null;
+  if(artworkObserver)for(const card of grid.children)artworkObserver.observe(card);
   // Route-owned changes extend the live WebGPU submission window. The shared
   // renderer reads each pane's actual DOM rect, never a CSS glass substitute.
   let exiting=false,closed=false,timer=null,headerTimer=null,introFinished=false;
@@ -229,6 +261,7 @@ function mountProjectGallery(host,{onBack,onExitComplete,onProject}){
       if(headerTimer!==null)clearTimeout(headerTimer);
       if(controlTimer!==null)clearTimeout(controlTimer);
       clearTimeout(introTimer);
+      artworkObserver?.disconnect();
       expansion.unmount();
       controls.unmount();
       root.remove();

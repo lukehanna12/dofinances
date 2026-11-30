@@ -123,11 +123,15 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
     }finally{bitmap.close();}
    }).catch(error=>{record.failed=true;console.warn("Project artwork GPU source",String(error));wake();});
   }
-  if(!record.ready)return null;
+  // Both uploads consume the same decoded source. Prepare the original
+  // display texture concurrently with the optical mip atlas, not after it.
   if(gpuArtwork&&needsDetail){
    record.detailUse=++clock;
    ensureDetail(record,photo,layer);
-   if(!record.detailView){card.removeAttribute("data-project-art-gpu-ready");return null;}
+  }
+  if(!record.ready)return null;
+  if(gpuArtwork&&needsDetail&&!record.detailView){
+   card.removeAttribute("data-project-art-gpu-ready");return null;
   }
   if(!gpuArtwork||record.detailView){
    if(!card.hasAttribute("data-project-art-gpu-ready"))card.setAttribute("data-project-art-gpu-ready","");

@@ -32,6 +32,13 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const routePath=()=>location.pathname.replace(/\/+$/,"")||"/";
 let current=null,busy=false,fromHome=false,state="home",revision=0,pendingNavigate=false;
 let activeRoute=null,reopenPath=null;
+// Older embedded WebKit scroll views may still rubber-band despite CSS
+// overscroll-behavior. Cancel single-finger panning on the fixed Home only;
+// preserve pinch zoom, normal taps, and all route-owned native scrolling.
+document.addEventListener("touchmove",event=>{
+  if(outlet.hidden&&event.touches.length===1&&event.cancelable&&
+    !event.target?.closest?.(".public-menu-panel"))event.preventDefault();
+},{passive:false});
 function dismissHome({immediate=false}={}){
   body.dataset.publicRoute="leaving";
   dispatchEvent(new CustomEvent("dofinances:home-dismiss",{
@@ -70,7 +77,10 @@ async function loadModule(path){
     // static, route-owned ESM module. Both obey the same mount/exit contract.
     let module;
     if(def.module){
-      const [loaded]=await Promise.all([import(def.module),...(def.css||[]).map(loadCss)]);
+      const [loaded]=await Promise.all([import(def.module).then(loaded=>{
+        if(path==="/projects")loaded.prepareMobileProjectArtwork?.();
+        return loaded;
+      }),...(def.css||[]).map(loadCss)]);
       module=loaded;
     }else{
       const response=await fetch(def.manifest,{cache:"no-store"});

@@ -929,8 +929,12 @@ async function initialize(){
       // Independent dark, inactive Clear profile for the title-height band.
       const profile=resolveInactiveClearRegion({width:w,height});
       const photo=node.querySelector(".project-showcase-photo");
+      const cardRect=node.getBoundingClientRect();
+      const warmMobile=matchMedia("(any-pointer:coarse)").matches&&
+        !node.classList.contains("project-showcase-dissolve-ghost")&&
+        cardRect.bottom>sceneTop-80&&cardRect.top<sceneTop+physicalHeight/dpr+80;
       const needsDetail=!authUsesCompositor()&&
-        (node.matches(":hover,:focus-visible,.is-expanded,:has(>.project-showcase-trigger:focus-visible)")||
+        (warmMobile||node.matches(":hover,:focus-visible,.is-expanded,:has(>.project-showcase-trigger:focus-visible)")||
           Number.parseFloat(getComputedStyle(photo).opacity)>0);
       const artwork=artworkAtlas.sync(node,needsDetail,!authUsesCompositor());
       let opacity=0,layer=0,uv=[1,1,0,0];
@@ -938,8 +942,9 @@ async function initialize(){
         const style=getComputedStyle(artwork.photo);
         opacity=Number.parseFloat(style.opacity)||0;
         layer=artwork.layer+1;
-        if(artwork.detailView&&opacity>0){
-          paneDetailViews[i]=artwork.detailView;usedDetails.add(artwork.detailView);
+        if(artwork.detailView){
+          if(warmMobile||opacity>0)usedDetails.add(artwork.detailView);
+          if(opacity>0)paneDetailViews[i]=artwork.detailView;
         }
         const matrix=style.transform==="none"?new DOMMatrixReadOnly():new DOMMatrixReadOnly(style.transform);
         uv=artworkCoverTransform(w,h,photo.naturalWidth,photo.naturalHeight,
@@ -1360,6 +1365,14 @@ async function initialize(){
           Number.parseFloat(getComputedStyle(node).opacity)||0)):opacity;
       const homeBrand=homeCtas&&node.id==="dashboard-title";
       tileData[p+18]=paneOpacity*(homeBrand?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.parentElement).opacity)||0)):1);tileData[p+19]=0;
+      if(homeCtas&&!homeBrand&&node.hasAttribute("data-home-cta-glass")){
+        // At rest the black DOM button completely owns its paint. A GPU
+        // pane beneath it can leak a subpixel rim where WebKit's compositor
+        // rounds the two surfaces differently. Fade that rim in only when
+        // the shared tint transition begins; preserve full hover optics.
+        const reveal=Math.max(0,Math.min(1,(Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"))||0)/.04));
+        tileData[p+18]*=reveal;
+      }
       if(homeBrand){
         const elapsed=audit.track?.dismissElapsed??-1;
         const progress=elapsed<0?0:tileDismissProgress(elapsed,0,5);
@@ -1394,7 +1407,11 @@ async function initialize(){
           }
           const base=Number.parseFloat(glyph.dataset.projectDismissBaseAlpha);
           const nextOpacity=(base*alpha).toFixed(5);
-          const nextBlur=progress>0?"blur("+blur.toFixed(3)+"px)":"";
+          // The filter has three independently transformed SVG paths.
+          // WebKit can paint a magenta intermediate filter texture when
+          // this nested vector layer is blurred while dissolving. Keep
+          // its exact opacity/scale curve, but do not filter the SVG.
+          const nextBlur=progress>0&&projectRole!=="filter"?"blur("+blur.toFixed(3)+"px)":"";
           const nextScale="scale("+scale.x.toFixed(5)+","+scale.y.toFixed(5)+")";
           if(glyph.style.opacity!==nextOpacity)glyph.style.opacity=nextOpacity;
           if(glyph.style.filter!==nextBlur)glyph.style.filter=nextBlur;

@@ -685,3 +685,28 @@ body.public-home:not([data-gpu-scene="ready"]) .dashboard-home .cta6-mosaic{
     mask-image:linear-gradient(to right,rgba(0,0,0,.25) 0,#000 var(--public-edge-fade-width),#000 calc(100% - var(--public-edge-fade-width)),rgba(0,0,0,.25) 100%),radial-gradient(ellipse var(--public-logo-oval-x) var(--public-logo-oval-y) at 50% calc(50% - var(--public-logo-shift)),rgba(0,0,0,.48) 0%,rgba(0,0,0,.5268) 30%,rgba(0,0,0,.6672) 60%,rgba(0,0,0,.8128) 80%,rgba(0,0,0,.9012) 90%,#000 100%);
   }
 }
+
+/* The public shell is a fixed scene, not a document scrollport. Projects
+   and login retain their own independent native vertical scrollport. */
+html:has(>body.public-home){
+  height:100%;overflow:hidden;overscroll-behavior:none;
+}
+body.public-home{
+  height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none;
+}
+body.public-home #workspace-shell{
+  height:100%;min-height:0;overflow:clip;
+}
+body.public-home .dashboard-home{
+  overscroll-behavior:none;touch-action:pinch-zoom;
+}
+@media(hover:none) and (pointer:coarse){
+  /* WebKit can retain synthetic :hover after a tap. Do not leave the
+     green optical surface exposed until the next unrelated touch. */
+  body.public-home .dashboard-home .cta6-action:hover:not(:active):not(:focus-visible){
+    --home-cta-tint:0;transform:none;background:#000;box-shadow:none;
+  }
+  body.public-home .dashboard-home .cta6-action:active{
+    --home-cta-tint:1;
+  }
+}

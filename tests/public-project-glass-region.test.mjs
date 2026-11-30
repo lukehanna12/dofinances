@@ -159,3 +159,29 @@ test("ChatStore left alignment and edge inset remain identical in GPU artwork sa
    }
  }
 });
+
+test("Mobile artwork starts before interaction without modifying crop mathematics",()=>{
+ const entry=src("sites/_apex/assets/public-projects-entry.js");
+ const transition=src("sites/_apex/assets/public-home-transition.js");
+ const atlas=src("sites/_apex/assets/home-dashboard/dashboard-glass-artwork.js");
+ const renderer=src("sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js");
+ assert.match(entry,/export function prepareMobileProjectArtwork\(\)/);
+ assert.match(entry,/preparedArtwork.delete\(src\)/);
+ assert.match(entry,/artworkObserver\?\.disconnect\(\)/);
+ assert.match(transition,/loaded.prepareMobileProjectArtwork\?\.\(\)/);
+ assert.ok(atlas.indexOf("ensureDetail(record,photo,layer);")<atlas.indexOf("if(!record.ready)return null;"));
+ assert.match(renderer,/if\(warmMobile\|\|opacity>0\)usedDetails.add/);
+ assert.match(renderer,/uv=artworkCoverTransform\(w,h,photo.naturalWidth,photo.naturalHeight/);
+});
+test("Fixed Home never pans or paints idle CTA glass, and filter exit avoids nested SVG blur",()=>{
+ const css=src("sites/_apex/assets/public-home.css");
+ const transition=src("sites/_apex/assets/public-home-transition.js");
+ const renderer=src("sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js");
+ const projects=src("sites/_apex/assets/public-projects.css");
+ assert.match(css,/height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none/);
+ assert.match(css,/touch-action:pinch-zoom/);
+ assert.match(transition,/outlet.hidden&&event.touches.length===1&&event.cancelable/);
+ assert.match(renderer,/tileData\[p\+18\]\*=reveal/);
+ assert.match(renderer,/progress>0&&projectRole!=="filter"\?"blur/);
+ assert.match(projects,/is-exiting \.public-projects-filter-button>\.public-projects-icon-morph\{\s*filter:none!important/);
+});
