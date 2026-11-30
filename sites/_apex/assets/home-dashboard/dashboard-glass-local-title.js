@@ -92,10 +92,12 @@ export function localTitleContours(text,style,logicalHeight){
  if(cache.size>=8)cache.delete(cache.keys().next().value);cache.set(key,result);return result;
 }
 
-// Reuse the word's browser-local reference contours at new logical sizes.
-// Only the measured system-font family on the reference Mac is eligible;
-// unknown fonts or unresolved glyph grouping keep the per-size path.
-// The six-size normalized-shape validation lives in the research harness.
+// Reuse browser-local reference contours only in measured font/size domains.
+// Unknown fonts, tracking, leading or unresolved grouping keep the per-size path.
+// Home: Mac system-ui, 550, 1.12 leading, -.035em tracking, 35-80 CSS px.
+// Fresh 16x samples at 35,40,45,50,55,60,63,65,70,75,80 CSS px on
+// Mac Chromium agree with a 63px template to <= .058 CSS px bidirectionally.
+// Browser alpha is still independently rasterized at every output size.
 const templates=new Map();
 function metrics(text,style,logicalHeight){
  const c=document.createElement("canvas").getContext("2d");
@@ -106,14 +108,19 @@ function metrics(text,style,logicalHeight){
  const glyphs=[...text].map((ch,i)=>{const b=c.measureText(ch);return {x:positions[i],bounds:[positions[i]-b.actualBoundingBoxLeft,baseline-b.actualBoundingBoxAscent,positions[i]+b.actualBoundingBoxRight,baseline+b.actualBoundingBoxDescent]};});
  return {baseline,glyphs};
 }
+export function homeTitleReuseEligible(text,style,logicalHeight,platform=globalThis.navigator?.platform||""){
+ const size=parseFloat(style.fontSize),spacing=parseFloat(style.letterSpacing);
+ return text==="DoFinances"&&platform.includes("Mac")&&size>=35&&size<=80&&style.fontWeight==="550"&&style.fontStyle==="normal"&&style.direction==="ltr"&&style.fontFamily.includes("system-ui")&&Math.abs(spacing+.035*size)<.006&&Math.abs(logicalHeight-size*1.12)<.02;
+}
 export function reusableLocalTitleContours(text,style,logicalHeight){
- const size=parseFloat(style.fontSize);
- if(text!=="Projects"||!navigator.platform.includes("Mac")||size<51.75-.01||size>69.75+.01||style.fontWeight!=="550"||style.fontStyle!=="normal"||!style.fontFamily.includes("system-ui"))return localTitleContours(text,style,logicalHeight);
+ const size=parseFloat(style.fontSize),home=homeTitleReuseEligible(text,style,logicalHeight);
+ const projects=text==="Projects"&&navigator.platform.includes("Mac")&&size>=51.75-.01&&size<=69.75+.01&&style.fontWeight==="550"&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui");
+ if(!home&&!projects)return localTitleContours(text,style,logicalHeight);
  const key=JSON.stringify([text,style.fontFamily,style.fontStyle,style.fontWeight,style.fontKerning,document.fonts?.status]),referenceSize=63;
  let template=templates.get(key);
  if(!template){
   const refStyle={fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,direction:"ltr",fontSize:"63px",letterSpacing:(-.035*referenceSize)+"px"};
-  const refHeight=referenceSize*1.02,local=localTitleContours(text,refStyle,refHeight);
+  const refHeight=referenceSize*(home?1.12:1.02),local=localTitleContours(text,refStyle,refHeight);
   if(!local)return localTitleContours(text,style,logicalHeight);
   const m=metrics(text,refStyle,refHeight),groups=m.glyphs.map(()=>[]);
   for(const contour of local.contours){
@@ -123,9 +130,23 @@ export function reusableLocalTitleContours(text,style,logicalHeight){
    const {g,i}=matches[0];groups[i].push(contour.map(s=>s.map(q=>[(q[0]-g.x)/referenceSize,(q[1]-m.baseline)/referenceSize])));
   }
   if(groups.some(g=>!g.length))return localTitleContours(text,style,logicalHeight);
-  template={groups,local};if(templates.size>=4)templates.delete(templates.keys().next().value);templates.set(key,template);
+  template={groups,local,metrics:m};if(templates.size>=4)templates.delete(templates.keys().next().value);templates.set(key,template);
  }
  const start=performance.now(),m=metrics(text,style,logicalHeight);
+ // Reject different optical font metrics rather than extrapolating beyond
+ // the measured shape domain. The reference includes per-glyph placement.
+ if(home&&m.glyphs.some((g,i)=>{
+  const r=template.metrics.glyphs[i];
+  return g.bounds.some((v,j)=>Math.abs((v-(j%2?m.baseline:g.x))-(r.bounds[j]-(j%2?template.metrics.baseline:r.x))*size/referenceSize)>.18);
+ }))return localTitleContours(text,style,logicalHeight);
  const contours=template.groups.flatMap((group,i)=>group.map(c=>c.map(s=>s.map(q=>[q[0]*size+m.glyphs[i].x,q[1]*size+m.baseline]))));
  return {...template.local,contours,reused:true,placementMs:performance.now()-start};
+}
+
+// Warm only the production Home reference, after initial GPU presentation.
+// Capture the same browser-local font, never a font file or persistent asset.
+export function primeHomeTitleContours(style){
+ const reference={fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,direction:style.direction,fontSize:"63px",letterSpacing:(-.035*63)+"px"};
+ if(!homeTitleReuseEligible("DoFinances",reference,63*1.12))return null;
+ return reusableLocalTitleContours("DoFinances",reference,63*1.12);
 }

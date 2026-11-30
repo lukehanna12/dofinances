@@ -51,3 +51,9 @@ test("position-only title updates retain the exact existing finite glyph field",
  assert.match(fn,/glyphMaskGeometryKey=geometrySignature/);
  assert.match(fn,/glyphVectorIndex&&glyphAlphaTexture&&glyphAlphaKey===geometrySignature/);
 });
+
+test("Home never builds an unused secondary title reference field",()=>{
+ const fn=renderer.slice(renderer.indexOf("function syncGlassTextMask("),renderer.indexOf("function paintAuthPanes("));
+ assert.match(fn,/if\(continuous&&!homeBrand\)\{const rw=/);
+ assert.match(renderer,/primeHomeTitleContours\(getComputedStyle\(title\)\)/);
+});

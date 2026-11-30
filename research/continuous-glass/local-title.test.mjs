@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {alphaContours,contourDeviation,localTitleContours} from "../../sites/_apex/assets/home-dashboard/dashboard-glass-local-title.js";
+import {alphaContours,contourDeviation,localTitleContours,homeTitleReuseEligible} from "../../sites/_apex/assets/home-dashboard/dashboard-glass-local-title.js";
 function grid(w,h,fn){return Uint8Array.from({length:w*h},(_,i)=>fn(i%w,Math.floor(i/w))?255:0);}
 function inside(contours,x,y){let parity=false;for(const c of contours)for(const [[ax,ay],[bx,by]] of c)if((ay>y)!==(by>y)&&x<ax+(y-ay)*(bx-ax)/(by-ay))parity=!parity;return parity;}
 test("local title contour retains holes and closed boundaries",()=>{
@@ -35,4 +35,14 @@ test("oversized fine contour rejects before any coarse raster readback",()=>{
   assert.equal(localTitleContours("DoFinances",style,153),null);
   assert.equal(reads,0);assert.equal(canvases,1);
  }finally{if(original===undefined)delete globalThis.document;else globalThis.document=original;}
+});
+
+test("Home reference reuse is confined to the measured Mac typography domain",()=>{
+ const style=size=>({fontSize:size+"px",letterSpacing:(-.035*size)+"px",fontWeight:"550",fontStyle:"normal",direction:"ltr",fontFamily:"ui-sans-serif, system-ui, -apple-system, sans-serif"});
+ for(const size of [35,45,63,66.928,80])assert.equal(homeTitleReuseEligible("DoFinances",style(size),size*1.12,"MacIntel"),true);
+ for(const size of [30,34.99,80.01,85,157.5])assert.equal(homeTitleReuseEligible("DoFinances",style(size),size*1.12,"MacIntel"),false);
+ assert.equal(homeTitleReuseEligible("DoFinances",style(63),63*1.12,"Linux x86_64"),false);
+ assert.equal(homeTitleReuseEligible("DoFinances",{...style(63),letterSpacing:"0px"},63*1.12,"MacIntel"),false);
+ assert.equal(homeTitleReuseEligible("DoFinances",style(63),63*1.02,"MacIntel"),false);
+ assert.equal(homeTitleReuseEligible("Other",style(63),63*1.12,"MacIntel"),false);
 });

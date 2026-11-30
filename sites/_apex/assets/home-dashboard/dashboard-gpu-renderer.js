@@ -40,6 +40,7 @@ import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSou
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
 import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText} from "./dashboard-glass-text.js";
+import {primeHomeTitleContours} from "./dashboard-glass-local-title.js";
 import {DISMISS_MS,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
 
 // Layer zero is the live mosaic. Layer one samples its completed GPU
@@ -1388,7 +1389,10 @@ async function initialize(){
         if(next&&next.texture===glyphMaskTexture){glyphVectorPhase=phase;glyphMaskKey=signature;glyphMaskOwner=title;if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";return;}
       }
       const raster=continuous?.rasterTitle(text,style,width,height,dpr)||rasterClockText(text,style,width,height,dpr);
-      if(continuous){const rw=Math.max(1,Math.ceil(naturalWidth*sourceDpr)),rh=Math.max(1,Math.ceil(naturalHeight*sourceDpr));const rk=JSON.stringify([text,rw,rh,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);if(rk!==referenceGlyphKey){const ref=dpr===sourceDpr&&width===rw&&height===rh?raster:(continuous?.rasterTitle(text,style,rw,rh,sourceDpr)||rasterClockText(text,style,rw,rh,sourceDpr));if(ref){const previous=referenceGlyphTexture;referenceGlyphTexture=device.createTexture({label:"Fixed logical title coverage and fallback field",size:[rw,rh,1],format:"rgba16float",usage:glyphUsage});device.queue.writeTexture({texture:referenceGlyphTexture},ref.pixels,{bytesPerRow:rw*8,rowsPerImage:rh},[rw,rh,1]);referenceGlyphKey=rk;rebindGlassGroups();previous?.destroy();}}}
+      // Home title is never sampled by an upper route layer: the Home
+      // composite draws only the moving squares. Build the separate optical
+      // reference glyph only for an actual route heading.
+      if(continuous&&!homeBrand){const rw=Math.max(1,Math.ceil(naturalWidth*sourceDpr)),rh=Math.max(1,Math.ceil(naturalHeight*sourceDpr));const rk=JSON.stringify([text,rw,rh,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);if(rk!==referenceGlyphKey){const ref=dpr===sourceDpr&&width===rw&&height===rh?raster:(continuous?.rasterTitle(text,style,rw,rh,sourceDpr)||rasterClockText(text,style,rw,rh,sourceDpr));if(ref){const previous=referenceGlyphTexture;referenceGlyphTexture=device.createTexture({label:"Fixed logical title coverage and fallback field",size:[rw,rh,1],format:"rgba16float",usage:glyphUsage});device.queue.writeTexture({texture:referenceGlyphTexture},ref.pixels,{bytesPerRow:rw*8,rowsPerImage:rh},[rw,rh,1]);referenceGlyphKey=rk;rebindGlassGroups();previous?.destroy();}}}
       if(!raster){title.removeAttribute("data-glass-text-ready");return;}
       const resized=width!==glyphMaskDimensions[0]||height!==glyphMaskDimensions[1]||glyphVectorIndex>0,previous=glyphMaskTexture;
       const texture=resized?device.createTexture({label:"Native clock text: 10-bit SDF, normals and full-pixel glyph coverage",
@@ -2352,6 +2356,17 @@ async function initialize(){
   root.dataset.gpuStatus="ready";
   mark("ready");
   notifyGlassStartup();
+  // Prepare the measured reference once, after first presentation and its
+  // entrance. A settled Home resize then only places existing contours.
+  if(continuous?.titleMode==="local-reuse"&&navigator.platform.includes("Mac")&&!OFFSCREEN_CI){
+    const warm=()=>{
+      if(stopped||audit.resizePending||!routeOutlet?.hidden)return;
+      const title=document.querySelector(".cta6-center > #dashboard-title");if(!title)return;
+      const start=performance.now();const result=primeHomeTitleContours(getComputedStyle(title));
+      audit.homeTitleTemplateWarmMs=performance.now()-start;audit.homeTitleTemplateReady=Boolean(result);
+    };
+    setTimeout(()=>{if(typeof requestIdleCallback==="function")requestIdleCallback(warm);else warm();},1000);
+  }
   root.dataset.gpuMipLevels=String(audit.mipCount);
   root.dataset.gpuSdfModes=JSON.stringify(audit.sdfModes);
   root.dataset.gpuTileCount=String(audit.tiles);
