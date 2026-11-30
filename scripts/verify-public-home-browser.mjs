@@ -309,12 +309,21 @@ try{
  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
  const ctaCenter=selector=>evaluate("(()=>{const e=document.querySelector("+JSON.stringify(selector)+
    ");const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()");
+ // Let the resized viewport commit before measuring the hit target.
+ await evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+ await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:1,y:1});
  const projectsCta=await ctaCenter('.cta6-bottom-action [data-public-target="/projects"]');
  await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:projectsCta.x,y:projectsCta.y});
- await sleep(255);
- const hoveredCta=await evaluate("(()=>{const e=document.querySelector('.cta6-bottom-action [data-public-target=\"/projects\"]'),s=getComputedStyle(e);return {scale:e.getBoundingClientRect().width/e.offsetWidth,tint:Number(s.getPropertyValue('--home-cta-tint')),background:s.backgroundColor,transition:s.transitionProperty,ready:document.body.dataset.gpuScene==='ready',glass:window.__dashboardWebGPU?.homeCtaGlass||null};})()");
- assert.ok(Math.abs(hoveredCta.scale-1.039)<.004,
-   "Hover growth must increase 30% from 3% to 3.9%");
+ const readHoveredCta=()=>evaluate("(()=>{const e=document.querySelector('.cta6-bottom-action [data-public-target=\"/projects\"]'),s=getComputedStyle(e);return {scale:e.getBoundingClientRect().width/e.offsetWidth,tint:Number(s.getPropertyValue('--home-cta-tint')),background:s.backgroundColor,transition:s.transitionProperty,hovered:e.matches(':hover'),ready:document.body.dataset.gpuScene==='ready',glass:window.__dashboardWebGPU?.homeCtaGlass||null};})()");
+ // Wait for the actual browser transition, not a wall-clock proxy.
+ let hoveredCta;
+ for(let i=0;i<60;i++){
+   hoveredCta=await readHoveredCta();
+   if(hoveredCta.hovered&&Math.abs(hoveredCta.scale-1.039)<.004&&hoveredCta.tint>.98)break;
+   await sleep(35);
+ }
+ assert.ok(hoveredCta.hovered&&Math.abs(hoveredCta.scale-1.039)<.004,
+   "Hover growth must increase 30% from 3% to 3.9%: "+JSON.stringify(hoveredCta));
  assert.ok(hoveredCta.tint>.98,"Green glass tint must finish with hover growth");
  if(hoveredCta.ready)
    assert.equal(hoveredCta.background,"rgba(0, 0, 0, 0)",
