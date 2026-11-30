@@ -8,7 +8,7 @@ test("Projects roster applies requested names and progress states without retire
  assert.deepEqual(PROJECT_SHOWCASE.map(p=>p.name),[
   "BootScript","Lightworks","ReadMe GLP","ChatStore",
   "Colosseum","Apple HIGs Reader","Terminal Scalars","Unicode Plus",
-  "Liquid Plexiglass 26","3D Liquid Glass","Thin Airbrush",
+  "Liquid Plexiglass 26","COE","Thin Airbrush",
   "Protocol Monitor Pruner","App Caviar","Ozoning Board",
   "Hidden Functions","LaTeXceL"
  ]);
@@ -16,7 +16,7 @@ test("Projects roster applies requested names and progress states without retire
  assert.ok(!PROJECT_SHOWCASE.some(p=>p.slug==="bootscribe"),"Retired BootScribe must not be rendered");
  assert.ok(!PROJECT_SHOWCASE.some(p=>p.slug==="3d-liquid-glass-27-swift-package"));
  assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug==="3d-liquid-glass-26-swift-package"),{
-  slug:"3d-liquid-glass-26-swift-package",name:"3D Liquid Glass",kind:"Swift package",repository:null,status:"coming-soon"
+  slug:"3d-liquid-glass-26-swift-package",name:"COE",kind:"Swift package",repository:null,status:"coming-soon"
  });
  assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board"),{
   slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"
@@ -41,7 +41,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  assert.equal(PROJECT_SHOWCASE.filter(p=>!p.repository).length,8);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="review").map(p=>p.slug),[
   "bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension",
-  "apple-hig-reader","terminal-scalars","unicode-plus","thin-airbrush","protocol-monitor-pruner","ozoning-board","latexcel"
+  "apple-hig-reader","terminal-scalars","unicode-plus","liquid-plexiglass-26","thin-airbrush","protocol-monitor-pruner","ozoning-board","latexcel"
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs).map(p=>p.slug),[
   "bootscript","lightworks","github-readme-chrome-extension",
@@ -49,7 +49,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs&&!p.repository).map(p=>p.slug),[]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="colosseum").status,"coming-soon");
- assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),["liquid-plexiglass-26"]);
+ assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),[]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="unicode-plus").status,"review");
  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board")),"Review");
 });
@@ -141,7 +141,7 @@ test("Verified repository associations backfill once and respect account overrid
 });
 
 test("Curated project display order overrides badges; custom projects retain status sorting",()=>{
- assert.deepEqual(sortProjectShowcase([...PROJECT_SHOWCASE].reverse()).map(p=>p.name),["Colosseum","BootScript","App Caviar","Hidden Functions","Terminal Scalars","LaTeXceL","Apple HIGs Reader","Ozoning Board","Unicode Plus","ReadMe GLP","Protocol Monitor Pruner","ChatStore","Liquid Plexiglass 26","Thin Airbrush","Lightworks","3D Liquid Glass"]);
+ assert.deepEqual(sortProjectShowcase([...PROJECT_SHOWCASE].reverse()).map(p=>p.name),["Colosseum","BootScript","App Caviar","Hidden Functions","Terminal Scalars","LaTeXceL","Apple HIGs Reader","Ozoning Board","Unicode Plus","ReadMe GLP","Protocol Monitor Pruner","ChatStore","Liquid Plexiglass 26","Thin Airbrush","Lightworks","COE"]);
  assert.deepEqual(sortProjectShowcase([{slug:"custom-ready",repository:"owner/repo"},...PROJECT_SHOWCASE]).map(p=>p.slug),[...["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"],"custom-ready"]);
  assert.equal(projectShowcaseStatus({repository:"owner/repo",status:"review"}),"Review");
  assert.equal(projectShowcaseStatus({repository:"owner/repo",status:"coming-soon"}),"Coming Soon");
