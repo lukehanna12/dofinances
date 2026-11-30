@@ -432,25 +432,23 @@ test("project title-band, action, badge clearance and switch geometry share expa
 test("every public project has a single substantive, source-conscious paragraph",async()=>{
   assert.deepEqual(Object.keys(PROJECT_DESCRIPTIONS).sort(),PUBLIC_PROJECTS.map(p=>p.slug).sort());
   for(const [slug,copy] of Object.entries(PROJECT_DESCRIPTIONS)){
-    assert.ok(copy.length>=250&&copy.length<750,slug);
+    assert.ok(copy.length>=250&&copy.length<(slug==="app-caviar"?1000:750),slug);
     assert.doesNotMatch(copy,/\n/);
     assert.doesNotMatch(copy,new RegExp("[\u00b7\u2014]"));
   }
+  assert.equal(PROJECT_DESCRIPTIONS["colosseum"],"Colosseum is a modern development platform with a web application, command-line interface (CLI) and ChatGPT plugin framework for exposing an organized library of utilities and references to your (externally-hosted, enterprise-grade) AI model. Through one secure connection, the implementation brings together local software, cloud services, research, documents and specialized capabilities, supported by a searchable catalog, organized collections, extensible integrations and fine-grained permissions. The framework allows the user to store a wide-ranging supply of resources available to the model while safeguarding unapproved modifications or removals.");
+  assert.equal(PROJECT_DESCRIPTIONS["bootscript"],"BootScript is a comprehensive browser-based IDE adaptation for Google Apps Script. Its rich feature set dramatically exceeds those of the 21 next foremost capable Google Apps Script Chrome extensions. The enhancement equips Google's native editor with 57 built-in editor themes (plus a persistent store for custom themes), project-wide navigation, TypeScript intelligence, encrypted recovery, GitHub review workflows, Gemini assistance, collaborative draft editing, HTML previews, execution and deployment tools, and Sheets integration.");
+  assert.equal(PROJECT_DESCRIPTIONS["app-caviar"],"App Caviar is an iOS app that provides users with an exceedingly simple interface for developing and deploying iOS apps directly from their phone, without involving a computer or the need for programming experience. The app includes a basic, but highly capable, framework for the user to select and customize fully functional, visually appealing, and aesthetically cohesive screens. It also features an in-app homegrown AI assistant used to intelligently analyze, modify, and implement the structures, components and properties that make up an app, guiding creators from an initial idea through building a working app, all the way through its publication on the App Store. From the platform’s principled and low-level sub-surface foundation, App Caviar allows people to translate ideas into wholly customizable, production-grade apps within minutes, all without ever writing a single line of code.");
+  assert.equal(PROJECT_DESCRIPTIONS["hidden-functions"],"Hidden Functions is a Google Sheets add-on project that provides an intuitive way to discover, understand and incorporate spreadsheet functions, including the hidden functions that Google does not openly document. In fact, this add-on exposes the largest collection of hidden Google Sheets functions on the internet. Such functions are integrated together with familiar spreadsheet functions into one accessible interface, so users can quickly realize and implement efficient designs relevant to the functions of their speadsheet, saving them from the cumbersome efforts of optimization.");
   assert.match(PROJECT_DESCRIPTIONS["chatgpt-chat-save-chrome-extension"],/26 alternatives/);
   assert.match(PROJECT_DESCRIPTIONS["3d-liquid-glass-26-swift-package"],/shed light/);
   assert.match(PROJECT_DESCRIPTIONS.latexcel,/^LaTeXceL is an Excel add-in and Google Sheets add-on project/);
-  assert.match(PROJECT_DESCRIPTIONS.bootscript,/built to be the most capable Google Apps Script Chrome extension.*97-criterion documented-feature comparison against 21 competing extensions.*66 capabilities/);
-  assert.match(PROJECT_DESCRIPTIONS.bootscript,/2\.44 times the highest competing count and 8\.25 times the competitor median/);
-  assert.match(PROJECT_DESCRIPTIONS.bootscript,/57 editor theme choices.*Gemini assistance.*collaborative draft editing/);
-  assert.match(PROJECT_DESCRIPTIONS.bootscript,/development build.*not yet published/);
   assert.match(PROJECT_DESCRIPTIONS["lightworks"],/gold standard of modern knowledge about light/);
   assert.match(PROJECT_DESCRIPTIONS["lightworks"],/^Lightworks is a native macOS application and independent command-line interface/);
   assert.match(PROJECT_DESCRIPTIONS["lightworks"],/share a Metal rendering engine/);
   assert.match(PROJECT_DESCRIPTIONS["github-readme-chrome-extension"],/lightweight live documentation editor/);
   assert.match(PROJECT_DESCRIPTIONS["chatgpt-chat-save-chrome-extension"],/near-instant.*seven days/);
   assert.match(PROJECT_DESCRIPTIONS["chatgpt-chat-save-chrome-extension"],/detailed preservation of individual conversations/);
-  assert.match(PROJECT_DESCRIPTIONS.colosseum,/virtually any tool or reference/);
-  assert.match(PROJECT_DESCRIPTIONS.colosseum,/Claude plugins/);
   assert.match(PROJECT_DESCRIPTIONS["apple-hig-reader"],/freely hosted reference architecture on Google Apps Script/);
   assert.match(PROJECT_DESCRIPTIONS["unicode-plus"],/terminal counterpart to LaTeXceL/);
   assert.match(PROJECT_DESCRIPTIONS["liquid-plexiglass-26"],/is the most faithful reconstruction of macOS 26 Tahoe Liquid Glass on the internet/);
@@ -468,14 +466,12 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.equal(PROJECT_DIAGRAMS["protocol-monitor-pruner"][0].planned,false);
   assert.equal(PROJECT_DIAGRAMS["protocol-monitor-pruner"][1].planned,true);
   assert.deepEqual(PROJECT_DIAGRAMS["protocol-monitor-pruner"][1].rows[0],["Chrome extension\nIn-browser control","CLI\nLocal control"]);
-  assert.match(PROJECT_DESCRIPTIONS["app-caviar"],/homegrown AI assistant/);
   assert.equal(PROJECT_DESCRIPTIONS["ozoning-board"],"Ozoning Board is a lightweight MCP for building Vite and React applications entirely in-memory, hosted entirely for free on Google servers. Its architecture leverages Google Apps Script's generous usage allowances, backwards-compatible Agent2Agent (A2A) protocols, and recently expanded¹ support for self-contained WASM loader functions to optimize highly efficient Server-Side Rendering (SSR) and cheaply provide AI assistants with both extensive access to build tools and the option of remembered collaborative environments. It rivals the vast majority of cloud-compute tools, since nearly all require payment or impose restrictive free-tier limits; this implementation only requires a user to have a Google Drive account.");
   assert.deepEqual(PROJECT_DESCRIPTION_FOOTNOTES,{"ozoning-board":"¹ expanded June 2026"});
   const entry=await load("../sites/_apex/assets/public-projects-entry.js");
   assert.match(entry,/if\(footnote\)description\.append\(el\("span","project-showcase-description-footnote",footnote\)\)/);
   assert.equal(publicStatus(PUBLIC_PROJECTS.find(project=>project.slug==="ozoning-board")),"Review");
   assert.equal(privateStatus(PRIVATE_PROJECTS.find(project=>project.slug==="ozoning-board")),"Review");
-  assert.match(PROJECT_DESCRIPTIONS["hidden-functions"],/extensive collection of hidden Google Sheets functions/);
   // Direct project copy should not rely on owner or creator attribution.
   for(const copy of Object.values(PROJECT_DESCRIPTIONS)){
     assert.doesNotMatch(copy,/\b(?:creator|owner)\b/i);
