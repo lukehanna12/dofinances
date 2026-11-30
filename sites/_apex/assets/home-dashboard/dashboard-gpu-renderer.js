@@ -35,7 +35,7 @@ import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from ".
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
-import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable} from "./dashboard-glass-startup.js";
+import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
 import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText} from "./dashboard-glass-text.js";
@@ -468,11 +468,7 @@ async function initialize(){
     "dashboard-gpu-scene.wgsl",
     "dashboard-gpu-mipmap.wgsl",
     "dashboard-gpu-glass.wgsl"
-  ].map(async name=>{
-    const r=await fetch(base+name);
-    if(!r.ok)throw new Error(name+" HTTP "+r.status);
-    return r.text();
-  }));
+  ].map(name=>readGlassSource(base+name)));
   // Decode canonical SVGs before entry, so a late icon cannot pop in.
   const iconImages=[...root.querySelectorAll("img.cta6-icon")];
   const iconsReady=Promise.allSettled(iconImages.map(icon=>icon.decode()));
@@ -2262,6 +2258,7 @@ async function initialize(){
   routeOutlet?.addEventListener("touchmove",armElasticRefresh,{passive:true});
   window.addEventListener("dofinances:glass-dropdown-change",requestRender);
   window.addEventListener("dofinances:logo-oval-change",requestRender);
+  window.addEventListener("dofinances:public-route-mounted",requestRender);
   document.addEventListener("load",event=>{if(event.target?.localName==="img")requestRender();},true);
   document.fonts?.ready.then(()=>{sourcePainter.invalidate();requestRender();});
   const materialObserver=new MutationObserver(()=>requestRender());

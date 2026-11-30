@@ -7,17 +7,41 @@
   <meta name="description" content="DoFinances - projects and tools in one focused space.">
   <meta name="dofinances-app-shell" content="public-v1">
   <title>DoFinances</title>
+  <script>
+    // Start the real GPU sources before CSS and the nested ESM graph load.
+    // WebKit can re-request link-as-fetch preloads. Reuse the actual promises.
+    if(isSecureContext&&navigator.gpu){
+      const base="/assets/home-dashboard/";
+      const sources=new Map();
+      for(const name of ["dashboard-gpu-scene.wgsl","dashboard-gpu-mipmap.wgsl","dashboard-gpu-glass.wgsl","continuous-icon-vectors.json","dashboard-glass-continuous.wgsl"]){
+        const path=base+name;
+        const pending=fetch(path,{credentials:"same-origin"}).then(response=>{
+          if(!response.ok)throw Error(name+" HTTP "+response.status);
+          return name.endsWith(".json")?response.json():response.text();
+        });
+        pending.catch(()=>{});
+        sources.set(path,pending);
+      }
+      window.__dofGlassStartupSources=sources;
+    }
+  </script>
   <link rel="stylesheet" href="/assets/site-foundation.css">
   <link rel="stylesheet" href="/assets/home-dashboard/dashboard-home.css">
   <link rel="stylesheet" href="/assets/home-dashboard/dashboard-glass-dropdown.css">
   <link rel="stylesheet" href="/assets/public-home.css">
   <link rel="preload" as="image" type="image/avif" href="/assets/home-dashboard/dashboard-cloud-veiled-colorful-fields.avif" fetchpriority="high">
   <link rel="modulepreload" href="/assets/home-dashboard/dashboard-gpu-renderer.js">
-  <link rel="preload" as="fetch" href="/assets/home-dashboard/dashboard-gpu-scene.wgsl" crossorigin="anonymous">
-  <link rel="preload" as="fetch" href="/assets/home-dashboard/dashboard-gpu-mipmap.wgsl" crossorigin="anonymous">
-  <link rel="preload" as="fetch" href="/assets/home-dashboard/dashboard-gpu-glass.wgsl" crossorigin="anonymous">
-  <link rel="preload" as="fetch" href="/assets/home-dashboard/continuous-icon-vectors.json" crossorigin="anonymous">
-  <link rel="preload" as="fetch" href="/assets/home-dashboard/dashboard-glass-continuous.wgsl" crossorigin="anonymous">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-mosaic.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-model.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-material.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-continuous.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-title-geometry.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-local-title.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-text.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-silhouette.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-vector-coverage.js">
+  <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-startup.js">
+  <link rel="modulepreload" href="/assets/public-projects-catalog.js">
   <link rel="modulepreload" href="/assets/public-projects-entry.js" fetchpriority="low">
   <link rel="preload" as="style" href="/assets/public-projects.css" fetchpriority="low">
   <script type="module" src="/assets/home-dashboard/dashboard-home-loader.js"></script>

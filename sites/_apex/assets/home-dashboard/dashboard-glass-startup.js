@@ -19,3 +19,16 @@ export function reportGlassUnavailable(reason){
   }
   notifyGlassStartup();
 }
+
+export function readGlassSource(path){
+  const sources=globalThis.__dofGlassStartupSources;
+  if(sources?.has(path)){
+    const pending=sources.get(path);
+    sources.delete(path);
+    return pending;
+  }
+  return fetch(path,{credentials:"same-origin"}).then(response=>{
+    if(!response.ok)throw Error(path+" HTTP "+response.status);
+    return path.endsWith(".json")?response.json():response.text();
+  });
+}

@@ -1,4 +1,5 @@
 import {clockTextField} from "./dashboard-glass-text.js";
+import {readGlassSource} from "./dashboard-glass-startup.js";
 import {prepareTitleWord,portableTitleAlpha} from "./dashboard-glass-title-geometry.js";
 // Production selection preserves the prior WebGPU path for unsupported
 // devices and an explicit rollback URL. Research opt-in may exercise f32.
@@ -14,8 +15,8 @@ export function continuousRequested(search=globalThis.location?.search??"",nativ
 }
 export function preloadContinuousSources(base){
  return Promise.all([
-  fetch(base+"continuous-icon-vectors.json").then(r=>{if(!r.ok)throw Error("Continuous icon data unavailable");return r.json();}),
-  fetch(base+"dashboard-glass-continuous.wgsl").then(r=>{if(!r.ok)throw Error("Continuous shader unavailable");return r.text();})
+  readGlassSource(base+"continuous-icon-vectors.json"),
+  readGlassSource(base+"dashboard-glass-continuous.wgsl")
  ]);
 }
 export async function loadContinuousGlass(device,base,sources=preloadContinuousSources(base)){

@@ -112,6 +112,9 @@ async function openRoute(path,{push=false,direct=false}={}){
       onExitComplete:finishClose});
     activeRoute=path;
     state=path.slice(1);
+    // Wake the single GPU renderer even when a cold route mounts before
+    // its mutation observer is registered or its motion loop is idle.
+    dispatchEvent(new Event("dofinances:public-route-mounted"));
   }catch(error){
     await settle;
     if(token!==revision)return;

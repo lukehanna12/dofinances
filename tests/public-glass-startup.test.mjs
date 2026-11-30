@@ -63,3 +63,13 @@ test("Continuous coverage does not redeclare the aperture variable in WebKit WGS
  assert.match(source,/let covered=clamp\(\(coverageMax-coverageMin\)\/footprint/);
  assert.doesNotMatch(source,/let a=max\(in.local-footprint/);
 });
+
+test("Cold document starts and shares shader requests without duplicate fetch preloads",()=>{
+ const html=readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8");
+ const startup=asset("dashboard-glass-startup.js"),renderer=asset("dashboard-gpu-renderer.js");
+ assert.ok(html.indexOf("window.__dofGlassStartupSources=sources")<html.indexOf('rel="stylesheet"'));
+ assert.doesNotMatch(html,/rel="preload" as="fetch" href="\/assets\/home-dashboard\//);
+ assert.match(startup,/sources\.delete\(path\)/);
+ assert.match(renderer,/readGlassSource\(base\+name\)/);
+ assert.match(asset("dashboard-glass-continuous.js"),/readGlassSource\(base\+"continuous-icon-vectors.json"\)/);
+});
