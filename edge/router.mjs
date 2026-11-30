@@ -1,6 +1,7 @@
 import {WORKSPACE_WALLPAPERS} from "../sites/_apex/app/assets/workspace-wallpapers.js";
 import {projectApi} from "./project-api.mjs";
 import {serveProjectArtwork} from "./project-artwork.mjs";
+import {PROJECT_ICON_REVISIONS} from "../sites/_apex/assets/project-icon-revisions.js";
 // Host-isolated static assets and D1-free, server-enforced session routing.
 import {parseCookie, sessionCookie, expireCookie, sha256} from "./auth-core.mjs";
 import {verifyColosseumOwnerJwt} from "./colosseum-owner.mjs";
@@ -510,6 +511,17 @@ async function serveAsset(request,env,folder,path,privatePage=false) {
     headers.set("X-Content-Type-Options","nosniff");
     if(folder==="_apex"||folder==="_www")headers.set("Strict-Transport-Security","max-age=31536000");
     if(privatePage||file.endsWith(".html")) headers.set("Cache-Control","no-store");
+    // Only the public SVG URLs carrying their exact CI-verified content
+    // digest are immutable. Never extend cache lifetime for HTML, login
+    // manifests, protected assets, or an outdated/unversioned icon URL.
+    if(folder==="_apex"&&!privatePage){
+      const icon=/^\/_apex\/assets\/project-icons\/([\w.-]+)\.svg$/.exec(file);
+      if(icon&&Object.hasOwn(PROJECT_ICON_REVISIONS,icon[1])){
+        const versions=new URL(request.url).searchParams.getAll("v");
+        if(versions.length===1&&versions[0]===PROJECT_ICON_REVISIONS[icon[1]])
+          headers.set("Cache-Control","public, max-age=31536000, immutable");
+      }
+    }
     // Equation content is private to the pane; prohibit CDN HTML transformations,
     // including automatic analytics script injection, on this host alone.
     if(folder==="latexcel"&&file.endsWith(".html"))headers.set("Cache-Control","no-store, no-transform");

@@ -256,3 +256,21 @@ test("HTTP is redirected before static assets or account APIs are reached",async
  const secure=await handleRequest(new Request("https://dofinances.com/"),mock);
  assert.equal(secure.headers.get("Strict-Transport-Security"),"max-age=31536000");
 });
+
+
+test("Only content-matched public project icon revisions receive immutable caching",async()=>{
+ const {PROJECT_ICON_REVISIONS}=await import("../sites/_apex/assets/project-icon-revisions.js");
+ const name="apple-higs-reader.v4",revision=PROJECT_ICON_REVISIONS[name];
+ const svg=await readFile(new URL("../sites/_apex/assets/project-icons/"+name+".svg",import.meta.url),"utf8");
+ assert.equal(createHash("sha256").update(svg).digest("hex"),revision);
+ const env={ASSETS:{fetch:async()=>new Response(svg,{headers:{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=0, must-revalidate"}})}};
+ const url="https://dofinances.com/assets/project-icons/"+name+".svg";
+ for(const [suffix,immutable] of [["?v="+revision,true],["",false],["?v=old",false],["?v="+revision+"&v=old",false]]){
+  const response=await handleRequest(new Request(url+suffix),env);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("Cache-Control").includes("immutable"),immutable);
+  assert.equal(await response.text(),svg);
+ }
+ const html=await handleRequest(new Request("https://dofinances.com/"),env);
+ assert.equal(html.headers.get("Cache-Control"),"no-store");
+});

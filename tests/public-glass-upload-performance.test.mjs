@@ -26,3 +26,44 @@ test("GPU upload suppression preserves the exact original float bit patterns",()
  assert.equal(writer.stats().skipped,1);
  assert.ok(writer.stats().avoidedBytes>0);
 });
+
+import {createGlassArtworkAtlas,ART_SIZE} from "../sites/_apex/assets/home-dashboard/dashboard-glass-artwork.js";
+
+test("Artwork atlas allocates only decoded projects and preserves every mip across growth",async t=>{
+ const beforeUsage=globalThis.GPUTextureUsage,beforeBitmap=globalThis.createImageBitmap;
+ globalThis.GPUTextureUsage={TEXTURE_BINDING:1,COPY_DST:2,COPY_SRC:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16};
+ globalThis.createImageBitmap=async photo=>({source:photo.currentSrc,close(){}});
+ t.after(()=>{if(beforeUsage===undefined)delete globalThis.GPUTextureUsage;else globalThis.GPUTextureUsage=beforeUsage;
+  if(beforeBitmap===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=beforeBitmap;});
+ const textures=[],copies=[],uploads=[];
+ const device={limits:{maxTextureDimension2D:4096},queue:{
+  submit(){},copyExternalImageToTexture(src,dst,size){uploads.push({src:src.source,layer:dst.origin[2],size});}
+ },createTexture(desc){const texture={desc,destroyed:false,createView(options){return {texture,options};},destroy(){texture.destroyed=true;}};
+  textures.push(texture);return texture;},
+ createCommandEncoder(){return {copyTextureToTexture(src,dst,size){copies.push({src,dst,size});},
+  beginComputePass(){return {setPipeline(){},setBindGroup(){},dispatchWorkgroups(){},end(){}};},finish(){return {};}};},
+ createBindGroup(desc){return desc;}};
+ const pipeline={getBindGroupLayout(){return {};}};
+ const atlas=createGlassArtworkAtlas(device,pipeline,()=>{},pipeline);
+ const makeCard=slug=>{const attrs=new Set(),photo={currentSrc:"/"+slug+".webp",complete:true,naturalWidth:100,naturalHeight:100};
+  return {dataset:{projectSlug:slug},querySelector:()=>photo,removeAttribute:n=>attrs.delete(n),setAttribute:n=>attrs.add(n),hasAttribute:n=>attrs.has(n)};};
+ const first=makeCard("bootscript"),second=makeCard("colosseum"),third=makeCard("terminal-scalars");
+ atlas.prepare([]);assert.equal(textures.length,0);
+ atlas.prepare([first]);assert.equal(textures[0].desc.size[2],1);
+ atlas.sync(first,false,false);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(atlas.sync(first,false,false).layer,0);
+ const single=atlas.stats().opticalBytes,old=atlas.view;
+ atlas.prepare([second,third,first]);assert.equal(textures[1].desc.size[2],4);
+ assert.notEqual(atlas.view,old);assert.equal(textures[0].destroyed,true);
+ assert.equal(copies.length,10);
+ for(let level=0;level<copies.length;level++){const c=copies[level],side=Math.max(1,ART_SIZE>>level);
+  assert.equal(c.src.mipLevel,level);assert.equal(c.dst.mipLevel,level);assert.deepEqual(c.size,[side,side,1]);}
+ atlas.sync(second,false,false);atlas.sync(third,false,false);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(atlas.sync(first,false,false).layer,0);
+ assert.equal(atlas.sync(second,false,false).layer,1);
+ assert.equal(atlas.sync(third,false,false).layer,2);
+ assert.equal(uploads.length,3);
+ assert.equal(atlas.stats().opticalBytes,4*single);
+ assert.equal(atlas.stats().assigned,3);
+ atlas.dispose();assert.equal(textures[1].destroyed,true);
+});

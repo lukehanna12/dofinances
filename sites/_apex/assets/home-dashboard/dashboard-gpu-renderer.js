@@ -824,8 +824,8 @@ async function initialize(){
       upload.write(authGlobalsBuffer,authUniform);
     }
   }
-  function syncTileTints(force=false){
-    const value=tint.state,panes=authPaneElements(),scheme=authGlassScheme();
+  function syncTileTints(force=false,panes=authPaneElements()){
+    const value=tint.state,scheme=authGlassScheme();
     const roles=panes.map(node=>node.hasAttribute("data-home-cta-glass")?
       "home-cta":node.dataset.publicProjectGlass?
       "project-"+node.dataset.publicProjectGlass:node.hasAttribute("data-auth-glass-card")?
@@ -856,8 +856,8 @@ async function initialize(){
   }
   // The material buffer is deliberately independent of route tags and tile
   // animation. Both full-scene and pane-only submissions use it.
-  function syncMaterialProfiles(){
-    const panes=authPaneElements(),nodes=[...trackTiles,...panes];
+  function syncMaterialProfiles(panes){
+    const nodes=[...trackTiles,...panes];
     const scheme=tint.state.scheme;
     let changed=false,regularCount=0,clockTextCount=0;
     const roles=[],dropdowns=[];dropdownSlots=[];routeLayerSlots=[];
@@ -924,9 +924,9 @@ async function initialize(){
   // A material partition belongs to the original card instance, not an
   // overlapping pane. Keep its outer silhouette, hit-test, z-order and
   // dismissal. An independent Regular profile applies below its boundary.
-  function syncGlassRegions(){
+  function syncGlassRegions(panes){
     regionData.fill(0);paneDetailViews=[];
-    const panes=authPaneElements(),regions=[],usedDetails=new Set();
+    const regions=[],usedDetails=new Set();
     // Reserve decoded artwork layers before any pane captures a texture view.
     artworkAtlas.prepare(panes.filter(node=>node.dataset.publicProjectGlass==="card"&&!node.hidden));
     let animating=false;
@@ -1016,14 +1016,14 @@ async function initialize(){
     if(key!==baseSourceKey){baseSourceKey=key;scenePending=true;}
   }
   // The route supplies hover policy; the shared atlas owns alpha and distance.
-  function syncGlassIcons(dt,includeHome=true){
+  function syncGlassIcons(dt,includeHome,panes){
     iconData.fill(0);silhouetteAtlas.begin();referenceIconData.fill(0);
     const homeComposite=includeHome&&Boolean(audit.homeCtaGlass?.count)&&
       audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002);
     const referenceActive=!!(continuous&&(routeActiveLayers.length||homeComposite));
     if(referenceActive&&!referenceCoverage)referenceCoverage=createVectorCoverageAtlas(device,requestRender);
     const before=silhouetteAtlas.view,beforeCoverage=silhouetteAtlas.coverageView,beforeField=continuous?.fieldView,icons=[],homeIcons=[];
-    const movingSlots=new Set(),panes=authPaneElements();
+    const movingSlots=new Set();
     let animating=false;
     if(!authUsesCompositor()){
       const scheme=authGlassScheme();
@@ -1113,8 +1113,8 @@ async function initialize(){
     audit.glassSilhouettes={icons,homeIcons,...silhouetteAtlas.stats(),...(continuous?{continuousSampleCache:continuous.stats()}:{}),backdrop:"current fragment color + original GPU sources"};
     return animating;
   }
-  function syncRouteSources(){
-    const views=sourceViews(),panes=authPaneElements();
+  function syncRouteSources(panes){
+    const views=sourceViews();
     routeSourceEntries=authUsesCompositor()?[]:panes.map(p=>sourceNodesForPane(p).map(n=>sourcePainter.sync(n,"route",views)).filter(Boolean));
     // The native HTML foreground is above the entire route canvas. Cut
     // only the overlapping portion out at the same submitted pane opacity
@@ -1337,8 +1337,8 @@ async function initialize(){
         pipeline:"shared-webgpu-glassPipeline",nativeEvidence:"2f4217b4530654e6e9fd432c9834528c0fdd2e89"};
     }catch(error){title.removeAttribute("data-glass-text-ready");console.warn("Glass heading contour:",String(error));}
   }
-  function paintAuthPanes(){
-    const panes=authPaneElements(),scheme=authGlassScheme();
+  function paintAuthPanes(panes){
+    const scheme=authGlassScheme();
     const projectRoot=document.querySelector(".public-projects-root");
     const projects=Boolean(projectRoot);
     const homeCtas=panes[0]?.hasAttribute("data-home-cta-glass")===true;
@@ -1934,12 +1934,16 @@ async function initialize(){
     lastFrameTime=now;
     lastAuthFrameTime=now;
     if(tileCount&&!mosaicLayoutDirty)paintTrack(dt);
-    const authAnimating=paintAuthPanes();
-    syncTileTints();
-    syncMaterialProfiles();
-    const artworkAnimating=syncGlassRegions();
-    const iconAnimating=syncGlassIcons(authDt);
-    syncRouteSources();
+    // The pane membership and stacking order cannot change during this
+    // synchronous frame. Sample live geometry/styles as before, but reuse
+    // one ordered DOM snapshot across all six consumers.
+    const panes=authPaneElements();
+    const authAnimating=paintAuthPanes(panes);
+    syncTileTints(false,panes);
+    syncMaterialProfiles(panes);
+    const artworkAnimating=syncGlassRegions(panes);
+    const iconAnimating=syncGlassIcons(authDt,true,panes);
+    syncRouteSources(panes);
     if(artworkAnimating||iconAnimating)requestRender();
     const animating=interaction.advance(dt,reducedMotion.matches);
     const authHoverAnimating=authHover.advance(authDt,reducedMotion.matches);
@@ -2068,12 +2072,13 @@ async function initialize(){
     writeUniform();
     syncBaseSources();
     if(scenePending)buildScene();
-    const authAnimating=paintAuthPanes();
-    syncTileTints();
-    syncMaterialProfiles();
-    const artworkAnimating=syncGlassRegions();
-    const iconAnimating=syncGlassIcons(dt,false);
-    syncRouteSources();
+    const panes=authPaneElements();
+    const authAnimating=paintAuthPanes(panes);
+    syncTileTints(false,panes);
+    syncMaterialProfiles(panes);
+    const artworkAnimating=syncGlassRegions(panes);
+    const iconAnimating=syncGlassIcons(dt,false,panes);
+    syncRouteSources(panes);
     const hoverAnimating=authHover.advance(dt,reducedMotion.matches);
     authHover.writeTo(tileData,tileCount);
     upload.write(tileBuffer,tileData);
