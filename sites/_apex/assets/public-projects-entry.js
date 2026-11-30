@@ -42,8 +42,11 @@ const preparedArtwork=new Map();
 // each source only once. Desktop hover-only artwork remains unchanged.
 export function prepareMobileProjectArtwork(){
   if(!mobileArtwork.matches)return;
-  sortProjectShowcase(PROJECT_SHOWCASE).slice(0,4).forEach((project,index)=>{
-    const src=publicProjectArtworkSource(project,index);
+  const projects=sortProjectShowcase(PROJECT_SHOWCASE);
+  const selected=projectFromPublicHash(location.hash);
+  const targets=selected?[selected]:projects.slice(0,4);
+  targets.forEach((project,index)=>{
+    const src=publicProjectArtworkSource(project,projects.indexOf(project));
     if(preparedArtwork.has(src))return;
     const image=new Image();
     image.loading="eager";image.decoding="async";

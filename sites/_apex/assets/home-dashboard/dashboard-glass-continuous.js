@@ -26,7 +26,10 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
  if(bytes.length!==asset.curveCount*48)throw Error("Invalid continuous curve buffer");
  const rows=Array.from({length:n},()=>Array(12).fill(0)),index=new Map(),view=new DataView(bytes.buffer);
  const all=Array.from({length:asset.curveCount},(_,i)=>Array.from({length:12},(_,j)=>view.getFloat32((i*12+j)*4,true)));
- const bounds=c=>[Math.min(c[0],c[2],c[4],c[6]),Math.min(c[1],c[3],c[5],c[7]),Math.max(c[0],c[2],c[4],c[6]),Math.max(c[1],c[3],c[5],c[7])];
+ // Curve controls never mutate. Reuse their exact bounding boxes during
+ // every recursive partition and sort instead of recalculating each axis.
+ const curveBounds=new WeakMap(all.map(c=>[c,[Math.min(c[0],c[2],c[4],c[6]),Math.min(c[1],c[3],c[5],c[7]),Math.max(c[0],c[2],c[4],c[6]),Math.max(c[1],c[3],c[5],c[7])]]));
+ const bounds=c=>curveBounds.get(c);
  // Build a hierarchy of vector bounding boxes, not a spatial raster.
  // Every leaf retains the original degree-elevated curve control points.
  function build(items){
@@ -72,16 +75,20 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
  }
  const cacheModule=device.createShaderModule({code:"struct GlassSilhouette { rect:vec4<f32>, params:vec4<f32>, tint:vec4<f32>, coverageRect:vec4<f32>, coverageMeta:vec4<f32> };\n"+code+"\n@group(0) @binding(0) var<uniform> cacheIcon:GlassSilhouette;\n@group(0) @binding(1) var cacheOutput:texture_storage_2d_array<rgba32float,write>;\n@group(0) @binding(2) var cacheCoverage:texture_2d_array<f32>;\n@compute @workgroup_size(8,8)\nfn cacheMain(@builtin(global_invocation_id) id:vec3<u32>){\n if(any(id.xy>=vec2<u32>(cacheIcon.coverageMeta.yz))){return;}\n let pixel=vec2<i32>(id.xy);let layer=i32(cacheIcon.coverageMeta.x)-1;\n if(textureLoad(cacheCoverage,pixel,layer,0).r<=0.001){textureStore(cacheOutput,pixel,layer,vec4<f32>(0.0));return;}\n let local=cacheIcon.coverageRect.xy+(vec2<f32>(id.xy)+vec2<f32>(0.5))/cacheIcon.coverageRect.zw;\n let field=evaluateContinuousIconField(cacheIcon,local);\n textureStore(cacheOutput,pixel,layer,vec4<f32>(field,1.0));\n}\n"+"\n// Five independent distance solves share a pixel's stencil, not a\n// sampled field. Every invocation reaches the barrier; inactive lanes\n// perform no geometry. Cached and direct evaluation share arithmetic.\nvar<workgroup> stencil:array<f32,160>;\n@compute @workgroup_size(8,4,5)\nfn cacheParallel(@builtin(global_invocation_id) id:vec3<u32>,\n @builtin(local_invocation_id) lid:vec3<u32>){\n let pixel=vec2<i32>(id.xy);let layer=i32(cacheIcon.coverageMeta.x)-1;\n let valid=all(id.xy<vec2<u32>(cacheIcon.coverageMeta.yz));\n var covered=false;\n if(valid){covered=textureLoad(cacheCoverage,pixel,layer,0).r>0.001;}\n let n=(lid.y*8u+lid.x)*5u;\n let local=cacheIcon.coverageRect.xy+(vec2<f32>(id.xy)+vec2<f32>(0.5))/cacheIcon.coverageRect.zw;\n var value=0.0;\n if(covered){value=iconStencil(iconFieldQuery(cacheIcon,local),lid.z);}\n stencil[n+lid.z]=value;\n workgroupBarrier();\n if(lid.z==0u&&valid){\n  if(covered){\n   let q=iconFieldQuery(cacheIcon,local);\n   let f=assembleIconField(q,stencil[n],stencil[n+1u],stencil[n+2u],stencil[n+3u],stencil[n+4u]);\n   textureStore(cacheOutput,pixel,layer,vec4<f32>(f,1.0));\n  }else{textureStore(cacheOutput,pixel,layer,vec4<f32>(0.0));}\n }\n}\n"});
  const parallelCache=new URLSearchParams(location.search).get("glass-cache")!=="serial";
- const cachePipeline=await device.createComputePipelineAsync({layout:"auto",compute:{module:cacheModule,entryPoint:parallelCache?"cacheParallel":"cacheMain"}});
+ const cachePipelineReady=device.createComputePipelineAsync({layout:"auto",compute:{module:cacheModule,entryPoint:parallelCache?"cacheParallel":"cacheMain"}});
+ cachePipelineReady.catch(()=>{});
  let builds=0,hits=0,misses=0,titleBuilds=0,cacheSubmissions=0,cacheBatch=null;
  function beginCache(){if(cacheBatch)throw Error('Nested vector cache batch');cacheBatch={cmd:null,slots:new Set()};}
  function endCache(){const batch=cacheBatch;cacheBatch=null;if(batch?.cmd){device.queue.submit([batch.cmd.finish()]);cacheSubmissions++;}}
- let titlePipeline=null,titleGeometryKey=null,titleGeometry=null,titleGeometryBuilds=0;
+ let titlePipeline=null,titleGeometryKey=null,titleGeometry=null,titleGeometryBuilds=0,titlePipelineReady=Promise.resolve(null);
  if(titleAsset){
   const module=device.createShaderModule({code:"struct GlassSilhouette { rect:vec4<f32>, params:vec4<f32>, tint:vec4<f32>, coverageRect:vec4<f32>, coverageMeta:vec4<f32> };\n"+code+"\n@group(0) @binding(0) var<uniform> titleIcon:GlassSilhouette;\n@group(0) @binding(1) var titleOut:texture_storage_2d<rgba32float,write>;\n@group(0) @binding(2) var titleAlpha:texture_2d<f32>;\nvar<workgroup> titleStencil:array<f32,160>;\n@compute @workgroup_size(8,4,5)\nfn titleMain(@builtin(global_invocation_id) id:vec3<u32>,@builtin(local_invocation_id) lid:vec3<u32>){\n let dims=textureDimensions(titleOut);let valid=all(id.xy<dims);\n let p=vec2<i32>(id.xy);var a=0.0;var near=0.0;\n if(valid){\n  a=textureLoad(titleAlpha,p,0).a;near=a;\n  for(var y=-1;y<=1;y++){for(var x=-1;x<=1;x++){\n   near=max(near,textureLoad(titleAlpha,clamp(p+vec2<i32>(x,y),vec2<i32>(0),vec2<i32>(dims)-1),0).a);\n  }}\n }\n let n=(lid.y*8u+lid.x)*5u;\n let local=vec2<f32>(id.xy)+titleIcon.coverageRect.xy;\n var value=0.0;\n if(near>0.0){value=iconStencil(titleFieldQuery(titleIcon,local),lid.z);}\n titleStencil[n+lid.z]=value;\n workgroupBarrier();\n if(lid.z==0u&&valid){\n  if(near<=0.0){textureStore(titleOut,p,vec4<f32>(1000,0,0,0));}\n  else{let q=titleFieldQuery(titleIcon,local);let f=assembleTitleField(q,titleStencil[n],titleStencil[n+1u],titleStencil[n+2u],titleStencil[n+3u],titleStencil[n+4u]);textureStore(titleOut,p,vec4<f32>(f,a));}\n }\n}\n"});
-  titlePipeline=await device.createComputePipelineAsync({layout:"auto",compute:{module,entryPoint:"titleMain"}});
-  titleUniform=device.createBuffer({size:80,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  titlePipelineReady=device.createComputePipelineAsync({layout:"auto",compute:{module,entryPoint:"titleMain"}});
  }
+ // The pipelines use independent modules and identical original entry points.
+ const [cachePipeline,resolvedTitlePipeline]=await Promise.all([cachePipelineReady,titlePipelineReady]);
+ titlePipeline=resolvedTitlePipeline;
+ if(titlePipeline)titleUniform=device.createBuffer({size:80,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
  function titleField(text,style,width,height,dpr,alphaTexture,phase,reuseTexture=null){
   if(!titlePipeline)return null;
   const key=JSON.stringify([text,width,height,dpr,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);

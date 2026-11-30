@@ -11,6 +11,16 @@
     // Start the real GPU sources before CSS and the nested ESM graph load.
     // WebKit can re-request link-as-fetch preloads. Reuse the actual promises.
     if(isSecureContext&&navigator.gpu){
+      // Negotiate the same high-performance device while the ESM graph loads.
+      const deviceReady=(async()=>{
+        const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
+        if(!adapter)throw Error("No WebGPU adapter available");
+        const nativeF16=adapter.features.has("shader-f16");
+        const device=await adapter.requestDevice({requiredFeatures:nativeF16?["shader-f16"]:[]});
+        return {device,nativeF16};
+      })();
+      deviceReady.catch(()=>{});
+      window.__dofGlassStartupDevice=deviceReady;
       const base="/assets/home-dashboard/";
       const sources=new Map();
       for(const name of ["dashboard-gpu-scene.wgsl","dashboard-gpu-mipmap.wgsl","dashboard-gpu-glass.wgsl","continuous-icon-vectors.json","dashboard-glass-continuous.wgsl"]){
@@ -42,8 +52,16 @@
   <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-vector-coverage.js">
   <link rel="modulepreload" href="/assets/home-dashboard/dashboard-glass-startup.js">
   <link rel="modulepreload" href="/assets/public-projects-catalog.js">
-  <link rel="modulepreload" href="/assets/public-projects-entry.js" fetchpriority="low">
-  <link rel="preload" as="style" href="/assets/public-projects.css" fetchpriority="low">
+  <script>
+    // A cold sign-in does not need the Projects UI, diagram or stylesheet.
+    // Home and Projects retain their existing speculative route warmup.
+    if(location.pathname.replace(/\/+$/,"")!=="/login"){
+      for(const [rel,href,as] of [["modulepreload","/assets/public-projects-entry.js"],["preload","/assets/public-projects.css","style"]]){
+        const link=document.createElement("link");link.rel=rel;link.href=href;
+        if(as)link.as=as;link.setAttribute("fetchpriority","low");document.head.append(link);
+      }
+    }
+  </script>
   <script type="module" src="/assets/home-dashboard/dashboard-home-loader.js"></script>
   <script type="module" src="/assets/public-home-menu.js"></script>
   <script type="module" src="/assets/public-home-transition.js"></script>

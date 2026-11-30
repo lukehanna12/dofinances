@@ -35,6 +35,7 @@ import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from ".
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
+import {createChangedFloatWriter} from "./dashboard-gpu-uploads.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
@@ -480,7 +481,9 @@ async function initialize(){
   const iconImages=[...root.querySelectorAll("img.cta6-icon")];
   const iconsReady=Promise.allSettled(iconImages.map(icon=>icon.decode()));
   const coverageReady=preloadVectorCoverage(iconImages);
-  const deviceReady=(async()=>{
+  const startupDevice=globalThis.__dofGlassStartupDevice;
+  delete globalThis.__dofGlassStartupDevice;
+  const deviceReady=startupDevice||(async()=>{
     const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     if(!adapter)throw new Error("No WebGPU adapter available");
     root.dataset.gpuPhase="request-device";
@@ -489,6 +492,7 @@ async function initialize(){
     return {device,nativeF16};
   })();
   const [{device,nativeF16},,sources]=await Promise.all([deviceReady,ready,sourcesReady]);
+  const upload=createChangedFloatWriter(device.queue);
   audit.nativeHalfConversion=nativeF16?"shader-f16 at selected AIR half arithmetic/conversion sites":
     "f32 fallback; native LPH half conversion not matched";
   mark("device-ready");
@@ -722,7 +726,7 @@ async function initialize(){
   let tintData=new Float32Array(0),lastTintKey="";
   let materialData=new Float32Array(0);
   let regionData=new Float32Array(0),regionBuffer=null;
-  let projectRegionScene=null,projectRegionSceneView=null,projectRegionBaseView=null,projectRegionArtView=null,projectRegionCopyGroup=null,projectRegionCaptureGroup=null,
+  let projectRegionScene=null,projectRegionSceneView=null,projectRegionBaseView=null,projectRegionArtView=null,projectRegionCopyGroup=null,projectRegionCaptureGroup=null,projectRegionAtlasView=null,
     projectRegionMips=[],projectRegionWidth=1,projectRegionHeight=1,projectRegionCaptureFrames=0,projectRegionCaptureKey=null,projectRegionBaseReuses=0;
   const artworkAtlas=createGlassArtworkAtlas(device,mipPipeline,()=>requestRender(),detailMipPipeline);
   const detailSampler=device.createSampler({magFilter:"linear",minFilter:"linear",
@@ -798,7 +802,7 @@ async function initialize(){
     const homeAperture=currentHomeAperture();
     uniform.set(homeAperture,continuous?24:20);
     audit.homeAperture=Array.from(homeAperture);
-    device.queue.writeBuffer(globalsBuffer,0,uniform);
+    upload.write(globalsBuffer,uniform);
     if(authContext){
       authUniform.set(uniform);
       authUniform[1]=physicalAuthHeight;
@@ -817,7 +821,7 @@ async function initialize(){
       audit.authBackdropCanvasTopCSS=actualCanvasTop;
       audit.authBackdropScrollTopCSS=routeOutlet?.scrollTop||0;
       audit.authBackdropDisplacementCSS=offsetCSS-audit.authBackdropScrollTopCSS;
-      device.queue.writeBuffer(authGlobalsBuffer,0,authUniform);
+      upload.write(authGlobalsBuffer,authUniform);
     }
   }
   function syncTileTints(force=false){
@@ -845,7 +849,7 @@ async function initialize(){
       tintData[at]=m.rgb[0];tintData[at+1]=m.rgb[1];
       tintData[at+2]=m.rgb[2];tintData[at+3]=m.active?m.opacity:0;
     }
-    if(tintData.length)device.queue.writeBuffer(tintTileBuffer,0,tintData);
+    if(tintData.length)upload.write(tintTileBuffer,tintData);
     audit.tintCounts=counts;
     audit.tintShowcase=value.name==="showcase"?
       {hues:[...SHOWCASE_TINTS],opacityTiers:[...SHOWCASE_OPACITIES]}:null;
@@ -911,7 +915,7 @@ async function initialize(){
           tileData[p+2]/dpr,tileData[p+3]/dpr),1,.25);
       }
     }
-    if(changed)device.queue.writeBuffer(materialBuffer,0,materialData);
+    if(changed)upload.write(materialBuffer,materialData);
     audit.materials={regular:regularCount,clockText:clockTextCount,clear:nodes.length-regularCount-clockTextCount-dropdownSlots.filter(Boolean).length,
       dropdown:dropdownSlots.filter(Boolean).length,scheme,roles,sharedPipeline:true};
     audit.dropdownGlass={visible:dropdowns,backdrop:"completed GPU route underlay",compositeFrames:dropdownCompositeFrames,sharedPipeline:true};
@@ -923,6 +927,8 @@ async function initialize(){
   function syncGlassRegions(){
     regionData.fill(0);paneDetailViews=[];
     const panes=authPaneElements(),regions=[],usedDetails=new Set();
+    // Reserve decoded artwork layers before any pane captures a texture view.
+    artworkAtlas.prepare(panes.filter(node=>node.dataset.publicProjectGlass==="card"&&!node.hidden));
     let animating=false;
     for(let i=0;i<panes.length;i++){
       const node=panes[i];
@@ -985,9 +991,10 @@ async function initialize(){
     }
     // Evict only unused detail sources; the lower refraction atlas is retained.
     for(const view of artworkAtlas.trimDetails(usedDetails)){detailGroups.delete(view);routeCompositeDetailGroups.delete(view);}
-    device.queue.writeBuffer(regionBuffer,0,regionData);
+    upload.write(regionBuffer,regionData);
     if(audit.projectGlass){
       audit.projectGlass.regions=regions;
+      audit.projectGlass.artworkStorage=artworkAtlas.stats();
       audit.projectGlass.scrollGeometry={presentation:fixedProjectRoot()?"fixed-viewport-synchronized":"native-content",
         canvasTop:authOriginTop(),canvasHeight:physicalAuthHeight/dpr,
         requestedScroll:routeOutlet?.scrollTop||0,presentedScroll:projectPresentedScroll};
@@ -1100,8 +1107,8 @@ async function initialize(){
       continuous.ensureField("display",extent(iconData));if(referenceActive)continuous.ensureField("reference",extent(referenceIconData));
       continuous.beginCache();try{for(let slot=0;slot<instanceCount;slot++){const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(!movingSlots.has(slot)&&lanes[19]>0&&lanes[16]>0&&continuous.cacheField(lanes,silhouetteAtlas.coverageView))lanes[19]*=-1;
       if(referenceActive){const q=referenceIconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);if(!movingSlots.has(slot)&&q[19]>0&&q[16]>0&&continuous.cacheField(q,referenceCoverage.view,"reference"))q[19]*=-1;}}}finally{continuous.endCache();}}
-    device.queue.writeBuffer(iconBuffer,0,iconData);
-    if(referenceActive){device.queue.writeBuffer(referenceIconBuffer,0,referenceIconData);const a=referenceCoverage.view,b=continuous.fieldFor("reference");if(a!==referenceBindingView||b!==referenceFieldBinding){referenceBindingView=a;referenceFieldBinding=b;rebindGlassGroups();}}
+    upload.write(iconBuffer,iconData);
+    if(referenceActive){upload.write(referenceIconBuffer,referenceIconData);const a=referenceCoverage.view,b=continuous.fieldFor("reference");if(a!==referenceBindingView||b!==referenceFieldBinding){referenceBindingView=a;referenceFieldBinding=b;rebindGlassGroups();}}
     if(before!==silhouetteAtlas.view||beforeCoverage!==silhouetteAtlas.coverageView||beforeField!==continuous?.fieldView)rebindGlassGroups();
     audit.glassSilhouettes={icons,homeIcons,...silhouetteAtlas.stats(),...(continuous?{continuousSampleCache:continuous.stats()}:{}),backdrop:"current fragment color + original GPU sources"};
     return animating;
@@ -1736,14 +1743,14 @@ async function initialize(){
     };
     audit.sdfModes.mode5=tileCount-audit.sdfModes.mode4;
     tileBuffer=storageBuffer(tileBuffer,Math.max(48,data.byteLength));
-    if(data.length)device.queue.writeBuffer(tileBuffer,0,data);
+    if(data.length)upload.write(tileBuffer,data);
     tintTileBuffer=storageBuffer(tintTileBuffer,Math.max(16,tintData.byteLength));
     materialBuffer=storageBuffer(materialBuffer,Math.max(MATERIAL_FLOATS*4,materialData.byteLength));
-    device.queue.writeBuffer(materialBuffer,0,materialData);
+    upload.write(materialBuffer,materialData);
     regionBuffer=storageBuffer(regionBuffer,Math.max(REGION_FLOATS*4,regionData.byteLength));
-    device.queue.writeBuffer(regionBuffer,0,regionData);
+    upload.write(regionBuffer,regionData);
     iconBuffer=storageBuffer(iconBuffer,Math.max(GLASS_ICON_FLOATS*4,iconData.byteLength));if(continuous)referenceIconBuffer=storageBuffer(referenceIconBuffer,Math.max(GLASS_ICON_FLOATS*4,iconData.byteLength));
-    device.queue.writeBuffer(iconBuffer,0,iconData);
+    upload.write(iconBuffer,iconData);
     lastTintKey="";
     syncTileTints(true);
     rebindGlassGroups();
@@ -1808,13 +1815,15 @@ async function initialize(){
       projectRegionSceneView=projectRegionArtView;
       rebindGlassGroups();
     }
+    const artworkView=artworkAtlas.view;
+    if(artworkView!==projectRegionAtlasView){projectRegionAtlasView=artworkView;projectRegionCaptureGroup=null;projectRegionCaptureKey=null;}
     if(!projectRegionCaptureGroup)projectRegionCaptureGroup=device.createBindGroup({layout:projectRegionCapturePipeline.getBindGroupLayout(0),entries:[
       {binding:1,resource:{buffer:tileBuffer}},
       {binding:2,resource:{buffer:authGlobalsBuffer}},
       {binding:6,resource:{buffer:regionBuffer}},
-      {binding:7,resource:artworkAtlas.view}
+      {binding:7,resource:artworkView}
     ]});
-    const key=[audit.sceneBuilds,authUniform[11],...visibleSources].join(",");
+    const key=[audit.sceneBuilds,authUniform[11],artworkAtlas.revision,...visibleSources].join(",");
     if(key===projectRegionCaptureKey)return;
     projectRegionCaptureKey=key;
     const pass=encoder.beginRenderPass({label:"Raw wallpaper + original project artwork (no glass)",
@@ -1944,7 +1953,7 @@ async function initialize(){
         tileData[i*TILE_FLOATS+18]=trackOpacity[i];
         tileData[i*TILE_FLOATS+19]=dismissProgress[i];
       }
-      device.queue.writeBuffer(tileBuffer,0,tileData);
+      upload.write(tileBuffer,tileData);
     }
     const encoder=device.createCommandEncoder({label:"Glass only frame"});
     renderProjectRegionCapture(encoder);
@@ -2025,6 +2034,7 @@ async function initialize(){
     }
     device.queue.submit([encoder.finish()]);
     audit.frameCount++;
+    audit.bufferUploads=upload.stats();
     audit.focusedTile=interaction.focusedTile;
     audit.pressed=interaction.isPressed;
     audit.tint=tint.state;
@@ -2066,7 +2076,7 @@ async function initialize(){
     syncRouteSources();
     const hoverAnimating=authHover.advance(dt,reducedMotion.matches);
     authHover.writeTo(tileData,tileCount);
-    device.queue.writeBuffer(tileBuffer,0,tileData);
+    upload.write(tileBuffer,tileData);
     const encoder=device.createCommandEncoder({label:"Public-route-only glass frame"});
     renderProjectRegionCapture(encoder);
     renderRouteDropdownBackdrop(encoder);
@@ -2080,6 +2090,7 @@ async function initialize(){
     pass.end();
     device.queue.submit([encoder.finish()]);
     audit.frameCount++;
+    audit.bufferUploads=upload.stats();
     audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;
     if(audit.projectGlass){
       audit.projectGlass.hovered=authHover.activeControl>=0;

@@ -89,8 +89,10 @@ async function loadModule(path){
       if(typeof manifest.js!=="string"||!/^\/assets\/[\w./-]+\.js$/.test(manifest.js)||
          !Array.isArray(manifest.css)||manifest.css.some(x=>typeof x!=="string"||!/^\/assets\/[\w./-]+\.css$/.test(x)))
         throw Error("Invalid public route manifest");
-      await Promise.all(manifest.css.map(loadCss));
-      module=await import(manifest.js);
+      // The module has no mount side effects. Fetch JS and CSS concurrently,
+      // but retain the same fully styled mount barrier and transition clock.
+      const [loaded]=await Promise.all([import(manifest.js),...manifest.css.map(loadCss)]);
+      module=loaded;
     }
     if(typeof module[def.mount]!=="function")throw Error("Route has no mount function");
     return module[def.mount];

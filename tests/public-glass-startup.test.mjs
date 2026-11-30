@@ -33,7 +33,8 @@ test("startup defers unused GPU resources without lowering quality",()=>{
  assert.match(renderer,/compositeScene=rgba16Texture\(device,w,h\)/);
  assert.match(renderer,/const fixed=!!continuous/);
  assert.match(asset("dashboard-glass-artwork.js"),/get view\(\)\{ensureAtlas\(\);return view/);
- assert.match(asset("dashboard-glass-artwork.js"),/size:\[ART_SIZE,ART_SIZE,ART_LAYERS\]/);
+ assert.match(asset("dashboard-glass-artwork.js"),/size:\[ART_SIZE,ART_SIZE,capacity\]/);
+ assert.match(asset("dashboard-glass-artwork.js"),/copyTextureToTexture\(\{texture:previous,mipLevel\},\{texture,mipLevel\}/);
 });
 
 test("cold homepage clock-text is gated until the first completed frame or confirmed fallback",()=>{
