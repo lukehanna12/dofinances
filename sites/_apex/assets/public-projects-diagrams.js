@@ -597,19 +597,19 @@ export const PROJECT_DIAGRAMS=Object.freeze({
   ],
   "thin-airbrush": [
     {
-      "title": "Reusable visual effect",
+      "title": "Server-side image processing",
       "rows": [
         [
-          "Open-source Photoshop\nreconstruction"
+          "AI host\nMCP tool call"
         ],
         [
-          "Effect reconstruction"
+          "Google Apps Script"
         ],
         [
-          "Reusable library"
+          "PhotoCraft headless\nWebAssembly kernels"
         ],
         [
-          "Creative projects"
+          "Processed PNG\nand histogram results"
         ]
       ],
       "edges": [

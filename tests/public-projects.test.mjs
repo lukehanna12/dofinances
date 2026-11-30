@@ -459,7 +459,7 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.match(PROJECT_DESCRIPTIONS["liquid-plexiglass-26"],/Rust and WebGPU/);
   assert.match(PROJECT_DESCRIPTIONS["3d-liquid-glass-26-swift-package"],/Liquid Plexiglass 27/);
   assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/Google-hosted Model Context Protocol/);
-  assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/ArtCraft Studio and the open-source Crafting Apps Suite/);
+  assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/original Rust kernels from PhotoCraft/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/Few specialized tools exist/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/Chrome extension in development for direct in-browser control.*independent command-line interface \(CLI\) for local control/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/one repository, sharing code where appropriate/);
@@ -479,7 +479,7 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.match(PROJECT_DESCRIPTIONS["chatgpt-chat-save-chrome-extension"],/reported near-instant/);
   assert.match(PROJECT_DESCRIPTIONS["ozoning-board"],/Google Apps Script's generous usage allowances/);
   assert.match(PROJECT_DESCRIPTIONS["ozoning-board"],/restrictive free-tier limits/);
-  assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/WebAssembly bundle manifests/);
+  assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/headless WebAssembly engine/);
   assert.deepEqual(PROJECT_CATEGORIES_BY_SLUG["thin-airbrush"],["MCPs"]);
   assert.match(PROJECT_DESCRIPTIONS["apple-hig-reader"],/keep request volume low/);
   assert.match(PROJECT_DESCRIPTIONS["latexcel"],/In Excel/);
