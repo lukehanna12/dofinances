@@ -105,6 +105,11 @@ fn assembleIconField(q:IconFieldQuery,sd:f32,xp:f32,xm:f32,yp:f32,ym:f32)->vec3<
  // Projection onto the closed unit disk is continuous and nonexpansive.
  return vec3<f32>(sd*q.px,grad/max(2.0*q.step,length(grad)));
 }
+// The same original curve field is evaluated for exterior display haze.
+fn continuousIconDistance(icon:GlassSilhouette,local:vec2<f32>)->f32{
+ let q=iconFieldQuery(icon,local);
+ return iconStencil(q,0u)*q.px;
+}
 fn evaluateContinuousIconField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>{
  let q=iconFieldQuery(icon,local);
  return assembleIconField(q,iconStencil(q,0u),iconStencil(q,1u),iconStencil(q,2u),iconStencil(q,3u),iconStencil(q,4u));

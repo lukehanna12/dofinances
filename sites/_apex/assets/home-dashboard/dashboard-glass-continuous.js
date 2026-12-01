@@ -293,6 +293,17 @@ export function specializeContinuousGlass(s,code){
  geometry=once(geometry,"  let qx=ax-hw;\n  let qy=ay-hh;\n","");
  geometry=geometry.replaceAll("hx>hy","qx>qy");
  geometry=once(geometry,"supercircleSDF(abs(xy.x),abs(xy.y),size.x*.5,size.y*.5,\n                       max(0.0,radius),0.0,0.0)","supercircleOffsets(max(local.x-size.x,-local.x),max(local.y-size.y,-local.y),max(0.0,radius),0.0,0.0)");
+ // LP26 web/continuous.wgsl @ c025b0911f8c3b91e9a65e98903b3f36b3a24b54:
+ // its continuous logical-space geometry uses the original face offsets,
+ // independent of the output lattice. Normalize all three surface families
+ // into the same Retina-reference coordinate system before evaluation.
+ geometry=once(geometry,"fn mode4SDF(local:vec2<f32>,size:vec2<f32>,radius:f32)->vec3<f32>{\n  let xy=vec2<f32>(local.x-size.x*.5,size.y*.5-local.y);\n  let v=supercircleOffsets(max(local.x-size.x,-local.x),max(local.y-size.y,-local.y),max(0.0,radius),0.0,0.0);",`fn mode4SDF(local:vec2<f32>,size:vec2<f32>,radius:f32)->vec3<f32>{
+  let density=referenceDensity();
+  let xy=vec2<f32>(local.x-size.x*.5,size.y*.5-local.y);
+  let v=supercircleOffsets(max(local.x-size.x,-local.x)/density,max(local.y-size.y,-local.y)/density,max(0.0,radius)/density,0.0,0.0);`);
+ geometry=once(geometry,"return (vec3<f32>(v.x,v.y*signX,-v.z*signY));","return vec3<f32>(v.x*density,v.y*signX,-v.z*signY);");
+ geometry=once(geometry,"fn cssCapsuleSDF(local:vec2<f32>,size:vec2<f32>)->vec3<f32>{","fn cssCapsuleSDF(outputLocal:vec2<f32>,outputSize:vec2<f32>)->vec3<f32>{\n  let density=referenceDensity();let local=outputLocal/density;let size=outputSize/density;");
+ geometry=once(geometry,"return (vec3<f32>(magnitude-radius,normal));","return vec3<f32>((magnitude-radius)*density,normal);");
  s=s.slice(0,start)+geometry+s.slice(end);
  s=once(s,"let nativeWidth=max(nativeHalf1(fwidth(signed)),nativeHalf1(0.0001));","let nativeWidth=max(fwidth(signed),0.0001);");
  s=once(s,"let signedRatio=nativeHalf1(-signed/nativeWidth);","let signedRatio=-signed/nativeWidth;");
@@ -303,11 +314,34 @@ export function specializeContinuousGlass(s,code){
  s=once(s,"let baseUV=nativeHalf2(backdropPosition/backdropExtent);","let baseUV=backdropPosition/backdropExtent;");
  s=once(s,"let innerUV=nativeHalf2(baseUV+nativeHalf2(\n    field.yz*inner*displacementFactor/backdropExtent));","let innerUV=baseUV+field.yz*inner*displacementFactor/backdropExtent;");
  s=once(s,"let outerUV=nativeHalf2(baseUV+nativeHalf2(\n    field.yz*outer*displacementFactor/backdropExtent));","let outerUV=baseUV+field.yz*outer*displacementFactor/backdropExtent;");
- const iconStart=s.indexOf("  let uv=iconUV*(512.0/544.0)"),iconEnd=s.indexOf("  let d=min(icon.rect.z,icon.rect.w);",iconStart);
+ // The original authored vector controls already drive icon refraction.
+ // Use that same signed field for display haze and glow, not an 8-bit
+ // distance image. The cached field is usable only at its exact sample.
+ // Exterior work is one distance solve, and only for active hover within
+ // the finite support; inactive and optical-only passes pay no haze cost.
+ const iconStart=s.indexOf("  let iconUV=(local-icon.rect.xy)/icon.rect.zw;"),iconEnd=s.indexOf("  let d=min(icon.rect.z,icon.rect.w);",iconStart);
  if(iconStart<0||iconEnd<iconStart)throw Error("Missing legacy icon optical block");
  s=s.slice(0,iconStart)+`  let iconCoverage=finalSilhouetteCoverage(icon,local,0.0);
-  if(icon.coverageMeta.w==0.0||iconCoverage<=0.001){return shaded;}
-  let vectorField=continuousIconField(icon,local);
+  if(icon.coverageMeta.w==0.0){return color;}
+  let hover=clamp(icon.params.y,0.0,1.0)*icon.params.w;
+  let hazeHover=clamp(abs(icon.params.y),0.0,1.0)*icon.params.w;
+  var vectorField=vec3<f32>(0.0);
+  if(iconCoverage>0.001){vectorField=continuousIconField(icon,local);}
+  var shaded=color;
+  if(hazeHover>0.0&&state.tintMeta.z>=0.0){
+    let outside=max(max(icon.rect.xy-local,local-icon.rect.xy-icon.rect.zw),vec2<f32>(0.0));
+    if(length(outside)<=16.0*pointScale){
+      var signedHaze=vectorField.x;
+      if(iconCoverage<=0.001){signedHaze=continuousIconDistance(icon,local);}
+      let hazeDistance=signedHaze/pointScale;
+      let luminance=dot(color,vec3<f32>(0.2126,0.7152,0.0722));
+      let haze=silhouetteHaze(luminance,hazeDistance,hazeHover);
+      let glowDistance=max(hazeDistance,0.0)/1.8;
+      shaded=clamp(color*(1.0-haze)+vec3<f32>(0.018*hover*exp(-0.5*glowDistance*glowDistance)),
+        vec3<f32>(0.0),vec3<f32>(1.0));
+    }
+  }
+  if(iconCoverage<=0.001){return shaded;}
   let signed=vectorField.x;
   let normal=vectorField.yz;
 `+s.slice(iconEnd);
@@ -316,7 +350,8 @@ export function specializeContinuousGlass(s,code){
  // Continuous source lattice mapping already accounts for the half-size
  // artwork capture; do not apply the legacy mip-origin shift twice.
  s=s.replaceAll("projectRegionCaptureSample(uv,lod-1.0)","projectRegionCaptureSample(uv,lod)").replaceAll("projectRegionCaptureSample(rawUV,lod-1.0)","projectRegionCaptureSample(rawUV,lod)");
- // Cancellation-stable real extension; same amount/height parameters.
+ // LP26 web/reference.mjs: cancellation-stable real extension;
+ // same amount/height parameters with the site's inverse-height ABI.
  const envelope="fn continuousEnvelope(d:f32,amount:f32,invHeight:f32)->f32{let t=clamp(-d*invHeight,0.0,1.0);let q=1.0-t;return amount*q*q/(1.0+sqrt(t*(2.0-t)));}\n";
  s=once(s,"let inner=refractionEnvelope(signed,max(-60.0,-clearD)*pointScale,","let inner=continuousEnvelope(signed,max(-60.0,-clearD)*pointScale,");
  s=once(s,"let inner=refractionEnvelope(signed,innerAmount,innerInvHeight);","let inner=continuousEnvelope(signed,innerAmount,innerInvHeight);");

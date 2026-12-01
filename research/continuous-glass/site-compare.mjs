@@ -71,7 +71,7 @@ export async function run(){
    const resultsForMode=[];
    for(let mode=0;mode<(independent?6:5);mode++){
     if(mode)device.queue.writeBuffer(buffers[5],0,mode===1||mode===5?cachedIcons:Float32Array.from(icons));
-    const isContinuous=mode===1||mode===2||mode===4||mode===5,pipeline=pipelines[mode===5?1:mode<3?Math.min(mode,1):mode-1],bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:isContinuous?[...entries.filter(e=>e.binding!==12),{binding:15,resource:{buffer:data.buffer}},{binding:16,resource:mode===5?reference.view:data.fieldView}]:entries});
+    const isContinuous=mode===1||mode===2||mode===4||mode===5,pipeline=pipelines[mode===5?1:mode<3?Math.min(mode,1):mode-1],bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:isContinuous?[...entries.filter(e=>e.binding!==12&&e.binding!==13),{binding:15,resource:{buffer:data.buffer}},{binding:16,resource:mode===5?reference.view:data.fieldView}]:entries});
     const draw=async(copy=false)=>{const cmd=device.createCommandEncoder(),pass=cmd.beginRenderPass({colorAttachments:[{view:target.createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.draw(6,16);pass.end();if(copy)cmd.copyTextureToBuffer({texture:target},{buffer:read,bytesPerRow:stride,rowsPerImage:H},[W,H]);const t=performance.now();device.queue.submit([cmd.finish()]);await device.queue.onSubmittedWorkDone();return performance.now()-t;};
     const ms=[];if(mode<3){await draw();for(let n=0;n<3;n++)ms.push(await draw());}
     await draw(true);await read.mapAsync(GPUMapMode.READ);

@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {continuousRequested} from "../sites/_apex/assets/home-dashboard/dashboard-glass-continuous.js";
+import {readFileSync} from "node:fs";
+import {continuousRequested,specializeContinuousGlass} from "../sites/_apex/assets/home-dashboard/dashboard-glass-continuous.js";
 const limits={maxComputeInvocationsPerWorkgroup:256,maxComputeWorkgroupSizeZ:64,maxTextureArrayLayers:256,maxTextureDimension2D:8192};
 test("continuous public renderer is default for qualified WebGPU, with explicit legacy override",()=>{
  assert.equal(continuousRequested("",true,limits,1400,880),true);
@@ -13,4 +14,23 @@ test("automatic continuous selection respects workgroup and logical-source limit
   assert.equal(continuousRequested("",true,{...limits,[k]:v},1400,880),false,k);
  }
  assert.equal(continuousRequested("",true,limits,5000,1000),false);
+});
+
+test("public shapes use the common logical field and vector haze instead of raster distance",()=>{
+ const base=new URL("../sites/_apex/assets/home-dashboard/",import.meta.url);
+ const original=readFileSync(new URL("dashboard-gpu-glass.wgsl",base),"utf8");
+ const vectors=readFileSync(new URL("dashboard-glass-continuous.wgsl",base),"utf8");
+ const code=specializeContinuousGlass(original,vectors);
+ assert.match(code,/supercircleOffsets\(max\(local\.x-size\.x,-local\.x\)\/density/);
+ assert.match(code,/return vec3<f32>\(v\.x\*density,v\.y\*signX,-v\.z\*signY\)/);
+ assert.match(code,/return vec3<f32>\(\(magnitude-radius\)\*density,normal\)/);
+ assert.match(code,/let radii=outputRadii\/scale/);
+ assert.match(code,/signedHaze=continuousIconDistance\(icon,local\)/);
+ assert.match(code,/if\(hazeHover>0\.0&&state\.tintMeta\.z>=0\.0\)/);
+ assert.doesNotMatch(code,/hazeUV=iconUV|let mask=silhouetteMask\(uv,layer\)/);
+ assert.match(original,/hazeUV=iconUV/);
+ const body=code.slice(code.indexOf('fn composeGlassSilhouette('),code.indexOf('@fragment\nfn fsGlass'));
+ assert.doesNotMatch(body,/silhouetteHazeMask\(/);
+ const atlas=readFileSync(new URL("dashboard-glass-silhouette.js",base),"utf8");
+ assert.ok(atlas.indexOf("if(vectorOnly){const layer=slots.size;")<atlas.indexOf("const alpha=vectorOnly?null:rasterAlpha"));
 });
