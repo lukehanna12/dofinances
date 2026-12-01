@@ -35,7 +35,8 @@
    glass silhouette. Each optical lobe is independent; no cumulative
    drop-shadow passes, opaque neon replacement, or new tile backdrop. */
 body[data-studio-preview="landing-page"] .cta6-tile--icon img.cta6-icon,
-body[data-studio-preview="landing-page"] .cta6-tile--icon .studio-icon-glow{grid-area:1/1}
+body[data-studio-preview="landing-page"] .cta6-tile--icon .studio-icon-glow,
+body[data-studio-preview="landing-page"] .cta6-tile--icon .studio-square-glow{grid-area:1/1}
 body[data-studio-preview="landing-page"] .studio-icon-glow{
   position:relative;z-index:3;place-self:center;display:block;width:49%;height:49%;
   pointer-events:none;user-select:none;
@@ -51,12 +52,12 @@ body[data-studio-preview="landing-page"] .studio-icon-glow-mask{
   -webkit-mask:var(--studio-icon-mask) center / contain no-repeat;
 }
 body[data-studio-preview="landing-page"] .studio-icon-glow-spill{
-  filter:blur(calc(4.4 * var(--studio-glow-unit,1px)));
-  opacity:calc(.25 + .20 * var(--studio-glow-inner,0));
+  filter:blur(calc(5.4 * var(--studio-glow-unit,1px)));
+  opacity:calc(.44 + .30 * var(--studio-glow-inner,0));
 }
 body[data-studio-preview="landing-page"] .studio-icon-glow-rim{
-  filter:blur(calc(1.25 * var(--studio-glow-unit,1px)));
-  opacity:calc(.36 + .20 * var(--studio-glow-inner,0));
+  filter:blur(calc(1.55 * var(--studio-glow-unit,1px)));
+  opacity:calc(.55 + .28 * var(--studio-glow-inner,0));
 }
 body[data-studio-preview="landing-page"] :is(.studio-icon-glow-spill,.studio-icon-glow-rim)>.studio-icon-glow-mask{
   background:var(--studio-glow-gradient,transparent);
@@ -64,23 +65,64 @@ body[data-studio-preview="landing-page"] :is(.studio-icon-glow-spill,.studio-ico
 body[data-studio-preview="landing-page"] .studio-icon-glow-shape{
   /* Preserve transmitted scene detail through a crisp colored face. */
   background:var(--studio-glow-gradient,transparent);
-  opacity:calc(.46 + .23 * var(--studio-glow-inner,0));
+  opacity:calc(.64 + .24 * var(--studio-glow-inner,0));
 }
 body[data-studio-preview="landing-page"] .studio-icon-glow-specular{
   /* A small moving reflected light, not a solid white icon or tile tint. */
   background:radial-gradient(ellipse 58% 52% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
     color-mix(in srgb,var(--studio-icon-color,#fff) 30%,white) 0%,
     color-mix(in srgb,var(--studio-icon-color-secondary,#fff) 65%,white) 37%,transparent 82%);
-  opacity:calc(.14 + .35 * var(--studio-glow-inner,0));
+  opacity:calc(.20 + .42 * var(--studio-glow-inner,0));
+}
+
+/* Clipped, translucent illumination over the actual glass material.
+   The underlying refraction remains visible; no replacement background. */
+body[data-studio-preview="landing-page"] .studio-square-glow{
+  position:relative;z-index:1;display:block;place-self:stretch;
+  width:100%;height:100%;min-width:0;min-height:0;border-radius:inherit;
+  overflow:hidden;pointer-events:none;user-select:none;
+  opacity:calc(var(--studio-icon-glow,0) * var(--public-icon-spatial-alpha,1));
+}
+body[data-studio-preview="landing-page"] .studio-square-glow>span{
+  position:absolute;inset:0;display:block;border-radius:inherit;pointer-events:none
+}
+body[data-studio-preview="landing-page"] .studio-square-glow-transmission{
+  background:var(--studio-glow-gradient,transparent);
+  mask-image:radial-gradient(ellipse 57% 57% at 50% 50%,#000 0%,#000b 24%,#0004 60%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse 57% 57% at 50% 50%,#000 0%,#000b 24%,#0004 60%,transparent 100%);
+  opacity:calc(.19 + .15 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-square-glow-scatter{
+  background:
+    radial-gradient(ellipse 52% 47% at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),
+      color-mix(in oklch,var(--studio-icon-color,#fff) 48%,transparent) 0%,
+      color-mix(in oklch,var(--studio-icon-color-secondary,#fff) 20%,transparent) 36%,transparent 100%),
+    radial-gradient(ellipse 63% 50% at 50% 50%,
+      color-mix(in srgb,var(--studio-icon-color-secondary,#fff) 25%,transparent) 0%,transparent 100%);
+  opacity:calc(.33 + .23 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-square-glow-reflection{
+  box-shadow:
+    inset 0 calc(.9 * var(--studio-glow-unit,1px)) calc(2.5 * var(--studio-glow-unit,1px))
+      color-mix(in srgb,var(--studio-icon-color,#fff) 68%,white),
+    inset 0 calc(-.8 * var(--studio-glow-unit,1px)) calc(3.4 * var(--studio-glow-unit,1px))
+      var(--studio-icon-color-secondary,#fff),
+    inset 0 0 calc(8.5 * var(--studio-glow-unit,1px))
+      color-mix(in srgb,var(--studio-icon-color-secondary,#fff) 27%,transparent);
+  mask-image:radial-gradient(ellipse 105% 88% at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),#000 0%,#000b 45%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse 105% 88% at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),#000 0%,#000b 45%,transparent 100%);
+  opacity:calc(.24 + .24 * var(--studio-glow-inner,0));
 }
 
 /* Preserve pinch zoom while enabling direct illumination on the landing scene. */
 body[data-studio-preview="landing-page"] .dashboard-home{touch-action:pinch-zoom}
 /* A long, continuous optical afterglow when a finger lifts or a pointer
    leaves a tile. Re-entry removes the transition so input remains direct. */
-body[data-studio-preview="landing-page"] .studio-icon-glow[data-glow-release]{
+body[data-studio-preview="landing-page"] .studio-icon-glow[data-glow-release],
+body[data-studio-preview="landing-page"] .studio-square-glow[data-glow-release]{
   transition:opacity 750ms cubic-bezier(.25,.1,.3,1)
 }
 @media(prefers-reduced-motion:reduce){
-  body[data-studio-preview="landing-page"] .studio-icon-glow[data-glow-release]{transition:none}
+  body[data-studio-preview="landing-page"] .studio-icon-glow[data-glow-release],
+  body[data-studio-preview="landing-page"] .studio-square-glow[data-glow-release]{transition:none}
 }

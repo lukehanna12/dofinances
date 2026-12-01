@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt} from "../studio/previews/studio-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect} from "../studio/previews/studio-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -65,8 +65,14 @@ test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle
   assert.doesNotMatch(optics,/--studio-glow-unit\s*:/,"inherit the geometry-scaled optical radius from the tile");
   const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
   assert.ok(roundedSquareDistance(1,1,tile,17)>0);
-  assert.equal(iconGlowAt(1,1,tile,icon,17),0);
-  assert.equal(iconGlowAt(-1,50,tile,icon,17),0);
+  assert.equal(ICON_GLOW_REACH,1.5);
+  assert.deepEqual(glowInteractionRect(tile),{left:-25,top:-25,width:150,height:150,right:125,bottom:125});
+  assert.ok(iconGlowAt(1,1,tile,icon,17)>0);
+  assert.ok(iconGlowAt(-1,50,tile,icon,17)>0);
+  assert.ok(iconGlowAt(-24,50,tile,icon,17)>0);
+  assert.equal(iconGlowAt(-25,50,tile,icon,17),0);
+  assert.equal(iconGlowAt(-24,-24,tile,icon,17),0);
+  assert.equal(iconGlowAt(126,50,tile,icon,17),0);
   assert.ok(iconGlowAt(2,50,tile,icon,17)>0);
   assert.ok(iconGlowAt(20,50,tile,icon,17)>iconGlowAt(2,50,tile,icon,17));
   assert.ok(iconGlowAt(26,50,tile,icon,17)>iconGlowAt(25,50,tile,icon,17));
@@ -83,7 +89,7 @@ test("every glow endpoint is equally light in OKLCH and inside sRGB",()=>{
     assert.ok(match,color);
     const [,l,c,h]=match.map(Number);
     assert.equal(l,ICON_GLOW_LIGHTNESS);
-    assert.ok(c>.08&&c<=.20,color);
+    assert.ok(c>.05&&c<=.20,color);
     assert.ok(glowLinearRGB(l,c,h).every(v=>v>=0&&v<=1),color);
   }
 });
@@ -93,4 +99,13 @@ test("desktop and touch share the 750ms fade with immediate re-entry",()=>{
   assert.ok(js.includes('active.layer.dataset.glowRelease=""'));
   assert.ok(js.includes("delete active.layer.dataset.glowRelease"));
   assert.match(css,/transition:opacity 750ms/);
+});
+
+test("square receives a clipped optical accent and synchronized afterglow",()=>{
+  const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");
+  for(const kind of ["transmission","scatter","reflection"])assert.ok(css.includes("studio-square-glow-"+kind));
+  assert.ok(js.includes('active.glass.dataset.glowRelease=""'));
+  assert.ok(js.includes("delete active.glass.dataset.glowRelease"));
+  assert.match(css,/border-radius:inherit;\s*overflow:hidden;pointer-events:none/);
 });

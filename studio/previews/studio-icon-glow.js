@@ -13,7 +13,8 @@ export const ICON_GLOW_HUES=Object.freeze([
 // Match perceived base lightness, not HSL's hue-dependent lightness.
 // Reduce only chroma where needed to keep every endpoint in the sRGB
 // gamut, avoiding display-dependent clipping (especially blue/yellow).
-export const ICON_GLOW_LIGHTNESS=.78;
+export const ICON_GLOW_LIGHTNESS=.82;
+export const ICON_GLOW_REACH=1.5;
 export function glowLinearRGB(lightness,chroma,hue){
   const angle=hue*Math.PI/180,a=chroma*Math.cos(angle),b=chroma*Math.sin(angle);
   const l=(lightness+.3963377774*a+.2158037573*b)**3;
@@ -82,23 +83,29 @@ export function roundedSquareDistance(x,y,r,radius){
   const qx=Math.abs(x-r.left-hw)-hw+cr,qy=Math.abs(y-r.top-hh)-hh+cr;
   return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-cr;
 }
+export function glowInteractionRect(tile){
+  const width=tile.width*ICON_GLOW_REACH,height=tile.height*ICON_GLOW_REACH;
+  return {left:tile.left-(width-tile.width)/2,top:tile.top-(height-tile.height)/2,width,height,
+    right:tile.left+(tile.width+width)/2,bottom:tile.top+(tile.height+height)/2};
+}
 export function iconGlowAt(x,y,tile,icon,radius){
   if(!(tile.width>0&&tile.height>0&&icon.width>0&&icon.height>0))return 0;
-  const distance=roundedSquareDistance(x,y,tile,radius);
+  const region=glowInteractionRect(tile);
+  const distance=roundedSquareDistance(x,y,region,radius*ICON_GLOW_REACH);
   if(distance>=0)return 0;
   const dx=Math.abs(x-icon.left-icon.width/2),dy=Math.abs(y-icon.top-icon.height/2);
   const halfX=icon.width/2,halfY=icon.height/2;
   const outside=Math.max(dx-halfX,dy-halfY,0);
-  const rim=Math.max(1,Math.min((tile.width-icon.width)/2,(tile.height-icon.height)/2));
+  const rim=Math.max(1,Math.min((region.width-icon.width)/2,(region.height-icon.height)/2));
   const proximity=1-smooth(outside/rim);
   const inside=Math.min(halfX-dx,halfY-dy);
   // A continuous, steep shoulder inside the bounding box avoids a
   // discontinuous flash at its edge while still giving it a bright core.
   const boost=.27*smooth(inside/(Math.min(halfX,halfY)*.20))+
     .16*smooth(inside/(Math.min(halfX,halfY)*.65));
-  // The outer ramp begins at the actual rounded perimeter; entering the
-  // 49% icon rectangle adds a distinct bright core, not a tile-wide tint.
-  const edge=smooth(-distance/Math.max(1,rim*.3));
+  // The 150% interaction contour does not change the visible geometry.
+  // The original 49% icon rectangle retains its distinct bright core.
+  const edge=smooth(-distance/Math.max(1,rim*.34));
   return clamp(edge*(.12+.45*proximity+boost));
 }
 export function mountStudioIconGlow(root){
@@ -109,6 +116,7 @@ export function mountStudioIconGlow(root){
   function clear(){
     if(active){
       active.layer.dataset.glowRelease="";
+      active.glass.dataset.glowRelease="";
       set(active.tile,"--studio-icon-glow","0");active=null;
     }
   }
@@ -116,6 +124,16 @@ export function mountStudioIconGlow(root){
     entries=[...root.querySelectorAll(".cta6-tile--icon")].map((tile,index)=>{
       const img=tile.querySelector("img.cta6-icon");if(!img)return null;
       let layer=tile.querySelector(".studio-icon-glow");
+      let glass=tile.querySelector(".studio-square-glow");
+      if(!glass){
+        glass=document.createElement("span");glass.className="studio-square-glow";
+        glass.setAttribute("aria-hidden","true");
+        for(const kind of ["transmission","scatter","reflection"]){
+          const element=document.createElement("span");
+          element.className="studio-square-glow-"+kind;glass.append(element);
+        }
+        tile.append(glass);
+      }
       if(!layer){
         layer=document.createElement("span");layer.className="studio-icon-glow";
         layer.setAttribute("aria-hidden","true");
@@ -137,7 +155,7 @@ export function mountStudioIconGlow(root){
       set(tile,"--studio-icon-color",primary);
       set(tile,"--studio-icon-color-secondary",secondary);
       set(tile,"--studio-glow-gradient",iconGlowGradient(index%ICON_GLOW_FIELDS.length));
-      return {tile,img,layer};
+      return {tile,img,layer,glass};
     }).filter(Boolean);
   }
   // Module runs after the shared mosaic may have populated; observe only
@@ -152,10 +170,11 @@ export function mountStudioIconGlow(root){
     if(!hit||hit.closest(excluded)){
       clear();frame=requestAnimationFrame(tick);return;
     }
-    let best=null,value=0,iconRect=null;
+    let best=null,value=0,iconRect=null,tileRect=null;
     for(const entry of entries){
       const rect=entry.tile.getBoundingClientRect();
-      if(x<=rect.left||x>=rect.right||y<=rect.top||y>=rect.bottom)continue;
+      const region=glowInteractionRect(rect);
+      if(x<=region.left||x>=region.right||y<=region.top||y>=region.bottom)continue;
       const style=getComputedStyle(entry.tile);
       const alpha=Number(style.opacity)*Number(style.getPropertyValue("--public-icon-spatial-alpha")||1);
       if(alpha<.025)continue;
@@ -163,11 +182,13 @@ export function mountStudioIconGlow(root){
       const scaledRadius=radius*rect.width/Math.max(1,entry.tile.offsetWidth);
       const ir=entry.img.getBoundingClientRect();
       const power=iconGlowAt(x,y,rect,ir,scaledRadius);
-      if(power>value){best=entry;value=power;iconRect=ir;}
+      // Overlapping reach: strongest source leads; the preceding one fades.
+      if(power>value){best=entry;value=power;iconRect=ir;tileRect=rect;}
     }
     if(active!==best){clear();active=best;}
     if(active){
       delete active.layer.dataset.glowRelease;
+      delete active.glass.dataset.glowRelease;
       // All radii are proportional to the icon geometry; the sharp face
       // remains on the exact SVG outline, not a blurred duplicate.
       const localX=clamp((x-iconRect.left)/iconRect.width),localY=clamp((y-iconRect.top)/iconRect.height);
@@ -177,6 +198,8 @@ export function mountStudioIconGlow(root){
       set(active.tile,"--studio-glow-x",(localX*100).toFixed(1)+"%");
       set(active.tile,"--studio-glow-y",(localY*100).toFixed(1)+"%");
       set(active.tile,"--studio-glow-unit",Math.max(.25,active.img.offsetWidth/40).toFixed(3)+"px");
+      set(active.tile,"--studio-square-light-x",(clamp((x-tileRect.left)/tileRect.width)*100).toFixed(1)+"%");
+      set(active.tile,"--studio-square-light-y",(clamp((y-tileRect.top)/tileRect.height)*100).toFixed(1)+"%");
     }
     // The squares move even under a stationary cursor. Continue sampling
     // presented transforms while the pointer is on the page.
