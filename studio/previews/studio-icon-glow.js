@@ -1,17 +1,53 @@
 // Studio-only optical accent. The original glass silhouette remains owned
 // by WebGPU; this masked SVG accent rides the same animated DOM tile.
-// Neighboring hues are paired deliberately (18–32 degrees apart).
-// Each pair has a lighter illuminated face and a more chromatic light spill.
+// Broad neighboring / extended-analogous hues, deliberately separated
+// by 58–95 degrees. Each tile has its own asymmetric, curved light field.
+// The recipe is [base focal x,y, ellipse rx,ry, secondary focal x,y,
+// secondary ellipse rx,ry, shoulder, secondary strength], in percentages.
 export const ICON_GLOW_HUES=Object.freeze([
-  [347,322],[34,57],[163,187],[260,284],
-  [197,222],[314,340],[65,89],[224,247],
-  [14,39],[131,153],[281,307],[181,207],
-  [46,23],[331,354],[242,214],[149,173]
+  [350,278],[32,92],[156,219],[264,333],
+  [192,267],[307,17],[78,151],[218,291],
+  [12,71],[126,196],[282,344],[177,249],
+  [50,350],[329,52],[239,174],[145,65]
 ].map(pair=>Object.freeze(pair)));
 export const ICON_GLOW_PALETTES=Object.freeze(ICON_GLOW_HUES.map(([a,b])=>Object.freeze([
   "hsl("+a+" 86% 64%)","hsl("+b+" 88% 59%)"
 ])));
 export const ICON_GLOW_COLORS=Object.freeze(ICON_GLOW_PALETTES.map(pair=>pair[0]));
+export const ICON_GLOW_FIELDS=Object.freeze([
+  [17,19,86,75,82,78,46,67,48,82],
+  [73,14,62,102,18,88,85,43,57,74],
+  [8,53,103,55,91,13,57,82,39,88],
+  [49,91,83,92,52,6,76,39,62,79],
+  [88,43,89,58,10,66,45,95,45,86],
+  [23,81,75,103,77,18,53,63,52,76],
+  [48,8,97,83,72,91,63,48,42,83],
+  [95,88,112,83,9,14,50,77,59,84],
+  [6,12,92,109,77,73,75,45,46,73],
+  [24,48,77,91,96,44,36,89,55,90],
+  [63,96,54,111,19,9,82,46,50,78],
+  [91,9,111,65,18,81,49,84,43,87],
+  [35,12,79,105,90,63,45,63,61,80],
+  [12,87,94,78,64,4,77,42,49,85],
+  [84,76,101,69,8,31,62,58,41,89],
+  [54,43,69,54,49,99,94,43,53,77]
+].map(field=>Object.freeze(field)));
+export function iconGlowGradient(index){
+  const [a,b]=ICON_GLOW_PALETTES[index];
+  const [x,y,rx,ry,u,v,sx,sy,shoulder,strength]=ICON_GLOW_FIELDS[index];
+  // Interpolate perceptually in OKLCH, following the shorter hue arc.
+  // Non-uniform color stops approximate an eased optical falloff; the
+  // second off-axis elliptical lobe bends the color boundary again.
+  const mix=p=>"color-mix(in oklch shorter hue, "+a+" "+p+"%, "+b+")";
+  const lobe=(p)=>"color-mix(in srgb, "+b+" "+p+"%, transparent)";
+  const top="radial-gradient(ellipse "+sx+"% "+sy+"% at "+u+"% "+v+"%, "+
+    lobe(strength)+" 0%, "+lobe(Math.round(strength*.82))+" 24%, "+
+    lobe(Math.round(strength*.32))+" 57%, "+lobe(0)+" 100%)";
+  const base="radial-gradient(ellipse "+rx+"% "+ry+"% at "+x+"% "+y+"%, "+
+    a+" 0%, "+mix(94)+" 15%, "+mix(70)+" "+Math.round(shoulder*.70)+"%, "+
+    mix(32)+" "+shoulder+"%, "+mix(6)+" "+Math.round(shoulder+(100-shoulder)*.68)+"%, "+b+" 100%)";
+  return top+", "+base;
+}
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 // Signed distance in presented CSS pixels, including rounded corners.
@@ -68,6 +104,7 @@ export function mountStudioIconGlow(root){
       const [primary,secondary]=ICON_GLOW_PALETTES[index%ICON_GLOW_PALETTES.length];
       set(tile,"--studio-icon-color",primary);
       set(tile,"--studio-icon-color-secondary",secondary);
+      set(tile,"--studio-glow-gradient",iconGlowGradient(index%ICON_GLOW_FIELDS.length));
       return {tile,img,layer};
     }).filter(Boolean);
   }

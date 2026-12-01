@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,roundedSquareDistance,iconGlowAt} from "../studio/previews/studio-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,iconGlowGradient,roundedSquareDistance,iconGlowAt} from "../studio/previews/studio-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -47,11 +47,19 @@ test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle
   assert.equal(new Set(ICON_GLOW_PALETTES.map(pair=>pair.join("|"))).size,16);
   for(const [a,b] of ICON_GLOW_HUES){
     const delta=Math.min(Math.abs(a-b),360-Math.abs(a-b));
-    assert.ok(delta>=18&&delta<=32,"analogous palette");
+    assert.ok(delta>=58&&delta<=95,"wider neighboring palette");
   }
   const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
   const optics=css.slice(css.indexOf("/* Studio landing only:"));
-  assert.doesNotMatch(optics,/drop-shadow\(/);
+  assert.doesNotMatch(optics,/drop-shadow\(|linear-gradient\(/);
+  assert.equal(new Set(ICON_GLOW_FIELDS.map(f=>f.join(","))).size,16);
+  const gradients=ICON_GLOW_FIELDS.map((_,i)=>iconGlowGradient(i));
+  assert.equal(new Set(gradients).size,16);
+  for(const [i,gradient] of gradients.entries()){
+    assert.equal((gradient.match(/radial-gradient\(/g)||[]).length,2);
+    assert.match(gradient,/in oklch shorter hue/);
+    assert.ok(ICON_GLOW_PALETTES[i].every(color=>gradient.includes(color)));
+  }
   for(const layer of ["spill","rim","shape","specular"])assert.ok(optics.includes("studio-icon-glow-"+layer));
   assert.ok(optics.includes("var(--studio-icon-color-secondary"));
   assert.doesNotMatch(optics,/--studio-glow-unit\s*:/,"inherit the geometry-scaled optical radius from the tile");

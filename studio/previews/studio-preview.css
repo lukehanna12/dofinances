@@ -39,7 +39,7 @@ body[data-studio-preview="landing-page"] .cta6-tile--icon .studio-icon-glow{grid
 body[data-studio-preview="landing-page"] .studio-icon-glow{
   position:relative;z-index:3;place-self:center;display:block;width:49%;height:49%;
   pointer-events:none;user-select:none;
-  --studio-glow-gradient:linear-gradient(135deg,var(--studio-icon-color,#fff) 12%,var(--studio-icon-color-secondary,#fff) 88%);
+  /* The tile supplies its own two-lobe, non-linear field. */
   opacity:calc(var(--studio-icon-glow,0) * var(--public-icon-spatial-alpha,1));
 }
 body[data-studio-preview="landing-page"] .studio-icon-glow>span{
@@ -59,15 +59,11 @@ body[data-studio-preview="landing-page"] .studio-icon-glow-rim{
   opacity:calc(.36 + .20 * var(--studio-glow-inner,0));
 }
 body[data-studio-preview="landing-page"] :is(.studio-icon-glow-spill,.studio-icon-glow-rim)>.studio-icon-glow-mask{
-  background:var(--studio-glow-gradient);
+  background:var(--studio-glow-gradient,transparent);
 }
 body[data-studio-preview="landing-page"] .studio-icon-glow-shape{
   /* Preserve transmitted scene detail through a crisp colored face. */
-  background:linear-gradient(135deg,
-    color-mix(in srgb,var(--studio-icon-color,#fff) 68%,white) 5%,
-    var(--studio-icon-color,#fff) 38%,
-    var(--studio-icon-color-secondary,#fff) 76%,
-    color-mix(in srgb,var(--studio-icon-color-secondary,#fff) 78%,white) 100%);
+  background:var(--studio-glow-gradient,transparent);
   opacity:calc(.46 + .23 * var(--studio-glow-inner,0));
 }
 body[data-studio-preview="landing-page"] .studio-icon-glow-specular{
