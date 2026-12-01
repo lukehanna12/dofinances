@@ -26,7 +26,7 @@ export const PROJECT_SHOWCASE=Object.freeze([
 // Authored colors for dedicated project pages only, keyed by stable catalog slug.
 export const PROJECT_DETAIL_PALETTES=Object.freeze({
   "colosseum":Object.freeze({bg:"#13170d",text:"#FFEEE9"}),
-  "bootscript":Object.freeze({bg:"#1d1d1a",text:"#fffdd7"}),
+  "bootscript":Object.freeze({bg:"#1d1d1a",text:"#fffeeb"}),
   "app-caviar":Object.freeze({bg:"#181b26",text:"#c4bfb6"}),
   "hidden-functions":Object.freeze({bg:"#0c0c0c",text:"#ffffff"}),
   "terminal-scalars":Object.freeze({bg:"#060307",text:"#fcfdfc"}),
