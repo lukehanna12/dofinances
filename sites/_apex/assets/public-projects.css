@@ -265,14 +265,14 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 .public-projects-root .project-showcase-action:is(:hover,:focus-visible) svg{transform:translateX(2px)}
 .public-projects-root .project-showcase-action:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .public-projects-root .project-showcase-action:active{box-shadow:0 0 7px rgba(255,255,255,.17)}
-/* A single measured, native foreground block owns both the selectable
- * paragraph at left and the vector schematics at right, at every width. */
+/* A single measured native foreground block owns the selectable paragraph
+ * and the project action at every width. */
 .public-projects-root .project-showcase-expanded-detail{
   position:absolute;left:var(--project-card-inset);right:var(--project-card-inset);
   bottom:calc(var(--project-card-inset) + 8px);
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(44%,460px));
+  display:grid;grid-template-columns:minmax(0,1fr);
   grid-template-rows:1fr auto;
-  column-gap:clamp(10px,3cqw,40px);row-gap:12px;align-items:start;
+  row-gap:12px;align-items:start;
   visibility:hidden;opacity:0;pointer-events:none
 }
 .public-projects-root .project-showcase-description{
@@ -299,36 +299,6 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 .public-projects-root .project-showcase-card:is(.is-expanded,.is-contracting) .project-showcase-expanded-detail{
   visibility:visible;
   opacity:clamp(0,calc((var(--project-regular-progress) - .72)/.28),1)
-}
-.public-projects-root .project-showcase-diagrams{
-  display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;
-  width:100%;max-width:460px;justify-self:end;grid-column:2;grid-row:1 / span 2
-}
-.public-projects-root .project-showcase-diagram{
-  display:grid;gap:5px;min-width:0;
-  border:1px solid rgba(255,255,255,.16);border-radius:9px;
-  background:rgba(0,0,0,.32);padding:9px 7px;
-  box-sizing:border-box
-}
-.public-projects-root .project-showcase-diagram-caption{
-  font-size:11px;line-height:1.4;font-weight:600;
-  color:#eee;text-align:center;letter-spacing:.015em
-}
-.public-projects-root .project-showcase-diagram > svg{
-  display:block;width:100%;height:auto;overflow:visible
-}
-.public-projects-root .project-showcase-diagrams{
-  -webkit-user-select:none;user-select:none;pointer-events:none
-}
-.public-projects-root .project-diagram-node{
-  fill:rgba(255,255,255,.075);stroke:rgba(255,255,255,.36);stroke-width:1
-}
-.public-projects-root .project-diagram-link{
-  fill:none;stroke:rgba(255,255,255,.65);stroke-width:1.1;
-  stroke-linecap:round;stroke-linejoin:round
-}
-.public-projects-root .project-diagram-label{
-  fill:#f5f5f5;font:500 11.7px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 }
 /* Non-GPU artwork fallback only. The real WebGPU path shades the RAW
  * backdrop in its capture pass, never the glass surface or foreground. */
@@ -727,15 +697,10 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
   min-height:240px;width:100%;padding:24px var(--project-detail-inset) 52px;
   background:var(--project-bg,#000);visibility:visible;opacity:1;pointer-events:auto;
   grid-template-rows:auto;align-content:start;
-  column-gap:clamp(16px,3vw,40px);row-gap:12px
+  row-gap:12px
 }
-.public-project-detail .project-detail-body .project-showcase-diagrams{grid-row:1}
 .public-project-detail .project-detail-body .project-showcase-description{pointer-events:auto;color:var(--project-text-col,#f8f8f8)}
 .public-project-detail .project-detail-body .project-showcase-description-footnote{color:var(--project-text-col,#f8f8f8)}
-@media(max-width:600px){
-  .public-projects-root.public-project-detail .project-detail-body{grid-template-columns:minmax(0,1fr)}
-  .public-project-detail .project-detail-body .project-showcase-diagrams{grid-column:1;grid-row:2;justify-self:start}
-}
 .public-project-detail.is-exiting .project-detail-body{opacity:0;transition:opacity .25s ease}
 .public-projects-root .project-showcase-card.is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{opacity:1;transform:scale(1)}
 .public-projects-root .project-showcase-card[data-project-slug="terminal-scalars"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1.03)}

@@ -10,7 +10,6 @@ import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES,PROJECT_DESCRIPTIONS,PROJECT_DE
 import {projectTitleLines,projectDetailTitleLines,mountProjectTitleSizing,mountProjectDetailGeometry} from "./public-projects-title.js";
 import {mountProjectControls} from "./public-projects-controls.js";
 import {mountProjectExpansion} from "./public-projects-expand.js";
-import {createProjectDiagrams} from "./public-projects-diagrams.js";
 import {mountProjectArtworkReveal} from "./project-artwork-reveal.js";
 import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -149,7 +148,7 @@ function makeCard(project,index,{detail=false}={}){
   if(footnote)description.append(el("span","project-showcase-description-footnote",footnote));
   description.setAttribute("aria-hidden","true");
   const details=el("span","project-showcase-expanded-detail");
-  details.append(description,createProjectDiagrams(project.slug));
+  details.append(description);
   if(!detail)details.append(action);
   content.append(upper,details);
   card.append(artwork,regularBoundary);
@@ -272,7 +271,7 @@ function mountProjectGallery(host,{onBack,onExitComplete,onProject}){
 }
 
 /* One persistent /projects route, with a gallery and hash-addressable details.
- * Internal catalog slugs never change, so artwork, diagrams and optical
+ * Internal catalog slugs never change, so artwork and optical
  * vectors continue to use their original single source of truth. */
 function mountProjectDetail(host,project,{onBack,onExitComplete}){
   const root=el("section","public-projects-root public-project-detail has-project-expansion");
@@ -309,7 +308,6 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   title.dataset.projectDetailClock="";
   const details=hero.querySelector(".project-showcase-expanded-detail");
   details.querySelector(".project-showcase-description").removeAttribute("aria-hidden");
-  details.querySelector(".project-showcase-diagrams").removeAttribute("aria-hidden");
   details.classList.add("project-detail-body");
   root.append(head,hero,details);
   host.replaceChildren(root);

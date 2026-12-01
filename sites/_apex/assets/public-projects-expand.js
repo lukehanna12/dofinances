@@ -215,7 +215,6 @@ export function mountProjectExpansion({root,grid,animateGlass}){
       card.style.removeProperty("--project-expanded-band-height");
       card.removeAttribute("aria-describedby");
       card.querySelector(".project-showcase-description")?.setAttribute("aria-hidden","true");
-      card.querySelector(".project-showcase-diagrams")?.setAttribute("aria-hidden","true");
       card.classList.remove("is-expanded","is-contracting");
       card.style.removeProperty("--project-regular-progress");
       card.removeAttribute("data-project-card-dismiss-at");
@@ -308,7 +307,6 @@ export function mountProjectExpansion({root,grid,animateGlass}){
     const description=card.querySelector(".project-showcase-description");
     const inset=Number.parseFloat(getComputedStyle(card.querySelector(".project-showcase-content")).paddingLeft)||16;
     const details=card.querySelector(".project-showcase-expanded-detail");
-    const diagrams=card.querySelector(".project-showcase-diagrams");
     const extra=projectDescriptionExtension(details.getBoundingClientRect().height,inset);
     card.style.setProperty("--project-description-space",cssPixels(extra));
     card.style.setProperty("--project-expanded-band-height",cssPixels(baseRect.height*.1+extra));
@@ -338,9 +336,8 @@ export function mountProjectExpansion({root,grid,animateGlass}){
     card.setAttribute("aria-expanded","true");
     card.querySelector(".project-showcase-trigger")?.setAttribute("aria-expanded","true");
     card.querySelector(".project-showcase-action").tabIndex=0;
-    card.setAttribute("aria-describedby",description.id+" "+diagrams.id);
+    card.setAttribute("aria-describedby",description.id);
     description.setAttribute("aria-hidden","false");
-    diagrams.setAttribute("aria-hidden","false");
     root.classList.add("has-project-expansion","project-expansion-was-used");
     // Preserve the same actual WebGPU glass for the X, drawn last on top.
     closeButton.hidden=false;
@@ -369,7 +366,6 @@ export function mountProjectExpansion({root,grid,animateGlass}){
         ghost.classList.add("project-showcase-dissolve-ghost");
         ghost.setAttribute("aria-hidden","true");
         ghost.querySelector(".project-showcase-description")?.removeAttribute("id");
-        ghost.querySelector(".project-showcase-diagrams")?.removeAttribute("id");
         ghost.tabIndex=-1;
         ghost.inert=true;
         ghost.style.position="absolute";

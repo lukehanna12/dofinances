@@ -1246,11 +1246,11 @@ try{
       descBottom:desc.getBoundingClientRect().bottom,bottom:r.bottom,titleBottom:title.bottom,
       opacity:+style.opacity,visible:style.visibility,described:card.getAttribute('aria-describedby').split(" ").includes(desc.id),
       otherHidden:other.every(n=>getComputedStyle(n).visibility==='hidden'),text:desc.textContent,
-      diagrams:[...card.querySelectorAll(".project-showcase-diagram svg")].map(svg=>{const s=svg.getBoundingClientRect();return {x:s.left,y:s.top,right:s.right,bottom:s.bottom,width:s.width,height:s.height};}),
+      diagramCount:card.querySelectorAll(".project-showcase-diagram,.project-showcase-diagrams").length,
       left:r.left,right:r.right,descRight:desc.getBoundingClientRect().right};
   })()`);
-  assert.ok(descriptionGeometry.height>=originalProjectRects[0].height+150,JSON.stringify(descriptionGeometry));
-  assert.ok(descriptionGeometry.bandHeight>=150);
+  assert.ok(descriptionGeometry.height>originalProjectRects[0].height,JSON.stringify(descriptionGeometry));
+  assert.ok(descriptionGeometry.bandHeight>descriptionGeometry.descBottom-descriptionGeometry.descTop);
   assert.ok(descriptionGeometry.descTop>=descriptionGeometry.bandTop-1);
   assert.ok(descriptionGeometry.descBottom<descriptionGeometry.bottom-5);
   assert.ok(descriptionGeometry.descTop>descriptionGeometry.titleBottom+8);
@@ -1259,9 +1259,8 @@ try{
   assert.equal(descriptionGeometry.described,true);
   assert.equal(descriptionGeometry.otherHidden,true);
   assert.ok(descriptionGeometry.text.length>250);
-  assert.ok(descriptionGeometry.diagrams.length>=1&&descriptionGeometry.diagrams.length<=4);
-  assert.ok(descriptionGeometry.diagrams.every(d=>d.width>100&&d.height>40&&d.x>=descriptionGeometry.left&&d.right<=descriptionGeometry.right&&d.y>=descriptionGeometry.bandTop&&d.bottom<=descriptionGeometry.bottom));
-  assert.ok(descriptionGeometry.diagrams.every(d=>d.x>=descriptionGeometry.descRight-1),"Diagram column must sit to the right of the paragraph");
+  assert.equal(descriptionGeometry.diagramCount,0);
+  assert.ok(descriptionGeometry.descRight<=descriptionGeometry.right,JSON.stringify(descriptionGeometry));
   // Exercise real pointer selection, not a synthetic Selection API range.
   // Save and restore route scroll position so existing close geometry
   // assertions retain their original coordinate space.
@@ -1828,10 +1827,10 @@ try{
     const band=card.querySelector('.project-showcase-regular-boundary').getBoundingClientRect();
     return {fits:d.top>=band.top-1&&d.bottom<r.bottom&&d.left>=r.left&&d.right<=r.right,
       opacity:+getComputedStyle(desc).opacity,descHeight:d.height,bandHeight:band.height,
-      diagrams:[...card.querySelectorAll(".project-showcase-diagram svg")].map(svg=>{const s=svg.getBoundingClientRect();return s.left>=d.right-1&&s.top>=band.top-1&&s.bottom<=r.bottom&&s.right<=r.right;})};
+      diagramCount:card.querySelectorAll(".project-showcase-diagram,.project-showcase-diagrams").length};
   })()`);
   assert.ok(narrowDescription.fits&&narrowDescription.opacity===1&&narrowDescription.bandHeight>narrowDescription.descHeight,JSON.stringify(narrowDescription));
-  assert.ok(narrowDescription.diagrams.length>=1&&narrowDescription.diagrams.every(Boolean),JSON.stringify(narrowDescription));
+  assert.equal(narrowDescription.diagramCount,0);
   // The expanded action is a real link, not nested in a button.
   const action=await evaluate(`(()=>{
     const c=document.querySelector('.project-showcase-card.is-expanded'),a=c.querySelector('.project-showcase-action'),r=c.getBoundingClientRect(),b=a.getBoundingClientRect(),style=getComputedStyle(a);
@@ -1862,10 +1861,10 @@ try{
       backLayer:back.dataset.glassBackdropLayer,
       heroWidth:r.width,availableWidth:document.querySelector('#public-route-content').clientWidth,fade:hero.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().height,
       bodyColor:getComputedStyle(body).backgroundColor,descriptionColor:getComputedStyle(body.querySelector('.project-showcase-description')).color,routeColor:getComputedStyle(document.querySelector('#public-route-content')).backgroundColor,heroColor:hero.dataset.projectBg,bodyTop:b.top,heroBottom:r.bottom,
-      hasX:!!document.querySelector('.project-showcase-expand-close'),description:body.querySelector('.project-showcase-description').textContent.length};
+      hasX:!!document.querySelector('.project-showcase-expand-close'),diagramCount:document.querySelectorAll(".project-showcase-diagrams,.project-showcase-diagram").length,description:body.querySelector('.project-showcase-description').textContent.length};
   })()`);
   assert.ok(shellBefore&&detail.shell&&Math.abs(detail.heroWidth-detail.availableWidth)<1&&detail.fade<=112&&detail.fade>=88&&Math.abs(detail.bodyTop-detail.heroBottom)<1,JSON.stringify(detail));
-  assert.equal(detail.bodyColor,"rgb(108, 108, 120)");assert.equal(detail.routeColor,detail.bodyColor);assert.equal(detail.descriptionColor,"rgb(241, 242, 233)");assert.equal(detail.heroColor,"#6c6c78");assert.equal(detail.hasX,false);assert.ok(detail.description>250);
+  assert.equal(detail.bodyColor,"rgb(108, 108, 120)");assert.equal(detail.routeColor,detail.bodyColor);assert.equal(detail.descriptionColor,"rgb(241, 242, 233)");assert.equal(detail.heroColor,"#6c6c78");assert.equal(detail.hasX,false);assert.equal(detail.diagramCount,0);assert.ok(detail.description>250);
   assert.ok(detail.logoHidden&&detail.menuVisible&&Math.abs(detail.heroTop-detail.menuBottom)<1,JSON.stringify(detail));
   assert.ok(Math.abs((detail.titleLeft-detail.heroLeft)-(detail.heroRight-detail.iconRight))<1&&detail.iconBottom<=detail.lastLineBottom+1&&detail.lastLineBottom-detail.iconBottom<detail.cap&&detail.iconLeft-detail.titleRight>=11&&detail.backBottom<detail.iconTop,JSON.stringify(detail));
   assert.ok(Math.abs(detail.iconWidth-detail.cap)<1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));

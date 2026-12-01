@@ -19,8 +19,6 @@ import {
   normalizeGlassCornerRadii,glassPaneNeedsLiveTransform
 } from "../sites/_apex/assets/home-dashboard/dashboard-glass-geometry.js";
 import {TILE_FLOATS} from "../sites/_apex/assets/home-dashboard/dashboard-interaction.js";
-import {PROJECT_DIAGRAMS,projectDiagramLayout} from "../sites/_apex/assets/public-projects-diagrams.js";
-import {BOOTSCRIPT_DIAGRAM_SVG} from "../sites/_apex/assets/public-projects-bootscript-diagram.js";
 import {PROJECT_ICON_REVISIONS} from "../sites/_apex/assets/project-icon-revisions.js";
 import {createHash} from "node:crypto";
 import {projectDetailInkLineHeight,projectDetailIconOffset} from "../sites/_apex/assets/public-projects-title.js";
@@ -457,7 +455,6 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.match(PROJECT_DESCRIPTIONS["liquid-plexiglass-26"],/includes the entire public interface for macOS 26 Tahoe Liquid Glass/);
   assert.match(PROJECT_DESCRIPTIONS["liquid-plexiglass-26"],/is 100% resolution independent/);
   assert.doesNotMatch(PROJECT_DESCRIPTIONS["liquid-plexiglass-26"],/\b(?:aims|ambition|planned|intends)\b/i);
-  assert.equal(PROJECT_DIAGRAMS["liquid-plexiglass-26"][0].planned,false);
   assert.match(PROJECT_DESCRIPTIONS["liquid-plexiglass-26"],/Rust and WebGPU/);
   assert.match(PROJECT_DESCRIPTIONS["3d-liquid-glass-26-swift-package"],/Liquid Plexiglass 27/);
   assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/Google-hosted Model Context Protocol/);
@@ -465,9 +462,6 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/Few specialized tools exist/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/Chrome extension in development for direct in-browser control.*independent command-line interface \(CLI\) for local control/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/one repository, sharing code where appropriate/);
-  assert.equal(PROJECT_DIAGRAMS["protocol-monitor-pruner"][0].planned,false);
-  assert.equal(PROJECT_DIAGRAMS["protocol-monitor-pruner"][1].planned,true);
-  assert.deepEqual(PROJECT_DIAGRAMS["protocol-monitor-pruner"][1].rows[0],["Chrome extension\nIn-browser control","CLI\nLocal control"]);
   assert.equal(PROJECT_DESCRIPTIONS["ozoning-board"],"Ozoning Board is a lightweight MCP for building Vite and React applications entirely in-memory, hosted entirely for free on Google servers. Its architecture leverages Google Apps Script's generous usage allowances, backwards-compatible Agent2Agent (A2A) protocols, and recently expanded¹ support for self-contained WASM loader functions to optimize highly efficient Server-Side Rendering (SSR) and cheaply provide AI assistants with both extensive access to build tools and the option of remembered collaborative environments. It rivals the vast majority of cloud-compute tools, since nearly all require payment or impose restrictive free-tier limits; this implementation only requires a user to have a Google Drive account.");
   assert.deepEqual(PROJECT_DESCRIPTION_FOOTNOTES,{"ozoning-board":"¹ expanded June 2026"});
   const entry=await load("../sites/_apex/assets/public-projects-entry.js");
@@ -489,45 +483,19 @@ test("every public project has a single substantive, source-conscious paragraph"
 
 });
 
-test("all 16 projects have readable, explicitly connected native architecture schematics",()=>{
-  assert.deepEqual(Object.keys(PROJECT_DIAGRAMS).sort(),PUBLIC_PROJECTS.map(p=>p.slug).sort());
-  for(const [slug,specs] of Object.entries(PROJECT_DIAGRAMS)){
-    assert.ok(specs.length>=1&&specs.length<=4,slug);
-    for(const spec of specs){
-      if(spec.renderer==="archify"){
-        assert.equal(slug,"bootscript");
-        assert.ok(spec.title&&spec.label&&!spec.planned);
-        assert.match(BOOTSCRIPT_DIAGRAM_SVG,/viewBox="0 0 834 840"/);
-        assert.match(BOOTSCRIPT_DIAGRAM_SVG,/data-preset="classic"/);
-        assert.doesNotMatch(BOOTSCRIPT_DIAGRAM_SVG,/<(?:script|foreignObject)\b/i);
-        for(const color of ["rgb(251, 146, 60)","rgb(250, 204, 21)","rgb(248, 113, 113)","rgb(163, 163, 163)"])assert.ok(BOOTSCRIPT_DIAGRAM_SVG.includes(color),color);
-        assert.match(BOOTSCRIPT_DIAGRAM_SVG,/(?:rgba\([^"]+,\s*0\.[0-9]+\)|color\(srgb [^"]+ \/ 0\.[0-9]+\))/);
-        for(const label of ["Apps Script IDE","Editor integration","Project console","TypeScript worker","Encrypted vault","Peer drafts","Authorized API clients","External services","Gemini"])assert.ok(BOOTSCRIPT_DIAGRAM_SVG.includes(label),label);
-        continue;
-      }
-      const layout=projectDiagramLayout(spec,specs.length>1);
-      assert.ok(spec.title&&spec.rows.length>=2&&spec.edges.length>0,slug);
-      for(const row of layout.rows)for(const n of row){
-        assert.ok(n.x>=0&&n.x+n.w<=layout.width&&n.y+n.h<=layout.height,slug);
-        assert.ok(n.label.split("\n").every(line=>line.length<=40),n.label);
-      }
-      for(const [ar,ac,br,bc] of spec.edges){
-        assert.ok(layout.rows[ar]?.[ac]&&layout.rows[br]?.[bc],slug);
-        assert.ok(br===ar+1||(ar===br&&bc===ac+1),slug);
-      }
-    }
-  }
+test("project detail descriptions remain intact without diagram markup",async()=>{
+  const [entry,expand,css]=await Promise.all([load("../sites/_apex/assets/public-projects-entry.js"),load("../sites/_apex/assets/public-projects-expand.js"),load("../sites/_apex/assets/public-projects.css")]);
+  assert.doesNotMatch(entry,/createProjectDiagrams|project-showcase-diagrams/);
+  assert.doesNotMatch(expand,/project-showcase-diagrams|diagrams\.id/);
+  assert.doesNotMatch(css,/project-showcase-diagram|project-diagram-node/);
+  assert.match(css,/display:grid;grid-template-columns:minmax\(0,1fr\);/);
   assert.match(PROJECT_DESCRIPTIONS["terminal-scalars"],/^Terminal Scalars is a library.*command-line interfaces.*terminal user interfaces/);
   assert.ok(PROJECT_DESCRIPTIONS["terminal-scalars"].endsWith("Scripts are also included for the purpose of deploying your own customizable Google-hosted MCP server using Google Apps Script; all you need is a Google Drive account."));
   assert.doesNotMatch(PROJECT_DESCRIPTIONS["terminal-scalars"],/\b(?:framework|planned)\b/i);
-  assert.equal(PROJECT_DIAGRAMS["terminal-scalars"][0].title,"Native terminal library");
   assert.match(PROJECT_DESCRIPTIONS["github-readme-chrome-extension"],/ReadMe GitHub Live/);
   assert.match(PROJECT_DESCRIPTIONS["ozoning-board"],/lightweight MCP.*Agent2Agent \(A2A\)/);
   assert.match(PROJECT_DESCRIPTIONS["apple-hig-reader"],/Model Context Protocol.*native \/exec\/mcp route.*\/exec compatibility fallback/);
   assert.doesNotMatch(PROJECT_DESCRIPTIONS["apple-hig-reader"],/final form|planned/);
-  assert.equal(PROJECT_DIAGRAMS["apple-hig-reader"][0].planned,false);
-  assert.ok(PROJECT_DIAGRAMS["apple-hig-reader"][0].rows.flat().includes("Apps Script MCP\n/exec/mcp or /exec"));
-  assert.doesNotMatch(JSON.stringify(PROJECT_DIAGRAMS["apple-hig-reader"]),/Worker|Cloudflare/);
 });
 
 test("every project has a unique readable hash URL and legacy alias",async()=>{
