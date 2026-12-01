@@ -762,11 +762,36 @@ body.public-home[data-gpu-scene="ready"][data-home-cta-paint="gpu"] .dashboard-h
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   justify-content:center;align-items:center;
 }
+/* Layout is independent of GPU paint specificity. */
+body.public-home .dashboard-home .cta6-bottom-action > button.cta6-action[data-home-work]{
+  --home-work-font-size:calc(var(--public-home-logo-size,min(157.5px,14vw)) * 2 / 3);
+  --home-work-pointer-x:50%;
+  --home-work-pointer-y:50%;
+  width:max-content!important;min-width:var(--public-home-cta-width)!important;
+  justify-self:end;
+  height:max(58.5px,calc(var(--home-work-font-size) * var(--public-heading-leading)));
+  padding-block:0;
+}
+body.public-home[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > button.cta6-action[data-home-work]{
+  --home-work-font-size:calc(var(--public-home-logo-size,9vw) * 2 / 3);
+  width:100%!important;min-width:0!important;justify-self:stretch;
+}
+@media(max-width:1125px),(any-pointer:coarse),(min-width:2560px){
+  body.public-home:not([data-home-layout]) .dashboard-home .cta6-bottom-action > button.cta6-action[data-home-work]{
+    --home-work-font-size:calc(var(--public-home-logo-size,9vw) * 2 / 3);
+    width:100%!important;min-width:0!important;justify-self:stretch;
+  }
+}
+@media(max-width:760px){
+  body.public-home .dashboard-home .cta6-bottom-action > button.cta6-action[data-home-work]{
+    height:max(48px,calc(var(--home-work-font-size) * var(--public-heading-leading)));
+  }
+}
 body.public-home .dashboard-home [data-home-work-label]{
-  display:inline-block;white-space:nowrap;
+  position:relative;display:inline-block;white-space:nowrap;
   font-family:var(--public-heading-family);
   font-weight:var(--public-heading-weight);
-  font-size:clamp(18px,2.6vw,28px);
+  font-size:var(--home-work-font-size);
   line-height:var(--public-heading-leading);
   letter-spacing:var(--public-heading-tracking);
   color:#303030;
@@ -775,17 +800,30 @@ body.public-home .dashboard-home [data-home-work-label]{
 body.public-home .dashboard-home [data-home-work]:is(:hover,:focus-visible) [data-home-work-label],
 body.public-home[data-home-work-activated] .dashboard-home [data-home-work-label]{
   background-image:linear-gradient(115deg,#f04455,#f3469f,#9c54f2,#f04455);
-  background-size:240% 100%;
+  background-size:200% 100%;background-position:var(--home-work-pointer-x) 50%;
   -webkit-background-clip:text;background-clip:text;
   color:transparent;-webkit-text-fill-color:transparent;
-  animation:home-work-hue 2.8s linear infinite;
 }
 body.public-home .dashboard-home [data-home-work]:active [data-home-work-label],
 body.public-home[data-home-work-activated] .dashboard-home [data-home-work-label]{
   background-image:linear-gradient(115deg,#ff9ea6,#ffb3dc,#d9b5ff,#ff9ea6);
 }
 body.public-home[data-home-work-activated] .dashboard-home [data-home-work]{transform:scale(1.039);}
-@keyframes home-work-hue{from{background-position:0% 50%;}to{background-position:100% 50%;}}
+/* Separate cursor-local halo for the plain DOM fallback. The GPU path
+   emits its own distance-field halo, independent of the optical ink. */
+body.public-home .dashboard-home [data-home-work-label]::after{
+  content:"See Work";position:absolute;inset:0;pointer-events:none;
+  color:transparent;-webkit-text-fill-color:transparent;
+  background-image:linear-gradient(115deg,#f04455,#f3469f,#9c54f2,#f04455);
+  background-size:200% 100%;background-position:var(--home-work-pointer-x) 50%;
+  -webkit-background-clip:text;background-clip:text;
+  filter:blur(7px);
+  -webkit-mask-image:radial-gradient(circle at var(--home-work-pointer-x) var(--home-work-pointer-y),#000 0,transparent 85px);
+  mask-image:radial-gradient(circle at var(--home-work-pointer-x) var(--home-work-pointer-y),#000 0,transparent 85px);
+  opacity:0;transition:opacity 180ms ease;
+}
+body.public-home .dashboard-home [data-home-work]:is(:hover,:focus-visible) [data-home-work-label]::after{opacity:.85;}
+body.public-home[data-gpu-scene="ready"] .dashboard-home [data-home-work-label][data-work-glyph-ready]::after{display:none;}
 body.public-home[data-public-route="leaving"] .dashboard-home [data-home-work-label]{
   transition:opacity 390ms cubic-bezier(.22,.62,.33,1),transform 420ms cubic-bezier(.26,.62,.36,1),filter 420ms ease;
   opacity:0;transform:translate3d(0,-1px,0) scale(1.085,1.065);filter:blur(1.4px);

@@ -435,14 +435,20 @@ test("See Work uses the logo clock glyph material and shared dissolution, with i
  const renderer=asset("assets/home-dashboard/dashboard-gpu-renderer.js");
  const shader=asset("assets/home-dashboard/dashboard-gpu-glass.wgsl");
  assert.match(style,/\[data-home-work-label\]\{[\s\S]*?font-family:var\(--public-heading-family\);[\s\S]*?font-weight:var\(--public-heading-weight\);/);
- assert.match(style,/animation:home-work-hue 2\.8s linear infinite/);
+ assert.match(style,/--home-work-font-size:calc\(var\(--public-home-logo-size,min\(157\.5px,14vw\)\) \* 2 \/ 3\)/);
+ assert.match(style,/mask-image:radial-gradient\(circle at var\(--home-work-pointer-x\) var\(--home-work-pointer-y\)/);
  assert.match(renderer,/if\(node\.hasAttribute\("data-home-work"\)\)return -8/);
  assert.match(renderer,/pass\.setBindGroup\(0,workGlyphGroup\);\s*pass\.draw\(6,1,0,tileCount\+audit\.homeCtaGlass\.workSlot\)/);
  assert.match(renderer,/tintData\.set\(\[workHover,workFlash,workPhase,-1\],at\)/);
  assert.match(shader,/workInk=glassTitle&&tintTiles\[in.tileIndex\]\.w<0\.0/);
- assert.match(shader,/shade=1\.0-clamp\(dot\(color/);
+ assert.match(shader,/let opticalLuma=clamp\(dot\(color/);
+ assert.match(shader,/let shade=1\.0-opticalLuma/);
+ assert.match(shader,/let recolored=flash\*opticalLuma/);
+ assert.match(shader,/let pointerLocal=select\(dimensions\*0\.5,clamp\(state\.pointer\.xy-tile\.rect\.xy/);
+ assert.match(shader,/workGlow=halo\*focus\*clamp\(lanes\.x,0\.0,1\.0\)\*0\.54/);
+ assert.match(shader,/return vec4<f32>\(workHue,workGlow\*clamp\(tile\.motion\.z,0\.0,1\.0\)\)/);
  assert.match(shader,/glyph=titleDismissField\(local,dimensions\/titleScale,in\.tileIndex,glyph\)/);
- assert.match(shader,/let flash=mix\(hue,vec3<f32>\(1\.0,0\.86,0\.96\)/);
+ assert.match(shader,/let flash=mix\(workHue,vec3<f32>\(1\.0,0\.86,0\.96\)/);
 });
 
 test("See Work overrides the higher-specificity GPU-ready rectangle paint in both modes",()=>{

@@ -119,7 +119,8 @@ fn vsGlass(@builtin(vertex_index) vertex:u32,
   let diffuseScale=vec2<f32>(1.0+0.085*bloom,1.0+0.065*bloom);
   let center=tile.rect.xy+tile.rect.zw*0.5;
   // Allow a narrow fringe beyond the glyph bounds during dissolution.
-  let titleGuard=select(vec2<f32>(0.0),vec2<f32>(8.0*state.viewport.w),tile.properties.y==-8.0&&dismiss>0.0);
+  let titleGuard=select(vec2<f32>(0.0),vec2<f32>(8.0*state.viewport.w),tile.properties.y==-8.0&&dismiss>0.0)
+    +select(vec2<f32>(0.0),vec2<f32>(16.0*state.viewport.w),tile.properties.y==-8.0&&tile.properties.w==7.0&&dismiss<=0.0);
   let local=uv*tile.rect.zw+(uv*2.0-vec2<f32>(1.0))*titleGuard;
   let p=center+(local-tile.rect.zw*.5)*scale*diffuseScale-vec2<f32>(0.0,state.tintMeta.w);
   var out:GlassOut;
@@ -708,7 +709,10 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
       let local=in.local/titleScale;
       glyph=scaledTitleGlyphField(local,in.tileIndex);
       if(tile.motion.w>0.0){glyph=titleDismissField(local,dimensions/titleScale,in.tileIndex,glyph);}
-      else if(any(local<vec2<f32>(0.0))||any(local>=dimensions/titleScale)){glyph.w=0.0;}
+      else if(any(local<vec2<f32>(0.0))||any(local>=dimensions/titleScale)){
+        let outside=length(local-clamp(local,vec2<f32>(0.0),dimensions/titleScale));
+        glyph=vec4<f32>(max(glyph.x,0.0)+outside,glyph.yz,0.0);
+      }
     }else if(titleScale<1.0){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}
     else{
       glyph=titleGlyphField(in.local);
@@ -741,6 +745,30 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   let coverage=select(nativeHalf1(clamp(0.5+signedRatio,0.0,1.0)),
     glyphCoverage,glassTitle);
   let dismiss=clamp(tile.motion.w,0.0,1.0);
+  var workHue=vec3<f32>(0.0);
+  var workGlow=0.0;
+  if(workInk){
+    let lanes=tintTiles[in.tileIndex];
+    let pointerLocal=select(dimensions*0.5,clamp(state.pointer.xy-tile.rect.xy,vec2<f32>(0.0),dimensions),state.pointer.z>0.5);
+    let pointScaleWork=max(state.viewport.w,0.001);
+    let delta=(in.local-pointerLocal)/pointScaleWork;
+    let focusRadius=clamp(dimensions.y/pointScaleWork*0.7,24.0,92.0);
+    let focus=exp(-dot(delta,delta)/(2.0*focusRadius*focusRadius));
+    let wave=0.5+0.5*sin((in.local.x-pointerLocal.x)/max(dimensions.x,1.0)*6.2831853-lanes.z);
+    let red=vec3<f32>(0.94,0.24,0.34);
+    let pink=vec3<f32>(0.96,0.26,0.63);
+    let purple=vec3<f32>(0.61,0.30,0.96);
+    workHue=mix(mix(red,pink,smoothstep(0.0,0.5,wave)),purple,smoothstep(0.5,1.0,wave));
+    let contourDistance=max(signed,0.0)/pointScaleWork;
+    let halo=exp(-0.5*pow(contourDistance/5.0,2.0))*(1.0-smoothstep(10.0,16.0,contourDistance));
+    workGlow=halo*focus*clamp(lanes.x,0.0,1.0)*0.54;
+    // Exterior-only emission: no flat rectangular fill and no change to
+    // the clock face, its per-glyph optical shading, or its coverage.
+    if(coverage<=0.0&&dismiss<=0.0){
+      if(workGlow<=0.001){discard;}
+      return vec4<f32>(workHue,workGlow*clamp(tile.motion.z,0.0,1.0));
+    }
+  }
   // Preserve the original rounded rect discard outside a transition.
   // During dismissal, a thin refractive edge extends into the expanded quad.
   if((coverage<=0.0&&dismiss<=0.0)||(tile.properties.y == -8.0&&!clockText)||
@@ -873,16 +901,14 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
     let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);
     color=clockTextVibrancy(base,signed,field.yz,pointScale,nativeWidth);
     if(workInk){
-      // Complement the logo's luminance; animate pigment only in its ink.
-      let shade=1.0-clamp(dot(color,vec3<f32>(0.2126,0.7152,0.0722)),0.0,1.0);
+      // Recolor the very same optical luminance that the logo computes.
+      // Neither hover nor flash replaces glyph shading with flat RGB.
+      let opticalLuma=clamp(dot(color,vec3<f32>(0.2126,0.7152,0.0722)),0.0,1.0);
+      let shade=1.0-opticalLuma;
       let lanes=tintTiles[in.tileIndex];
-      let wave=0.5+0.5*sin(in.local.x/max(dimensions.x,1.0)*6.2831853-lanes.z);
-      let red=vec3<f32>(0.94,0.24,0.34);
-      let pink=vec3<f32>(0.96,0.26,0.63);
-      let purple=vec3<f32>(0.61,0.30,0.96);
-      let hue=mix(mix(red,pink,smoothstep(0.0,0.5,wave)),purple,smoothstep(0.5,1.0,wave));
-      let flash=mix(hue,vec3<f32>(1.0,0.86,0.96),clamp(lanes.y,0.0,1.0)*0.60);
-      color=mix(vec3<f32>(shade),flash,max(clamp(lanes.x,0.0,1.0),clamp(lanes.y,0.0,1.0)));
+      let flash=mix(workHue,vec3<f32>(1.0,0.86,0.96),clamp(lanes.y,0.0,1.0)*0.60);
+      let recolored=flash*opticalLuma;
+      color=mix(vec3<f32>(shade),recolored,max(clamp(lanes.x,0.0,1.0),clamp(lanes.y,0.0,1.0)));
     }
   }else if(regular){
     let source=mipSample(interactiveInnerUV,innerLOD);

@@ -14,6 +14,18 @@ const outlet=document.getElementById("public-route-content");
 const routeMount=document.getElementById("public-route-stage");
 const signIn=document.querySelector('.cta6-bottom-action a[href="/login"]');
 const body=document.body,reduced=matchMedia("(prefers-reduced-motion: reduce)");
+const workButton=document.querySelector("[data-home-work]");
+// The fallback has a separate moving text halo, not a button background.
+function positionWorkGlow(event){
+  const label=workButton?.querySelector("[data-home-work-label]");
+  if(!label)return;
+  const r=label.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  const clamp=v=>Math.max(0,Math.min(100,v));
+  workButton.style.setProperty("--home-work-pointer-x",clamp((event.clientX-r.left)/r.width*100)+"%");
+  workButton.style.setProperty("--home-work-pointer-y",clamp((event.clientY-r.top)/r.height*100)+"%");
+}
+for(const name of ["pointerenter","pointermove","pointerdown"])workButton?.addEventListener(name,positionWorkGlow,{passive:true});
 // The original full WebGPU refraction (same exact shader/material as the
 // homepage squares) is the chosen default. Do not silently substitute a
 // CSS-backdrop likeness or a partial shader when the user prefers this look.

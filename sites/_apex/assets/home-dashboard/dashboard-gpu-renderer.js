@@ -858,6 +858,11 @@ async function initialize(){
     const workPhase=workHover>0&&!reducedMotion.matches?(performance.now()%2800)/2800*Math.PI*2:0;
     const key=value.name+"|"+value.opacity+"|"+value.scheme+"|"+tileCount+
       "|"+scheme+"|"+roles.join(",")+"|"+liveTints+"|"+[workHover,workFlash,workPhase].join(",");
+    if(audit.homeCtaGlass&&work){
+      const p=(tileCount+panes.indexOf(work))*TILE_FLOATS;
+      const r=tileData.subarray(p,p+4);
+      audit.homeCtaGlass.workGlow={pointer:[pointer.x,pointer.y],enabled:!!pointer.enabled,focus:[Math.max(0,Math.min(1,(pointer.x*dpr-r[0])/Math.max(1,r[2]))),Math.max(0,Math.min(1,((pointer.y-sceneTop)*dpr-r[1])/Math.max(1,r[3])))],hover:workHover,source:"cursor-local glyph distance halo",ink:"shared clock luminance recolor"};
+    }
     if(!force&&key===lastTintKey)return;
     lastTintKey=key;
     const counts={};
@@ -1584,7 +1589,7 @@ async function initialize(){
         const slide=groupStyle.transform==="none"?0:new DOMMatrixReadOnly(groupStyle.transform).m42;
         tileData[p]=rect.left*dpr;tileData[p+1]=(rect.top-slide-sceneTop)*dpr;
         tileData[p+2]=workGlyphDimensions[0]*scale;tileData[p+3]=workGlyphDimensions[1]*scale;
-        tileData[p+4]=scale;tileData[p+18]=workReady?1:0;
+        tileData[p+4]=scale;tileData[p+7]=7;tileData[p+18]=workReady?1:0;
         const elapsed=audit.track?.dismissElapsed??-1;
         const progress=elapsed>=0?tileDismissProgress(elapsed,0,5):0;
         const drift=tileDismissDrift(progress,0,5,tileData[p],tileData[p+2],physicalWidth,dpr);

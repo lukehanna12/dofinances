@@ -274,7 +274,7 @@ try{
   assert.ok(g.githubRel.split(/\s+/).includes("noreferrer"));
   assert.deepEqual(g.items.map(e=>[e.tag,e.name,e.href]),[
    ["BUTTON","About",null],["BUTTON","See Work",null],["A","Sign in","/login"]]);
-  for(let i=1;i<g.items.length;i++)near(g.items[i].rect.height,g.items[0].rect.height,"Equal button heights",width);
+  near(g.items[2].rect.height,g.items[0].rect.height,"Equal capsule heights",width);
   assert.ok(g.items.every(item=>item.glass),"All three CTAs share the WebGPU glass contract");
   assert.deepEqual(g.iconRefs.map(({slug,src})=>[slug,src]),
     sortHomeProjectShowcase(PROJECT_SHOWCASE).map(p=>[p.slug,publicProjectIconSource(p.slug)]),
@@ -291,6 +291,8 @@ try{
   const workTypography=await evaluate('(()=>{const s=getComputedStyle(document.querySelector("[data-home-work-label]")),z=parseFloat(s.fontSize);return [s.fontFamily,s.fontWeight,parseFloat(s.lineHeight)/z,parseFloat(s.letterSpacing)/z]})()');
   assert.deepEqual(workTypography.slice(0,2),g.logoTypography.slice(0,2));
   for(let i=2;i<4;i++)assert.ok(Math.abs(workTypography[i]-g.logoTypography[i])<.002,"Work and logo typography ratios match");
+  const workFont=await evaluate('parseFloat(getComputedStyle(document.querySelector("[data-home-work-label]")).fontSize)');
+  near(workFont,parseFloat(g.font)*2/3,"See Work is exactly two thirds of logo size",width);
   const [about,projects,signIn]=g.items.map(item=>item.rect);
   near(about.height,width<=760?48:58.5,"CTA 50%-increased capsule height",width);
   near(about.width,signIn.width,"About/Sign in matching widths",width);
@@ -302,8 +304,8 @@ try{
     near(signIn.left+signIn.width,projects.left+projects.width,"Right edges",width);
     assert.ok(projects.top+projects.height<about.top);
   }else{
-    near(projects.width,about.width,"Equal corner CTA widths",width);
-    near(about.left,projects.left,"Aligned corner CTA edges",width);
+    assert.ok(projects.width>=about.width,"Work expands rather than squeezing its typography");
+    near(about.left+about.width,projects.left+projects.width,"Aligned right CTA edges",width);
     near(signIn.left+signIn.width,width-32,"Right margin",width);
     assert.ok(projects.top+projects.height<about.top&&about.top+about.height<signIn.top);
   }
@@ -327,6 +329,7 @@ try{
      "Touch CTA pigment must be GPU-owned, not a separate DOM surface");
   }
   near(g.logo.width,width/2,"Mobile measured wordmark",width);
+  near(await evaluate('parseFloat(getComputedStyle(document.querySelector("[data-home-work-label]")).fontSize)'),parseFloat(g.font)*2/3,"Mobile See Work is two thirds of logo size",width);
   near(g.logo.center,width/2,"Mobile wordmark center",width);
   const [about,projects,signIn]=g.items.map(item=>item.rect);
   near(projects.width,width*5/12,"Mobile Projects width",width);
@@ -367,6 +370,16 @@ try{
  assert.ok(workHover.hover&&Math.abs(workHover.scale-1.039)<.004,"See Work grows on hover");
  if(workHover.ready&&workHover.owned){assert.equal(workHover.audit.workGlyph,true);assert.equal(workHover.audit.workSlot,1);}
  else assert.match(workHover.gradient,/linear-gradient/,"Work fallback hover has a multicolor gradient");
+ const wordBounds=await evaluate('(()=>{const r=document.querySelector("[data-home-work-label]").getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height};})()');
+ const readGlow=()=>evaluate('(()=>{const e=document.querySelector("[data-home-work]"),s=getComputedStyle(e);return {x:parseFloat(s.getPropertyValue("--home-work-pointer-x")),y:parseFloat(s.getPropertyValue("--home-work-pointer-y")),gpu:window.__dashboardWebGPU?.homeCtaGlass?.workGlow}})()');
+ await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:wordBounds.left+wordBounds.width*.2,y:wordBounds.top+wordBounds.height*.35});
+ await sleep(90);
+ const leftGlow=await readGlow();
+ await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:wordBounds.left+wordBounds.width*.8,y:wordBounds.top+wordBounds.height*.65});
+ await sleep(90);
+ const rightGlow=await readGlow();
+ assert.ok(rightGlow.x-leftGlow.x>40&&rightGlow.y-leftGlow.y>15,"Cursor positions drive both halo axes");
+ if(leftGlow.gpu&&rightGlow.gpu)assert.ok(rightGlow.gpu.focus[0]-leftGlow.gpu.focus[0]>.35&&rightGlow.gpu.focus[1]-leftGlow.gpu.focus[1]>.1,"GPU halo follows pointer");
  const capsuleCta=await ctaCenter('.cta6-bottom-action button:not([data-home-work])');
  await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:capsuleCta.x,y:capsuleCta.y});
  const readHoveredCta=()=>evaluate("(()=>{const e=document.querySelector('.cta6-bottom-action button:not([data-home-work])'),s=getComputedStyle(e);return {scale:e.getBoundingClientRect().width/e.offsetWidth,tint:Number(s.getPropertyValue('--home-cta-tint')),background:s.backgroundColor,transition:s.transitionProperty,hovered:e.matches(':hover'),ready:document.body.dataset.gpuScene==='ready',glass:window.__dashboardWebGPU?.homeCtaGlass||null};})()");
