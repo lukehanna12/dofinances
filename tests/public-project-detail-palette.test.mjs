@@ -12,7 +12,7 @@ test("dedicated project page palette covers all sixteen stable project slugs",()
   },
   "bootscript": {
     "bg": "#1d1d1a",
-    "text": "#fffdd7"
+    "text": "#fffeeb"
   },
   "app-caviar": {
     "bg": "#181b26",
