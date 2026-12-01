@@ -116,6 +116,8 @@ try{
  assert.equal(boot.icon,"0","Icons cannot appear before their glass");
  assert.ok(boot.width>0,"Startup gate must preserve measurable layout");
  assert.equal(boot.wordmark.text,"DoFinances");
+ const workPaint=await evaluate('(()=>{const b=document.body,w=document.querySelector("[data-home-work]"),old=b.getAttribute("data-gpu-scene"),paint=b.getAttribute("data-home-cta-paint"),out=[];try{for(const [scene,mode] of [["unavailable",null],["ready",null],["ready","gpu"]]){b.setAttribute("data-gpu-scene",scene);if(mode)b.setAttribute("data-home-cta-paint",mode);else b.removeAttribute("data-home-cta-paint");const s=getComputedStyle(w);out.push({scene,mode,bg:s.backgroundColor,border:s.borderTopWidth,shadow:s.boxShadow,filter:s.backdropFilter});}}finally{if(old===null)b.removeAttribute("data-gpu-scene");else b.setAttribute("data-gpu-scene",old);if(paint===null)b.removeAttribute("data-home-cta-paint");else b.setAttribute("data-home-cta-paint",paint);}return out;})()');
+ for(const state of workPaint){assert.equal(state.bg,"rgba(0, 0, 0, 0)","See Work must never paint a rectangular background: "+JSON.stringify(state));assert.equal(state.border,"0px");assert.equal(state.shadow,"none");assert.equal(state.filter,"none");}
  assert.equal(boot.wordmark.color,"rgba(0, 0, 0, 0)","Cold Home must not flash ordinary text");
  assert.equal(boot.wordmark.fill,"rgba(0, 0, 0, 0)");
  assert.equal(boot.wordmark.shadow,"none");

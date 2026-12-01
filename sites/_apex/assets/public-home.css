@@ -752,7 +752,12 @@ body.public-home[data-gpu-scene="ready"][data-home-cta-paint="gpu"]
 }
 
 /* Wordmark control: unchanged hit area and grid slot, no capsule pigment. */
-body.public-home .dashboard-home .cta6-bottom-action > button[data-home-work]{
+/* Match both GPU-ready and GPU-touch specificity; the work word
+   never owns a rectangular CSS paint, even while transitioning. */
+body.public-home .dashboard-home .cta6-bottom-action > button.cta6-action[data-home-work],
+body.public-home[data-gpu-scene="ready"] .dashboard-home .cta6-bottom-action > button.cta6-action[data-home-work],
+body.public-home[data-gpu-scene="ready"][data-home-cta-paint="gpu"] .dashboard-home .cta6-bottom-action > button.cta6-action[data-home-work]{
+  appearance:none!important;-webkit-appearance:none!important;
   background:transparent!important;border:0!important;box-shadow:none!important;
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   justify-content:center;align-items:center;

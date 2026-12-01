@@ -444,3 +444,8 @@ test("See Work uses the logo clock glyph material and shared dissolution, with i
  assert.match(shader,/glyph=titleDismissField\(local,dimensions\/titleScale,in\.tileIndex,glyph\)/);
  assert.match(shader,/let flash=mix\(hue,vec3<f32>\(1\.0,0\.86,0\.96\)/);
 });
+
+test("See Work overrides the higher-specificity GPU-ready rectangle paint in both modes",()=>{
+ assert.match(style,/\[data-gpu-scene="ready"\] \.dashboard-home \.cta6-bottom-action > button\.cta6-action\[data-home-work\],/);
+ assert.match(style,/\[data-gpu-scene="ready"\]\[data-home-cta-paint="gpu"\] \.dashboard-home \.cta6-bottom-action > button\.cta6-action\[data-home-work\]\{[\s\S]*?background:transparent!important/);
+});
