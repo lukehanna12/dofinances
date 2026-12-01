@@ -698,12 +698,18 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   // native compute_sdf_with_mode uses an i32 mode gate, so only the selected
   // path participates in arithmetic and its half-return rounding.
   let glassTitle=tile.properties.y == -8.0 && clockText;
-  let titleScale=select(1.0,clamp(tile.properties.x,0.7,1.0),glassTitle);
+  let workInk=glassTitle&&tintTiles[in.tileIndex].w<0.0;
+  let titleScale=select(select(1.0,clamp(tile.properties.x,0.7,1.0),glassTitle),clamp(tile.properties.x,0.7,1.15),workInk);
   var field:vec3<f32>;
   var glyphCoverage:f32=1.0;
   if(glassTitle){
     var glyph:vec4<f32>;
-    if(titleScale<1.0){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}
+    if(workInk){
+      let local=in.local/titleScale;
+      glyph=scaledTitleGlyphField(local,in.tileIndex);
+      if(tile.motion.w>0.0){glyph=titleDismissField(local,dimensions/titleScale,in.tileIndex,glyph);}
+      else if(any(local<vec2<f32>(0.0))||any(local>=dimensions/titleScale)){glyph.w=0.0;}
+    }else if(titleScale<1.0){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}
     else{
       glyph=titleGlyphField(in.local);
       if(tile.motion.w>0.0){glyph=titleDismissField(in.local,dimensions,in.tileIndex,glyph);}
@@ -866,6 +872,18 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   if(clockText){
     let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);
     color=clockTextVibrancy(base,signed,field.yz,pointScale,nativeWidth);
+    if(workInk){
+      // Complement the logo's luminance; animate pigment only in its ink.
+      let shade=1.0-clamp(dot(color,vec3<f32>(0.2126,0.7152,0.0722)),0.0,1.0);
+      let lanes=tintTiles[in.tileIndex];
+      let wave=0.5+0.5*sin(in.local.x/max(dimensions.x,1.0)*6.2831853-lanes.z);
+      let red=vec3<f32>(0.94,0.24,0.34);
+      let pink=vec3<f32>(0.96,0.26,0.63);
+      let purple=vec3<f32>(0.61,0.30,0.96);
+      let hue=mix(mix(red,pink,smoothstep(0.0,0.5,wave)),purple,smoothstep(0.5,1.0,wave));
+      let flash=mix(hue,vec3<f32>(1.0,0.86,0.96),clamp(lanes.y,0.0,1.0)*0.60);
+      color=mix(vec3<f32>(shade),flash,max(clamp(lanes.x,0.0,1.0),clamp(lanes.y,0.0,1.0)));
+    }
   }else if(regular){
     let source=mipSample(interactiveInnerUV,innerLOD);
     // Source is opaque. No extra fill blend or endpoint color ramp:

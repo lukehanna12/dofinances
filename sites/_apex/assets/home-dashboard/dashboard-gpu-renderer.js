@@ -190,6 +190,7 @@ const authGlassScheme=()=>document.documentElement.dataset.dofTheme==="light"?
 // -2 is the untinted card; -7 is the separate untinted back chip,
 // -4 primary, -5 social sign-in and -6 text input. Squares are unchanged.
 function authPaneMaterialTag(node){
+  if(node.hasAttribute("data-home-work"))return -8;
   if(node.hasAttribute("data-home-cta-glass"))return -9;
   if(node.hasAttribute("data-glass-text"))return -8;
   if(node.classList.contains("auth3-back-link")||
@@ -202,6 +203,7 @@ function authPaneMaterialTag(node){
   return -2;
 }
 function authPaneTint(node,scheme){
+  if(node.hasAttribute("data-home-work"))return tintParameters("none",0,scheme);
   if(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))return tintParameters("none",undefined,scheme);
   if(node.hasAttribute("data-home-cta-glass")){
     // The same computed CSS transition value drives tint and scale timing.
@@ -736,6 +738,7 @@ async function initialize(){
     label:"Placeholder alpha for glyph-shaped WebGPU glass",
     size:[1,1,1],format:"rgba16float",usage:glyphUsage
   });
+  let workGlyphTexture=null,workGlyphGroup=null,workGlyphKey="",workGlyphDimensions=[1,1];
   let referenceGlyphTexture=null,referenceGlyphKey="";
   let glyphAlphaTexture=null,glyphAlphaKey="";
   let glyphMaskKey="",glyphMaskGeometryKey="",glyphMaskDimensions=[1,1],glyphMaskOwner=null,glyphVectorIndex=0,glyphVectorPhase=[.5,.5],glyphHomeContinuous=false;
@@ -848,8 +851,13 @@ async function initialize(){
       "card":node.hasAttribute("data-auth-glass-submit")?"submit":"neutral");
     const liveTints=panes.map(node=>node.hasAttribute("data-home-cta-glass")?
       getComputedStyle(node).getPropertyValue("--home-cta-tint").trim():"").join(",");
+    const work=panes.find(node=>node.hasAttribute("data-home-work"));
+    const activated=!!work&&document.body.hasAttribute("data-home-work-activated");
+    const workHover=work?Math.max(activated?1:0,Number.parseFloat(getComputedStyle(work).getPropertyValue("--home-cta-tint"))||0):0;
+    const workFlash=work?(work.matches(":active")?1:activated&&dismissStart!==null?Math.max(0,1-(performance.now()-dismissStart)/180):0):0;
+    const workPhase=workHover>0&&!reducedMotion.matches?(performance.now()%2800)/2800*Math.PI*2:0;
     const key=value.name+"|"+value.opacity+"|"+value.scheme+"|"+tileCount+
-      "|"+scheme+"|"+roles.join(",")+"|"+liveTints;
+      "|"+scheme+"|"+roles.join(",")+"|"+liveTints+"|"+[workHover,workFlash,workPhase].join(",");
     if(!force&&key===lastTintKey)return;
     lastTintKey=key;
     const counts={};
@@ -861,6 +869,7 @@ async function initialize(){
     }
     for(let i=0;i<AUTH_PANE_CAPACITY;i++){
       const pane=panes[i],at=4*(tileCount+i);
+      if(pane===work&&work){tintData.set([workHover,workFlash,workPhase,-1],at);continue;}
       const m=pane?authPaneTint(pane,scheme):tintParameters("none",0,scheme);
       tintData[at]=m.rgb[0];tintData[at+1]=m.rgb[1];
       tintData[at+2]=m.rgb[2];tintData[at+3]=m.active?m.opacity:0;
@@ -886,7 +895,7 @@ async function initialize(){
       }
       const regular=selectedMaterial==="regular"&&tileData[p+2]>0&&tileData[p+3]>0;
       const dropdown=selectedMaterial==="dropdown"&&tileData[p+2]>0&&tileData[p+3]>0;
-      if(selectedMaterial==="clock-text"&&node===glyphMaskOwner){
+      if(selectedMaterial==="clock-text"&&(node===glyphMaskOwner||node?.hasAttribute("data-home-work"))){
         const lanes=clockTextMaterialLanes();
         for(let j=0;j<MATERIAL_FLOATS;j++){
           const v=Math.fround(lanes[j]);
@@ -950,7 +959,7 @@ async function initialize(){
     let animating=false;
     for(let i=0;i<panes.length;i++){
       const node=panes[i];
-      if(touchCtaPaint.matches&&node.hasAttribute("data-home-cta-glass")){
+      if(touchCtaPaint.matches&&node.hasAttribute("data-home-cta-glass")&&!node.hasAttribute("data-home-work")){
         const b=(tileCount+i)*REGION_FLOATS;
         // Unused region lanes on the CTA only. The same analytic coverage
         // applies to black pigment and glass, including fractional pixels.
@@ -1203,12 +1212,12 @@ async function initialize(){
   function rebindGlassGroups(){
     if(!sceneView||!tileBuffer||!tintTileBuffer||!materialBuffer||!regionBuffer||!iconBuffer||!projectRegionSceneView)return;
     detailGroups.clear();routeCompositeDetailGroups.clear();routeLayerSources.clear();
-    const entries=(buffer,source=sceneView,detail=emptyDetailView,reference=false)=>[
+    const entries=(buffer,source=sceneView,detail=emptyDetailView,reference=false,wordTexture=null)=>[
       {binding:0,resource:source},
       {binding:1,resource:{buffer:tileBuffer}},
       {binding:2,resource:{buffer}},
       {binding:3,resource:{buffer:tintTileBuffer}},
-      {binding:4,resource:(reference&&referenceGlyphTexture&&!(buffer===routeCompositeGlobalsBuffer&&routeGlyphSharesDisplay)?referenceGlyphTexture:glyphMaskTexture).createView()},
+      {binding:4,resource:(wordTexture||(reference&&referenceGlyphTexture&&!(buffer===routeCompositeGlobalsBuffer&&routeGlyphSharesDisplay)?referenceGlyphTexture:glyphMaskTexture)).createView()},
       {binding:5,resource:{buffer:materialBuffer}},
       {binding:6,resource:{buffer:regionBuffer}},
       // Source-only artwork binding 7 belongs exclusively to the capture
@@ -1226,6 +1235,7 @@ async function initialize(){
     glassGroup=device.createBindGroup({
       layout:glassPipeline.getBindGroupLayout(0),entries:entries(globalsBuffer)
     });
+    workGlyphGroup=workGlyphTexture?device.createBindGroup({layout:glassPipeline.getBindGroupLayout(0),entries:entries(globalsBuffer,sceneView,emptyDetailView,false,workGlyphTexture)}):null;
     authGlassGroup=device.createBindGroup({
       layout:glassPipeline.getBindGroupLayout(0),entries:entries(authGlobalsBuffer)
     });
@@ -1468,6 +1478,28 @@ async function initialize(){
         pipeline:"shared-webgpu-glassPipeline",nativeEvidence:"2f4217b4530654e6e9fd432c9834528c0fdd2e89"};
     }catch(error){title.removeAttribute("data-glass-text-ready");console.warn("Glass heading contour:",String(error));}
   }
+  // Independent clock glyph binding: the word cannot evict the logo.
+  function syncWorkGlyph(node){
+    const label=node?.querySelector("[data-home-work-label]");
+    if(!label||!routeOutlet?.hidden||document.body.dataset.directLogin)return false;
+    const style=getComputedStyle(label),naturalWidth=parseFloat(style.width),height=Math.max(1,Math.ceil(parseFloat(style.height)*dpr));
+    const key=JSON.stringify([label.textContent,naturalWidth,height,dpr,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,document.fonts?.status]);
+    if(key!==workGlyphKey){
+      try{
+        const width=clockInkWidth(naturalWidth,measureClockInkRight(label.textContent,style),dpr);
+        if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error("Invalid work glyph extent");
+        const raster=rasterClockText(label.textContent,style,width,height,dpr);
+        if(!raster)throw Error("Work glyph raster unavailable");
+        const previous=workGlyphTexture;
+        workGlyphTexture=device.createTexture({label:"See Work clock glyph field",size:[width,height,1],format:"rgba16float",usage:glyphUsage});
+        device.queue.writeTexture({texture:workGlyphTexture},raster.pixels,{bytesPerRow:width*8,rowsPerImage:height},[width,height,1]);
+        workGlyphKey=key;workGlyphDimensions=[width,height];
+        rebindGlassGroups();previous?.destroy();
+      }catch(error){label.removeAttribute("data-work-glyph-ready");console.warn("See Work glyph:",String(error));return false;}
+    }
+    if(workGlyphGroup&&!label.hasAttribute("data-work-glyph-ready"))label.dataset.workGlyphReady="";
+    return !!workGlyphGroup;
+  }
   function paintAuthPanes(panes){
     const scheme=authGlassScheme();
     const projectRoot=document.querySelector(".public-projects-root");
@@ -1476,6 +1508,8 @@ async function initialize(){
     const homeGroupOpacity=homeCtas?Math.max(0,Math.min(1,
       Number.parseFloat(getComputedStyle(panes[0].parentElement).opacity)||0)):1;
     syncGlassTextMask(panes);
+    const work=homeCtas?panes.find(node=>node.hasAttribute("data-home-work")):null;
+    const workReady=syncWorkGlyph(work);
     const dismissAt=Number.parseFloat(projectRoot?.dataset.projectHeaderDismissAt);
     const projectDismissElapsed=Number.isFinite(dismissAt)?
       Math.max(0,performance.now()-dismissAt):-1;
@@ -1524,7 +1558,7 @@ async function initialize(){
           Number.parseFloat(getComputedStyle(node).opacity)||0)):opacity;
       const homeBrand=homeCtas&&node.id==="dashboard-title";
       tileData[p+18]=paneOpacity*(homeBrand?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.parentElement).opacity)||0)):node.hasAttribute("data-project-detail-clock")?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.closest(".project-detail-hero")).opacity)||0)):1);tileData[p+19]=0;
-      if(homeCtas&&!homeBrand&&node.hasAttribute("data-home-cta-glass")&&!touchCtaPaint.matches){
+      if(homeCtas&&!homeBrand&&node.hasAttribute("data-home-cta-glass")&&!node.hasAttribute("data-home-work")&&!touchCtaPaint.matches){
         // At rest the black DOM button completely owns its paint. A GPU
         // pane beneath it can leak a subpixel rim where WebKit's compositor
         // rounds the two surfaces differently. Fade that rim in only when
@@ -1541,6 +1575,20 @@ async function initialize(){
         const drift=tileDismissDrift(progress,0,5,tileData[p],tileData[p+2],physicalWidth,dpr);
         tileData[p]+=drift.x*dpr;tileData[p+1]+=drift.y*dpr;
         tileData[p+19]=progress;
+      }
+      if(homeCtas&&node===work){
+        const label=node.querySelector("[data-home-work-label]");
+        const rect=label.getBoundingClientRect(),scale=node.getBoundingClientRect().width/Math.max(1,parseFloat(getComputedStyle(node).width));
+        // Remove the capsule group's Y slide from the actual word bounds.
+        const groupStyle=getComputedStyle(node.parentElement);
+        const slide=groupStyle.transform==="none"?0:new DOMMatrixReadOnly(groupStyle.transform).m42;
+        tileData[p]=rect.left*dpr;tileData[p+1]=(rect.top-slide-sceneTop)*dpr;
+        tileData[p+2]=workGlyphDimensions[0]*scale;tileData[p+3]=workGlyphDimensions[1]*scale;
+        tileData[p+4]=scale;tileData[p+18]=workReady?1:0;
+        const elapsed=audit.track?.dismissElapsed??-1;
+        const progress=elapsed>=0?tileDismissProgress(elapsed,0,5):0;
+        const drift=tileDismissDrift(progress,0,5,tileData[p],tileData[p+2],physicalWidth,dpr);
+        tileData[p]+=drift.x*dpr;tileData[p+1]+=drift.y*dpr;tileData[p+19]=progress;
       }
       const projectRole=node.dataset.publicProjectGlass;
       if(projects&&projectDismissElapsed>=0&&
@@ -1641,7 +1689,7 @@ async function initialize(){
           if(foreground.style.filter)foreground.style.removeProperty("filter");
         }
       }
-      cornerInert[slot]=paneOpacity<.025||tileData[p+19]>=1||node.hasAttribute("data-glass-text")||
+      cornerInert[slot]=paneOpacity<.025||tileData[p+19]>=1||node.hasAttribute("data-glass-text")||node.hasAttribute("data-home-work")||
         (projects&&(node.matches(".project-showcase-dissolve-ghost,.is-contracting")||getComputedStyle(node).pointerEvents==="none"))?1:0;
       roles.push(homeCtas?"home-cta-"+i:
         projects?node.dataset.publicProjectGlass:
@@ -1655,7 +1703,8 @@ async function initialize(){
       projects||homeCtas||card?.hasAttribute("data-glass-dropdown")?"independent":"nested",projects?panes:null);
     if(homeCtas){
       audit.homeCtaGlass={renderer:"shared-webgpu-glassPipeline",
-        materialTag:-9,face:"shared-per-surface-Clear",count:panes.filter(node=>node.hasAttribute("data-home-cta-glass")).length,roles:roles.slice(0,3),
+        materialTag:-9,face:"shared-per-surface-Clear",count:panes.filter(node=>node.hasAttribute("data-home-cta-glass")&&!node.hasAttribute("data-home-work")).length,roles:roles.slice(0,3),
+        workSlot:panes.indexOf(work),workGlyph:workReady,workDismiss:work?tileData[(tileCount+panes.indexOf(work))*TILE_FLOATS+19]:null,
         brandSlot:panes.findIndex(node=>node.id==="dashboard-title"),
         brandGlyphGlass:glyphMaskOwner?.id==="dashboard-title",
         brandDismiss:panes.some(node=>node.id==="dashboard-title")?tileData[(tileCount+panes.findIndex(node=>node.id==="dashboard-title"))*TILE_FLOATS+19]:null,
@@ -1667,18 +1716,18 @@ async function initialize(){
         compositeFrames:homeCompositeFrames,
         liveGeometry:true,capsules:panes.slice(0,3).map((node,i)=>{
           const p=(tileCount+i)*TILE_FLOATS;
-          return {width:tileData[p+2]/dpr,height:tileData[p+3]/dpr,
+          return {slot:i,width:tileData[p+2]/dpr,height:tileData[p+3]/dpr,
             radius:tileData[p+4]/dpr,renderMode:tileData[p+7],
             nativeClear:projectFiniteNativeClearGlass(
               tileData[p+2]/dpr,tileData[p+3]/dpr),
             content:surfaceContentFromElement(node),opacity:tileData[p+18],
             paintOwner:touchCtaPaint.matches?"gpu-single-fragment":"dom-pigment-and-gpu-glass",
             tint:Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"))||0};
-        })};
+        }).filter((_,i)=>panes[i]!==work)};
       audit.authGlass=null;audit.projectGlass=null;
       const brand=panes.find(node=>node.id==="dashboard-title");
       const brandOpacity=brand?Number.parseFloat(getComputedStyle(brand.parentElement).opacity):1;
-      return homeGroupOpacity>.001&&homeGroupOpacity<.999||brandOpacity<.999;
+      return homeGroupOpacity>.001&&homeGroupOpacity<.999||brandOpacity<.999||(!reducedMotion.matches&&!!work&&(work.matches(":hover,:focus-visible")||Number.parseFloat(getComputedStyle(work).getPropertyValue("--home-cta-tint"))>.001));
     }
     audit.homeCtaGlass=null;
     if(projects){
@@ -2168,7 +2217,11 @@ async function initialize(){
         // Square refraction still reads the original scene; only the three
         // capsules sample the GPU frame including live moving squares.
         pass.setBindGroup(0,homeCompositeActive?homeCapsuleGroup:glassGroup);
-        pass.draw(6,audit.homeCtaGlass.count,0,tileCount);
+        for(const capsule of audit.homeCtaGlass.capsules)pass.draw(6,1,0,tileCount+capsule.slot);
+        if(audit.homeCtaGlass.workGlyph&&audit.homeCtaGlass.workSlot>=0&&workGlyphGroup){
+          pass.setBindGroup(0,workGlyphGroup);
+          pass.draw(6,1,0,tileCount+audit.homeCtaGlass.workSlot);
+        }
         if(audit.homeCtaGlass.brandGlyphGlass&&audit.homeCtaGlass.brandSlot>=0){
           // Same clock-text material and static scene source as the
           // Projects heading. No separate full-screen capture or mip pass.
@@ -2359,6 +2412,7 @@ async function initialize(){
   }
   function dispose(){
     tileBuffer?.destroy();tintTileBuffer?.destroy();materialBuffer?.destroy();regionBuffer?.destroy();artworkAtlas.dispose();iconBuffer?.destroy();referenceIconBuffer?.destroy();referenceCoverage?.dispose();referenceGlyphTexture?.destroy();silhouetteAtlas.dispose();continuous?.dispose();
+    document.querySelector("[data-home-work-label]")?.removeAttribute("data-work-glyph-ready");workGlyphTexture?.destroy();
     glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
     scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
     offscreenFrame?.destroy();photo.destroy();

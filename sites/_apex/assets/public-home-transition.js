@@ -46,6 +46,7 @@ function dismissHome({immediate=false}={}){
   }));
 }
 function restoreHome(){
+  delete body.dataset.homeWorkActivated;
   delete body.dataset.directLogin;
   body.dataset.publicRoute="returning";
   dispatchEvent(new CustomEvent("dofinances:home-restore",{
@@ -179,6 +180,7 @@ for(const trigger of document.querySelectorAll('[data-public-target="/projects"]
     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||
        event.shiftKey||event.altKey||busy||current)return;
     event.preventDefault();
+    if(trigger.hasAttribute("data-home-work"))body.dataset.homeWorkActivated="";
     void openRoute("/projects",{push:true});
   });
 }

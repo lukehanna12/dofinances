@@ -328,7 +328,7 @@ body.public-home .dashboard-home .cta6-action{
   text-align:center;
   white-space:nowrap;
 }
-/* The centered "See Projects" CTA is 1.5x the width of its two 100px peers. */
+/* The centered "See Work" CTA is 1.5x the width of its two 100px peers. */
  body.public-home .dashboard-home .cta6-bottom-action button.cta6-action[data-public-target="/projects"]{
    min-width:150px;
    width:150px;
@@ -749,4 +749,48 @@ body.public-home[data-gpu-scene="ready"][data-home-cta-paint="gpu"]
   background:transparent!important;border:0!important;box-shadow:none!important;
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   -webkit-tap-highlight-color:transparent;
+}
+
+/* Wordmark control: unchanged hit area and grid slot, no capsule pigment. */
+body.public-home .dashboard-home .cta6-bottom-action > button[data-home-work]{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  justify-content:center;align-items:center;
+}
+body.public-home .dashboard-home [data-home-work-label]{
+  display:inline-block;white-space:nowrap;
+  font-family:var(--public-heading-family);
+  font-weight:var(--public-heading-weight);
+  font-size:clamp(18px,2.6vw,28px);
+  line-height:var(--public-heading-leading);
+  letter-spacing:var(--public-heading-tracking);
+  color:#303030;
+  transform-origin:center;
+}
+body.public-home .dashboard-home [data-home-work]:is(:hover,:focus-visible) [data-home-work-label],
+body.public-home[data-home-work-activated] .dashboard-home [data-home-work-label]{
+  background-image:linear-gradient(115deg,#f04455,#f3469f,#9c54f2,#f04455);
+  background-size:240% 100%;
+  -webkit-background-clip:text;background-clip:text;
+  color:transparent;-webkit-text-fill-color:transparent;
+  animation:home-work-hue 2.8s linear infinite;
+}
+body.public-home .dashboard-home [data-home-work]:active [data-home-work-label],
+body.public-home[data-home-work-activated] .dashboard-home [data-home-work-label]{
+  background-image:linear-gradient(115deg,#ff9ea6,#ffb3dc,#d9b5ff,#ff9ea6);
+}
+body.public-home[data-home-work-activated] .dashboard-home [data-home-work]{transform:scale(1.039);}
+@keyframes home-work-hue{from{background-position:0% 50%;}to{background-position:100% 50%;}}
+body.public-home[data-public-route="leaving"] .dashboard-home [data-home-work-label]{
+  transition:opacity 390ms cubic-bezier(.22,.62,.33,1),transform 420ms cubic-bezier(.26,.62,.36,1),filter 420ms ease;
+  opacity:0;transform:translate3d(0,-1px,0) scale(1.085,1.065);filter:blur(1.4px);
+}
+/* A completed GPU word draw owns the letters, not the DOM pigment. */
+body.public-home[data-gpu-scene="ready"] .dashboard-home [data-home-work-label][data-work-glyph-ready]{
+  color:transparent!important;-webkit-text-fill-color:transparent!important;
+  background-image:none!important;animation:none!important;
+  opacity:1!important;transform:none!important;filter:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+  body.public-home .dashboard-home [data-home-work-label]{animation:none!important;transition:none!important;}
 }
