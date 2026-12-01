@@ -511,7 +511,7 @@ test("every project has a unique readable hash URL and legacy alias",async()=>{
  assert.equal(coe.name,"COE");
  assert.equal(publicProjectHref(coe),"/projects#coe");
  assert.equal(projectFromPublicHash("#3d-liquid-glass"),coe);
- assert.match(PROJECT_DESCRIPTIONS[coe.slug],/^COE is a planned Swift package/);
+ assert.match(PROJECT_DESCRIPTIONS[coe.slug],/^COE \(Coefficient of Expansion¹\) is a Swift package/);
  assert.equal(projectFromPublicHash("#unknown"),null);
  assert.equal(projectFromPublicHash("#%"),null);
 });
