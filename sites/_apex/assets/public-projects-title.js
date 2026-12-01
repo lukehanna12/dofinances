@@ -91,3 +91,61 @@ export function mountProjectTitleSizing(root){
  measure();
  document.fonts?.ready.then(()=>{if(root.isConnected)measure();});
 }
+
+ // Detail-only geometry: the clock raster centers font bounds per line.
+ // Reserve measured ink, including descenders, plus an antialias guard.
+export function projectDetailInkLineHeight(fontSize,metrics){
+ let height=fontSize*1.04;
+ for(const m of metrics){
+  const ascent=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0;
+  const descent=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0;
+  const top=2*(m.actualBoundingBoxAscent||0)-ascent+descent;
+  const bottom=2*(m.actualBoundingBoxDescent||0)+ascent-descent;
+  height=Math.max(height,top+2,bottom+2);
+ }
+ return Math.ceil(height*64)/64;
+}
+
+// Preserve last-baseline alignment at compact widths. Smoothly hand off
+// to the center of the upper half of the real glass/fade band by 600px.
+export function projectDetailIconOffset(width,alignedCenter,bandTop,bandHeight){
+ const t=Math.max(0,Math.min(1,(width-390)/210));
+ return (bandTop+bandHeight*.25-alignedCenter)*t*t*(3-2*t);
+}
+
+export function mountProjectDetailGeometry(hero){
+ const title=hero.querySelector(".project-showcase-title");
+ const heading=hero.querySelector(".project-detail-heading");
+ const marker=hero.querySelector(".project-showcase-number");
+ const boundary=hero.querySelector(".project-showcase-regular-boundary");
+ if(!title||!heading||!marker||!boundary)return ()=>{};
+ const lines=[...title.querySelectorAll(".project-showcase-title-line")];
+ const ctx=document.createElement("canvas").getContext("2d");
+ let offset=0,active=true;
+ const update=()=>{
+  if(!active||!hero.isConnected)return;
+  const style=getComputedStyle(title),size=parseFloat(style.fontSize);
+  if(ctx&&size>0){
+   ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
+   ctx.direction=style.direction||"ltr";
+   ctx.textAlign="left";ctx.textBaseline="alphabetic";
+   if("letterSpacing" in ctx)ctx.letterSpacing=style.letterSpacing==="normal"?"0px":style.letterSpacing;
+   if("fontKerning" in ctx)ctx.fontKerning=style.fontKerning||"auto";
+   const value=projectDetailInkLineHeight(size,lines.map(line=>ctx.measureText(line.textContent)))+"px";
+   if(title.style.getPropertyValue("--project-detail-line-height")!==value)
+    title.style.setProperty("--project-detail-line-height",value);
+  }
+  const rect=hero.getBoundingClientRect(),band=boundary.getBoundingClientRect(),icon=marker.getBoundingClientRect();
+  // Translation changes neither flex alignment nor reserved horizontal space.
+  const alignedCenter=icon.top+icon.height*.5-offset;
+  const next=projectDetailIconOffset(rect.width,alignedCenter,band.top,band.height);
+  if(Math.abs(next-offset)>0.005){
+   offset=next;marker.style.setProperty("--project-detail-icon-y",offset+"px");
+  }
+ };
+ const observer=new ResizeObserver(update);
+ for(const node of [hero,heading,title,marker,boundary])observer.observe(node);
+ update();
+ document.fonts?.ready.then(update);
+ return ()=>{active=false;observer.disconnect();};
+}

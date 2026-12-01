@@ -23,6 +23,7 @@ import {PROJECT_DIAGRAMS,projectDiagramLayout} from "../sites/_apex/assets/publi
 import {BOOTSCRIPT_DIAGRAM_SVG} from "../sites/_apex/assets/public-projects-bootscript-diagram.js";
 import {PROJECT_ICON_REVISIONS} from "../sites/_apex/assets/project-icon-revisions.js";
 import {createHash} from "node:crypto";
+import {projectDetailInkLineHeight,projectDetailIconOffset} from "../sites/_apex/assets/public-projects-title.js";
 const load=path=>readFile(new URL(path,import.meta.url),"utf8");
 
 test("public Projects is a curated snapshot, not an authenticated API leak",()=>{
@@ -559,7 +560,7 @@ test("Terminal Scalars uses a centered 3% crop without altering the reveal ratio
  assert.ok(Math.abs(1.133/1.03-1.1)<1e-12);
 });
 
-test("dedicated hero aligns its original silhouette with the final title row and overlays the shared back chip",async()=>{
+test("dedicated hero aligns its original silhouette on compact screens and centers it in the wider glass band",async()=>{
  const [entry,css,renderer]=await Promise.all([
   load("../sites/_apex/assets/public-projects-entry.js"),
   load("../sites/_apex/assets/public-projects.css"),
@@ -569,7 +570,11 @@ test("dedicated hero aligns its original silhouette with the final title row and
  assert.match(detail,/title\.before\(heading\);\s*heading\.append\(title,marker\)/);
  assert.match(css,/\.project-detail-heading\{\s*display:flex;align-items:last baseline;justify-content:space-between;\s*gap:12px;width:100%;margin-top:auto;margin-bottom:8px/);
  assert.match(css,/100cqw - 2\*var\(--project-card-inset\) - 12px/);
- assert.match(css,/--project-detail-icon-size:1cap/);
+ assert.match(css,/--project-detail-icon-size:min\(1cap,calc\(var\(--project-regular-height\)\*\.5\)\)/);
+ assert.match(css,/translate:0 var\(--project-detail-icon-y,0px\)/);
+ assert.match(css,/line-height:var\(--project-detail-line-height,1\.15em\)/);
+ assert.match(detail,/mountProjectDetailGeometry\(hero\)/);
+ assert.match(detail,/unmountGeometry\(\)/);
  assert.match(detail,/registerGlassText\(title\);\s*title.dataset.projectDetailClock/);
  assert.match(css,/\.project-detail-hero \.project-showcase-lucide\{\s*width:var\(--project-detail-icon-size\);height:var\(--project-detail-icon-size\)/);
  assert.match(detail,/back\.dataset\.glassBackdropLayer="1"/);
@@ -611,4 +616,17 @@ test("ChatStore uses the standard centered reveal for its new artwork",async()=>
  for(const css of await Promise.all([load("../sites/_apex/assets/public-projects.css"),load("../sites/_apex/app/assets/project-showcase.css")])){
   assert.ok(!css.includes('[data-project-slug="chatgpt-chat-save-chrome-extension"]'),"Remove the old composition-specific crop");
  }
+});
+
+test("detail geometry keeps compact baseline alignment, smooth responsive centering and descender ink",()=>{
+ assert.equal(projectDetailIconOffset(320,380,300,100),0);
+ assert.equal(projectDetailIconOffset(390,380,300,100),0);
+ assert.equal(projectDetailIconOffset(495,380,300,100),-27.5);
+ assert.equal(projectDetailIconOffset(600,380,300,100),-55);
+ assert.equal(projectDetailIconOffset(1500,380,300,100),-55);
+ const m={fontBoundingBoxAscent:96,fontBoundingBoxDescent:24,actualBoundingBoxAscent:72,actualBoundingBoxDescent:24};
+ const line=projectDetailInkLineHeight(100,[m]),baseline=(line-120)*.5+96;
+ assert.ok(baseline+24<=line-1);
+ assert.ok(baseline-72>=1);
+ assert.equal(projectDetailInkLineHeight(100,[]),104);
 });

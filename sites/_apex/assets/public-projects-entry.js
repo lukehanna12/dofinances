@@ -7,7 +7,7 @@ import {registerGlassText} from "./home-dashboard/dashboard-glass-text.js";
  */
 import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES,PROJECT_DESCRIPTIONS,PROJECT_DESCRIPTION_FOOTNOTES,PROJECT_CARD_IMAGES,publicProjectIconSource,
   projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash} from "./public-projects-catalog.js";
-import {projectTitleLines,mountProjectTitleSizing} from "./public-projects-title.js";
+import {projectTitleLines,mountProjectTitleSizing,mountProjectDetailGeometry} from "./public-projects-title.js";
 import {mountProjectControls} from "./public-projects-controls.js";
 import {mountProjectExpansion} from "./public-projects-expand.js";
 import {createProjectDiagrams} from "./public-projects-diagrams.js";
@@ -298,8 +298,8 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   hero.classList.add("is-expanded","project-detail-hero");
   hero.dataset.projectDetailHero="";
   hero.dataset.projectBg=palette.bg;
-  // Keep the original registered silhouette in the hero pane. A shared
-  // heading row aligns its right edge with the last title line.
+  // Keep the original registered silhouette in the hero pane. The heading
+  // reserves its width and detail geometry controls its vertical position.
   const title=hero.querySelector(".project-showcase-title");
   const marker=hero.querySelector(".project-showcase-number");
   const heading=el("div","project-detail-heading");
@@ -314,6 +314,7 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   root.append(head,hero,details);
   host.replaceChildren(root);
   mountProjectTitleSizing(root);
+  const unmountGeometry=mountProjectDetailGeometry(hero);
   // The detail view starts immediately below global navigation.
   const abort=new AbortController();
   let closed=false,exiting=false,timer=null;
@@ -330,6 +331,7 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
     },
     unmount(){
       if(closed)return;closed=true;abort.abort();clearTimeout(settle);clearTimeout(timer);
+      unmountGeometry();
       scroll?.style.removeProperty("--project-bg");
       root.remove();
     }

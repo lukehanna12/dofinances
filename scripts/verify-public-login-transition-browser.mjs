@@ -1868,9 +1868,16 @@ try{
   assert.equal(detail.bodyColor,"rgb(108, 108, 120)");assert.equal(detail.routeColor,detail.bodyColor);assert.equal(detail.descriptionColor,"rgb(241, 242, 233)");assert.equal(detail.heroColor,"#6c6c78");assert.equal(detail.hasX,false);assert.ok(detail.description>250);
   assert.ok(detail.logoHidden&&detail.menuVisible&&Math.abs(detail.heroTop-detail.menuBottom)<1,JSON.stringify(detail));
   assert.ok(Math.abs((detail.titleLeft-detail.heroLeft)-(detail.heroRight-detail.iconRight))<1&&detail.iconBottom<=detail.lastLineBottom+1&&detail.lastLineBottom-detail.iconBottom<detail.cap&&detail.iconLeft-detail.titleRight>=11&&detail.backBottom<detail.iconTop,JSON.stringify(detail));
-  assert.ok(Math.abs(detail.iconWidth-detail.cap)<1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));
+  assert.ok(detail.iconWidth<=detail.cap+1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));
   assert.ok(Math.abs(detail.backLeft-detail.titleLeft)<1&&detail.backTop>=detail.heroTop&&detail.backHit&&detail.backLayer==="1",JSON.stringify(detail));
   assert.ok(detail.title.startsWith("ChatStore | Projects"),detail.title);
+  await send("Emulation.setDeviceMetricsOverride",{width:1000,height:740,deviceScaleFactor:1,mobile:false});
+  const wideCondition="innerWidth===1000&&Math.abs(document.querySelector('.project-showcase-number').getBoundingClientRect().top+document.querySelector('.project-showcase-number').getBoundingClientRect().height/2-document.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().top-document.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().height/4)<1";
+  await until(wideCondition,100,30);
+  const wideDetail=await evaluate(`(()=>{const hero=document.querySelector(".project-detail-hero"),band=hero.querySelector(".project-showcase-regular-boundary").getBoundingClientRect(),icon=hero.querySelector(".project-showcase-number").getBoundingClientRect();return {top:band.top,height:band.height,iconTop:icon.top,iconBottom:icon.bottom,center:icon.top+icon.height/2};})()`);
+  assert.ok(Math.abs(wideDetail.center-(wideDetail.top+wideDetail.height*.25))<1&&wideDetail.iconTop>=wideDetail.top-1&&wideDetail.iconBottom<=wideDetail.top+wideDetail.height*.5+1,JSON.stringify(wideDetail));
+  await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
+  await until("innerWidth===390&&Math.abs(parseFloat(document.querySelector('.project-showcase-number').style.getPropertyValue('--project-detail-icon-y'))||0)<.01",100,30);
   await evaluate("document.querySelector('.public-projects-back').click()");
   await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===16",100,30);
   assert.equal(await evaluate("getComputedStyle(document.querySelector('#dashboard-title')).visibility"),"hidden");
@@ -1883,6 +1890,15 @@ try{
   await send("Page.reload",{ignoreCache:true});
   await until("document.body?.dataset.directLogin==='true'&&document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
   assert.equal(await evaluate("document.querySelector('.project-showcase-title').textContent"),"Lightworks");
+  // Check full browser glyph coverage, including Lightworks' descender.
+  for(const width of [390,1000]){
+    await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
+    await until("innerWidth==="+width+"&&!!document.querySelector('.project-detail-hero .project-showcase-title')?.style.getPropertyValue('--project-detail-line-height')",100,30);
+    const ink=await evaluate(`(async()=>{const {rasterClockAlpha,clockInkWidth,measureClockInkRight}=await import("/assets/home-dashboard/dashboard-glass-text.js");const title=document.querySelector(".project-detail-hero .project-showcase-title"),s=getComputedStyle(title),r=title.getBoundingClientRect(),text=[...title.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\\n"),dpr=devicePixelRatio,w=clockInkWidth(r.width,measureClockInkRight(text,s),dpr),h=Math.ceil(r.height*dpr),mask=rasterClockAlpha(text,s,w,h,dpr);let top=h,bottom=-1;for(let y=0;y<h;y++){if(mask.alpha.subarray(y*w,(y+1)*w).some(a=>a>0)){top=Math.min(top,y);bottom=y;}}return {text,w,h,top,bottom};})()`);
+    assert.ok(ink.top>=1&&ink.bottom<ink.h-1,JSON.stringify(ink));
+  }
+  await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
+  await until("innerWidth===390",60,30);
   await evaluate("document.querySelector('.public-projects-back').click()");
   await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===16",100,30);
   await send("Emulation.setDeviceMetricsOverride",{...descriptionViewport,deviceScaleFactor:1,mobile:false});
