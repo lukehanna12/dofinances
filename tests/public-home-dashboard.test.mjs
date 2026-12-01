@@ -23,9 +23,9 @@ test("Apex homepage is the independent public copy of the live Dashboard",()=>{
 test("Three responsive actions include only one link, to the real sign-in route",()=>{
   const group=home.match(/<div class="cta6-bottom-action"[^>]*>([\s\S]*?)<\/div>/);
   assert.ok(group);
-  const items=[...group[1].matchAll(/<(a|button)\b[^>]*>(?:<span[^>]*>)?([^<]+)(?:<\/span>)?<\/\1>/g)].map(m=>[m[1],m[2].trim()]);
-  assert.deepEqual(items,[["button","About"],["button","See Work"],["a","Sign in"]]);
-  assert.match(group[1],/<button class="cta6-action" type="button" data-home-cta-glass data-public-target="\/projects" data-home-work data-glass-material="clock-text"><span data-home-work-label>See Work<\/span><\/button>/);
+  const items=[...group[1].matchAll(/<(a|button)\b[^>]*>([^<]+)<\/\1>/g)].map(m=>[m[1],m[2].trim()]);
+  assert.deepEqual(items,[["button","About"],["button","See Projects"],["a","Sign in"]]);
+  assert.match(group[1],/<button class="cta6-action" type="button" data-home-cta-glass data-public-target="\/projects">See Projects<\/button>/);
    assert.equal((group[1].match(/data-home-cta-glass/g)||[]).length,3);
    assert.match(group[1],/<a class="cta6-action" data-home-cta-glass href="\/login">Sign in<\/a>/);
   assert.match(style,/--public-home-cta-width:calc\(100vw \* 5 \/ 12\);/);
@@ -56,7 +56,7 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(renderer,/HOME_CTA_SELECTOR="\.cta6-bottom-action > \[data-home-cta-glass\]"/);
   assert.match(renderer,/tile\.hasAttribute\("data-home-cta-glass"\)\|\|/);
   assert.match(renderer,/makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\)\)/);
-  assert.match(renderer,/for\(const capsule of audit\.homeCtaGlass\.capsules\)pass\.draw\(6,1,0,tileCount\+capsule\.slot\)/);
+  assert.match(renderer,/pass\.draw\(6,audit\.homeCtaGlass\.count,0,tileCount\)/);
   assert.match(renderer,/tintModel:"shared-square-film",tintFilmStrength:0\.25,/);
   assert.match(renderer,/pressLightGain:GLASS_INTERACTION\.pressLight,/);
   assert.match(renderer,/let pointerPressFramePending=false;/);
@@ -429,29 +429,4 @@ test("Home snaps to the centered arrangement at the unshrunk desktop logo fit bo
   assert.equal(homeCenteredLayout(1440,threshold,true),true);
   assert.equal(homeLogoBreakpoint(825/3.5,840),1086);
   assert.throws(()=>homeLogoBreakpoint(0));
-});
-
-test("See Work uses the logo clock glyph material and shared dissolution, with isolated pigment",()=>{
- const renderer=asset("assets/home-dashboard/dashboard-gpu-renderer.js");
- const shader=asset("assets/home-dashboard/dashboard-gpu-glass.wgsl");
- assert.match(style,/\[data-home-work-label\]\{[\s\S]*?font-family:var\(--public-heading-family\);[\s\S]*?font-weight:var\(--public-heading-weight\);/);
- assert.match(style,/--home-work-font-size:calc\(var\(--public-home-logo-size,min\(157\.5px,14vw\)\) \* 2 \/ 3\)/);
- assert.match(style,/mask-image:radial-gradient\(circle at var\(--home-work-pointer-x\) var\(--home-work-pointer-y\)/);
- assert.match(renderer,/if\(node\.hasAttribute\("data-home-work"\)\)return -8/);
- assert.match(renderer,/pass\.setBindGroup\(0,workGlyphGroup\);\s*pass\.draw\(6,1,0,tileCount\+audit\.homeCtaGlass\.workSlot\)/);
- assert.match(renderer,/tintData\.set\(\[workHover,workFlash,workPhase,-1\],at\)/);
- assert.match(shader,/workInk=glassTitle&&tintTiles\[in.tileIndex\]\.w<0\.0/);
- assert.match(shader,/let opticalLuma=clamp\(dot\(color/);
- assert.match(shader,/let shade=1\.0-opticalLuma/);
- assert.match(shader,/let recolored=flash\*opticalLuma/);
- assert.match(shader,/let pointerLocal=select\(dimensions\*0\.5,clamp\(state\.pointer\.xy-tile\.rect\.xy/);
- assert.match(shader,/workGlow=halo\*focus\*clamp\(lanes\.x,0\.0,1\.0\)\*0\.54/);
- assert.match(shader,/return vec4<f32>\(workHue,workGlow\*clamp\(tile\.motion\.z,0\.0,1\.0\)\)/);
- assert.match(shader,/glyph=titleDismissField\(local,dimensions\/titleScale,in\.tileIndex,glyph\)/);
- assert.match(shader,/let flash=mix\(workHue,vec3<f32>\(1\.0,0\.86,0\.96\)/);
-});
-
-test("See Work overrides the higher-specificity GPU-ready rectangle paint in both modes",()=>{
- assert.match(style,/\[data-gpu-scene="ready"\] \.dashboard-home \.cta6-bottom-action > button\.cta6-action\[data-home-work\],/);
- assert.match(style,/\[data-gpu-scene="ready"\]\[data-home-cta-paint="gpu"\] \.dashboard-home \.cta6-bottom-action > button\.cta6-action\[data-home-work\]\{[\s\S]*?background:transparent!important/);
 });
