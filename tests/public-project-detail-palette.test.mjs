@@ -23,39 +23,39 @@ test("dedicated project page palette covers all sixteen stable project slugs",()
     "text": "#ffffff"
   },
   "terminal-scalars": {
-    "bg": "#603007",
+    "bg": "#060307",
     "text": "#fcfdfc"
   },
   "latexcel": {
-    "bg": "#232422",
-    "text": "#d2c99d"
+    "bg": "#262728",
+    "text": "#dddbd5"
   },
   "apple-hig-reader": {
-    "bg": "#696e73",
+    "bg": "#406166",
     "text": "#eef1ef"
   },
   "ozoning-board": {
-    "bg": "#110a18",
+    "bg": "#080216",
     "text": "#110a18"
   },
   "unicode-plus": {
     "bg": "#483932",
-    "text": "#ebe3c7"
+    "text": "#e4e1d8"
   },
   "github-readme-chrome-extension": {
-    "bg": "#4e4f6f",
-    "text": "#eae3d9"
+    "bg": "#ffdbc2",
+    "text": "#000000"
   },
   "protocol-monitor-pruner": {
     "bg": "#453422",
     "text": "#e0dece"
   },
   "chatgpt-chat-save-chrome-extension": {
-    "bg": "#626369",
+    "bg": "#4b4e61",
     "text": "#f1f2e9"
   },
   "liquid-plexiglass-26": {
-    "bg": "#20232b",
+    "bg": "#191b21",
     "text": "#efedd7"
   },
   "thin-airbrush": {
