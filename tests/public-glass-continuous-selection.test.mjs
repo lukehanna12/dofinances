@@ -50,10 +50,12 @@ test("four approved independent cypress outlines are continuous curve fields",()
  const vectors=readFileSync(new URL("dashboard-glass-continuous.wgsl",base),"utf8");
  const code=specializeContinuousGlass(original,vectors);
  assert.match(code,/field=continuousCypressField\(silhouettes\[in.tileIndex\],in.local\)/);
- assert.match(code,/filmStrength=0.50/);
- assert.match(code,/vec3<f32>\(0\.008,0\.035,0\.018\)/);
+ assert.doesNotMatch(code,/filmStrength=0.50|vec3<f32>\(0\.008,0\.035,0\.018\)|let transmission=mix\(0\.38/);
  assert.match(code,/let stemAlpha=smoothstep\(0\.0,0\.085,heightFromBase\)/);
- assert.match(code,/let transmission=mix\(0\.38,1\.0,smoothstep\(0\.0,0\.85,heightFromBase\)\)/);
- assert.match(code,/color\*transmission,coverage\*stemAlpha\*clamp\(tile.motion.z,0.0,1.0\)/);
+ assert.match(code,/color,coverage\*stemAlpha\*clamp\(tile.motion.z,0.0,1.0\)/);
+ const renderer=readFileSync(new URL("dashboard-gpu-renderer.js",base),"utf8");
+ assert.match(renderer,/if\(node.hasAttribute\("data-home-cypress"\)\)return tintParameters\("none",0,scheme\)/);
+ assert.match(renderer,/pass\.setBindGroup\(0,glassGroup\);\s*for\(const tree of audit.homeCtaGlass.cypresses\)\{if\(tree.opacity>.002\)pass.draw\(6,1,0,tileCount\+tree.slot\);\}/);
+ assert.doesNotMatch(renderer,/capsules\.some\([^\n]*\|\|audit.homeCtaGlass.cypresses/);
  assert.match(code,/cypressPathField\(q.p,q.root,q.tol\)/);
 });

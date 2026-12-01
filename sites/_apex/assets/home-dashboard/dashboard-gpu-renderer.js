@@ -214,7 +214,7 @@ function authPaneMaterialTag(node){
   return -2;
 }
 function authPaneTint(node,scheme){
-  if(node.hasAttribute("data-home-cypress"))return tintParameters("#0b3523",1,scheme);
+  if(node.hasAttribute("data-home-cypress"))return tintParameters("none",0,scheme);
   if(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))return tintParameters("none",undefined,scheme);
   if(node.hasAttribute("data-home-cta-glass")){
     // The same computed CSS transition value drives tint and scale timing.
@@ -1055,7 +1055,7 @@ async function initialize(){
   function syncGlassIcons(dt,includeHome,panes){
     iconData.fill(0);silhouetteAtlas.begin();referenceIconData.fill(0);
     const homeComposite=includeHome&&Boolean(audit.homeCtaGlass?.count)&&
-      (audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002)||audit.homeCtaGlass.cypresses.some(c=>c.opacity>.002));
+      audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002);
     const referenceActive=!!(continuous&&(routeActiveLayers.length||homeComposite));
     // At the reference density the fixed route and the optical underlay
     // use precisely the same pixel lattice, origin and icon geometry.
@@ -1676,7 +1676,7 @@ async function initialize(){
     if(homeCtas){
       audit.homeCtaGlass={renderer:"shared-webgpu-glassPipeline",
         materialTag:-9,face:"shared-per-surface-Clear",count:panes.filter(node=>node.hasAttribute("data-home-cta-glass")).length,roles:roles.slice(0,3),
-        cypresses:panes.flatMap((node,i)=>{if(!node.hasAttribute("data-home-cypress"))return [];const p=(tileCount+i)*TILE_FLOATS;return [{slot:i,name:node.dataset.homeCypress,rect:Array.from(tileData.subarray(p,p+4)).map(v=>v/dpr),opacity:tileData[p+18]}];}),
+        cypresses:panes.flatMap((node,i)=>{if(!node.hasAttribute("data-home-cypress"))return [];const p=(tileCount+i)*TILE_FLOATS;return [{slot:i,name:node.dataset.homeCypress,rect:Array.from(tileData.subarray(p,p+4)).map(v=>v/dpr),opacity:tileData[p+18],source:"wallpaper-only",tint:"none"}];}),
         brandSlot:panes.findIndex(node=>node.id==="dashboard-title"),
         brandGlyphGlass:glyphMaskOwner?.id==="dashboard-title",
         brandDismiss:panes.some(node=>node.id==="dashboard-title")?tileData[(tileCount+panes.findIndex(node=>node.id==="dashboard-title"))*TILE_FLOATS+19]:null,
@@ -2144,7 +2144,7 @@ async function initialize(){
     // The backdrop is dynamic ONLY while any black capsule is transitioning
     // toward/away from transparent green glass, avoiding idle GPU overhead.
     const homeCompositeActive=Boolean(audit.homeCtaGlass?.count)&&
-      (audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002)||audit.homeCtaGlass.cypresses.some(c=>c.opacity>.002));
+      audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002);
     if(homeCompositeActive)ensureCompositeScene(true);
     if(homeCompositeActive&&compositeScene&&homeCapsuleGroup){
       if(continuous){const u=new Float32Array(uniform);u[20]=compositeScene.width;u[21]=compositeScene.height;device.queue.writeBuffer(homeCompositeGlobalsBuffer,0,u);audit.homeCompositeLattice=[compositeScene.width,compositeScene.height];}
@@ -2186,10 +2186,12 @@ async function initialize(){
       // The three scaled capsules are separate instances of the same
       // shader on the HOMEPAGE canvas, under their real DOM text.
       if(audit.homeCtaGlass?.count){
-        // Square refraction still reads the original scene; only the three
-        // capsules sample the GPU frame including live moving squares.
-        pass.setBindGroup(0,homeCompositeActive?homeCapsuleGroup:glassGroup);
+        // Cypress surfaces use the original wallpaper mip pyramid, never
+        // the live square composite. The mosaic is still drawn underneath.
+        pass.setBindGroup(0,glassGroup);
         for(const tree of audit.homeCtaGlass.cypresses){if(tree.opacity>.002)pass.draw(6,1,0,tileCount+tree.slot);}
+        // Only the three capsules sample the live square composite.
+        pass.setBindGroup(0,homeCompositeActive?homeCapsuleGroup:glassGroup);
         pass.draw(6,audit.homeCtaGlass.count,0,tileCount);
         if(audit.homeCtaGlass.brandGlyphGlass&&audit.homeCtaGlass.brandSlot>=0){
           // Same clock-text material and static scene source as the
