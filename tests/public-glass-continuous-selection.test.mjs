@@ -50,6 +50,10 @@ test("four approved independent cypress outlines are continuous curve fields",()
  const vectors=readFileSync(new URL("dashboard-glass-continuous.wgsl",base),"utf8");
  const code=specializeContinuousGlass(original,vectors);
  assert.match(code,/field=continuousCypressField\(silhouettes\[in.tileIndex\],in.local\)/);
- assert.match(code,/filmStrength=0.30/);
+ assert.match(code,/filmStrength=0.50/);
+ assert.match(code,/vec3<f32>\(0\.008,0\.035,0\.018\)/);
+ assert.match(code,/let stemAlpha=smoothstep\(0\.0,0\.085,heightFromBase\)/);
+ assert.match(code,/let transmission=mix\(0\.38,1\.0,smoothstep\(0\.0,0\.85,heightFromBase\)\)/);
+ assert.match(code,/color\*transmission,coverage\*stemAlpha\*clamp\(tile.motion.z,0.0,1.0\)/);
  assert.match(code,/cypressPathField\(q.p,q.root,q.tol\)/);
 });

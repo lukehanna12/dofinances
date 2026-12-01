@@ -763,6 +763,7 @@ body.public-home[data-home-layout="centered"] .dashboard-home .cta6-bottom-actio
   --home-cta-height:58.5px;
   gap:var(--home-cta-gap);
   --cypress-gap:calc(3 * var(--home-cta-gap));
+  --cypress-button-gap:calc(1.4 * var(--cypress-gap));
   --cypress-button-height:calc(2 * var(--home-cta-height) + var(--home-cta-gap));
   --cypress-medium-height:calc(var(--cypress-button-height) + 3.5 * ((1080px - 130px) / 11 + 13px));
   --cypress-medium-width:calc(var(--cypress-medium-height) / 5.5);
@@ -775,7 +776,7 @@ body.public-home[data-home-layout="centered"] .dashboard-home .cta6-bottom-actio
 body.public-home[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > [data-home-cypress]{display:block;}
 body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress^="cypress-medium"]{height:var(--cypress-medium-height);width:var(--cypress-medium-width);}
 body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress^="cypress-tall"]{height:var(--cypress-tall-height);width:var(--cypress-tall-width);}
-body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress="cypress-medium-1"]{right:calc(100% + var(--cypress-gap));}
-body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress="cypress-medium-2"]{left:calc(100% + var(--cypress-gap));}
-body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress="cypress-tall-1"]{right:calc(100% + 2 * var(--cypress-gap) + var(--cypress-medium-width));}
-body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress="cypress-tall-2"]{left:calc(100% + 2 * var(--cypress-gap) + var(--cypress-medium-width));}
+body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress="cypress-medium-1"]{right:calc(100% + var(--cypress-button-gap));}
+body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress="cypress-medium-2"]{left:calc(100% + var(--cypress-button-gap));}
+body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress="cypress-tall-1"]{right:calc(100% + var(--cypress-button-gap) + var(--cypress-gap) + var(--cypress-medium-width));}
+body.public-home .dashboard-home .cta6-bottom-action > [data-home-cypress="cypress-tall-2"]{left:calc(100% + var(--cypress-button-gap) + var(--cypress-gap) + var(--cypress-medium-width));}

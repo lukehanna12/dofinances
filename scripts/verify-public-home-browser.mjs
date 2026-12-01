@@ -309,8 +309,8 @@ try{
       near(q.top+q.height,about.top+about.height,"Cypress baseline",width);
       near(q.height/q.width,5.5,"Cypress aspect ratio",width);
     }
-    near(projects.left-ml.left-ml.width,gap,"Inner left tree gap",width);
-    near(mr.left-projects.left-projects.width,gap,"Inner right tree gap",width);
+    near(projects.left-ml.left-ml.width,gap*1.4,"Inner left tree gap increased by 40%",width);
+    near(mr.left-projects.left-projects.width,gap*1.4,"Inner right tree gap increased by 40%",width);
     near(ml.left-tl.left-tl.width,gap,"Outer left tree gap",width);
     near(tr.left-mr.left-mr.width,gap,"Outer right tree gap",width);
     near(tl.height/ml.height,550/420,"Tall/medium scale",width);
