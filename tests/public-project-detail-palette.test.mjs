@@ -92,3 +92,16 @@ test("detail fade uses its palette in both GPU capture and the exact seam",()=>{
   assert.ok(shader.indexOf('color=mix(color,region.face0.rgb,seam)')<shader.indexOf('color=composeGlassSilhouette(color,'));
   assert.ok(css.includes('color-mix(in srgb,var(--project-bg,#000) 15.625%,transparent) 25%'));
 });
+
+test("dedicated detail edges match the public menu separator without changing geometry",()=>{
+  const read=p=>readFileSync(new URL("../sites/_apex/assets/"+p,import.meta.url),"utf8");
+  const css=read("public-projects.css"),menu=read("public-home.css");
+  const rule=css.match(/\.public-projects-root\.public-project-detail::after\{([^}]+)\}/)?.[1];
+  assert.ok(rule);
+  const separator=menu.match(/border-bottom:(1px solid rgba\(255,255,255,\.12\))/)?.[1];
+  assert.ok(separator);
+  for(const side of ["left","right"])assert.ok(rule.includes("border-"+side+":"+separator));
+  assert.match(rule,/position:absolute;inset:0/);
+  assert.match(rule,/pointer-events:none/);
+  assert.doesNotMatch(rule,/border-(?:top|bottom):/);
+});
