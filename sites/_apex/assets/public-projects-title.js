@@ -111,10 +111,10 @@ export function projectDetailInkLineHeight(fontSize,metrics){
 }
 
 // Preserve last-baseline alignment at compact widths. Smoothly hand off
-// to the center of the upper half of the real glass/fade band by 600px.
+// to the center between the glass top and the bottom of its fade by 600px.
 export function projectDetailIconOffset(width,alignedCenter,bandTop,bandHeight){
  const t=Math.max(0,Math.min(1,(width-390)/210));
- return t===0?0:(bandTop+bandHeight*.25-alignedCenter)*t*t*(3-2*t);
+ return t===0?0:(bandTop+bandHeight*.5-alignedCenter)*t*t*(3-2*t);
 }
 
 export function mountProjectDetailGeometry(hero){

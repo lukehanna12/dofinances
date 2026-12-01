@@ -1872,10 +1872,10 @@ try{
   assert.ok(Math.abs(detail.backLeft-detail.titleLeft)<1&&detail.backTop>=detail.heroTop&&detail.backHit&&detail.backLayer==="1",JSON.stringify(detail));
   assert.ok(detail.title.startsWith("ChatStore | Projects"),detail.title);
   await send("Emulation.setDeviceMetricsOverride",{width:1000,height:740,deviceScaleFactor:1,mobile:false});
-  const wideCondition="innerWidth===1000&&Math.abs(document.querySelector('.project-showcase-number').getBoundingClientRect().top+document.querySelector('.project-showcase-number').getBoundingClientRect().height/2-document.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().top-document.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().height/4)<1";
+  const wideCondition="innerWidth===1000&&Math.abs(document.querySelector('.project-showcase-number').getBoundingClientRect().top+document.querySelector('.project-showcase-number').getBoundingClientRect().height/2-document.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().top-document.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().height/2)<1";
   await until(wideCondition,100,30);
   const wideDetail=await evaluate(`(()=>{const hero=document.querySelector(".project-detail-hero"),band=hero.querySelector(".project-showcase-regular-boundary").getBoundingClientRect(),icon=hero.querySelector(".project-showcase-number").getBoundingClientRect();return {top:band.top,height:band.height,iconTop:icon.top,iconBottom:icon.bottom,center:icon.top+icon.height/2};})()`);
-  assert.ok(Math.abs(wideDetail.center-(wideDetail.top+wideDetail.height*.25))<1&&wideDetail.iconTop>=wideDetail.top-1&&wideDetail.iconBottom<=wideDetail.top+wideDetail.height*.5+1,JSON.stringify(wideDetail));
+  assert.ok(Math.abs(wideDetail.center-(wideDetail.top+wideDetail.height*.5))<1&&wideDetail.iconTop>=wideDetail.top-1&&wideDetail.iconBottom<=wideDetail.top+wideDetail.height+1,JSON.stringify(wideDetail));
   await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
   await until("innerWidth===390&&Math.abs(parseFloat(document.querySelector('.project-showcase-number').style.getPropertyValue('--project-detail-icon-y'))||0)<.01",100,30);
   await evaluate("document.querySelector('.public-projects-back').click()");

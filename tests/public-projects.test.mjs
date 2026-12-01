@@ -621,9 +621,9 @@ test("ChatStore uses the standard centered reveal for its new artwork",async()=>
 test("detail geometry keeps compact baseline alignment, smooth responsive centering and descender ink",()=>{
  assert.equal(projectDetailIconOffset(320,380,300,100),0);
  assert.equal(projectDetailIconOffset(390,380,300,100),0);
- assert.equal(projectDetailIconOffset(495,380,300,100),-27.5);
- assert.equal(projectDetailIconOffset(600,380,300,100),-55);
- assert.equal(projectDetailIconOffset(1500,380,300,100),-55);
+ assert.equal(projectDetailIconOffset(495,380,300,100),-15);
+ assert.equal(projectDetailIconOffset(600,380,300,100),-30);
+ assert.equal(projectDetailIconOffset(1500,380,300,100),-30);
  const m={fontBoundingBoxAscent:96,fontBoundingBoxDescent:24,actualBoundingBoxAscent:72,actualBoundingBoxDescent:24};
  const line=projectDetailInkLineHeight(100,[m]),baseline=(line-120)*.5+96;
  assert.ok(baseline+24<=line-1);
