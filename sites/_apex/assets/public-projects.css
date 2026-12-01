@@ -667,7 +667,16 @@ body.public-home:has(.public-project-detail) #dashboard-title{
 }
 body.public-home > #public-route-content:has(.public-project-detail){background:var(--project-bg,#000)}
 .public-projects-root.public-project-detail .project-showcase-artwork::after{
-  background:linear-gradient(to bottom,transparent,var(--project-bg,#000))
+  /* Approximate the GPU's eased raw-backdrop alpha in the non-GPU path. */
+  background:linear-gradient(to bottom,transparent 0%,
+    color-mix(in srgb,var(--project-bg,#000) 4.3%,transparent) 12.5%,
+    color-mix(in srgb,var(--project-bg,#000) 15.625%,transparent) 25%,
+    color-mix(in srgb,var(--project-bg,#000) 31.6%,transparent) 37.5%,
+    color-mix(in srgb,var(--project-bg,#000) 50%,transparent) 50%,
+    color-mix(in srgb,var(--project-bg,#000) 68.4%,transparent) 62.5%,
+    color-mix(in srgb,var(--project-bg,#000) 84.375%,transparent) 75%,
+    color-mix(in srgb,var(--project-bg,#000) 95.7%,transparent) 87.5%,
+    var(--project-bg,#000) 100%)
 }
 .public-project-detail .public-projects-header{
   position:absolute;top:var(--project-detail-inset);left:var(--project-detail-inset);

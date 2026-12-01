@@ -88,4 +88,7 @@ test("detail fade uses its palette in both GPU capture and the exact seam",()=>{
   assert.ok(renderer.includes('if(regionData[b+5])regionData.set(rgbFromHex(node.dataset.projectBg),b+8)'));
   assert.ok(shader.includes('region.face0.rgb*fade'));
   assert.ok(shader.includes('color=mix(color,region.face0.rgb,seam)'));
+  assert.ok(shader.includes('region.params.x*0.70'));
+  assert.ok(shader.indexOf('color=mix(color,region.face0.rgb,seam)')<shader.indexOf('color=composeGlassSilhouette(color,'));
+  assert.ok(css.includes('color-mix(in srgb,var(--project-bg,#000) 15.625%,transparent) 25%'));
 });

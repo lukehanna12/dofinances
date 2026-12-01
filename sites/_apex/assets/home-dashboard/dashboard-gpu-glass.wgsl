@@ -934,17 +934,18 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
       color=mix(color,paint.rgb,clamp(paint.a*region.params.w,0.0,1.0));
     }
   }
-  // Silhouette after live artwork, before owner coverage/dismissal.
-  if(!clockText){  color=composeGlassSilhouette(color,silhouettes[in.tileIndex],in.local,dimensions,region,
-    interactiveInnerUV,baseUV,innerLOD,backdropExtent,darkFace,split,pointScale);}
-
-  // Dedicated full-page hero: the short raw-backdrop gradient still passes
-  // through the original glass material. Fade its residual rim to the exact
-  // project color at the seam so the following native page is continuous.
+  // Detail-only continuous join: retain the original material at the
+  // top of the glass, and ease the remaining glass face/rim to the exact
+  // project color across the lower 70% rather than the former 24%.
+  // Blend before foreground silhouettes so the icon never dissolves with
+  // the background. No change to the glass band or its layout geometry.
   if(region.optics.y>0.5){
-    let seam=1.0-smoothstep(0.0,max(1.0,region.params.x*0.24),tile.rect.w-in.local.y);
+    let seam=1.0-smoothstep(0.0,max(1.0,region.params.x*0.70),tile.rect.w-in.local.y);
     color=mix(color,region.face0.rgb,seam);
   }
+  // Silhouette after live artwork and detail fade, before owner dismissal.
+  if(!clockText){  color=composeGlassSilhouette(color,silhouettes[in.tileIndex],in.local,dimensions,region,
+    interactiveInnerUV,baseUV,innerLOD,backdropExtent,darkFace,split,pointScale);}
   // Only route panes with the explicit motion.w dismissal lane enter the
   // homepage squares' identical SDF/noise/fringe dissolution below.
   // Sign-in and normal Projects panes preserve their original appearance.
