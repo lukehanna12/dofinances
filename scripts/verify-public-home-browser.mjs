@@ -466,8 +466,13 @@ try{
      "Even down/up between GPU frames must leave a visible press pulse");
  }
  await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:500,y:160});
- await sleep(255);
- const restedCta=await evaluate("(()=>{const e=document.querySelector('.cta6-bottom-action button:not([data-home-work])'),s=getComputedStyle(e);return {scale:e.getBoundingClientRect().width/e.offsetWidth,tint:Number(s.getPropertyValue('--home-cta-tint')),background:s.backgroundColor};})()");
+ // Wait for the exact settled CSS color rather than a wall-clock estimate.
+ let restedCta;
+ for(let i=0;i<60;i++){
+   restedCta=await evaluate("(()=>{const e=document.querySelector('.cta6-bottom-action button:not([data-home-work])'),s=getComputedStyle(e);return {scale:e.getBoundingClientRect().width/e.offsetWidth,tint:Number(s.getPropertyValue('--home-cta-tint')),background:s.backgroundColor};})()");
+   if(restedCta.background==="rgb(0, 0, 0)"&&Math.abs(restedCta.scale-1)<.004&&restedCta.tint<.001)break;
+   await sleep(35);
+ }
  assert.ok(Math.abs(restedCta.scale-1)<.004&&restedCta.tint<.02,
    "Green tint and scale return together after hover leave");
  assert.equal(restedCta.background,"rgb(0, 0, 0)",
