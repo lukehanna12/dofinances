@@ -31,21 +31,49 @@
 #studio-preview-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){#studio-preview-sidebar,#studio-preview-toggle{transition:none!important}}
 
-/* Studio landing only: accent the exact SVG alpha, above the existing
-   optical silhouette, without changing the real site's renderer or layout. */
+/* Studio landing only: a chromatic light accent over the original
+   glass silhouette. Each optical lobe is independent; no cumulative
+   drop-shadow passes, opaque neon replacement, or new tile backdrop. */
 body[data-studio-preview="landing-page"] .cta6-tile--icon img.cta6-icon,
 body[data-studio-preview="landing-page"] .cta6-tile--icon .studio-icon-glow{grid-area:1/1}
 body[data-studio-preview="landing-page"] .studio-icon-glow{
   position:relative;z-index:3;place-self:center;display:block;width:49%;height:49%;
   pointer-events:none;user-select:none;--studio-glow-unit:1px;
-  color:var(--studio-icon-color,#fff);
+  --studio-glow-gradient:linear-gradient(135deg,var(--studio-icon-color,#fff) 12%,var(--studio-icon-color-secondary,#fff) 88%);
   opacity:calc(var(--studio-icon-glow,0) * var(--public-icon-spatial-alpha,1));
-  filter:drop-shadow(0 0 calc(1.6 * var(--studio-glow-unit)) currentColor)
-    drop-shadow(0 0 calc(3.8 * var(--studio-glow-unit)) currentColor)
-    drop-shadow(0 0 calc(6.5 * var(--studio-glow-unit)) currentColor);
 }
-body[data-studio-preview="landing-page"] .studio-icon-glow-shape{
-  display:block;width:100%;height:100%;background:color-mix(in srgb,currentColor 82%,white);
+body[data-studio-preview="landing-page"] .studio-icon-glow>span{
+  position:absolute;inset:0;display:block;pointer-events:none
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-mask{
+  display:block;width:100%;height:100%;
   mask:var(--studio-icon-mask) center / contain no-repeat;
   -webkit-mask:var(--studio-icon-mask) center / contain no-repeat;
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-spill{
+  filter:blur(calc(4.4 * var(--studio-glow-unit)));
+  opacity:calc(.25 + .20 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-rim{
+  filter:blur(calc(1.25 * var(--studio-glow-unit)));
+  opacity:calc(.36 + .20 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] :is(.studio-icon-glow-spill,.studio-icon-glow-rim)>.studio-icon-glow-mask{
+  background:var(--studio-glow-gradient);
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-shape{
+  /* Preserve transmitted scene detail through a crisp colored face. */
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--studio-icon-color,#fff) 68%,white) 5%,
+    var(--studio-icon-color,#fff) 38%,
+    var(--studio-icon-color-secondary,#fff) 76%,
+    color-mix(in srgb,var(--studio-icon-color-secondary,#fff) 78%,white) 100%);
+  opacity:calc(.46 + .23 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-specular{
+  /* A small moving reflected light, not a solid white icon or tile tint. */
+  background:radial-gradient(ellipse 58% 52% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
+    color-mix(in srgb,var(--studio-icon-color,#fff) 30%,white) 0%,
+    color-mix(in srgb,var(--studio-icon-color-secondary,#fff) 65%,white) 37%,transparent 82%);
+  opacity:calc(.14 + .35 * var(--studio-glow-inner,0));
 }

@@ -1,11 +1,17 @@
 // Studio-only optical accent. The original glass silhouette remains owned
 // by WebGPU; this masked SVG accent rides the same animated DOM tile.
-export const ICON_GLOW_COLORS=Object.freeze([
-  "#ff506f","#ffac52","#55e5c2","#b39aff",
-  "#4bc7ff","#f476de","#e0e957","#7294ff",
-  "#ff805a","#79f0a0","#dd85ff","#5df0f5",
-  "#ffc86a","#ff78a8","#a0b3ff","#46d5a0"
-]);
+// Neighboring hues are paired deliberately (18–32 degrees apart).
+// Each pair has a lighter illuminated face and a more chromatic light spill.
+export const ICON_GLOW_HUES=Object.freeze([
+  [347,322],[34,57],[163,187],[260,284],
+  [197,222],[314,340],[65,89],[224,247],
+  [14,39],[131,153],[281,307],[181,207],
+  [46,23],[331,354],[242,214],[149,173]
+].map(pair=>Object.freeze(pair)));
+export const ICON_GLOW_PALETTES=Object.freeze(ICON_GLOW_HUES.map(([a,b])=>Object.freeze([
+  "hsl("+a+" 86% 64%)","hsl("+b+" 88% 59%)"
+])));
+export const ICON_GLOW_COLORS=Object.freeze(ICON_GLOW_PALETTES.map(pair=>pair[0]));
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 // Signed distance in presented CSS pixels, including rounded corners.
@@ -24,7 +30,10 @@ export function iconGlowAt(x,y,tile,icon,radius){
   const rim=Math.max(1,Math.min((tile.width-icon.width)/2,(tile.height-icon.height)/2));
   const proximity=1-smooth(outside/rim);
   const inside=Math.min(halfX-dx,halfY-dy);
-  const boost=inside>=0?.27+.16*smooth(inside/(Math.min(halfX,halfY)*.65)):0;
+  // A continuous, steep shoulder inside the bounding box avoids a
+  // discontinuous flash at its edge while still giving it a bright core.
+  const boost=.27*smooth(inside/(Math.min(halfX,halfY)*.20))+
+    .16*smooth(inside/(Math.min(halfX,halfY)*.65));
   // The outer ramp begins at the actual rounded perimeter; entering the
   // 49% icon rectangle adds a distinct bright core, not a tile-wide tint.
   const edge=smooth(-distance/Math.max(1,rim*.3));
@@ -33,7 +42,8 @@ export function iconGlowAt(x,y,tile,icon,radius){
 export function mountStudioIconGlow(root){
   if(!root||document.body.dataset.studioPreview!=="landing-page")return;
   let entries=[],pointer=null,frame=0,active=null;
-  function clear(){if(active){active.tile.style.setProperty("--studio-icon-glow","0");active=null;}}
+  const set=(tile,name,value)=>{if(tile.style.getPropertyValue(name)!==value)tile.style.setProperty(name,value);};
+  function clear(){if(active){set(active.tile,"--studio-icon-glow","0");active=null;}}
   function refresh(){
     entries=[...root.querySelectorAll(".cta6-tile--icon")].map((tile,index)=>{
       const img=tile.querySelector("img.cta6-icon");if(!img)return null;
@@ -41,11 +51,23 @@ export function mountStudioIconGlow(root){
       if(!layer){
         layer=document.createElement("span");layer.className="studio-icon-glow";
         layer.setAttribute("aria-hidden","true");
-        const mask=document.createElement("span");mask.className="studio-icon-glow-shape";
-        mask.style.setProperty("--studio-icon-mask","url("+JSON.stringify(img.getAttribute("src"))+")");
-        layer.append(mask);tile.append(layer);
+        // Independent, non-cascaded optical layers: a broad color spill,
+        // a narrow luminous edge, and an unblurred translucent glass face.
+        layer.style.setProperty("--studio-icon-mask","url("+JSON.stringify(img.getAttribute("src"))+")");
+        for(const kind of ["spill","rim"]){
+          const halo=document.createElement("span");halo.className="studio-icon-glow-"+kind;
+          const shape=document.createElement("span");shape.className="studio-icon-glow-mask";
+          halo.append(shape);layer.append(halo);
+        }
+        for(const kind of ["shape","specular"]){
+          const face=document.createElement("span");face.className="studio-icon-glow-mask studio-icon-glow-"+kind;
+          layer.append(face);
+        }
+        tile.append(layer);
       }
-      tile.style.setProperty("--studio-icon-color",ICON_GLOW_COLORS[index%ICON_GLOW_COLORS.length]);
+      const [primary,secondary]=ICON_GLOW_PALETTES[index%ICON_GLOW_PALETTES.length];
+      set(tile,"--studio-icon-color",primary);
+      set(tile,"--studio-icon-color-secondary",secondary);
       return {tile,img,layer};
     }).filter(Boolean);
   }
@@ -61,7 +83,7 @@ export function mountStudioIconGlow(root){
     if(!hit||hit.closest("#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel")){
       clear();return;
     }
-    let best=null,value=0;
+    let best=null,value=0,iconRect=null;
     for(const entry of entries){
       const rect=entry.tile.getBoundingClientRect();
       if(x<=rect.left||x>=rect.right||y<=rect.top||y>=rect.bottom)continue;
@@ -72,13 +94,19 @@ export function mountStudioIconGlow(root){
       const scaledRadius=radius*rect.width/Math.max(1,entry.tile.offsetWidth);
       const ir=entry.img.getBoundingClientRect();
       const power=iconGlowAt(x,y,rect,ir,scaledRadius);
-      if(power>value){best=entry;value=power;}
+      if(power>value){best=entry;value=power;iconRect=ir;}
     }
     if(active!==best){clear();active=best;}
     if(active){
-      active.tile.style.setProperty("--studio-icon-glow",value.toFixed(4));
-      // Scale the halo with the source icon, including responsive sizes.
-      active.tile.style.setProperty("--studio-glow-unit",Math.max(1,active.img.offsetWidth/40).toFixed(3)+"px");
+      // All radii are proportional to the icon geometry; the sharp face
+      // remains on the exact SVG outline, not a blurred duplicate.
+      const localX=clamp((x-iconRect.left)/iconRect.width),localY=clamp((y-iconRect.top)/iconRect.height);
+      const inner=Math.min(localX,1-localX,localY,1-localY);
+      set(active.tile,"--studio-icon-glow",value.toFixed(4));
+      set(active.tile,"--studio-glow-inner",smooth(inner/.30).toFixed(4));
+      set(active.tile,"--studio-glow-x",(localX*100).toFixed(1)+"%");
+      set(active.tile,"--studio-glow-y",(localY*100).toFixed(1)+"%");
+      set(active.tile,"--studio-glow-unit",Math.max(.25,active.img.offsetWidth/40).toFixed(3)+"px");
     }
     // The squares move even under a stationary cursor. Continue sampling
     // presented transforms while the pointer is on the page.

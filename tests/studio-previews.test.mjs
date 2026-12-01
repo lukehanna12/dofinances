@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,roundedSquareDistance,iconGlowAt} from "../studio/previews/studio-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,roundedSquareDistance,iconGlowAt} from "../studio/previews/studio-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -44,6 +44,16 @@ test("Studio deploy contains only the requested previews and public assets",()=>
 
 test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle",()=>{
   assert.equal(new Set(ICON_GLOW_COLORS).size,16);
+  assert.equal(new Set(ICON_GLOW_PALETTES.map(pair=>pair.join("|"))).size,16);
+  for(const [a,b] of ICON_GLOW_HUES){
+    const delta=Math.min(Math.abs(a-b),360-Math.abs(a-b));
+    assert.ok(delta>=18&&delta<=32,"analogous palette");
+  }
+  const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
+  const optics=css.slice(css.indexOf("/* Studio landing only:"));
+  assert.doesNotMatch(optics,/drop-shadow\(/);
+  for(const layer of ["spill","rim","shape","specular"])assert.ok(optics.includes("studio-icon-glow-"+layer));
+  assert.ok(optics.includes("var(--studio-icon-color-secondary"));
   const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
   assert.ok(roundedSquareDistance(1,1,tile,17)>0);
   assert.equal(iconGlowAt(1,1,tile,icon,17),0);
