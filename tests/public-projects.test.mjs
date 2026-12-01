@@ -458,7 +458,7 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.match(PROJECT_DESCRIPTIONS["liquid-plexiglass-26"],/Rust and WebGPU/);
   assert.match(PROJECT_DESCRIPTIONS["3d-liquid-glass-26-swift-package"],/Liquid Plexiglass 27/);
   assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/Google-hosted Model Context Protocol/);
-  assert.match(PROJECT_DESCRIPTIONS["thin-airbrush"],/original Rust kernels from PhotoCraft/);
+  assert.equal(PROJECT_DESCRIPTIONS["thin-airbrush"],"Thin Airbrush is a Google-hosted Model Context Protocol (MCP) server that gives AI assistants direct access to the original Rust document engine and image-processing kernels of PhotoCraft. Its headless WebAssembly engine runs entirely in Google Apps Script, exposing 986 fixture-qualified native commands and 22 typed raster operations for layered editing, retouching, color correction, masks, vector and text editing, smart objects and document import and export. Durable document sessions and adapted Adobe photo-editing workflows support autonomous, multi-step creative work through a single private credential, without a browser editor, local runtime, external compute service or paid API.");
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/Few specialized tools exist/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/Chrome extension in development for direct in-browser control.*independent command-line interface \(CLI\) for local control/);
   assert.match(PROJECT_DESCRIPTIONS["protocol-monitor-pruner"],/one repository, sharing code where appropriate/);
