@@ -74,3 +74,5 @@ test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle
   const scale=r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v*2]));
   assert.equal(iconGlowAt(100,100,scale(tile),scale(icon),34),iconGlowAt(50,50,tile,icon,17));
 });
+
+test("Studio touch input preserves pinch zoom and releases illumination",()=>{const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");assert.ok(js.includes('window.addEventListener("pointerdown",down'));assert.ok(js.includes('window.addEventListener("pointerup",end'));assert.ok(js.includes('if(!event.isPrimary){leave(true);return;}'));assert.match(css,/touch-action:pinch-zoom/);assert.match(css,/\[data-touch-release\]/);});

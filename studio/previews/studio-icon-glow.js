@@ -77,9 +77,10 @@ export function iconGlowAt(x,y,tile,icon,radius){
 }
 export function mountStudioIconGlow(root){
   if(!root||document.body.dataset.studioPreview!=="landing-page")return;
-  let entries=[],pointer=null,frame=0,active=null;
+  let entries=[],pointer=null,frame=0,active=null,touchId=null;
+  const excluded="#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a,input,select,textarea";
   const set=(tile,name,value)=>{if(tile.style.getPropertyValue(name)!==value)tile.style.setProperty(name,value);};
-  function clear(){if(active){set(active.tile,"--studio-icon-glow","0");active=null;}}
+  function clear(release=false){if(active){if(release)active.layer.dataset.touchRelease="";set(active.tile,"--studio-icon-glow","0");active=null;}}
   function refresh(){
     entries=[...root.querySelectorAll(".cta6-tile--icon")].map((tile,index)=>{
       const img=tile.querySelector("img.cta6-icon");if(!img)return null;
@@ -117,8 +118,8 @@ export function mountStudioIconGlow(root){
     if(!pointer||document.hidden){clear();return;}
     const {x,y}=pointer;
     const hit=document.elementFromPoint(x,y);
-    if(!hit||hit.closest("#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel")){
-      clear();return;
+    if(!hit||hit.closest(excluded)){
+      clear();frame=requestAnimationFrame(tick);return;
     }
     let best=null,value=0,iconRect=null;
     for(const entry of entries){
@@ -135,6 +136,7 @@ export function mountStudioIconGlow(root){
     }
     if(active!==best){clear();active=best;}
     if(active){
+      delete active.layer.dataset.touchRelease;
       // All radii are proportional to the icon geometry; the sharp face
       // remains on the exact SVG outline, not a blurred duplicate.
       const localX=clamp((x-iconRect.left)/iconRect.width),localY=clamp((y-iconRect.top)/iconRect.height);
@@ -149,16 +151,31 @@ export function mountStudioIconGlow(root){
     // presented transforms while the pointer is on the page.
     frame=requestAnimationFrame(tick);
   }
-  function move(event){
-    if(event.pointerType==="touch")return;
+  function sample(event){
     pointer={x:event.clientX,y:event.clientY};
     if(!frame)frame=requestAnimationFrame(tick);
   }
-  function leave(){pointer=null;if(frame)cancelAnimationFrame(frame);frame=0;clear();}
+  function leave(release=false){
+    pointer=null;touchId=null;if(frame)cancelAnimationFrame(frame);frame=0;clear(release);
+  }
+  function down(event){
+    if(event.pointerType!=="touch")return;
+    if(!event.isPrimary){leave(true);return;}
+    if(event.target?.closest?.(excluded)||!event.target?.closest?.(".dashboard-home"))return;
+    touchId=event.pointerId;sample(event);
+  }
+  function move(event){
+    if(event.pointerType==="touch"){if(touchId!==event.pointerId)return;}
+    else if(touchId!==null)return;
+    sample(event);
+  }
+  function end(event){if(event.pointerType==="touch"&&event.pointerId===touchId)leave(true);}
+  window.addEventListener("pointerdown",down,{passive:true});
   window.addEventListener("pointermove",move,{passive:true});
-  window.addEventListener("pointerout",event=>{if(!event.relatedTarget)leave();},{passive:true});
-  window.addEventListener("blur",leave);
-  window.addEventListener("pointercancel",leave,{passive:true});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)leave();});
+  window.addEventListener("pointerup",end,{passive:true});
+  window.addEventListener("pointercancel",event=>{if(event.pointerType==="touch")end(event);else leave();},{passive:true});
+  window.addEventListener("pointerout",event=>{if(event.pointerType!=="touch"&&!event.relatedTarget&&touchId===null)leave();},{passive:true});
+  window.addEventListener("blur",()=>leave(touchId!==null));
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)leave(touchId!==null);});
 }
 if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landing-page")mountStudioIconGlow(document.getElementById("cta6-mosaic"));

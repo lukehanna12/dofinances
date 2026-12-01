@@ -73,6 +73,7 @@ try{
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color"))).size'),16);
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color")+"|"+t.style.getPropertyValue("--studio-icon-color-secondary"))).size'),16);
   assert.equal(await evalJS('[...document.querySelectorAll(".studio-icon-glow")].filter(g=>g.querySelector(".studio-icon-glow-spill")&&g.querySelector(".studio-icon-glow-rim")&&g.querySelector(".studio-icon-glow-shape")&&g.querySelector(".studio-icon-glow-specular")).length'),16);
+  await until('(()=>{const f=[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage);return f.length===16&&new Set(f).size===16&&f.every(v=>(v.match(/radial-gradient/g)||[]).length===2&&!v.includes("linear-gradient"))})()',"all sixteen applied curved gradients");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
   assert.ok(fields.every(f=>(f.match(/radial-gradient/g)||[]).length===2&&!f.includes("linear-gradient")),"Two curved gradient lobes per icon");
@@ -92,7 +93,25 @@ try{
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:5,y:5});
   await pause(160);
   assert.equal(await intensity(),0,"No glow outside a square");
+  await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+  await pause(650);
+  const targets=await evalJS('(()=>{const out=[];for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),cx=i.x+i.width/2,cy=i.y+i.height/2,edgeY=r.top+Math.min(5,r.height*.08);if(r.left>=0&&r.right<=innerWidth&&r.top>50&&r.bottom<innerHeight-100&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.35&&[cy,edgeY].every(y=>document.elementFromPoint(cx,y)?.closest(".dashboard-home")&&!document.elementFromPoint(cx,y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,.cta6-bottom-action")))out.push({slug:t.dataset.homeProjectIcon,cx,cy,edgeY})}return out})()');
+  assert.ok(targets.length,"Visible mobile icon");
+  const t=targets[0],power=slug=>evalJS('Number(document.querySelector("[data-home-project-icon='+slug+']").style.getPropertyValue("--studio-icon-glow"))');
+  const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
+  await touch("touchStart",t.cx,t.edgeY);await pause(180);
+  const touchEdge=await power(t.slug);
+  assert.ok(touchEdge>0&&touchEdge<.65,"Touch edge glow");
+  await touch("touchMove",t.cx,t.cy);await pause(180);
+  assert.ok(await power(t.slug)>.85,"Touch center glow");
+  if(targets.length>1){const other=targets[1];await touch("touchMove",other.cx,other.cy);await pause(180);assert.equal(await power(t.slug),0);assert.ok(await power(other.slug)>.85,"Touch drag follows finger");}
+  await touch("touchEnd",0,0);await pause(250);
+  assert.equal(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].filter(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0).length'),0,"Touch release clears glow");
+  await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[]});
+  await pause(350);
   const initial=await evalJS('(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {width:r.width,height:r.height,outline:s.outlineWidth,color:s.outlineColor,open:b.getAttribute("aria-expanded"),links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()');
   assert.equal(initial.width,40);assert.equal(initial.height,40);assert.equal(initial.outline,"1px");assert.match(initial.color,/rgba\(0, 0, 0, 0\.2\)/);
   assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Project Example","SVG Editor"]);

@@ -3,15 +3,17 @@
 import {cpSync,mkdirSync,readFileSync,writeFileSync,rmSync,readdirSync,existsSync} from "node:fs";
 import {resolve,join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
+import {createHash} from "node:crypto";
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const apex=join(repo,"sites/_apex"),src=join(repo,"studio/previews");
 const overlay=()=>readFileSync(join(src,"overlay.html"),"utf8");
+const version=file=>createHash("sha256").update(readFileSync(join(src,file))).digest("hex").slice(0,16);
 function once(value,from,to){
   if(value.split(from).length!==2)throw Error("Studio preview source changed: "+from.slice(0,100));
   return value.replace(from,to);
 }
 function decorate(html){
-  const head='<link rel="stylesheet" href="/assets/studio-preview.css">\n<meta name="robots" content="noindex, nofollow">\n';
+  const head='<link rel="stylesheet" href="/assets/studio-preview.css?v='+version("studio-preview.css")+'">\n<meta name="robots" content="noindex, nofollow">\n';
   const body=overlay()+'\n<script src="/assets/studio-preview.js"></script>\n';
   // SVGOMG's HTML minifier may omit optional head/body end tags. Insert
   // metadata in the existing or implied head and the overlay in the body.
@@ -50,7 +52,7 @@ export function packageStudio(output){
   const shell=once(readFileSync(join(apex,"index.html"),"utf8"),"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page","project-example"]){
     const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+(page==="project-example"?' data-public-route="leaving" data-direct-login="true"':'')+'>');
-    writeFileSync(join(dest,page+".html"),decorate(page==="landing-page"?once(html,"</body>",'<script type="module" src="/assets/studio-icon-glow.js"></script>\n</body>'):html));
+    writeFileSync(join(dest,page+".html"),decorate(page==="landing-page"?once(html,"</body>",'<script type="module" src="/assets/studio-icon-glow.js?v='+version("studio-icon-glow.js")+'"></script>\n</body>'):html));
   }
   writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n");
   writeFileSync(join(dest,"index.html"),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/landing-page"><title>Studio | DoFinances</title></head><body><a href="/landing-page">Landing Page</a></body></html>');
