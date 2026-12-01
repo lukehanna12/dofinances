@@ -4,6 +4,27 @@
 export const PROJECT_DETAIL_SECTIONS=Object.freeze(["Summary","How it Works","Download"]);
 const placeholder="Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.";
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const rgb=hex=>hex.trim().slice(1).match(/../g).map(v=>parseInt(v,16));
+const luminance=channels=>channels.reduce((sum,value,i)=>{
+  const s=value/255;
+  return sum+[.2126,.7152,.0722][i]*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4);
+},0);
+export function sectionNavContrast(foreground,background,opacity=1){
+  const bg=rgb(background),fg=rgb(foreground);
+  const composite=fg.map((v,i)=>Math.round(bg[i]+(v-bg[i])*opacity));
+  const a=luminance(composite),b=luminance(bg);
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+}
+// Quantize upwards, testing actual composited 8-bit channels. Dark themes
+// retain their original subdued appearance; lighter themes lose only as
+// much dimming as necessary. The active ring and weight still distinguish
+// the current section when the palette cannot afford any dimming.
+export function sectionNavOpacity(foreground,background,minimum=.58,target=4.55){
+  for(let percent=Math.ceil(minimum*100);percent<=100;percent++)
+    if(sectionNavContrast(foreground,background,percent/100)>=target)return percent/100;
+  return 1;
+}
+const stacked=()=>matchMedia("(max-width:600px)").matches;
 export function sectionRailState(tops,probe,atEnd=false){
   if(!tops.length)return {active:0,progress:0};
   const last=tops.length-1;
@@ -21,6 +42,14 @@ const el=(tag,cls,text)=>{
 export function mountProjectDetailSections({root,details,description,scroll,signal}){
   const nav=el("nav","project-detail-nav");
   nav.setAttribute("aria-label","Project sections");
+  const foreground=root.style.getPropertyValue("--project-text-col");
+  const background=root.style.getPropertyValue("--project-bg");
+  if(/^#[0-9a-f]{6}$/i.test(foreground.trim())&&/^#[0-9a-f]{6}$/i.test(background.trim())){
+    const alpha=sectionNavOpacity(foreground,background);
+    nav.style.setProperty("--section-label-opacity",String(alpha));
+    nav.style.setProperty("--section-label-hover",String(Math.max(.88,alpha)));
+    nav.style.setProperty("--section-marker-opacity",String(sectionNavOpacity(foreground,background,.48,3.05)));
+  }
   for(const cls of ["project-detail-nav-track","project-detail-nav-fill"]){
     const line=el("span",cls);line.setAttribute("aria-hidden","true");nav.append(line);
   }
@@ -46,7 +75,8 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
       // Relative coordinates cancel the renderer's root translation and are
       // stable even if a native scroll occurs before the next GPU frame.
       const target=section.getBoundingClientRect().top-root.getBoundingClientRect().top;
-      scroll.scrollTo({top:Math.max(0,target-24),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+      const offset=stacked()?nav.offsetHeight+16:24;
+      scroll.scrollTo({top:Math.max(0,target-offset),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
     },{signal});
   });
   details.append(nav,content);
@@ -60,7 +90,9 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
     const tops=sections.map(section=>section.getBoundingClientRect().top-viewport.top);
     const viewportHeight=scroll.clientHeight;
     const atEnd=origin.bottom<=viewport.bottom+2&&origin.top<viewport.top-2;
-    const {active,progress}=sectionRailState(tops,Math.min(160,viewportHeight*.30),atEnd);
+    const isStacked=stacked();
+    const probe=isStacked?nav.offsetHeight+22:Math.min(160,viewportHeight*.30);
+    const {active,progress}=sectionRailState(tops,probe,atEnd);
     if(active!==current){
       buttons[current].removeAttribute("aria-current");
       buttons[active].setAttribute("aria-current","location");current=active;
@@ -68,7 +100,12 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
     nav.style.setProperty("--section-progress",String(progress));
     if(synced){
       const contentRect=content.getBoundingClientRect();
-      const shift=clamp(viewport.top+24-contentRect.top,0,Math.max(0,contentRect.height-nav.offsetHeight));
+      // In the stacked layout the nav is a separate grid row above the
+      // content. Its untranslated origin must not be inferred from the
+      // first section's top or the currently transformed rail rectangle.
+      const normalTop=details.getBoundingClientRect().top+nav.offsetTop;
+      const inset=isStacked?0:24;
+      const shift=clamp(viewport.top+inset-normalTop,0,Math.max(0,contentRect.bottom-normalTop-nav.offsetHeight));
       nav.style.setProperty("--section-nav-shift",shift+"px");
     }else nav.style.removeProperty("--section-nav-shift");
   }

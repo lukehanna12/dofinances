@@ -798,7 +798,7 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 }
 .public-project-detail .project-detail-nav-marker::before{
   content:"";width:5px;height:5px;border-radius:50%;background:currentColor;
-  opacity:.48;transition:opacity .22s ease,scale .28s cubic-bezier(.2,.7,.2,1),box-shadow .25s ease
+  opacity:var(--section-marker-opacity,.48);transition:opacity .22s ease,scale .28s cubic-bezier(.2,.7,.2,1),box-shadow .25s ease
 }
 .public-project-detail .project-detail-nav-marker::after{
   content:"";position:absolute;inset:4px;border:1px solid currentColor;border-radius:50%;
@@ -806,12 +806,12 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 }
 .public-project-detail .project-detail-nav-label{
   min-width:0;font-size:clamp(11px,1.05vw,14px);font-weight:550;line-height:1.2;
-  opacity:.58;transition:opacity .22s ease,text-shadow .25s ease
+  opacity:var(--section-label-opacity,.58);transition:opacity .22s ease,text-shadow .25s ease
 }
 .public-project-detail .project-detail-nav-button:hover .project-detail-nav-label,
-.public-project-detail .project-detail-nav-button:focus-visible .project-detail-nav-label{opacity:.88}
+.public-project-detail .project-detail-nav-button:focus-visible .project-detail-nav-label{opacity:var(--section-label-hover,.88)}
 .public-project-detail .project-detail-nav-button[aria-current="location"] .project-detail-nav-label{
-  opacity:1;text-shadow:0 0 12px color-mix(in srgb,currentColor 38%,transparent)
+  opacity:1;font-weight:700;text-shadow:0 0 12px color-mix(in srgb,currentColor 38%,transparent)
 }
 .public-project-detail .project-detail-nav-button[aria-current="location"] .project-detail-nav-marker::before{
   opacity:1;scale:1.35;box-shadow:0 0 9px color-mix(in srgb,currentColor 55%,transparent)
@@ -841,17 +841,44 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 }
 .public-project-detail .project-detail-placeholder{margin:0}
 .public-project-detail .project-detail-placeholder+.project-detail-placeholder{margin-top:1em}
+/* Narrow screens keep the same three connected markers and labels, rotated
+ * into a compact sticky horizontal rail. The reading column gets the entire
+ * interior width; a solid palette-matched backing prevents text ghosting
+ * underneath the sticky strip without adding a new optical surface. */
 @media(max-width:600px){
   .public-projects-root.public-project-detail .project-detail-body{
-    grid-template-columns:clamp(89px,25vw,120px) minmax(0,1fr);
-    column-gap:12px
+    grid-template-columns:minmax(0,1fr);column-gap:0;row-gap:20px;
+    padding-top:12px
   }
-  .public-project-detail .project-detail-nav{--section-marker-x:9px;--section-row-height:48px}
-  .public-project-detail .project-detail-nav-button{gap:5px}
-  .public-project-detail .project-detail-nav-marker{width:19px;height:19px}
+  .public-project-detail .project-detail-nav{
+    top:0;z-index:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    padding:8px 0 6px;background:var(--project-bg,#000);
+    border-bottom:1px solid color-mix(in srgb,currentColor 16%,transparent);
+    --section-row-height:48px
+  }
+  .public-project-detail .project-detail-nav-track,
+  .public-project-detail .project-detail-nav-fill{
+    left:calc(100% / 6);right:calc(100% / 6);top:18px;bottom:auto;
+    width:auto;height:1px
+  }
+  .public-project-detail .project-detail-nav-fill{
+    transform:scaleX(var(--section-progress,0));transform-origin:left
+  }
+  .public-project-detail .project-detail-nav-button{
+    flex-direction:column;justify-content:flex-start;gap:5px;text-align:center;
+    align-items:center
+  }
+  .public-project-detail .project-detail-nav-marker{width:20px;height:20px}
   .public-project-detail .project-detail-nav-marker::after{inset:2px}
-  .public-project-detail .project-detail-nav-label{font-size:11px}
+  .public-project-detail .project-detail-nav-label{
+    width:100%;font-size:clamp(11px,3.1vw,13px);line-height:1.2;
+    white-space:nowrap
+  }
   .public-project-detail .project-detail-section-title{margin-bottom:14px}
+  .public-project-detail .project-detail-section{scroll-margin-top:80px}
+  .public-project-detail .project-detail-body .project-showcase-description{
+    font-size:15px;line-height:1.6
+  }
 }
 @media(prefers-reduced-motion:reduce){
   .public-project-detail .project-detail-nav-marker::before,

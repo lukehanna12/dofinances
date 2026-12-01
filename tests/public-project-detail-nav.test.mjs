@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {PROJECT_DETAIL_SECTIONS,sectionRailState} from "../sites/_apex/assets/public-project-detail-nav.js";
+import {PROJECT_DETAIL_SECTIONS,sectionRailState,sectionNavContrast,sectionNavOpacity} from "../sites/_apex/assets/public-project-detail-nav.js";
+import {PROJECT_DETAIL_PALETTES} from "../sites/_apex/assets/public-projects-catalog.js";
 test("detail rail order and scroll interpolation",()=>{
   assert.deepEqual(PROJECT_DETAIL_SECTIONS,["Summary","How it Works","Download"]);
   assert.deepEqual(sectionRailState([300,600,900],160),{active:0,progress:0});
@@ -24,4 +25,24 @@ test("detail rail preserves existing description, palette, history and GPU synch
   assert.ok(css.includes("position:sticky;top:24px"));
   assert.ok(css.includes('data-project-scroll-sync="true"] .public-project-detail .project-detail-nav'));
   assert.ok(css.includes("color:var(--project-text-col,#f8f8f8)"));
+});
+
+test("each theme preserves at least 4.5:1 label and 3:1 marker contrast",()=>{
+  for(const [slug,{bg,text}] of Object.entries(PROJECT_DETAIL_PALETTES)){
+    const alpha=sectionNavOpacity(text,bg);
+    assert.ok(alpha>=.58&&alpha<=1,slug);
+    assert.ok(sectionNavContrast(text,bg,alpha)>=4.5,slug);
+    assert.ok(sectionNavContrast(text,bg,Math.max(.88,alpha))>=4.5,slug);
+    assert.ok(sectionNavContrast(text,bg,sectionNavOpacity(text,bg,.48,3.05))>=3,slug);
+  }
+  assert.equal(sectionNavOpacity("#ffffff","#000000"),.58);
+  assert.ok(sectionNavOpacity("#f1f2e9","#6c6c78")>=.98);
+});
+test("compact rail uses full-width reading column and compensates for sticky navigation",()=>{
+  const read=p=>readFileSync(new URL("../sites/_apex/assets/"+p,import.meta.url),"utf8");
+  const css=read("public-projects.css"),nav=read("public-project-detail-nav.js");
+  assert.match(css,/grid-template-columns:minmax\(0,1fr\);column-gap:0;row-gap:20px/);
+  assert.match(css,/transform:scaleX\(var\(--section-progress,0\)\)/);
+  assert.ok(nav.includes("nav.offsetHeight+16"));
+  assert.ok(nav.includes("details.getBoundingClientRect().top+nav.offsetTop"));
 });
