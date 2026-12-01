@@ -43,6 +43,242 @@ export const PROJECT_DETAIL_PALETTES=Object.freeze({
   "3d-liquid-glass-26-swift-package":Object.freeze({bg:"#030303",text:"#e6dfdc"})
 });
 
+// Public source-size snapshot (2026-12-01). Sum of tracked Git blob bytes,
+// excluding history and submodules; not an installed or compressed footprint.
+// Null means the repository has no committed source. Colosseum is a mirror.
+const detailMetadata=([
+ [
+  "colosseum",
+  [
+   [
+    "Web App",
+    "app"
+   ],
+   [
+    "ChatGPT Plugin",
+    "plugin"
+   ],
+   [
+    "CLI",
+    "cli"
+   ]
+  ],
+  14393407,
+  [],
+  "mirror"
+ ],
+ [
+  "bootscript",
+  [
+   [
+    "Chrome Extension",
+    "extension"
+   ]
+  ],
+  1281696,
+  [
+   "Chrome >=111"
+  ]
+ ],
+ [
+  "app-caviar",
+  [
+   [
+    "iOS App",
+    "app"
+   ]
+  ],
+  null,
+  []
+ ],
+ [
+  "hidden-functions",
+  [
+   [
+    "Google Sheets Add-on",
+    "addon"
+   ]
+  ],
+  null,
+  []
+ ],
+ [
+  "terminal-scalars",
+  [
+   [
+    "Python Library",
+    "library"
+   ],
+   [
+    "Google Apps Script MCP",
+    "mcp"
+   ]
+  ],
+  2349992,
+  [
+   "Python >=3.10"
+  ]
+ ],
+ [
+  "latexcel",
+  [
+   [
+    "Google Sheets Add-on",
+    "addon"
+   ],
+   [
+    "Excel Add-in",
+    "addon"
+   ]
+  ],
+  174103,
+  []
+ ],
+ [
+  "apple-hig-reader",
+  [
+   [
+    "Google Apps Script MCP",
+    "mcp"
+   ]
+  ],
+  258165,
+  []
+ ],
+ [
+  "ozoning-board",
+  [
+   [
+    "Google Apps Script MCP",
+    "mcp"
+   ]
+  ],
+  816843,
+  []
+ ],
+ [
+  "unicode-plus",
+  [
+   [
+    "CLI",
+    "cli"
+   ]
+  ],
+  3738737,
+  [
+   "Python >=3.10"
+  ]
+ ],
+ [
+  "github-readme-chrome-extension",
+  [
+   [
+    "Chrome Extension",
+    "extension"
+   ]
+  ],
+  8482999,
+  [
+   "Chrome >=116"
+  ]
+ ],
+ [
+  "protocol-monitor-pruner",
+  [
+   [
+    "Chrome Extension",
+    "extension"
+   ],
+   [
+    "CLI",
+    "cli"
+   ]
+  ],
+  280787,
+  [
+   "Chrome >=120",
+   "Python >=3.10"
+  ]
+ ],
+ [
+  "chatgpt-chat-save-chrome-extension",
+  [
+   [
+    "Chrome Extension",
+    "extension"
+   ]
+  ],
+  1807728,
+  [
+   "Chrome >=116"
+  ]
+ ],
+ [
+  "liquid-plexiglass-26",
+  [
+   [
+    "Rust Library",
+    "library"
+   ],
+   [
+    "WebGPU Library",
+    "library"
+   ]
+  ],
+  26579841,
+  []
+ ],
+ [
+  "thin-airbrush",
+  [
+   [
+    "Google Apps Script MCP",
+    "mcp"
+   ]
+  ],
+  2486677,
+  []
+ ],
+ [
+  "lightworks",
+  [
+   [
+    "macOS App",
+    "app"
+   ],
+   [
+    "CLI",
+    "cli"
+   ]
+  ],
+  1457445,
+  [
+   "macOS >=14"
+  ]
+ ],
+ [
+  "3d-liquid-glass-26-swift-package",
+  [
+   [
+    "Swift Package",
+    "package"
+   ]
+  ],
+  null,
+  []
+ ]
+]);
+export const PROJECT_DETAIL_METADATA=Object.freeze(Object.fromEntries(detailMetadata.map(([slug,types,bytes,requirements,scope="source"])=>[slug,Object.freeze({types:Object.freeze(types.map(([label,tone])=>Object.freeze({label,tone}))),bytes,requirements:Object.freeze(requirements),scope})])));
+export function projectDetailBadges(slug){
+ const data=PROJECT_DETAIL_METADATA[slug];
+ if(!data)return [];
+ const size=data.bytes===null?"Size pending":data.bytes>=1000000?(data.bytes/1000000).toFixed(2)+" MB":(data.bytes/1000).toFixed(1)+" KB";
+ const scope=data.scope==="mirror"?"Mirror":"Source";
+ return [...data.types.map(type=>({...type,title:"Project type: "+type.label})),
+  {label:data.bytes===null?size:scope+": "+size,tone:"size",title:data.bytes===null?"Storage size not yet available":scope+" repository tracked source: "+data.bytes.toLocaleString("en-US")+" bytes (2026-12-01); not installed size"},
+  ...data.requirements.map(label=>({label,tone:"requirement",title:"Requirement: "+label}))];
+}
+
 export const PROJECT_DESCRIPTIONS=Object.freeze({
   "bootscript": "BootScript is a comprehensive browser-based IDE adaptation for Google Apps Script. Its rich feature set dramatically exceeds those of the 21 next foremost capable Google Apps Script Chrome extensions. The enhancement equips Google's native editor with 57 built-in editor themes (plus a persistent store for custom themes), project-wide navigation, TypeScript intelligence, encrypted recovery, GitHub review workflows, Gemini assistance, collaborative draft editing, HTML previews, execution and deployment tools, and Sheets integration.",
   "lightworks": "Lightworks is a native macOS application and independent command-line interface (CLI) for exploring how light bends, travels through and interacts with translucent materials. Drawing on the gold standard of modern knowledge about light, it brings refraction, absorption, scattering, dispersion and surface behavior into interactive experiments with up to eight independently adjustable lights. Both products share a Metal rendering engine, portable scenes and high-resolution PNG export, while the CLI also provides analytic optical calculations and reproducible experiments. The visual simulation uses physically inspired approximations rather than an exact physical solver.",

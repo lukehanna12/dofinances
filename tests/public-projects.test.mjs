@@ -149,7 +149,7 @@ test("Hidden Functions and LaTeXceL cards and their exact supplied SVGs appear i
     assert.ok(pub.includes(specialPath),"Original supplied SVG geometry changed");
   }
 });
-test("Projects search and seven multiselect filters use exact slug memberships",()=>{
+test("Projects search and eight multiselect filters use exact slug memberships",()=>{
   const expected={
     "Applications": [
       "Colosseum",
@@ -182,10 +182,10 @@ test("Projects search and seven multiselect filters use exact slug memberships",
       "Thin Airbrush"
     ],
     "Libraries": [
-      "COE",
       "Terminal Scalars",
       "Liquid Plexiglass 26"
-    ]
+    ],
+    "Packages": ["COE"]
   };
   assert.deepEqual(PROJECT_FILTER_CATEGORIES,Object.keys(expected));
   assert.equal(PUBLIC_PROJECTS.length,16);
@@ -200,7 +200,7 @@ test("Projects search and seven multiselect filters use exact slug memberships",
   assert.equal(cliAndExt.filter(p=>p.slug==="protocol-monitor-pruner").length,1);
   assert.ok(PUBLIC_PROJECTS.some(p=>p.slug==="protocol-monitor-pruner"&&projectMatchesFilters(p,"CLI",new Set(["CLIs"]))));
   const mcpAndLibrary=PUBLIC_PROJECTS.filter(p=>projectMatchesFilters(p,"",new Set(["MCPs","Libraries"])));
-  assert.equal(mcpAndLibrary.length,6);
+  assert.equal(mcpAndLibrary.length,5);
   assert.equal(mcpAndLibrary.filter(p=>p.name==="Terminal Scalars").length,1);
   assert.equal(PUBLIC_PROJECTS.filter(p=>projectMatchesFilters(p,"ReadMe",new Set(["Extensions"]))).length,1);
   assert.equal(PUBLIC_PROJECTS.filter(p=>projectMatchesFilters(p,"ReadMe",new Set(["CLIs"]))).length,0);
@@ -598,3 +598,18 @@ test("detail geometry keeps compact baseline alignment, smooth responsive center
  assert.ok(baseline-72>=1);
  assert.equal(projectDetailInkLineHeight(100,[]),104);
 });
+
+ test("detail metadata covers every project with correct type tones and explicit source size",async()=>{
+ const {PROJECT_DETAIL_METADATA,projectDetailBadges}=await import("../sites/_apex/assets/public-projects-catalog.js");
+ assert.deepEqual(Object.keys(PROJECT_DETAIL_METADATA).sort(),PUBLIC_PROJECTS.map(p=>p.slug).sort());
+ const categoryTone={Applications:"app",Extensions:"extension",Plugins:"plugin","Add-ons":"addon",CLIs:"cli",MCPs:"mcp",Libraries:"library",Packages:"package"};
+ for(const p of PUBLIC_PROJECTS){
+  const badges=projectDetailBadges(p.slug),types=PROJECT_DETAIL_METADATA[p.slug].types;
+  assert.deepEqual([...new Set(types.map(t=>t.tone))].sort(),PROJECT_CATEGORIES_BY_SLUG[p.slug].map(c=>categoryTone[c]).sort());
+  assert.equal(badges.filter(b=>b.tone==="size").length,1);
+  assert.ok(badges.every(b=>b.label&&b.title));
+  if(types.every(t=>t.tone==="mcp"))assert.equal(badges.filter(b=>b.tone==="requirement").length,0);
+ }
+ assert.deepEqual(projectDetailBadges("3d-liquid-glass-26-swift-package").map(b=>b.label),["Swift Package","Size pending"]);
+ assert.equal(projectDetailBadges("bootscript")[1].label,"Source: 1.28 MB");
+ });

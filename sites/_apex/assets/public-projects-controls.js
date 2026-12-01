@@ -6,7 +6,7 @@
  */
 import {registerGlassDropdown} from "./home-dashboard/dashboard-glass-dropdown.js";
 export const PROJECT_FILTER_CATEGORIES=Object.freeze([
-  "Applications","Extensions","Plugins","Add-ons","CLIs","MCPs","Libraries"
+  "Applications","Extensions","Plugins","Add-ons","CLIs","MCPs","Libraries","Packages"
 ]);
 // Explicit editorial memberships keyed by stable project slug. A project's
 // descriptive kind is independent of its potentially multiple filter categories.
@@ -24,7 +24,7 @@ export const PROJECT_CATEGORIES_BY_SLUG=Object.freeze({
   "apple-hig-reader":Object.freeze(["MCPs"]),
   "terminal-scalars":Object.freeze(["MCPs","Libraries"]),
   "ozoning-board":Object.freeze(["MCPs"]),
-  "3d-liquid-glass-26-swift-package":Object.freeze(["Libraries"]),
+  "3d-liquid-glass-26-swift-package":Object.freeze(["Packages"]),
   "thin-airbrush":Object.freeze(["MCPs"]),
   "liquid-plexiglass-26":Object.freeze(["Libraries"])
 });

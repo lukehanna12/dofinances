@@ -5,7 +5,7 @@ import {registerGlassText} from "./home-dashboard/dashboard-glass-text.js";
  * WebGPU material/canvas, doof, the mosaic and bottom-button dissolution.
  * Cards expand locally; the expanded See project link opens a public detail view.
  */
-import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES,PROJECT_DESCRIPTIONS,PROJECT_DESCRIPTION_FOOTNOTES,PROJECT_CARD_IMAGES,publicProjectIconSource,
+import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES,projectDetailBadges,PROJECT_DESCRIPTIONS,PROJECT_DESCRIPTION_FOOTNOTES,PROJECT_CARD_IMAGES,publicProjectIconSource,
   projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash} from "./public-projects-catalog.js";
 import {projectTitleLines,projectDetailTitleLines,mountProjectTitleSizing,mountProjectDetailGeometry} from "./public-projects-title.js";
 import {mountProjectControls} from "./public-projects-controls.js";
@@ -306,6 +306,16 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   heading.append(title,marker);
   registerGlassText(title);
   title.dataset.projectDetailClock="";
+  const metadata=el("div","project-detail-badges");
+  metadata.setAttribute("role","group");
+  metadata.setAttribute("aria-label","Project types, source size and requirements");
+  for(const {label,tone,title:tooltip} of projectDetailBadges(project.slug)){
+    const badge=el("span","project-showcase-badge project-detail-badge project-detail-badge--"+tone);
+    badge.title=tooltip;
+    badge.append(el("span","project-showcase-badge-label",label));
+    metadata.append(badge);
+  }
+  heading.after(metadata);
   const details=hero.querySelector(".project-showcase-expanded-detail");
   details.querySelector(".project-showcase-description").removeAttribute("aria-hidden");
   details.classList.add("project-detail-body");

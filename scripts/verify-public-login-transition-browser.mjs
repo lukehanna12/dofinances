@@ -1646,7 +1646,7 @@ try{
     "leftTransform:getComputedStyle(document.querySelector('.public-projects-filter-morph-left')).transform,"+
     "rightTransform:getComputedStyle(document.querySelector('.public-projects-filter-morph-right')).transform,"+
     "tailOpacity:Number(getComputedStyle(document.querySelector('.public-projects-filter-morph-tail')).opacity)};})()");
-  assert.deepEqual(dropdown.names,["Applications","Extensions","Plugins","Add-ons","CLIs","MCPs","Libraries"]);
+  assert.deepEqual(dropdown.names,["Applications","Extensions","Plugins","Add-ons","CLIs","MCPs","Libraries","Packages"]);
   assert.equal(dropdown.glass,"filter-dropdown");
   assert.equal(dropdown.expanded,"true");
   // Internal state and actual DOM geometry, never screenshots.
@@ -1697,9 +1697,9 @@ try{
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=MCPs]').click()");
   assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),4);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=Libraries]').click()");
-  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),6);
+  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),5);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=MCPs]').click()");
-  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),3);
+  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),2);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=Libraries]').click()");
   assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),16);
   if(await evaluate("document.body.dataset.authGpuScene==='ready'")){
@@ -1844,6 +1844,9 @@ try{
   const shellBefore=await evaluate("window.__projectShellIdentity=document.querySelector('#global-menu');true");
   await evaluate("document.querySelector('.project-showcase-card.is-expanded .project-showcase-action').click()");
   await until("location.hash==='#chatstore'&&!!document.querySelector('.public-project-detail.is-settled')",100,30);
+  const badges=await evaluate(`(()=>{const row=document.querySelector('.project-detail-badges'),title=document.querySelector('.project-detail-heading'),r=row.getBoundingClientRect();return {labels:[...row.children].map(n=>n.textContent),visible:[...row.children].every(n=>getComputedStyle(n).opacity==="1"&&getComputedStyle(n.firstElementChild).opacity==="1"),below:r.top>=title.getBoundingClientRect().bottom,inside:r.right<=innerWidth};})()`);
+  assert.deepEqual(badges.labels,["Chrome Extension","Source: 1.81 MB","Chrome >=116"]);
+  assert.ok(badges.visible&&badges.below&&badges.inside,JSON.stringify(badges));
   const detail=await evaluate(`(()=>{
     const hero=document.querySelector('.project-detail-hero'),body=document.querySelector('.project-detail-body'),r=hero.getBoundingClientRect(),b=body.getBoundingClientRect();
     const menu=document.querySelector('#global-menu'),logo=document.querySelector('#dashboard-title'),back=document.querySelector('.public-projects-back');
