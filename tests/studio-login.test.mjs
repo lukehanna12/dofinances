@@ -81,7 +81,7 @@ test("Studio's independent Vite root is retained for development, but not deploy
   assert.doesNotMatch(workflow,/cp dist\/index\.html sites\/_apex\/login\/index\.html/);
 });
 
-test("Studio preserves isolated Liquid Glass workspace at /app/ while apex /login keeps Auth-3", async () => {
+test("Retired Studio workspace is a historical fixture while apex /login keeps Auth-3", async () => {
   const [page,bootstrap,glassCSS,glassJS,oracle,workflow] = await Promise.all([
     load("../studio/sidebar/index.html"),
     load("../studio/sidebar/preview-bootstrap.js"),
@@ -109,14 +109,11 @@ test("Studio preserves isolated Liquid Glass workspace at /app/ while apex /logi
   assert.match(oracle, /function onPaneResize\(\)/);
   const pages = workflow.split("  deploy:\n")[1].split("\n  deploy-host-router:")[0];
   const hostRouter = workflow.split("  deploy-host-router:\n")[1].split("\n  smoke:")[0];
-  assert.match(pages, /cp studio\/gallery\/index\.html dist\/index\.html/);
-  assert.match(pages, /cp studio\/sidebar\/index\.html dist\/app\/index\.html/);
-  assert.match(pages, /cp studio\/sidebar\/sidebar-glass\.css dist\/app\/assets\/sidebar-glass\.css/);
-  assert.match(pages, /cp studio\/sidebar\/preview-bootstrap\.js dist\/app\/assets\/preview-bootstrap\.js/);
-  assert.match(pages, /test ! -e dist\/app\/assets\/dashboard\.js/);
+  assert.match(pages,/node scripts\/package-studio-previews\.mjs dist/);
+  assert.doesNotMatch(pages,/cp studio\/sidebar\/index\.html/);
   assert.match(hostRouter, /sites\/_apex\/index\.html > sites\/_apex\/login\/index\.html/);
   assert.doesNotMatch(hostRouter, /studio\/sidebar|studio\/blank/);
-  assert.match(workflow, /grep -Fq 'id="background-switcher"' "\$studio_body"/);
+  assert.match(workflow,/id="studio-preview-toggle"/);
   assert.match(workflow, /grep -Fq 'dofinances-app-shell' "\$body"/);
 });
 
@@ -310,7 +307,7 @@ test("both retired Studio /login URLs return a scoped Pages Function 404", async
   const notFound = await load("../public/404.html");
   assert.match(notFound, /404 Not Found/);
   const routes = JSON.parse(await load("../public/_routes.json"));
-  assert.deepEqual(routes.include, ["/login", "/login/", "/svg-editor", "/svg-editor/*"]);
+  assert.deepEqual(routes.include, ["/login", "/login/"]);
   assert.deepEqual(routes.exclude, []);
   const { onRequest } = await import("../functions/login.js");
   for (const path of ["/login", "/login/"]) {

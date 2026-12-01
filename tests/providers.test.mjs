@@ -49,7 +49,7 @@ test("Providers has three independent, real routes with compact shared controls"
  const dashboard=await read("../sites/_apex/app/assets/dashboard.js");
  assert.match(dashboard,/initColosseumProviders\(\)/);
  const workflow=await read("../.github/workflows/site.yml");
- assert.match(workflow,/cp sites\/_apex\/app\/assets\/providers\.css dist\/app\/assets\/providers\.css/);
+ assert.doesNotMatch(workflow,/cp sites\/_apex\/app\/assets\/providers\.css dist\/app\/assets\/providers\.css/);
  assert.doesNotMatch(workflow,/cp sites\/_apex\/app\/assets\/providers\.js dist\/app\/assets\/providers\.js/);
 });
 test("Providers routes keep credential mutations in the secure vault and tool grants on External",async()=>{

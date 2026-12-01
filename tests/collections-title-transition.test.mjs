@@ -215,7 +215,7 @@ test("No polling or scroll-driven translation remains; Studio stays isolated",()
   assert.match(js,/offsetLeft/);
   assert.doesNotMatch(js,/requestAnimationFrame|setInterval|setTimeout|ResizeObserver|MutationObserver|screenshot|canvas\.toDataURL/);
   assert.doesNotMatch(js,/--collections-crumb-opacity|--collections-arrow-opacity|--collections-inline-opacity/);
-  assert.match(workflow,/cp sites\/_apex\/app\/assets\/collections-title-transition\.js dist\/app\/assets\/collections-title-transition\.js/);
+  assert.doesNotMatch(workflow,/cp sites\/_apex\/app\/assets\/collections-title-transition\.js dist\/app\/assets\/collections-title-transition\.js/);
   assert.doesNotMatch(studio,/href="\/app\/assets\/collections\.css"/);
   assert.match(js,/if\(!doc\.querySelector\?\.\('link\[href="\/app\/assets\/collections\.css"\]'\)\)return noop/);
   assert.ok(!js.includes("global-menu-links"),"Upper global bar untouched");

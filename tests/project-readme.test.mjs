@@ -284,7 +284,7 @@ test("Docs sidebar retains the exact README vector and original wallpaper",()=>{
 
 test("Production builds keep private README assets off the public Studio Pages app",()=>{
  assert.ok(workflow.includes('command: deploy --config edge/wrangler.jsonc'));
- assert.ok(workflow.includes('cp studio/sidebar/index.html dist/app/index.html'));
+ assert.ok(!workflow.includes('cp studio/sidebar/index.html dist/app/index.html'));
  assert.ok(!workflow.includes('cp sites/_apex/app/assets/project-readme-ui.js dist/app/assets/project-readme-ui.js'));
 });
 

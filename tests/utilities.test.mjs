@@ -131,7 +131,7 @@ test("Utilities exactly matches the Collections title handoff and black canvas",
  assert.match(css,/body\.utilities-title-transition #workspace-shell \.shadcn-breadcrumb-item/);
  assert.match(css,/body\.utilities-title-transition #workspace-shell \.topbar > \.utilities-inline-title/);
  const entry=source(".github/workflows/site.yml");
- assert.ok(entry.includes("cp sites/_apex/app/assets/utilities-title-transition.js dist/app/assets/utilities-title-transition.js"));
+ assert.ok(!entry.includes("cp sites/_apex/app/assets/utilities-title-transition.js dist/app/assets/utilities-title-transition.js"));
 });
 test("Collection filter choices are loaded only when opened and never polled",()=>{
  assert.ok(js.includes('["collections","Collection",[]]'));
@@ -203,7 +203,7 @@ test("Shared non-dashboard canvas and scroll-title template has one owner",async
  assert.match(nav,/workspaceTitleTransition\.setRoute\(route\)/);
  assert.doesNotMatch(nav,/collectionsTitleTransition\.setRoute|utilitiesTitleTransition\.setRoute/);
  assert.doesNotMatch(commonJs,/setTimeout|setInterval|requestAnimationFrame|MutationObserver|ResizeObserver/);
- assert.match(source(".github/workflows/site.yml"),/cp sites\/_apex\/app\/assets\/workspace-title\.css dist\/app\/assets\/workspace-title\.css/);
+ assert.doesNotMatch(source(".github/workflows/site.yml"),/cp sites\/_apex\/app\/assets\/workspace-title\.css dist\/app\/assets\/workspace-title\.css/);
  assert.match(html,/href="\/app\/assets\/workspace-title\.css"/);
 });
 

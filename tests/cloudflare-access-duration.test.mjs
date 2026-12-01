@@ -73,5 +73,5 @@ test("global navigation search uses the uploaded SVG geometry and existing curre
  assert.match(svg,/fill="#e6e6eb"/);
  assert.match(svg,/M0 9\.64365C0 14\.9499/);
  assert.doesNotMatch(svg,/<(?:script|image|foreignObject)\b|<!DOCTYPE|\.png/i);
- assert.match(workflow,/cp sites\/_apex\/app\/assets\/magnifying-glass\.v2\.svg dist\/app\/assets\/magnifying-glass\.v2\.svg/);
+ assert.doesNotMatch(workflow,/cp sites\/_apex\/app\/assets\/magnifying-glass\.v2\.svg dist\/app\/assets\/magnifying-glass\.v2\.svg/);
 });

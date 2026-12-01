@@ -110,23 +110,12 @@ jobs:
     steps:
       - name: Checkout Pages route handler
         uses: actions/checkout@v6
-      - name: Download built site
-        uses: actions/download-artifact@v4
-        with:
-          name: dofinances-dist
-          path: dist
-      - name: Package static Liquid Glass Studio without modifying apex login build
+      - name: Package the three public Studio pages
         shell: bash
         run: |
           set -euo pipefail
-          # The Vite build artifact downloaded independently by the Worker
-          # job still supplies the real Auth-3 apex /login page.
-          # Only this Pages deployment's dist/ copy becomes the standalone
-          # Studio preview. No auth JS or test-branch dependency is included.
-          mkdir -p dist/app/assets dist/assets dist/gallery/assets
-          # Build the MIT-licensed SVGOMG frontend from a pinned upstream revision.
-          # Normalize the tab separator and disable analytics and offline caching.
-          # Every SVGOMG page, worker and asset is gated by the Pages Function.
+          node scripts/package-studio-previews.mjs dist
+          # Keep the pinned SVGOMG browser-only editor, without owner access.
           git clone --quiet https://github.com/jakearchibald/svgomg.git "$RUNNER_TEMP/svgomg"
           git -C "$RUNNER_TEMP/svgomg" checkout --quiet f925656d40a507c512bf95ee14ad16445a4ad3ed
           python3 - "$RUNNER_TEMP/svgomg" <<'PY'
@@ -169,98 +158,12 @@ jobs:
           test -s dist/svg-editor/js/page.js
           ! grep -q 'google-analytics.com' dist/svg-editor/index.html
           test ! -e dist/svg-editor/sw.js
-          cp studio/gallery/index.html dist/index.html
-          cp studio/sidebar/index.html dist/app/index.html
-          cp studio/gallery/gallery.css dist/gallery/assets/gallery.css
-          cp studio/gallery/gallery.js dist/gallery/assets/gallery.js
-          cp studio/gallery/gallery-field-worker.js dist/gallery/assets/gallery-field-worker.js
-          cp sites/_apex/app/assets/dashboard.css dist/app/assets/dashboard.css
-          cp sites/_apex/app/assets/workspace-theme.css dist/app/assets/workspace-theme.css
-          cp sites/_apex/app/assets/workspace-nav.js dist/app/assets/workspace-nav.js
-          cp sites/_apex/app/assets/workspace-rail-tooltips.js dist/app/assets/workspace-rail-tooltips.js
-          cp sites/_apex/app/assets/collections-title-transition.js dist/app/assets/collections-title-transition.js
-          cp sites/_apex/app/assets/utilities-title-transition.js dist/app/assets/utilities-title-transition.js
-          cp sites/_apex/app/assets/workspace-title-transition.js dist/app/assets/workspace-title-transition.js
-          cp sites/_apex/app/assets/workspace-title.css dist/app/assets/workspace-title.css
-          cp sites/_apex/app/assets/workspace-scroll.js dist/app/assets/workspace-scroll.js
-          cp sites/_apex/app/assets/workspace-wallpapers.js dist/app/assets/workspace-wallpapers.js
-          cp sites/_apex/app/assets/workspace-wallpapers.css dist/app/assets/workspace-wallpapers.css
-          cp sites/_apex/app/assets/workspace-enhancements.css dist/app/assets/workspace-enhancements.css
-          cp sites/_apex/app/assets/magnifying-glass.v2.svg dist/app/assets/magnifying-glass.v2.svg
-          cp sites/_apex/app/assets/dashboard-screen-sidebar-icon.v1.svg dist/app/assets/dashboard-screen-sidebar-icon.v1.svg
-          cp sites/_apex/app/assets/collections-screen-sidebar-icon.v1.svg dist/app/assets/collections-screen-sidebar-icon.v1.svg
-          cp sites/_apex/app/assets/settings-screen-sidebar-icon.v1.svg dist/app/assets/settings-screen-sidebar-icon.v1.svg
-          cp sites/_apex/app/assets/utilities-screen-sidebar-icon.v1.svg dist/app/assets/utilities-screen-sidebar-icon.v1.svg
-          cp sites/_apex/app/assets/providers-screen-sidebar-icon.v1.svg dist/app/assets/providers-screen-sidebar-icon.v1.svg
-          cp sites/_apex/app/assets/permissions-screen-sidebar-icon.v2.svg dist/app/assets/permissions-screen-sidebar-icon.v2.svg
-          cp sites/_apex/app/assets/diagnostics-screen-sidebar-icon.v2.svg dist/app/assets/diagnostics-screen-sidebar-icon.v2.svg
-          cp sites/_apex/app/assets/external-provider.v2.svg dist/app/assets/external-provider.v2.svg
-          cp sites/_apex/app/assets/external-provider-mask.v2.svg dist/app/assets/external-provider-mask.v2.svg
-          cp sites/_apex/app/assets/add-collection.v1.svg dist/app/assets/add-collection.v1.svg
-          cp sites/_apex/app/assets/add-collection.v3.svg dist/app/assets/add-collection.v3.svg
-          cp sites/_apex/app/assets/edit-collections.v1.svg dist/app/assets/edit-collections.v1.svg
-          cp sites/_apex/app/assets/select-collections.v3.svg dist/app/assets/select-collections.v3.svg
-          cp sites/_apex/app/assets/trash-utilities.v1.svg dist/app/assets/trash-utilities.v1.svg
-          cp sites/_apex/app/assets/cloud-utility-mask.v1.svg dist/app/assets/cloud-utility-mask.v1.svg
-          cp sites/_apex/app/assets/direct-utility-mask.v1.svg dist/app/assets/direct-utility-mask.v1.svg
-          cp sites/_apex/app/assets/local-provider-mask.v1.svg dist/app/assets/local-provider-mask.v1.svg
-          cp sites/_apex/app/assets/diagnostics.css dist/app/assets/diagnostics.css
-          mkdir -p dist/app/assets/battery
-          cp sites/_apex/app/assets/battery/*.svg dist/app/assets/battery/
-          test -s dist/app/assets/battery/battery.0percent.svg
-          test -s dist/app/assets/battery/battery.bolt.symbol.svg
-          test -s dist/app/assets/battery/battery.fill.100percent.svg
-          cp sites/_apex/app/assets/providers.css dist/app/assets/providers.css
-          cp sites/_apex/app/assets/home-rice-terraces-hq.jpg dist/app/assets/home-rice-terraces-hq.jpg
-          cp sites/_apex/app/assets/sidebar-glass-oracle.js dist/app/assets/sidebar-glass-oracle.js
-          cp sites/_apex/app/assets/sidebar-glass-field-worker.js dist/app/assets/sidebar-glass-field-worker.js
-          cp studio/sidebar/sidebar-glass.css dist/app/assets/sidebar-glass.css
-          cp studio/sidebar/sidebar-glass.js dist/app/assets/sidebar-glass.js
-          cp studio/sidebar/preview-bootstrap.js dist/app/assets/preview-bootstrap.js
-          cp sites/_apex/assets/site-foundation.css dist/assets/site-foundation.css
-          test -s dist/app/assets/workspace-rail-tooltips.js
-          test -s dist/app/assets/collections-title-transition.js
-          test -s dist/app/assets/utilities-title-transition.js
-          test -s dist/app/assets/workspace-title-transition.js
-          test -s dist/app/assets/workspace-title.css
-          test -s dist/app/assets/magnifying-glass.v2.svg
-          test -s dist/app/assets/dashboard-screen-sidebar-icon.v1.svg
-          test -s dist/app/assets/collections-screen-sidebar-icon.v1.svg
-          test -s dist/app/assets/settings-screen-sidebar-icon.v1.svg
-          test -s dist/app/assets/utilities-screen-sidebar-icon.v1.svg
-          test -s dist/app/assets/providers-screen-sidebar-icon.v1.svg
-          test -s dist/app/assets/permissions-screen-sidebar-icon.v2.svg
-          test -s dist/app/assets/diagnostics-screen-sidebar-icon.v2.svg
-          test -s dist/app/assets/external-provider.v2.svg
-          test -s dist/app/assets/external-provider-mask.v2.svg
-          test -s dist/app/assets/add-collection.v1.svg
-          test -s dist/app/assets/add-collection.v3.svg
-          test -s dist/app/assets/edit-collections.v1.svg
-          test -s dist/app/assets/select-collections.v3.svg
-          test -s dist/app/assets/trash-utilities.v1.svg
-          test -s dist/app/assets/cloud-utility-mask.v1.svg
-          test -s dist/app/assets/direct-utility-mask.v1.svg
-          test -s dist/app/assets/local-provider-mask.v1.svg
-          test -s dist/app/assets/home-rice-terraces-hq.jpg
-          grep -Fq 'global-menu' dist/app/index.html
-          grep -Fq 'workspace-enhancements.css' dist/app/index.html
-          test ! -e dist/app/assets/dashboard.js
-          grep -Fq 'id="background-switcher"' dist/index.html
-          grep -Fq 'id="specimen-panel"' dist/index.html
-          grep -Fq 'id="specimen-toggle"' dist/index.html
-          grep -Fq 'src="/gallery/assets/gallery.js"' dist/index.html
-          test -s dist/gallery/assets/gallery.css
-          test -s dist/gallery/assets/gallery.js
-          test -s dist/gallery/assets/gallery-field-worker.js
-          grep -Fq 'preview-bootstrap.js' dist/app/index.html
-          grep -Fq 'sidebar-glass.css' dist/app/index.html
-          grep -Fq 'initLiquidGlassSidebar' dist/app/assets/preview-bootstrap.js
-          grep -Fq 'glass-scene-toggle' dist/app/assets/sidebar-glass.js
-          grep -Fq 'body:has(> #workspace-shell.liquid-glass-preview)' dist/app/assets/sidebar-glass.css
-          ! grep -Fq 'auth3-studio-preview-v1' dist/index.html
-          ! grep -R -Eq 'fetch\(|api/auth|location.replace' dist/app/assets/*.js
-          cmp studio/sidebar/sidebar-glass.css dist/app/assets/sidebar-glass.css
-          cmp sites/_apex/app/assets/sidebar-glass-oracle.js dist/app/assets/sidebar-glass-oracle.js
+          node scripts/package-studio-previews.mjs --editor dist
+          grep -Fq 'id="studio-preview-toggle"' dist/svg-editor/index.html
+          test -s dist/landing-page.html
+          test -s dist/project-example.html
+          test ! -e dist/app
+          test ! -e dist/gallery
       - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
@@ -378,7 +281,7 @@ jobs:
           test "$passed" = true
           echo 'Git-managed apex, www, studio and wildcard checks passed'
 
-      - name: Verify shared transparent SVG favicon and Studio exclusion
+      - name: Verify shared transparent SVG favicon and preview copies
         shell: bash
         run: |
           set -euo pipefail
@@ -394,9 +297,9 @@ jobs:
             curl -fsSL --max-time 20 "https://dofinances.com$path" -o "$page"
             grep -Fq 'href="/favicon.svg"' "$page"
           done
-          for path in / /app/; do
-            curl -fsSL --max-time 20 "https://stu.dofinances.com$path" -o "$page"
-            ! grep -Fq 'href="/favicon.svg"' "$page"
+          for path in /landing-page /project-example; do
+            curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "https://stu.dofinances.com$path?release=${GITHUB_SHA}" -o "$page"
+            grep -Fq 'href="/favicon.svg"' "$page"
           done
 
       - name: Verify public homepage, Sign in link, and isolated rendering assets
@@ -447,50 +350,31 @@ jobs:
           test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://dofinances.com/app/assets/dashboard-gpu-renderer.js)" = 302
           echo "Public mosaic assets and sign-in navigation verified; private workspace assets remain protected"
 
-      - name: Verify Studio glass root, apex login, and deleted Studio login routes
+      - name: Verify three Studio pages, retired paths and unchanged apex login
         shell: bash
         run: |
           set -euo pipefail
-          studio_body="$(mktemp)"
-          studio_ready=false
-          # Probe the gallery root with a release-unique URL to distinguish a stale
-          # Pages response from the current deployment. The old sidebar demo
-          # remains independently checked at /app/.
-          for attempt in 1 2 3 4 5 6; do
-            studio_code="$(curl --retry 2 --retry-delay 2 -fsSL --max-time 20 -H 'Cache-Control: no-cache' -w '%{http_code}' -o "$studio_body" "https://stu.dofinances.com/?studio_release=${GITHUB_RUN_ID}-${attempt}")"
-            echo "Studio root probe $attempt -> HTTP $studio_code ($(wc -c < "$studio_body") bytes)"
-            if test "$studio_code" = 200 &&
-               grep -Fq 'id="background-switcher"' "$studio_body" &&
-               grep -Fq 'id="specimen-panel"' "$studio_body" &&
-               grep -Fq 'id="specimen-toggle"' "$studio_body" &&
-               grep -Fq '/gallery/assets/gallery.js' "$studio_body" &&
-               ! grep -Fq 'auth3-studio-preview-v1' "$studio_body"; then
-              studio_ready=true
-              break
-            fi
-            echo "Unexpected Studio HTML markers:"
-            grep -Eo '<title>[^<]+|studio-empty-v1|auth3-studio-preview-v1|gallery\.js' "$studio_body" | head -12 || true
-            sleep 5
+          origin=https://stu.dofinances.com
+          body="$(mktemp)"
+          for page in landing-page project-example; do
+            curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 -H 'Cache-Control: no-cache' "$origin/$page?release=${GITHUB_SHA}" -o "$body"
+            grep -Fq 'data-studio-preview="'$page'"' "$body"
+            grep -Fq 'id="studio-preview-toggle"' "$body"
+            grep -Fq '/assets/studio-preview.js' "$body"
+            grep -Fq 'id="cta6-mosaic"' "$body"
           done
-          if test "$studio_ready" != true; then
-            echo "Live Studio root is not the expected Liquid Glass gallery." >&2
-            exit 1
-          fi
-          rm "$studio_body"
-          for route in /gallery/assets/gallery.css /gallery/assets/gallery.js /gallery/assets/gallery-field-worker.js /app/ /app/assets/collections-title-transition.js /app/assets/utilities-title-transition.js /app/assets/workspace-title-transition.js /app/assets/workspace-title.css /app/assets/sidebar-glass.css /app/assets/sidebar-glass.js /app/assets/sidebar-glass-oracle.js /app/assets/sidebar-glass-field-worker.js /app/assets/preview-bootstrap.js /assets/site-foundation.css; do
-            code="$(curl --retry 3 --retry-delay 2 -sSL --max-time 20 -w '%{http_code}' -o /dev/null "https://stu.dofinances.com$route")"
-            echo "Studio $route -> HTTP $code"
-            test "$code" = 200
+          for route in /app/ /gallery/ /gallery/assets/gallery.js /projects /jo-nah/ /unknown-studio-page; do
+            code="$(curl --retry 3 --retry-delay 2 -sS --max-time 20 -w '%{http_code}' -o /dev/null "$origin$route?release=${GITHUB_SHA}")"
+            echo "Retired Studio $route -> HTTP $code"
+            test "$code" = 404
           done
-          studio_app="$(mktemp)"
-          curl -fsSL --max-time 20 https://stu.dofinances.com/app/ > "$studio_app"
-          grep -Fq 'id="workspace-sidebar"' "$studio_app"
-          grep -Fq 'id="workspace-scroll"' "$studio_app"
-          grep -Fq '© 2026 DoFinances' "$studio_app"
-          grep -Fq 'global-menu' "$studio_app"
-          grep -Fq 'Manage Account' "$studio_app"
-          grep -Fq 'preview-bootstrap.js' "$studio_app"
-          rm "$studio_app"
+          for asset in /assets/studio-preview.js /assets/studio-preview.css /assets/public-projects-entry.js /assets/home-dashboard/dashboard-gpu-renderer.js /assets/project-art/bootscript-holsoe-still-life.v1.webp /svg-editor/js/page.js /svg-editor/js/svgo-worker.js; do
+            curl --retry 3 --retry-delay 2 -fsSL --max-time 20 "$origin$asset" -o /dev/null
+          done
+          curl --retry 3 --retry-delay 2 -fsSL --max-time 20 "$origin/svg-editor/" -o "$body"
+          grep -Fq 'id="studio-preview-toggle"' "$body"
+          grep -Fq 'SVGOMG' "$body"
+          rm "$body"
           for url in https://dofinances.com/login https://dofinances.com/login/; do
             body="$(mktemp)"
             code="$(curl --retry 3 --retry-delay 2 -fsSL --max-time 20 -w '%{http_code}' -o "$body" "$url")"
@@ -509,36 +393,14 @@ jobs:
             test "$code" = 404
           done
 
-      - name: Verify private SVGOMG gate and protected SVGO assets on Studio
-        shell: bash
-        run: |
-          set -euo pipefail
-          origin=https://stu.dofinances.com
-          for route in /svg-editor/ /svg-editor/index.html; do
-            headers="$(mktemp)"
-            code="$(curl -sS --max-time 20 -D "$headers" -o /dev/null -w '%{http_code}' "$origin$route")"
-            echo "$route -> HTTP $code (expected 303 owner authorization)"
-            test "$code" = 303
-            grep -Fiq 'location: https://dofinances.com/api/studio/start' "$headers"
-            rm "$headers"
-          done
-          for route in /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/all.css /svg-editor/LICENSE.md; do
-            code="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$origin$route")"
-            echo "$route -> HTTP $code (expected 404 without a Studio grant)"
-            test "$code" = 404
-          done
-          code="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://dofinances.com/api/studio/exchange)"
-          test "$code" = 405
-          echo 'SVGOMG remains private to the signed-in owner, including its JS and SVG optimization worker'
-
       - name: Verify Git-hosted Home wallpaper, library-iii images and shared stylesheet
         shell: bash
         run: |
           set -euo pipefail
           source_js="$(mktemp)"
           source_css="$(mktemp)"
-          curl --retry 3 --retry-delay 2 -fsSL --max-time 20 https://stu.dofinances.com/app/assets/workspace-wallpapers.js -o "$source_js"
-          curl --retry 3 --retry-delay 2 -fsSL --max-time 20 https://stu.dofinances.com/app/assets/workspace-wallpapers.css -o "$source_css"
+          cp sites/_apex/app/assets/workspace-wallpapers.js "$source_js"
+          cp sites/_apex/app/assets/workspace-wallpapers.css "$source_css"
           grep -Fq -- '--workspace-header-height' "$source_css"
           grep -Fq -- '--workspace-footer-height' "$source_css"
           grep -Fq -- 'position:absolute;' "$source_css"
@@ -593,19 +455,23 @@ jobs:
                           return (width,height)
               return None
           for sha, ext, path in assets:
-              url = "https://stu.dofinances.com" + path if path else f"https://dofinances.com/wallpapers/{sha}.{ext}"
+              url = f"https://dofinances.com/wallpapers/{sha}.{ext}"
               if path:
                   assert path == "/app/assets/home-rice-terraces-hq.jpg", f"Unexpected Git-managed asset: {path}"
               with tempfile.NamedTemporaryFile() as tmp, tempfile.NamedTemporaryFile() as hdr:
                   command = ["curl", "--retry", "5", "--retry-all-errors", "--retry-delay", "2", "-fsSL", "--max-time", "35", "-D", hdr.name, "-o", tmp.name, url]
-                  subprocess.run(command, check=True)
-                  content = open(tmp.name, "rb").read()
+                  if path:
+                      content = open("sites/_apex"+path, "rb").read()
+                  else:
+                      subprocess.run(command, check=True)
+                      content = open(tmp.name, "rb").read()
                   if sha == "ade03e6d5958ddb9e1e5098ad67d46b7f4c801057aa77c85510d846ef8f75091":
                       assert len(content) == 2724541, f"Original README wallpaper PNG size mismatch: {len(content)}"
                       assert hashlib.sha256(content).hexdigest() == sha, "README wallpaper bytes differ from lossless original"
                   headers = open(hdr.name, encoding="latin-1").read().lower()
                   mime = {"jpg":"image/jpeg","png":"image/png","webp":"image/webp","avif":"image/avif"}[ext]
-                  assert f"content-type: {mime}" in headers, f"Unexpected MIME for {sha}: {headers[-900:]}"
+                  if not path:
+                      assert f"content-type: {mime}" in headers, f"Unexpected MIME for {sha}: {headers[-900:]}"
                   assert len(content) > 50_000, f"Image unexpectedly small: {sha}"
                   dims = dimensions(content)
                   assert dims is not None, f"Could not parse image dimensions: {sha}"
@@ -652,25 +518,14 @@ jobs:
           test "$code" = 400
           echo "Authentication access boundaries verified; sending is tested separately after email provider activation"
 
-      - name: Verify live sidebar cursors, hit target and logo separation in headless Chrome
+      - name: Verify live Studio preview navigation in Chromium
         shell: bash
         run: |
-          set -euo pipefail
-          # Shared runners intermittently stall at DevToolsActivePort startup.
           for attempt in 1 2 3; do
-            if node scripts/verify-live-sidebar.mjs; then
-              exit 0
-            fi
-            echo "Sidebar Chrome fixture failed on attempt $attempt" >&2
+            if node scripts/verify-live-studio-previews.mjs; then exit 0; fi
             sleep 2
           done
           exit 1
-
-      - name: Verify five Glass gallery controls and backgrounds in headless Chrome
-        shell: bash
-        run: |
-          set -euo pipefail
-          node scripts/verify-live-gallery.mjs
 
       - name: Verify retired LaTeXceL subdomain returns 404
         shell: bash

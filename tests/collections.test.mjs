@@ -567,8 +567,8 @@ test("Uploaded native SVGs replace only the requested sidebar icons in both shel
     assert.ok(svg.includes('viewBox="'+view+'"'),name+' geometry changed');
     assert.match(svg,/<path d="[^"]+" fill="white" fill-opacity="0\.85"\/>/);
     assert.doesNotMatch(svg,/<(?:script|foreignObject|image)\b|<!DOCTYPE|<\?xml|\.png|data:image/i);
-    assert.ok(workflow.includes('cp sites/_apex/app/assets/'+name+' dist/app/assets/'+name),'Missing Studio asset '+name);
-    assert.ok(workflow.includes('test -s dist/app/assets/'+name),'Missing Studio asset check '+name);
+    assert.ok(!workflow.includes('cp sites/_apex/app/assets/'+name+' dist/app/assets/'+name),'Unexpected public Studio asset '+name);
+    assert.ok(!workflow.includes('test -s dist/app/assets/'+name),'Unexpected public Studio asset check '+name);
   }
   for(const icon of ["dashboard","utilities","collections","providers","permissions","diagnostics","settings"])
     assert.ok(navCss.includes('nav-icon-asset--'+icon),'Missing vector mask for '+icon);
@@ -1222,8 +1222,8 @@ test("Collections controls use versioned exact SF Symbols assets",()=>{
      assert.ok(svg.includes('fill-opacity="'+path.opacity+'"'),symbol+" opacity differs");
    }
    assert.match(html,new RegExp('src="/app/assets/'+file.replaceAll(".","\\.")+'"'));
-   assert.match(workflow,new RegExp('cp sites/_apex/app/assets/'+file.replaceAll(".","\\.")+' dist/app/assets/'+file.replaceAll(".","\\.")));
-   assert.match(workflow,new RegExp('test -s dist/app/assets/'+file.replaceAll(".","\\.")));
+   assert.doesNotMatch(workflow,new RegExp('cp sites/_apex/app/assets/'+file.replaceAll(".","\\.")+' dist/app/assets/'+file.replaceAll(".","\\.")));
+   assert.doesNotMatch(workflow,new RegExp('test -s dist/app/assets/'+file.replaceAll(".","\\.")));
    assert.doesNotMatch(svg,/<(?:script|foreignObject|image)\b|<!DOCTYPE|<\?xml|data:image/i);
  }
  assert.match(html,/class="cs-edit-check"/);
@@ -1314,8 +1314,8 @@ test("Native trash confirmation lists exact item names, guards writes and preser
  assert.ok(js.includes('evictDialog.addEventListener("cancel",event=>{if(state.busy)event.preventDefault();})'));
  assert.ok(js.includes('evictDialog.addEventListener("close",()=>{pendingEvict=null;})'));
  assert.ok(!js.includes('cs-create-tooltip-shortcut" aria-label="Remove'));
- assert.ok(workflow.includes("cp sites/_apex/app/assets/trash-utilities.v1.svg dist/app/assets/trash-utilities.v1.svg"));
- assert.ok(workflow.includes("test -s dist/app/assets/trash-utilities.v1.svg"));
+ assert.ok(!workflow.includes("cp sites/_apex/app/assets/trash-utilities.v1.svg dist/app/assets/trash-utilities.v1.svg"));
+ assert.ok(!workflow.includes("test -s dist/app/assets/trash-utilities.v1.svg"));
 });
 
 test("Original route geometry is retained while masked icons match the former #a3a3a3 text",()=>{
@@ -1339,8 +1339,8 @@ test("Original route geometry is retained while masked icons match the former #a
    assert.ok(after.includes('fill-opacity="1"'));
    assert.ok(css.includes('#cs-root .cs-utility-route-icon--'+mode+'{aspect-ratio:'));
    assert.ok(css.includes('mask-image:url("/app/assets/'+mask+'")'));
-   assert.ok(workflow.includes("cp sites/_apex/app/assets/"+mask+" dist/app/assets/"+mask));
-   assert.ok(workflow.includes("test -s dist/app/assets/"+mask));
+   assert.ok(!workflow.includes("cp sites/_apex/app/assets/"+mask+" dist/app/assets/"+mask));
+   assert.ok(!workflow.includes("test -s dist/app/assets/"+mask));
  }
  assert.ok(css.includes('width:24px;min-width:24px;height:29px;flex:0 0 24px'));
  assert.ok(css.includes('transform:scale(.6);transform-origin:center'));
@@ -1379,8 +1379,8 @@ test("Sidebar symbols and legacy Studio externaldrive v2 preserve original sourc
    assert.ok(navCss.includes("nav-icon-asset--"+route));
    assert.ok(navCss.includes('-webkit-mask-image:url("/app/assets/'+file+'")'));
    assert.ok(navCss.includes('mask-image:url("/app/assets/'+file+'")'));
-   assert.ok(workflow.includes("cp sites/_apex/app/assets/"+file+" dist/app/assets/"+file));
-   assert.ok(workflow.includes("test -s dist/app/assets/"+file));
+   assert.ok(!workflow.includes("cp sites/_apex/app/assets/"+file+" dist/app/assets/"+file));
+   assert.ok(!workflow.includes("test -s dist/app/assets/"+file));
  }
  const external=src("sites/_apex/app/assets/external-provider.v2.svg");
  const mask=src("sites/_apex/app/assets/external-provider-mask.v2.svg");
@@ -1395,8 +1395,8 @@ test("Sidebar symbols and legacy Studio externaldrive v2 preserve original sourc
  assert.ok(js.includes('ported:{src:"/app/assets/external-provider.v3.svg",label:"External provider"}'));
  assert.ok(css.includes('#cs-root .cs-utility-route-icon--ported{aspect-ratio:42.9196/20.0701;'));
  assert.ok(css.includes('mask-image:url("/app/assets/external-provider-mask.v3.svg")'));
- assert.ok(workflow.includes("cp sites/_apex/app/assets/external-provider.v2.svg dist/app/assets/external-provider.v2.svg"));
- assert.ok(workflow.includes("test -s dist/app/assets/external-provider-mask.v2.svg"));
+ assert.ok(!workflow.includes("cp sites/_apex/app/assets/external-provider.v2.svg dist/app/assets/external-provider.v2.svg"));
+ assert.ok(!workflow.includes("test -s dist/app/assets/external-provider-mask.v2.svg"));
 });
 test("Collections external provider v3 retains two exact TSX symbol paths",()=>{
  const icon=src("sites/_apex/app/assets/external-provider.v3.svg");
@@ -1644,8 +1644,8 @@ test("Select Collections uses pointer.arrow.click v3 with the original selection
  assert.ok(markup.includes('aria-describedby="cs-select-tooltip"'));
  assert.ok(css.includes('#cs-root.cs-collection-selecting .cs-select-glyph{opacity:0'));
  assert.ok(css.includes('#cs-root.cs-collection-selecting .cs-select-done{opacity:1'));
- assert.ok(workflow.includes("cp sites/_apex/app/assets/select-collections.v3.svg dist/app/assets/select-collections.v3.svg"));
- assert.ok(workflow.includes("test -s dist/app/assets/select-collections.v3.svg"));
+ assert.ok(!workflow.includes("cp sites/_apex/app/assets/select-collections.v3.svg dist/app/assets/select-collections.v3.svg"));
+ assert.ok(!workflow.includes("test -s dist/app/assets/select-collections.v3.svg"));
 });
 
 test("Joined utility buttons have flat inner faces and a perimeter-fit toolbar",()=>{

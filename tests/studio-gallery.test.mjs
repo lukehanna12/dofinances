@@ -80,20 +80,10 @@ test("Native finite CPU blur calculation and four-corner AIR mode still return v
   assert.ok(Number.isFinite(envelope));
 });
 
-test("Pages packages gallery root and preserves existing public sidebar and protected apex routes",async()=>{
-  const [workflow,readme]=await Promise.all([
-    load("../.github/workflows/site.yml"),
-    load("../studio/sidebar/README.md")
-  ]);
-  assert.match(workflow,/cp studio\/gallery\/index\.html dist\/index\.html/);
-  assert.match(workflow,/cp studio\/sidebar\/index\.html dist\/app\/index\.html/);
-  for(const asset of ["gallery.css","gallery.js","gallery-field-worker.js"]){
-    assert.match(workflow,new RegExp('cp studio/gallery/'+asset.replace(".","\\.")+
-      ' dist/gallery/assets/'+asset.replace(".","\\.")));
-    assert.match(workflow,new RegExp('/gallery/assets/'+asset.replace(".","\\.")));
-  }
-  assert.match(workflow,/sites\/_apex\/index\.html > sites\/_apex\/login\/index\.html/);
-  assert.match(workflow,/test ! -e dist\/app\/assets\/dashboard\.js/);
-  assert.match(workflow,/node scripts\/verify-live-sidebar\.mjs/);
-  assert.match(readme,/\/app/);
+test("Legacy gallery remains a source fixture; Pages only packages the replacement previews",async()=>{
+  const workflow=await load("../.github/workflows/site.yml");
+  assert.match(workflow,/node scripts\/package-studio-previews\.mjs dist/);
+  assert.doesNotMatch(workflow,/cp studio\/gallery\/index\.html dist\/index\.html/);
+  assert.doesNotMatch(workflow,/node scripts\/verify-live-gallery\.mjs/);
+  assert.match(workflow,/node scripts\/verify-live-studio-previews\.mjs/);
 });

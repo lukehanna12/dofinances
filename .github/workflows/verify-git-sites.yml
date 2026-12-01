@@ -26,5 +26,8 @@ jobs:
           test "$(status 'https://ci-probe.dofinances.com/')" = 404
           test "$(status 'https://ci-probe.dofinances.com/nested/deep')" = 404
           test "$(status 'https://dofinances.com/path/not/deployed')" = 404
-          test "$(status 'https://stu.dofinances.com/')" = 200
+          test "$(status 'https://stu.dofinances.com/')" = 302
+          contains 'https://stu.dofinances.com/landing-page' 'data-studio-preview="landing-page"'
+          contains 'https://stu.dofinances.com/project-example' 'data-studio-preview="project-example"'
+          contains 'https://stu.dofinances.com/svg-editor/' 'id="studio-preview-toggle"'
           echo 'Live Git-managed sites and deleted pages verified'
