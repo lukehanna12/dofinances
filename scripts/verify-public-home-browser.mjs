@@ -151,7 +151,7 @@ try{
  'const inOldOval=occupied.filter(tile=>normalized(tile,65,40)<1).length;',
  'const radius=parseFloat(getComputedStyle(grid).getPropertyValue("--public-logo-oval-x"));',
  'const visiblyFaded=occupied.filter(tile=>{const r=normalized(tile,radius,100);return 0.6+0.4*Math.min(1,r)**2<=.86;}).length;',
- 'return {viewport:innerWidth,layout:document.body.dataset.homeLayout,grid:box(grid),logo:box(logo),square:box(tiles[0]),',
+ 'return {viewport:innerWidth,layout:document.body.dataset.homeLayout,breakpoint:Number(document.body.dataset.homeLogoBreakpoint),grid:box(grid),logo:box(logo),square:box(tiles[0]),',
  'gap:getComputedStyle(grid).columnGap,font:getComputedStyle(logo).fontSize,logoText:logo.textContent,logoTypography:[getComputedStyle(logo).fontFamily,getComputedStyle(logo).fontWeight,parseFloat(getComputedStyle(logo).lineHeight)/parseFloat(getComputedStyle(logo).fontSize),parseFloat(getComputedStyle(logo).letterSpacing)/parseFloat(getComputedStyle(logo).fontSize)],',
  'inOldOval,visiblyFaded,occupiedCount:occupied.length,',
  'items:actions.map(e=>({name:e.textContent.trim(),tag:e.tagName,href:e.getAttribute("href"),rect:box(e),glass:e.hasAttribute("data-home-cta-glass"),radius:getComputedStyle(e).borderTopLeftRadius,background:getComputedStyle(e).backgroundColor,tint:Number(getComputedStyle(e).getPropertyValue("--home-cta-tint"))})),',
@@ -189,14 +189,21 @@ try{
  new Function("return "+expression);
  const near=(actual,expected,label,width)=>assert.ok(Math.abs(actual-expected)<.8,
   label+" at "+width+"px: "+actual+" vs "+expected);
- for(const [width,height] of [[2560,1440],[1440,900],[1123,780],[1122,780],[1024,740],[760,680],[749,700],[748,700],[747,700],[500,670],[390,610],[320,560]]){
+ const measuredBreakpoint=await evaluate('Number(document.body.dataset.homeLogoBreakpoint)');
+ assert.ok(measuredBreakpoint>760&&measuredBreakpoint<1440,"Measured desktop fit threshold must be in the expected range");
+ // Independently check the original extrapolation and full-size optical metrics.
+ const expectedBreakpoint=await evaluate('(()=>{const title=document.getElementById("dashboard-title"),style=getComputedStyle(title),probe=document.createElement("span");Object.assign(probe.style,{position:"absolute",visibility:"hidden",whiteSpace:"nowrap",display:"inline-block",width:"max-content"});for(const p of ["fontFamily","fontWeight","fontStyle","fontStretch","fontVariant","fontKerning","fontFeatureSettings","fontVariationSettings","textTransform"])probe.style[p]=style[p];probe.textContent=title.textContent;title.parentElement.append(probe);const tracking=Number((parseFloat(style.letterSpacing)/parseFloat(style.fontSize)).toFixed(6));const measure=size=>{probe.style.fontSize=size+"px";probe.style.letterSpacing=(tracking*size)+"px";return probe.getBoundingClientRect().width;};const threshold=Math.max(measure(45)*3.5,measure(157.5))+246;probe.remove();return threshold;})()');
+ assert.ok(Math.abs(expectedBreakpoint-measuredBreakpoint)<.1,"Break point must equal the unshrunk wordmark plus CTA clearance");
+ const firstCorner=Math.ceil(measuredBreakpoint);
+ process.stdout.write("Measured desktop wordmark fit breakpoint: "+measuredBreakpoint+" CSS px (first whole-pixel corner width "+firstCorner+")\n");
+ for(const [width,height] of [[2560,1440],[1440,900],[firstCorner+1,780],[firstCorner,780],[firstCorner-1,780],[firstCorner-2,780],[firstCorner,780],[1123,780],[1122,780],[1024,740],[760,680],[749,700],[748,700],[747,700],[500,670],[390,610],[320,560]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
   await evaluate("new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))");
   const g=await evaluate(expression);
   assert.equal(g.viewport,width);
   near(g.grid.width,1080,"Full mosaic width",width);
   near(g.grid.center,width/2,"Mosaic center",width);
-  const centered=width<=760||width>=2560;
+  const centered=width<measuredBreakpoint||width>=2560;
   assert.equal(g.layout,centered?"centered":"corner");
   if(centered){
     near(g.logo.center,width/2,"Centered wordmark",width);
@@ -205,7 +212,7 @@ try{
   }else{
     near(g.logo.left,32,"Corner wordmark margin",width);
     near(g.logo.top+g.logo.height,height-32,"Corner wordmark bottom",width);
-    assert.ok(parseFloat(g.font)<=157.5&&parseFloat(g.font)>0);
+    assert.equal(g.font,"157.5px","Desktop logo must never shrink before snapping to centered layout");
     assert.ok(g.logo.left+g.logo.width<=width-182+1,"Wordmark must not overlap the CTA stack");
     if(width>=1440)assert.equal(g.font,"157.5px");
   }

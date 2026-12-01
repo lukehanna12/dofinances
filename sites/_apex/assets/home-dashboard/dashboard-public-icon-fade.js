@@ -1,6 +1,18 @@
 /* Scene CSS-pixel geometry shared by GPU and fallback. */
 const clamp01=v=>Math.max(0,Math.min(1,v));
-export const HOME_CENTERED_QUERY="(max-width:760px),(any-pointer:coarse),(min-width:2560px)";
+// Keep touch and ultra-wide layouts; desktop switches at the actual
+// full-size wordmark's fit limit, not a separate phone-only breakpoint.
+export const HOME_CENTERED_QUERY="(any-pointer:coarse),(min-width:2560px)";
+export const HOME_DESKTOP_LOGO_SIZE=157.5,HOME_DESKTOP_MARGIN=32,HOME_DESKTOP_CTA_WIDTH=150;
+export function homeLogoBreakpoint(referenceWidth,fullSizeWidth=referenceWidth*HOME_DESKTOP_LOGO_SIZE/45){
+  if(![referenceWidth,fullSizeWidth].every(v=>Number.isFinite(v)&&v>0))throw new RangeError("Positive measured wordmark widths required");
+  // The original 45px extrapolation starts shrinking at this limit.
+  // Also protect against optical-size variation in the actual desktop font.
+  return Math.max(referenceWidth*HOME_DESKTOP_LOGO_SIZE/45,fullSizeWidth)+3*HOME_DESKTOP_MARGIN+HOME_DESKTOP_CTA_WIDTH;
+}
+export function homeCenteredLayout(width,breakpoint,forced=false){
+  return forced||width<breakpoint;
+}
 const OLD_SHIFT=2.5*(950/11);
 export const publicLogoOvalRadius=(width,referenceWidth)=>{
   if(!Number.isFinite(width)||!Number.isFinite(referenceWidth)||width<=0||referenceWidth<=0)throw new RangeError("Positive finite wordmark widths required");
@@ -51,30 +63,42 @@ export function observePublicLogoOval(){
   const media=matchMedia(HOME_CENTERED_QUERY),probe=document.createElement("span");
   Object.assign(probe.style,{position:"absolute",visibility:"hidden",pointerEvents:"none",display:"inline-block",width:"max-content",whiteSpace:"nowrap"});
   title.parentElement.append(probe);
-  let previous="",lastInputs="",referenceKey="",referenceWidth=0;
+  let previous="",lastInputs="",referenceKey="",referenceWidth=0,fullSizeWidth=0,breakpoint=0;
   function update(force=false){
     const width=scene.clientWidth,height=scene.clientHeight;
     if(!width||!height)return;
-    const style=getComputedStyle(title),centered=media.matches;
+    const style=getComputedStyle(title);
     const properties=["fontFamily","fontWeight","fontStyle","fontStretch","fontVariant","fontKerning","fontFeatureSettings","fontVariationSettings","textTransform"];
-    const referenceSpacing=(parseFloat(style.letterSpacing)/parseFloat(style.fontSize)*45)+"px";
+    const tracking=Number((parseFloat(style.letterSpacing)/parseFloat(style.fontSize)).toFixed(6));
+    const referenceSpacing=(tracking*45)+"px";
     const fontKey=JSON.stringify([title.textContent,...properties.map(property=>style[property]),referenceSpacing]);
-    const bottom=parseFloat(getComputedStyle(title.parentElement).paddingBottom)||32;
-    const inputs=()=>JSON.stringify([width,height,centered,grid.clientHeight,bottom,style.fontSize,style.width,style.height]);
-    // Window, visual viewport and the three observed elements can report
-    // the same layout. A settled measurement is not another fitting pass.
-    if(!force&&fontKey===referenceKey&&inputs()===lastInputs)return;
+    // Cache font-only measurements across resize events. The probe is
+    // independent of the responsive heading, so layout cannot oscillate.
     if(force||fontKey!==referenceKey){
       probe.textContent=title.textContent;
       for(const property of properties)probe.style[property]=style[property];
       probe.style.fontSize="45px";probe.style.letterSpacing=referenceSpacing;
-      referenceWidth=probe.getBoundingClientRect().width;referenceKey=fontKey;
+      referenceWidth=probe.getBoundingClientRect().width;
+      probe.style.fontSize=HOME_DESKTOP_LOGO_SIZE+"px";
+      probe.style.letterSpacing=(tracking*HOME_DESKTOP_LOGO_SIZE)+"px";
+      fullSizeWidth=probe.getBoundingClientRect().width;
+      if(referenceWidth>0&&fullSizeWidth>0){
+        breakpoint=homeLogoBreakpoint(referenceWidth,fullSizeWidth);
+        referenceKey=fontKey;
+      }
     }
-    if(!(referenceWidth>0))return;
-    const margin=32,ctaWidth=150;
-    // Keep the 2.5x target unless a narrower desktop would overlap
-    // the adjacent CTA stack. Preserve the bottom-left anchor at every size.
-    let size=centered?45*(width/2)/referenceWidth:Math.min(157.5,45*Math.max(1,width-3*margin-ctaWidth)/referenceWidth);
+    if(!(referenceWidth>0&&fullSizeWidth>0&&breakpoint>0))return;
+    const centered=homeCenteredLayout(width,breakpoint,media.matches);
+    const layout=centered?"centered":"corner";
+    // CSS, DOM measurements and GPU aperture consume one layout decision
+    // in the same update, before measuring the new heading position.
+    if(document.body.dataset.homeLayout!==layout)document.body.dataset.homeLayout=layout;
+    if(document.body.dataset.homeLogoBreakpoint!==String(breakpoint))document.body.dataset.homeLogoBreakpoint=String(breakpoint);
+    const margin=HOME_DESKTOP_MARGIN;
+    const bottom=parseFloat(getComputedStyle(title.parentElement).paddingBottom)||margin;
+    const inputs=()=>JSON.stringify([width,height,centered,grid.clientHeight,bottom,style.fontSize,style.width,style.height]);
+    if(!force&&inputs()===lastInputs)return;
+    let size=centered?45*(width/2)/referenceWidth:HOME_DESKTOP_LOGO_SIZE;
     const applySize=value=>{const css=value+"px";if(document.body.style.getPropertyValue("--public-home-logo-size")!==css)document.body.style.setProperty("--public-home-logo-size",css);};
     const measuredWidth=()=>parseFloat(getComputedStyle(title).width)||title.offsetWidth;
     if(centered){
@@ -98,7 +122,6 @@ export function observePublicLogoOval(){
     const key=JSON.stringify([next,grid.clientHeight]);
     if(previous===key)return;
     previous=key;aperture=next;
-    document.body.dataset.homeLayout=centered?"centered":"corner";
     if(centered){
       document.body.style.setProperty("--public-home-logo-shift",(height/2-next[1])+"px");
       grid.style.setProperty("--public-logo-oval-x",next[2]+"px");

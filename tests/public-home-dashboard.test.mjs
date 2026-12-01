@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {DISMISS_MS,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur}
   from "../sites/_apex/assets/home-dashboard/dashboard-public-dismiss.js";
-import {publicIconSpatialAlpha,publicLogoOvalRadius,homeAperture,apertureAlpha} from "../sites/_apex/assets/home-dashboard/dashboard-public-icon-fade.js";
+import {publicIconSpatialAlpha,publicLogoOvalRadius,homeAperture,apertureAlpha,homeLogoBreakpoint,homeCenteredLayout} from "../sites/_apex/assets/home-dashboard/dashboard-public-icon-fade.js";
 import {PROJECT_SHOWCASE,PROJECT_CARD_ICONS,sortHomeProjectShowcase,publicProjectIconSource}
   from "../sites/_apex/assets/public-projects-catalog.js";
 import {PROJECT_ICON_REVISIONS} from "../sites/_apex/assets/project-icon-revisions.js";
@@ -419,4 +419,14 @@ test("Responsive Home aperture geometry and soft boundaries",()=>{
   assert.deepEqual(homeAperture({width:1024,height:740,logoWidth:660,logoHeight:140,centered:false,feather:64}),[756,504,-64,0]);
   assert.match(asset("assets/home-dashboard/dashboard-gpu-renderer.js"),/uniform\.set\(homeAperture,continuous\?24:20\)/);
   assert.match(asset("assets/home-dashboard/dashboard-home-loader.js"),/observePublicLogoOval\(\)/);
+});
+
+test("Home snaps to the centered arrangement at the unshrunk desktop logo fit boundary",()=>{
+  const threshold=homeLogoBreakpoint(825/3.5,825);
+  assert.equal(threshold,1071);
+  assert.equal(homeCenteredLayout(1071,threshold),false);
+  assert.equal(homeCenteredLayout(1070.99,threshold),true);
+  assert.equal(homeCenteredLayout(1440,threshold,true),true);
+  assert.equal(homeLogoBreakpoint(825/3.5,840),1086);
+  assert.throws(()=>homeLogoBreakpoint(0));
 });
