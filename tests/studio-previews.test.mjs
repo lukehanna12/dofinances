@@ -26,6 +26,13 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     writeFileSync(join(dir,"svg-editor/index.html"),'<html><head><title>SVGOMG</title></head><body>Editor</body></html>');
     decorateEditor(dir);
     assert.ok(readFileSync(join(dir,"svg-editor/index.html"),"utf8").includes('id="studio-preview-toggle"'));
+    // Gulp's minifier omits optional HTML tags in the actual editor build.
+    writeFileSync(join(dir,"svg-editor/index.html"),'<!doctype html><title>SVGOMG</title><main>Editor</main>');
+    decorateEditor(dir);
+    const minified=readFileSync(join(dir,"svg-editor/index.html"),"utf8");
+    assert.match(minified,/^<!doctype html><link rel="stylesheet"/);
+    assert.ok(minified.includes('id="studio-preview-toggle"'));
+    assert.ok(minified.includes('<script src="/assets/studio-preview.js"></script>'));
     assert.ok(!existsSync(join(dir,"app")));
     assert.ok(!existsSync(join(dir,"gallery")));
   }finally{rmSync(dir,{recursive:true,force:true})}

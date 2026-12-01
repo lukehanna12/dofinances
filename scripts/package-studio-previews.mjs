@@ -11,8 +11,18 @@ function once(value,from,to){
   return value.replace(from,to);
 }
 function decorate(html){
-  html=once(html,"</head>",'  <link rel="stylesheet" href="/assets/studio-preview.css">\n  <meta name="robots" content="noindex, nofollow">\n</head>');
-  return once(html,"</body>",overlay()+'\n<script src="/assets/studio-preview.js"></script>\n</body>');
+  const head='<link rel="stylesheet" href="/assets/studio-preview.css">\n<meta name="robots" content="noindex, nofollow">\n';
+  const body=overlay()+'\n<script src="/assets/studio-preview.js"></script>\n';
+  // SVGOMG's HTML minifier may omit optional head/body end tags. Insert
+  // metadata in the existing or implied head and the overlay in the body.
+  if(/<\/head\s*>/i.test(html))html=html.replace(/<\/head\s*>/i,head+"</head>");
+  else if(/<head(?:\s[^>]*)?>/i.test(html))html=html.replace(/<head(?:\s[^>]*)?>/i,tag=>tag+head);
+  else if(/<html(?:\s[^>]*)?>/i.test(html))html=html.replace(/<html(?:\s[^>]*)?>/i,tag=>tag+head);
+  else if(/<!doctype[^>]*>/i.test(html))html=html.replace(/<!doctype[^>]*>/i,tag=>tag+head);
+  else html=head+html;
+  if(/<\/body\s*>/i.test(html))return html.replace(/<\/body\s*>/i,body+"</body>");
+  if(/<\/html\s*>/i.test(html))return html.replace(/<\/html\s*>/i,body+"</html>");
+  return html+"\n"+body;
 }
 export function packageStudio(output){
   const dest=resolve(output);
