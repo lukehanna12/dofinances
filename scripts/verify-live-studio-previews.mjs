@@ -74,6 +74,7 @@ try{
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color")+"|"+t.style.getPropertyValue("--studio-icon-color-secondary"))).size'),16);
   assert.equal(await evalJS('[...document.querySelectorAll(".studio-icon-glow")].filter(g=>g.querySelector(".studio-icon-glow-spill")&&g.querySelector(".studio-icon-glow-rim")&&g.querySelector(".studio-icon-glow-shape")&&g.querySelector(".studio-icon-glow-specular")).length'),16);
   await until('(()=>{const f=[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage);return f.length===16&&new Set(f).size===16&&f.every(v=>(v.match(/radial-gradient/g)||[]).length===2&&!v.includes("linear-gradient"))})()',"all sixteen applied curved gradients");
+  assert.ok(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].every(t=>["--studio-icon-color","--studio-icon-color-secondary"].every(k=>t.style.getPropertyValue(k).trim().startsWith("oklch(0.78 ")))'),"Equal perceptual lightness for all 32 endpoints");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
   assert.ok(fields.every(f=>(f.match(/radial-gradient/g)||[]).length===2&&!f.includes("linear-gradient")),"Two curved gradient lobes per icon");
@@ -106,7 +107,11 @@ try{
   await touch("touchMove",t.cx,t.cy);await pause(180);
   assert.ok(await power(t.slug)>.85,"Touch center glow");
   if(targets.length>1){const other=targets[1];await touch("touchMove",other.cx,other.cy);await pause(180);assert.equal(await power(t.slug),0);assert.ok(await power(other.slug)>.85,"Touch drag follows finger");}
-  await touch("touchEnd",0,0);await pause(250);
+  // Enable the fade before release; reduced motion deliberately suppresses it.
+  await cmd("Emulation.setEmulatedMedia",{features:[]});
+  await touch("touchEnd",0,0);await pause(100);
+  assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow[data-glow-release]")].some(g=>getComputedStyle(g).transitionDuration==="0.75s")'),"Long release transition is applied");
+  await pause(750);
   assert.equal(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].filter(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0).length'),0,"Touch release clears glow");
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});

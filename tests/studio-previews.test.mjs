@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,iconGlowGradient,roundedSquareDistance,iconGlowAt} from "../studio/previews/studio-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt} from "../studio/previews/studio-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -75,4 +75,22 @@ test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle
   assert.equal(iconGlowAt(100,100,scale(tile),scale(icon),34),iconGlowAt(50,50,tile,icon,17));
 });
 
-test("Studio touch input preserves pinch zoom and releases illumination",()=>{const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");assert.ok(js.includes('window.addEventListener("pointerdown",down'));assert.ok(js.includes('window.addEventListener("pointerup",end'));assert.ok(js.includes('if(!event.isPrimary){leave(true);return;}'));assert.match(css,/touch-action:pinch-zoom/);assert.match(css,/\[data-touch-release\]/);});
+test("Studio touch input preserves pinch zoom and releases illumination",()=>{const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");assert.ok(js.includes('window.addEventListener("pointerdown",down'));assert.ok(js.includes('window.addEventListener("pointerup",end'));assert.ok(js.includes('if(!event.isPrimary){leave();return;}'));assert.match(css,/touch-action:pinch-zoom/);assert.match(css,/\[data-glow-release\]/);});
+
+test("every glow endpoint is equally light in OKLCH and inside sRGB",()=>{
+  for(const color of ICON_GLOW_PALETTES.flat()){
+    const match=color.match(/^oklch\(([\d.]+) ([\d.]+) (\d+)\)$/);
+    assert.ok(match,color);
+    const [,l,c,h]=match.map(Number);
+    assert.equal(l,ICON_GLOW_LIGHTNESS);
+    assert.ok(c>.08&&c<=.20,color);
+    assert.ok(glowLinearRGB(l,c,h).every(v=>v>=0&&v<=1),color);
+  }
+});
+test("desktop and touch share the 750ms fade with immediate re-entry",()=>{
+  const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
+  assert.ok(js.includes('active.layer.dataset.glowRelease=""'));
+  assert.ok(js.includes("delete active.layer.dataset.glowRelease"));
+  assert.match(css,/transition:opacity 750ms/);
+});

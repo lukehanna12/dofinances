@@ -10,8 +10,34 @@ export const ICON_GLOW_HUES=Object.freeze([
   [12,71],[126,196],[282,344],[177,249],
   [50,350],[329,52],[239,174],[145,65]
 ].map(pair=>Object.freeze(pair)));
+// Match perceived base lightness, not HSL's hue-dependent lightness.
+// Reduce only chroma where needed to keep every endpoint in the sRGB
+// gamut, avoiding display-dependent clipping (especially blue/yellow).
+export const ICON_GLOW_LIGHTNESS=.78;
+export function glowLinearRGB(lightness,chroma,hue){
+  const angle=hue*Math.PI/180,a=chroma*Math.cos(angle),b=chroma*Math.sin(angle);
+  const l=(lightness+.3963377774*a+.2158037573*b)**3;
+  const m=(lightness-.1055613458*a-.0638541728*b)**3;
+  const s=(lightness-.0894841775*a-1.2914855480*b)**3;
+  return [
+    4.0767416621*l-3.3077115913*m+.2309699292*s,
+    -1.2684380046*l+2.6097574011*m-.3413193965*s,
+    -.0041960863*l-.7034186147*m+1.7076147010*s
+  ];
+}
+export function equalLightGlowColor(hue){
+  let low=0,high=.20;
+  for(let i=0;i<24;i++){
+    const c=(low+high)/2;
+    if(glowLinearRGB(ICON_GLOW_LIGHTNESS,c,hue).every(v=>v>=0&&v<=1))low=c;
+    else high=c;
+  }
+  // Round down to stay inside gamut after serialization.
+  const chroma=Math.floor(low*10000)/10000;
+  return "oklch("+ICON_GLOW_LIGHTNESS+" "+chroma+" "+hue+")";
+}
 export const ICON_GLOW_PALETTES=Object.freeze(ICON_GLOW_HUES.map(([a,b])=>Object.freeze([
-  "hsl("+a+" 86% 64%)","hsl("+b+" 88% 59%)"
+  equalLightGlowColor(a),equalLightGlowColor(b)
 ])));
 export const ICON_GLOW_COLORS=Object.freeze(ICON_GLOW_PALETTES.map(pair=>pair[0]));
 export const ICON_GLOW_FIELDS=Object.freeze([
@@ -80,7 +106,12 @@ export function mountStudioIconGlow(root){
   let entries=[],pointer=null,frame=0,active=null,touchId=null;
   const excluded="#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a,input,select,textarea";
   const set=(tile,name,value)=>{if(tile.style.getPropertyValue(name)!==value)tile.style.setProperty(name,value);};
-  function clear(release=false){if(active){if(release)active.layer.dataset.touchRelease="";set(active.tile,"--studio-icon-glow","0");active=null;}}
+  function clear(){
+    if(active){
+      active.layer.dataset.glowRelease="";
+      set(active.tile,"--studio-icon-glow","0");active=null;
+    }
+  }
   function refresh(){
     entries=[...root.querySelectorAll(".cta6-tile--icon")].map((tile,index)=>{
       const img=tile.querySelector("img.cta6-icon");if(!img)return null;
@@ -136,7 +167,7 @@ export function mountStudioIconGlow(root){
     }
     if(active!==best){clear();active=best;}
     if(active){
-      delete active.layer.dataset.touchRelease;
+      delete active.layer.dataset.glowRelease;
       // All radii are proportional to the icon geometry; the sharp face
       // remains on the exact SVG outline, not a blurred duplicate.
       const localX=clamp((x-iconRect.left)/iconRect.width),localY=clamp((y-iconRect.top)/iconRect.height);
@@ -155,12 +186,12 @@ export function mountStudioIconGlow(root){
     pointer={x:event.clientX,y:event.clientY};
     if(!frame)frame=requestAnimationFrame(tick);
   }
-  function leave(release=false){
-    pointer=null;touchId=null;if(frame)cancelAnimationFrame(frame);frame=0;clear(release);
+  function leave(){
+    pointer=null;touchId=null;if(frame)cancelAnimationFrame(frame);frame=0;clear();
   }
   function down(event){
     if(event.pointerType!=="touch")return;
-    if(!event.isPrimary){leave(true);return;}
+    if(!event.isPrimary){leave();return;}
     if(event.target?.closest?.(excluded)||!event.target?.closest?.(".dashboard-home"))return;
     touchId=event.pointerId;sample(event);
   }
@@ -169,13 +200,13 @@ export function mountStudioIconGlow(root){
     else if(touchId!==null)return;
     sample(event);
   }
-  function end(event){if(event.pointerType==="touch"&&event.pointerId===touchId)leave(true);}
+  function end(event){if(event.pointerType==="touch"&&event.pointerId===touchId)leave();}
   window.addEventListener("pointerdown",down,{passive:true});
   window.addEventListener("pointermove",move,{passive:true});
   window.addEventListener("pointerup",end,{passive:true});
   window.addEventListener("pointercancel",event=>{if(event.pointerType==="touch")end(event);else leave();},{passive:true});
   window.addEventListener("pointerout",event=>{if(event.pointerType!=="touch"&&!event.relatedTarget&&touchId===null)leave();},{passive:true});
-  window.addEventListener("blur",()=>leave(touchId!==null));
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)leave(touchId!==null);});
+  window.addEventListener("blur",()=>leave());
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)leave();});
 }
 if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landing-page")mountStudioIconGlow(document.getElementById("cta6-mosaic"));
