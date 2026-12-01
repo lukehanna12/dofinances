@@ -131,3 +131,36 @@ fn evaluateContinuousTitleField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>
  let q=titleFieldQuery(icon,local);
  return assembleTitleField(q,iconStencil(q,0u),iconStencil(q,1u),iconStencil(q,2u),iconStencil(q,3u),iconStencil(q,4u));
 }
+
+// One bounded nearest-curve solve per sample, with the true outward normal.
+fn cypressPathField(p:vec2<f32>,root:u32,tol:f32)->vec3<f32>{
+ var best=vec3<f32>(1e10,0.0,0.0);var inside=false;
+ var stack:array<u32,24>;stack[0]=root;var count=1u;
+ loop{
+  if(count==0u){break;}count--;let node=curves[stack[count]];
+  let ray=p.y>=node.a.y&&p.y<node.b.y&&p.x<=node.b.x;
+  let close=boxDistance(node.a,node.b,p)<best.x+0.000002;
+  if(!ray&&!close){continue;}
+  if(node.degreeInfo.x == -2.0){
+   for(var i=0u;i<u32(node.d.y);i++){
+    let c=curves[u32(node.d.x)+i];
+    if(ray&&crossing(c,p)){inside=!inside;}
+    if(close){best=curveNearest(c,p,best,tol);}
+   }
+  }else{
+   let l=u32(node.c.x);let r=u32(node.c.y);
+   let a=curves[l];let b=curves[r];
+   if(boxDistance(a.a,a.b,p)<boxDistance(b.a,b.b,p)){stack[count]=r;stack[count+1u]=l;}
+   else{stack[count]=l;stack[count+1u]=r;}count+=2u;
+  }
+ }
+ let signValue=select(1.0,-1.0,inside);
+ return vec3<f32>(signValue*best.x,signValue*(p-best.yz)/max(best.x,1e-8));
+}
+
+fn continuousCypressField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>{
+ if(icon.coverageMeta.w<=0.0){return vec3<f32>(100000.0,0.0,0.0);}
+ let q=iconFieldQuery(icon,local);
+ let f=cypressPathField(q.p,q.root,q.tol);
+ return vec3<f32>(f.x*q.px,f.yz);
+}
