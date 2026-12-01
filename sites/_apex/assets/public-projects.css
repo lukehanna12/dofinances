@@ -149,6 +149,10 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 .public-projects-root .project-showcase-card[data-project-slug="github-readme-chrome-extension"] .project-showcase-photo{
   object-position:0% 50%;transform-origin:0% 50%
 }
+/* Hidden Functions: move 60% of the centered crop's remaining top gap. */
+.public-projects-root .project-showcase-card[data-project-slug="hidden-functions"] .project-showcase-photo{
+  object-position:50% 20%;transform-origin:50% 20%
+}
 .public-projects-root .project-showcase-card[data-project-slug="liquid-plexiglass-26"] .project-showcase-photo{
   object-position:50% 66%
 }

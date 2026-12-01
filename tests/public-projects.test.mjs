@@ -110,13 +110,13 @@ test("ReadMe GLP artwork stays anchored to the left in both views",async()=>{
   assert.match(css,/\[data-project-slug="github-readme-chrome-extension"\] \.project-showcase-photo\{\s*object-position:0% 50%;transform-origin:0% 50%/);
  }
 });
-test("Named art sources match and the retired Piranesi crop is removed from both routes",async()=>{
+test("Named art sources match and Hidden Functions moves 60% toward top alignment in both routes",async()=>{
   const [publicCSS,privateCSS]=await Promise.all([
     load("../sites/_apex/assets/public-projects.css"),
     load("../sites/_apex/app/assets/project-showcase.css")
   ]);
   for(const css of [publicCSS,privateCSS]){
-    assert.ok(!css.includes('[data-project-slug="hidden-functions"]'),"Remove the old artwork-specific crop");
+    assert.match(css,/\[data-project-slug="hidden-functions"\] \.project-showcase-photo\{\s*object-position:50% 20%;transform-origin:50% 20%/);
     assert.ok(!css.includes('[data-project-slug="thin-airbrush"]'),"Use the default crop for the borderless river print");
   }
   assert.deepEqual(PUBLIC_IMAGES,PRIVATE_IMAGES);
