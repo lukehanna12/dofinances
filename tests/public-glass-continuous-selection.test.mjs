@@ -34,28 +34,3 @@ test("public shapes use the common logical field and vector haze instead of rast
  const atlas=readFileSync(new URL("dashboard-glass-silhouette.js",base),"utf8");
  assert.ok(atlas.indexOf("if(vectorOnly){const layer=slots.size;")<atlas.indexOf("const alpha=vectorOnly?null:rasterAlpha"));
 });
-
-import {HOME_CYPRESS_ASSETS,homeCypressVectors} from "../sites/_apex/assets/home-dashboard/dashboard-home-cypress-vectors.js";
-test("four approved independent cypress outlines are continuous curve fields",()=>{
- const models=homeCypressVectors();
- assert.equal(models.length,4);
- assert.equal(new Set(HOME_CYPRESS_ASSETS.map(a=>a.path)).size,4);
- for(const [i,m] of models.entries()){
-   assert.ok(Math.abs(m.viewBox[3]/m.viewBox[2]-5.5)<1e-8);
-   assert.ok(m.curves.length>300&&m.curves.length%12===0&&m.curves.every(Number.isFinite));
-   assert.equal(m.name,HOME_CYPRESS_ASSETS[i].name);
- }
- const base=new URL("../sites/_apex/assets/home-dashboard/",import.meta.url);
- const original=readFileSync(new URL("dashboard-gpu-glass.wgsl",base),"utf8");
- const vectors=readFileSync(new URL("dashboard-glass-continuous.wgsl",base),"utf8");
- const code=specializeContinuousGlass(original,vectors);
- assert.match(code,/field=continuousCypressField\(silhouettes\[in.tileIndex\],in.local\)/);
- assert.doesNotMatch(code,/filmStrength=0.50|vec3<f32>\(0\.008,0\.035,0\.018\)|let transmission=mix\(0\.38/);
- assert.match(code,/let stemAlpha=smoothstep\(0\.0,0\.085,heightFromBase\)/);
- assert.match(code,/color,coverage\*stemAlpha\*clamp\(tile.motion.z,0.0,1.0\)/);
- const renderer=readFileSync(new URL("dashboard-gpu-renderer.js",base),"utf8");
- assert.match(renderer,/if\(node.hasAttribute\("data-home-cypress"\)\)return tintParameters\("none",0,scheme\)/);
- assert.match(renderer,/pass\.setBindGroup\(0,glassGroup\);\s*for\(const tree of audit.homeCtaGlass.cypresses\)\{if\(tree.opacity>.002\)pass.draw\(6,1,0,tileCount\+tree.slot\);\}/);
- assert.doesNotMatch(renderer,/capsules\.some\([^\n]*\|\|audit.homeCtaGlass.cypresses/);
- assert.match(code,/cypressPathField\(q.p,q.root,q.tol\)/);
-});

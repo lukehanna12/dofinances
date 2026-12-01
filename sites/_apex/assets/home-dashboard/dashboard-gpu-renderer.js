@@ -144,12 +144,6 @@ const PROJECT_HEADER_DISMISS_ROLES=new Set([
   "back","title","search","search-field","search-cancel",
   "filter","filter-dropdown","github"
 ]);
-// Phone exclusion uses device characteristics rather than desktop window width.
-export function homeCypressPhone(ua,coarse,screenWidth,screenHeight,mobile=false){
-  if(/iPhone|iPod|Windows Phone|Android.*Mobile/i.test(ua))return true;
-  if(/iPad/i.test(ua))return false;
-  return coarse&&(mobile||Math.min(screenWidth,screenHeight)<700);
-}
 function authPaneElements(){
   // Any future route in the persistent public shell may register a dropdown.
   // Existing Projects role selectors are retained for their layout/animation.
@@ -166,11 +160,6 @@ function authPaneElements(){
     const brand=document.querySelector(".cta6-center > #dashboard-title[data-glass-text]");
     // Preserve the Home glyphs through dismissal and its reverse.
     if(brand&&homeActive()&&routeOutlet?.hidden&&!document.body.dataset.directLogin)ctas.push(brand);
-    if(audit.glassRenderer==="continuous-candidate"&&document.body.dataset.homeLayout==="centered"&&
-      homeActive()&&routeOutlet?.hidden&&!document.body.dataset.directLogin&&
-      !homeCypressPhone(navigator.userAgent,matchMedia("(any-pointer:coarse)").matches,screen.width,screen.height,navigator.userAgentData?.mobile)){
-      ctas.push(...document.querySelectorAll("[data-home-cypress]"));
-    }
     return ctas;
   }
   const all=[...new Set([...projects.querySelectorAll("[data-public-project-glass]"),...texts,...dropdowns])];
@@ -201,7 +190,6 @@ const authGlassScheme=()=>document.documentElement.dataset.dofTheme==="light"?
 // -2 is the untinted card; -7 is the separate untinted back chip,
 // -4 primary, -5 social sign-in and -6 text input. Squares are unchanged.
 function authPaneMaterialTag(node){
-  if(node.hasAttribute("data-home-cypress"))return -10;
   if(node.hasAttribute("data-home-cta-glass"))return -9;
   if(node.hasAttribute("data-glass-text"))return -8;
   if(node.classList.contains("auth3-back-link")||
@@ -214,7 +202,6 @@ function authPaneMaterialTag(node){
   return -2;
 }
 function authPaneTint(node,scheme){
-  if(node.hasAttribute("data-home-cypress"))return tintParameters("none",0,scheme);
   if(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))return tintParameters("none",undefined,scheme);
   if(node.hasAttribute("data-home-cta-glass")){
     // The same computed CSS transition value drives tint and scale timing.
@@ -425,7 +412,7 @@ function makeLayoutData(tile,scale,sceneTop=0){
   // rectangles, circles and foreground content.
   const b=tile.getBoundingClientRect();
   const live=tile.hasAttribute("data-home-cta-glass")||
-    glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-home-cypress")||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1||tile.id==="dashboard-title"||tile.hasAttribute("data-project-detail-clock");
+    glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1||tile.id==="dashboard-title"||tile.hasAttribute("data-project-detail-clock");
   const layoutW=Math.max(1,tile.offsetWidth),layoutH=Math.max(1,tile.offsetHeight);
   const w=live?Math.max(1,b.width):layoutW;
   const h=live?Math.max(1,b.height):layoutH;
@@ -856,7 +843,7 @@ async function initialize(){
   function syncTileTints(force=false,panes=authPaneElements()){
     const value=tint.state,scheme=authGlassScheme();
     const roles=panes.map(node=>node.hasAttribute("data-home-cta-glass")?
-      "home-cta":node.hasAttribute("data-home-cypress")?"home-cypress":node.dataset.publicProjectGlass?
+      "home-cta":node.dataset.publicProjectGlass?
       "project-"+node.dataset.publicProjectGlass:node.hasAttribute("data-auth-glass-card")?
       "card":node.hasAttribute("data-auth-glass-submit")?"submit":"neutral");
     const liveTints=panes.map(node=>node.hasAttribute("data-home-cta-glass")?
@@ -1079,12 +1066,6 @@ async function initialize(){
           if(glyphHomeContinuous)lanes[5]=1;
         }
         if(referenceActive&&owner===glyphMaskOwner&&glyphVectorIndex)referenceIconData.set(iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS),slot*GLASS_ICON_FLOATS);
-        if(continuous&&owner.hasAttribute("data-home-cypress")){
-          const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);
-          lanes.set([0,0,tileData[p+2],tileData[p+3]],0);
-          lanes[19]=continuous.indexForName(owner.dataset.homeCypress);
-          continue;
-        }
         if(!img)continue;
         if(owner.hidden||tileData[p+18]<=.001){img.removeAttribute("data-glass-icon-owned");continue;}
         // A completely dissolved ghost remains in the DOM only for the
@@ -1526,7 +1507,6 @@ async function initialize(){
       // Only the sign-in controls' neutral pigment film varies by role.
       // Every pane retains the exact shared square glass optics and hover.
       tileData[p+5]=authPaneMaterialTag(node);
-      if(node.hasAttribute("data-home-cypress"))tileData[p+7]=7;
       // Clock-text has no rounded-rectangle radius; its unused radius lane
       // transports only the live geometric scale of the heading.
       if(node.hasAttribute("data-glass-text"))tileData[p+4]=projectHeadingScale(node);
@@ -1661,7 +1641,7 @@ async function initialize(){
           if(foreground.style.filter)foreground.style.removeProperty("filter");
         }
       }
-      cornerInert[slot]=paneOpacity<.025||tileData[p+19]>=1||node.hasAttribute("data-glass-text")||node.hasAttribute("data-home-cypress")||
+      cornerInert[slot]=paneOpacity<.025||tileData[p+19]>=1||node.hasAttribute("data-glass-text")||
         (projects&&(node.matches(".project-showcase-dissolve-ghost,.is-contracting")||getComputedStyle(node).pointerEvents==="none"))?1:0;
       roles.push(homeCtas?"home-cta-"+i:
         projects?node.dataset.publicProjectGlass:
@@ -1676,7 +1656,6 @@ async function initialize(){
     if(homeCtas){
       audit.homeCtaGlass={renderer:"shared-webgpu-glassPipeline",
         materialTag:-9,face:"shared-per-surface-Clear",count:panes.filter(node=>node.hasAttribute("data-home-cta-glass")).length,roles:roles.slice(0,3),
-        cypresses:panes.flatMap((node,i)=>{if(!node.hasAttribute("data-home-cypress"))return [];const p=(tileCount+i)*TILE_FLOATS;return [{slot:i,name:node.dataset.homeCypress,rect:Array.from(tileData.subarray(p,p+4)).map(v=>v/dpr),opacity:tileData[p+18],source:"wallpaper-only",tint:"none"}];}),
         brandSlot:panes.findIndex(node=>node.id==="dashboard-title"),
         brandGlyphGlass:glyphMaskOwner?.id==="dashboard-title",
         brandDismiss:panes.some(node=>node.id==="dashboard-title")?tileData[(tileCount+panes.findIndex(node=>node.id==="dashboard-title"))*TILE_FLOATS+19]:null,
@@ -2186,11 +2165,8 @@ async function initialize(){
       // The three scaled capsules are separate instances of the same
       // shader on the HOMEPAGE canvas, under their real DOM text.
       if(audit.homeCtaGlass?.count){
-        // Cypress surfaces use the original wallpaper mip pyramid, never
-        // the live square composite. The mosaic is still drawn underneath.
-        pass.setBindGroup(0,glassGroup);
-        for(const tree of audit.homeCtaGlass.cypresses){if(tree.opacity>.002)pass.draw(6,1,0,tileCount+tree.slot);}
-        // Only the three capsules sample the live square composite.
+        // Square refraction still reads the original scene; only the three
+        // capsules sample the GPU frame including live moving squares.
         pass.setBindGroup(0,homeCompositeActive?homeCapsuleGroup:glassGroup);
         pass.draw(6,audit.homeCtaGlass.count,0,tileCount);
         if(audit.homeCtaGlass.brandGlyphGlass&&audit.homeCtaGlass.brandSlot>=0){

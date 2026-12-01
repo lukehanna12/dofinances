@@ -183,7 +183,6 @@ try{
  'githubHref:document.querySelector(".public-github").href,',
  'githubTarget:document.querySelector(".public-github").target,',
  'githubRel:document.querySelector(".public-github").rel,',
- 'trees:[...document.querySelectorAll("[data-home-cypress]")].map(e=>({name:e.dataset.homeCypress,rect:box(e),display:getComputedStyle(e).display})),',
  'firstLink:box(nav[0]),scrollWidth:document.documentElement.scrollWidth};})()'
  ].join("");
  // Fail early if a fixture selector breaks the generated browser expression.
@@ -303,19 +302,6 @@ try{
     near(signIn.left+signIn.width,width-32,"Right margin",width);
     assert.ok(projects.top+projects.height<about.top&&about.top+about.height<signIn.top);
   }
-  if(centered){
-    const [tl,ml,mr,tr]=g.trees.map(x=>x.rect),gap=(signIn.left-about.left-about.width)*3;
-    for(const [q,lowering] of [[tl,g.square.width/4],[ml,g.square.width/8],[mr,g.square.width/8],[tr,g.square.width/4]]){
-      near(q.top+q.height,about.top+about.height+lowering,"Lowered cypress baseline",width);
-      near(q.height/q.width,5.5,"Cypress aspect ratio",width);
-    }
-    near(projects.left-ml.left-ml.width,gap*1.4,"Inner left tree gap increased by 40%",width);
-    near(mr.left-projects.left-projects.width,gap*1.4,"Inner right tree gap increased by 40%",width);
-    near(ml.left-tl.left-tl.width,gap,"Outer left tree gap",width);
-    near(tr.left-mr.left-mr.width,gap,"Outer right tree gap",width);
-    near(tl.height/ml.height,550/420,"Tall/medium scale",width);
-    near(projects.top-ml.top,3.5*((1080-130)/11+13)-g.square.width/8,"Medium tree retains height and lowers by one eighth square",width);
-  }else assert.ok(g.trees.every(x=>x.display==="none"),"No corner-layout trees");
   assert.ok(g.scrollWidth<=width+1,"No horizontal page scrolling at "+width);
   process.stdout.write("Public Home geometry passed at "+width+"x"+height+"\n");
  }
