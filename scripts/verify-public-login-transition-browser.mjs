@@ -878,6 +878,7 @@ try{
   assert.deepEqual(badges[12],{slug:"liquid-plexiglass-26",label:"Review",color:"rgb(230, 180, 51)"});
   assert.deepEqual(badges.filter(b=>b.label==="In Progress").map(b=>b.slug),[]);
   assert.equal(await evaluate(`document.querySelector('[data-project-slug="3d-liquid-glass-26-swift-package"] .project-showcase-title').textContent.trim()`),"COE");
+  assert.equal(await evaluate(`document.querySelector('[data-project-slug="3d-liquid-glass-26-swift-package"] .project-showcase-description-footnote').textContent`),"¹ A measure used in glassblowing for reliably tracking the extrusion of glass as it endures intemperate conditions");
   assert.ok(badges.filter(b=>b.label==="In Progress").every(b=>b.color==="rgb(245, 130, 45)"));
   assert.ok(badges.filter(b=>b.label==="Coming Soon").every(b=>b.color==="rgb(44, 103, 197)"));
   // The badge remains a native label, with a right-anchored circular clip.
