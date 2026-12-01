@@ -43,7 +43,7 @@ test("dedicated project page palette covers all sixteen stable project slugs",()
     "text": "#ffffff"
   },
   "github-readme-chrome-extension": {
-    "bg": "#7b7c9a",
+    "bg": "#3f4a66",
     "text": "#ffffff"
   },
   "protocol-monitor-pruner": {

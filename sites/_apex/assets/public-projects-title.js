@@ -28,6 +28,10 @@ export function projectTitleLines(title){
  lines.push(current);
  return lines;
 }
+const SINGLE_LINE_DETAIL_SLUGS=new Set(["hidden-functions","terminal-scalars","apple-hig-reader"]);
+export function projectDetailTitleLines(title,slug){
+ return SINGLE_LINE_DETAIL_SLUGS.has(slug)?[validateProjectTitle(title)]:projectTitleLines(title);
+}
 export function projectTitleWidthShare(length){
  if(!Number.isInteger(length)||length<1||length>MAX_PROJECT_TITLE_LINE_LENGTH)
   throw new RangeError("Title line length must be 1–15 characters");
@@ -35,13 +39,13 @@ export function projectTitleWidthShare(length){
  // the longest line sets the target; short trailing words never enlarge.
  return Math.max(.25,.55+(length-9)*(.25/6));
 }
-export function projectTitleRatio(lines,widths,referenceSize=100){
+export function projectTitleRatio(lines,widths,referenceSize=100,{detail=false}={}){
  if(lines.length!==widths.length||!lines.length||
     !Number.isFinite(referenceSize)||referenceSize<=0||
     widths.some(width=>!Number.isFinite(width)||width<=0))
   throw new RangeError("Invalid title font measurements");
  const longest=Math.max(...lines.map(projectTitleLength));
- return referenceSize*projectTitleWidthShare(longest)/Math.max(...widths);
+ return referenceSize*projectTitleWidthShare(detail?Math.min(longest,MAX_PROJECT_TITLE_LINE_LENGTH):longest)/Math.max(...widths);
 }
 // Gallery sizing uses the original measured ratios of these exact references.
 export const PROJECT_TITLE_REFERENCES=Object.freeze({1:"bootscript",2:"hidden-functions"});
@@ -62,7 +66,7 @@ export function mountProjectTitleSizing(root){
    const widths=lines.map(line=>line.getBoundingClientRect().width);
    title.style.removeProperty("font-size");
    if(widths.every(w=>w>0)){
-    const ratio=projectTitleRatio(lines.map(line=>line.textContent),widths);
+    const ratio=projectTitleRatio(lines.map(line=>line.textContent),widths,100,{detail:!gallery});
     measured.set(card.dataset.projectSlug,ratio);
     if(!gallery){
      // Measure cap height in the identical font. The CSS cap unit follows

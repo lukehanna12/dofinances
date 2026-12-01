@@ -34,7 +34,7 @@ export const PROJECT_DETAIL_PALETTES=Object.freeze({
   "apple-hig-reader":Object.freeze({bg:"#3c6056",text:"#eef1ef"}),
   "ozoning-board":Object.freeze({bg:"#080216",text:"#ffffff"}),
   "unicode-plus":Object.freeze({bg:"#483932",text:"#ffffff"}),
-  "github-readme-chrome-extension":Object.freeze({bg:"#7b7c9a",text:"#ffffff"}),
+  "github-readme-chrome-extension":Object.freeze({bg:"#3f4a66",text:"#ffffff"}),
   "protocol-monitor-pruner":Object.freeze({bg:"#453422",text:"#e0dece"}),
   "chatgpt-chat-save-chrome-extension":Object.freeze({bg:"#6c6c78",text:"#f1f2e9"}),
   "liquid-plexiglass-26":Object.freeze({bg:"#191b21",text:"#efedd7"}),

@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {PROJECT_SHOWCASE} from "../sites/_apex/assets/public-projects-catalog.js";
-import {projectTitleLength,validateProjectTitle,projectTitleLines,projectTitleWidthShare,projectTitleRatio} from "../sites/_apex/assets/public-projects-title.js";
+import {projectTitleLength,validateProjectTitle,projectTitleLines,projectDetailTitleLines,projectTitleWidthShare,projectTitleRatio} from "../sites/_apex/assets/public-projects-title.js";
 test("title limits: 30 graphemes and 15 per word, inclusive",()=>{
  const valid="123456789012345 12345678901234";
  assert.equal(projectTitleLength(valid),30);
@@ -45,4 +45,16 @@ test("public cards retain artwork and status, omit footer rows and pin the bold 
  assert.match(css,/padding:var\(--project-card-inset\)/);
  assert.match(css,/100cqw - var\(--project-card-inset\)/);
  assert.match(css,/margin:auto 0 0;color:#fff/);
+});
+
+test("three requested projects use single-line detail titles without changing gallery wrapping",()=>{
+ const requested=new Set(["hidden-functions","terminal-scalars","apple-hig-reader"]);
+ for(const p of PROJECT_SHOWCASE){
+  const lines=projectDetailTitleLines(p.name,p.slug);
+  assert.deepEqual(lines,requested.has(p.slug)?[p.name]:projectTitleLines(p.name));
+  if(requested.has(p.slug)){
+   assert.ok(projectTitleLines(p.name).length>1);
+   assert.ok(Math.abs(projectTitleRatio(lines,[800],100,{detail:true})-.1)<1e-12);
+  }
+ }
 });

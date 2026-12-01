@@ -7,7 +7,7 @@ import {registerGlassText} from "./home-dashboard/dashboard-glass-text.js";
  */
 import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES,PROJECT_DESCRIPTIONS,PROJECT_DESCRIPTION_FOOTNOTES,PROJECT_CARD_IMAGES,publicProjectIconSource,
   projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash} from "./public-projects-catalog.js";
-import {projectTitleLines,mountProjectTitleSizing,mountProjectDetailGeometry} from "./public-projects-title.js";
+import {projectTitleLines,projectDetailTitleLines,mountProjectTitleSizing,mountProjectDetailGeometry} from "./public-projects-title.js";
 import {mountProjectControls} from "./public-projects-controls.js";
 import {mountProjectExpansion} from "./public-projects-expand.js";
 import {createProjectDiagrams} from "./public-projects-diagrams.js";
@@ -119,7 +119,7 @@ function makeCard(project,index,{detail=false}={}){
   badge.append(el("span","project-showcase-badge-label",status));
   top.append(marker,badge);
   const title=el(detail?"h1":"span","project-showcase-title");
-  const lines=projectTitleLines(project.name);
+  const lines=detail?projectDetailTitleLines(project.name,project.slug):projectTitleLines(project.name);
   card.style.setProperty("--project-title-lines",String(lines.length));
   // Preserve original accessible text; all lines inherit one font size.
   lines.forEach((line,i)=>{
