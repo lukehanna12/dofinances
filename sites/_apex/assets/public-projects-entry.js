@@ -5,7 +5,7 @@ import {registerGlassText} from "./home-dashboard/dashboard-glass-text.js";
  * WebGPU material/canvas, doof, the mosaic and bottom-button dissolution.
  * Cards expand locally; the expanded See project link opens a public detail view.
  */
-import {PROJECT_SHOWCASE,PROJECT_DESCRIPTIONS,PROJECT_DESCRIPTION_FOOTNOTES,PROJECT_CARD_IMAGES,publicProjectIconSource,
+import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES,PROJECT_DESCRIPTIONS,PROJECT_DESCRIPTION_FOOTNOTES,PROJECT_CARD_IMAGES,publicProjectIconSource,
   projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash} from "./public-projects-catalog.js";
 import {projectTitleLines,mountProjectTitleSizing} from "./public-projects-title.js";
 import {mountProjectControls} from "./public-projects-controls.js";
@@ -278,6 +278,11 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   const root=el("section","public-projects-root public-project-detail has-project-expansion");
   root.setAttribute("aria-label",project.name);
   root.dataset.projectDetail=project.slug;
+  const palette=PROJECT_DETAIL_PALETTES[project.slug];
+  const scroll=host.closest("#public-route-content");
+  root.style.setProperty("--project-bg",palette.bg);
+  root.style.setProperty("--project-text-col",palette.text);
+  scroll?.style.setProperty("--project-bg",palette.bg);
   const head=el("header","public-projects-header");
   const back=el("button","public-projects-back");
   back.type="button";
@@ -292,6 +297,7 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   const hero=makeCard(project,index,{detail:true});
   hero.classList.add("is-expanded","project-detail-hero");
   hero.dataset.projectDetailHero="";
+  hero.dataset.projectBg=palette.bg;
   // Keep the original registered silhouette in the hero pane. A shared
   // heading row aligns its right edge with the last title line.
   const title=hero.querySelector(".project-showcase-title");
@@ -324,6 +330,7 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
     },
     unmount(){
       if(closed)return;closed=true;abort.abort();clearTimeout(settle);clearTimeout(timer);
+      scroll?.style.removeProperty("--project-bg");
       root.remove();
     }
   };

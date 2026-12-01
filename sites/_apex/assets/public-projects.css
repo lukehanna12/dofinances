@@ -654,8 +654,8 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 }
 
 /* Hash-addressed full project page: artwork/optical hero stays viewport-sized,
- * the shorter raw-backdrop shade ends at black, and subsequent content flows
- * natively on a solid black page. No document-sized GPU texture. */
+ * the shorter raw-backdrop shade ends at the project color, and subsequent
+ * content flows on the matching native background. No document-sized GPU texture. */
 .public-projects-root.public-project-detail{
   display:flex;flex-direction:column;padding:0;min-height:100%;
   --project-detail-inset:clamp(18px,3vw,44px)
@@ -665,7 +665,10 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 body.public-home:has(.public-project-detail) #dashboard-title{
   visibility:hidden!important;opacity:0!important
 }
-body.public-home > #public-route-content:has(.public-project-detail){background:#000}
+body.public-home > #public-route-content:has(.public-project-detail){background:var(--project-bg,#000)}
+.public-projects-root.public-project-detail .project-showcase-artwork::after{
+  background:linear-gradient(to bottom,transparent,var(--project-bg,#000))
+}
 .public-project-detail .public-projects-header{
   position:absolute;top:var(--project-detail-inset);left:var(--project-detail-inset);
   padding:0;margin:0;gap:0;pointer-events:none
@@ -711,12 +714,13 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .public-projects-root.public-project-detail .project-detail-body{
   position:relative;inset:auto;box-sizing:border-box;flex:1;
   min-height:240px;width:100%;padding:24px var(--project-detail-inset) 52px;
-  background:#000;visibility:visible;opacity:1;pointer-events:auto;
+  background:var(--project-bg,#000);visibility:visible;opacity:1;pointer-events:auto;
   grid-template-rows:auto;align-content:start;
   column-gap:clamp(16px,3vw,40px);row-gap:12px
 }
 .public-project-detail .project-detail-body .project-showcase-diagrams{grid-row:1}
-.public-project-detail .project-detail-body .project-showcase-description{pointer-events:auto}
+.public-project-detail .project-detail-body .project-showcase-description{pointer-events:auto;color:var(--project-text-col,#f8f8f8)}
+.public-project-detail .project-detail-body .project-showcase-description-footnote{color:var(--project-text-col,#f8f8f8)}
 @media(max-width:600px){
   .public-projects-root.public-project-detail .project-detail-body{grid-template-columns:minmax(0,1fr)}
   .public-project-detail .project-detail-body .project-showcase-diagrams{grid-column:1;grid-row:2;justify-self:start}

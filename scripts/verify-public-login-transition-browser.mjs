@@ -1861,11 +1861,11 @@ try{
       backHit:back.contains(document.elementFromPoint(backRect.x+backRect.width/2,backRect.y+backRect.height/2)),
       backLayer:back.dataset.glassBackdropLayer,
       heroWidth:r.width,availableWidth:document.querySelector('#public-route-content').clientWidth,fade:hero.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().height,
-      bodyColor:getComputedStyle(body).backgroundColor,bodyTop:b.top,heroBottom:r.bottom,
+      bodyColor:getComputedStyle(body).backgroundColor,descriptionColor:getComputedStyle(body.querySelector('.project-showcase-description')).color,routeColor:getComputedStyle(document.querySelector('#public-route-content')).backgroundColor,heroColor:hero.dataset.projectBg,bodyTop:b.top,heroBottom:r.bottom,
       hasX:!!document.querySelector('.project-showcase-expand-close'),description:body.querySelector('.project-showcase-description').textContent.length};
   })()`);
   assert.ok(shellBefore&&detail.shell&&Math.abs(detail.heroWidth-detail.availableWidth)<1&&detail.fade<=112&&detail.fade>=88&&Math.abs(detail.bodyTop-detail.heroBottom)<1,JSON.stringify(detail));
-  assert.equal(detail.bodyColor,"rgb(0, 0, 0)");assert.equal(detail.hasX,false);assert.ok(detail.description>250);
+  assert.equal(detail.bodyColor,"rgb(98, 99, 105)");assert.equal(detail.routeColor,detail.bodyColor);assert.equal(detail.descriptionColor,"rgb(241, 242, 233)");assert.equal(detail.heroColor,"#626369");assert.equal(detail.hasX,false);assert.ok(detail.description>250);
   assert.ok(detail.logoHidden&&detail.menuVisible&&Math.abs(detail.heroTop-detail.menuBottom)<1,JSON.stringify(detail));
   assert.ok(Math.abs((detail.titleLeft-detail.heroLeft)-(detail.heroRight-detail.iconRight))<1&&detail.iconBottom<=detail.lastLineBottom+1&&detail.lastLineBottom-detail.iconBottom<detail.cap&&detail.iconLeft-detail.titleRight>=11&&detail.backBottom<detail.iconTop,JSON.stringify(detail));
   assert.ok(Math.abs(detail.iconWidth-detail.cap)<1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));

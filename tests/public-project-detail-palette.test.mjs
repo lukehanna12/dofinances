@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES} from "../sites/_apex/assets/public-projects-catalog.js";
+import {rgbFromHex} from "../sites/_apex/assets/home-dashboard/dashboard-tint.js";
+
+test("dedicated project page palette covers all sixteen stable project slugs",()=>{
+  const expected={
+  "colosseum": {
+    "bg": "#1C2214",
+    "text": "#FFEEE9"
+  },
+  "bootscript": {
+    "bg": "#31322d",
+    "text": "#fffdd7"
+  },
+  "app-caviar": {
+    "bg": "#2f2f2f",
+    "text": "#c4bfb6"
+  },
+  "hidden-functions": {
+    "bg": "#bdbdc7",
+    "text": "#120e0d"
+  },
+  "terminal-scalars": {
+    "bg": "#603007",
+    "text": "#fcfdfc"
+  },
+  "latexcel": {
+    "bg": "#232422",
+    "text": "#d2c99d"
+  },
+  "apple-hig-reader": {
+    "bg": "#696e73",
+    "text": "#eef1ef"
+  },
+  "ozoning-board": {
+    "bg": "#110a18",
+    "text": "#110a18"
+  },
+  "unicode-plus": {
+    "bg": "#483932",
+    "text": "#ebe3c7"
+  },
+  "github-readme-chrome-extension": {
+    "bg": "#4e4f6f",
+    "text": "#eae3d9"
+  },
+  "protocol-monitor-pruner": {
+    "bg": "#453422",
+    "text": "#e0dece"
+  },
+  "chatgpt-chat-save-chrome-extension": {
+    "bg": "#626369",
+    "text": "#f1f2e9"
+  },
+  "liquid-plexiglass-26": {
+    "bg": "#20232b",
+    "text": "#efedd7"
+  },
+  "thin-airbrush": {
+    "bg": "#41342b",
+    "text": "#f7e7db"
+  },
+  "lightworks": {
+    "bg": "#1d1510",
+    "text": "#fcf6e3"
+  },
+  "3d-liquid-glass-26-swift-package": {
+    "bg": "#030303",
+    "text": "#e6dfdc"
+  }
+};
+  assert.deepEqual(PROJECT_DETAIL_PALETTES,expected);
+  assert.deepEqual(Object.keys(PROJECT_DETAIL_PALETTES).sort(),PROJECT_SHOWCASE.map(p=>p.slug).sort());
+  for(const {bg,text} of Object.values(PROJECT_DETAIL_PALETTES)){
+    assert.match(bg,/^#[0-9a-f]{6}$/i);assert.match(text,/^#[0-9a-f]{6}$/i);
+    assert.equal(rgbFromHex(bg).length,3);
+  }
+});
+test("detail fade uses its palette in both GPU capture and the exact seam",()=>{
+  const read=p=>readFileSync(new URL("../sites/_apex/assets/"+p,import.meta.url),"utf8");
+  const entry=read("public-projects-entry.js"),css=read("public-projects.css"),renderer=read("home-dashboard/dashboard-gpu-renderer.js"),shader=read("home-dashboard/dashboard-gpu-glass.wgsl");
+  assert.ok(entry.includes('hero.dataset.projectBg=palette.bg'));
+  assert.ok(entry.includes('scroll?.style.removeProperty("--project-bg")'));
+  assert.ok(css.includes('background:var(--project-bg,#000)'));
+  assert.ok(css.includes('color:var(--project-text-col,#f8f8f8)'));
+  assert.ok(renderer.includes('if(regionData[b+5])regionData.set(rgbFromHex(node.dataset.projectBg),b+8)'));
+  assert.ok(shader.includes('region.face0.rgb*fade'));
+  assert.ok(shader.includes('color=mix(color,region.face0.rgb,seam)'));
+});

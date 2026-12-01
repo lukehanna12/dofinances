@@ -44,7 +44,7 @@ struct Tile {
 struct MaterialProfile { optics:vec4<f32>, face0:vec4<f32>, face1:vec4<f32>, face2:vec4<f32> };
 @group(0) @binding(5) var<storage,read> materialProfiles:array<MaterialProfile>;
 // Height, blur word, artwork layer+1, photo alpha; then optics
-// (optics.x: expanded artwork fade strength; other lanes reserved), reserved face rows, UV map.
+// (optics.x: expanded artwork fade strength; optics.y: dedicated hero), face0.rgb: detail fade color, reserved face rows, UV map.
 struct GlassRegion { params:vec4<f32>, optics:vec4<f32>, face0:vec4<f32>, face1:vec4<f32>, face2:vec4<f32>, artUV:vec4<f32> };
 @group(0) @binding(6) var<storage,read> regions:array<GlassRegion>;
 @group(0) @binding(7) var artwork: texture_2d_array<f32>;
@@ -392,7 +392,7 @@ fn fsProjectRegionCapture(in:GlassOut)->@location(0) vec4<f32>{
   let coverage=clamp(0.5-field.x/max(fwidth(field.x),0.0001),0.0,1.0);
   if(region.params.x<=0.0||coverage<=0.0){discard;}
   // Keep the original decoded artwork unmodified above the partition.
-  // Below it, black is composited into the RAW backdrop before the glass
+  // Below it, the region color (black for gallery cards) is composited into the RAW backdrop before the glass
   // samples its mip chain. Nothing is painted on top of the glass.
   let bandTop=tile.rect.w-region.params.x;
   let fade=clamp(region.optics.x,0.0,1.0)*
@@ -405,7 +405,7 @@ fn fsProjectRegionCapture(in:GlassOut)->@location(0) vec4<f32>{
   let alpha=clamp(paint.a*opacity,0.0,1.0);
   if(fade<=0.0){return vec4<f32>(paint.rgb,alpha*coverage);}
   let combined=alpha*(1.0-fade)+fade;
-  let rgb=paint.rgb*(alpha*(1.0-fade)/max(combined,0.00001));
+  let rgb=(paint.rgb*alpha*(1.0-fade)+region.face0.rgb*fade)/max(combined,0.00001);
   return vec4<f32>(rgb,combined*coverage);
 }
 fn projectRegionCaptureLevel(uvIn:vec2<f32>,level:i32)->vec4<f32>{
@@ -939,11 +939,11 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
     interactiveInnerUV,baseUV,innerLOD,backdropExtent,darkFace,split,pointScale);}
 
   // Dedicated full-page hero: the short raw-backdrop gradient still passes
-  // through the original glass material. Fade its residual rim to exact
-  // black at the seam so the following native black page is continuous.
+  // through the original glass material. Fade its residual rim to the exact
+  // project color at the seam so the following native page is continuous.
   if(region.optics.y>0.5){
     let seam=1.0-smoothstep(0.0,max(1.0,region.params.x*0.24),tile.rect.w-in.local.y);
-    color=mix(color,vec3<f32>(0.0),seam);
+    color=mix(color,region.face0.rgb,seam);
   }
   // Only route panes with the explicit motion.w dismissal lane enter the
   // homepage squares' identical SDF/noise/fringe dissolution below.

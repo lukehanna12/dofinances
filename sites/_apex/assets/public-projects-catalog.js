@@ -23,6 +23,26 @@ export const PROJECT_SHOWCASE=Object.freeze([
 ]);
 // Public-facing editorial copy lives alongside the curated card catalog.
 // Keep proposed features and comparative research distinct from shipped facts.
+// Authored colors for dedicated project pages only, keyed by stable catalog slug.
+export const PROJECT_DETAIL_PALETTES=Object.freeze({
+  "colosseum":Object.freeze({bg:"#1C2214",text:"#FFEEE9"}),
+  "bootscript":Object.freeze({bg:"#31322d",text:"#fffdd7"}),
+  "app-caviar":Object.freeze({bg:"#2f2f2f",text:"#c4bfb6"}),
+  "hidden-functions":Object.freeze({bg:"#bdbdc7",text:"#120e0d"}),
+  "terminal-scalars":Object.freeze({bg:"#603007",text:"#fcfdfc"}),
+  "latexcel":Object.freeze({bg:"#232422",text:"#d2c99d"}),
+  "apple-hig-reader":Object.freeze({bg:"#696e73",text:"#eef1ef"}),
+  "ozoning-board":Object.freeze({bg:"#110a18",text:"#110a18"}),
+  "unicode-plus":Object.freeze({bg:"#483932",text:"#ebe3c7"}),
+  "github-readme-chrome-extension":Object.freeze({bg:"#4e4f6f",text:"#eae3d9"}),
+  "protocol-monitor-pruner":Object.freeze({bg:"#453422",text:"#e0dece"}),
+  "chatgpt-chat-save-chrome-extension":Object.freeze({bg:"#626369",text:"#f1f2e9"}),
+  "liquid-plexiglass-26":Object.freeze({bg:"#20232b",text:"#efedd7"}),
+  "thin-airbrush":Object.freeze({bg:"#41342b",text:"#f7e7db"}),
+  "lightworks":Object.freeze({bg:"#1d1510",text:"#fcf6e3"}),
+  "3d-liquid-glass-26-swift-package":Object.freeze({bg:"#030303",text:"#e6dfdc"})
+});
+
 export const PROJECT_DESCRIPTIONS=Object.freeze({
   "bootscript": "BootScript is a comprehensive browser-based IDE adaptation for Google Apps Script. Its rich feature set dramatically exceeds those of the 21 next foremost capable Google Apps Script Chrome extensions. The enhancement equips Google's native editor with 57 built-in editor themes (plus a persistent store for custom themes), project-wide navigation, TypeScript intelligence, encrypted recovery, GitHub review workflows, Gemini assistance, collaborative draft editing, HTML previews, execution and deployment tools, and Sheets integration.",
   "lightworks": "Lightworks is a native macOS application and independent command-line interface (CLI) for exploring how light bends, travels through and interacts with translucent materials. Drawing on the gold standard of modern knowledge about light, it brings refraction, absorption, scattering, dispersion and surface behavior into interactive experiments with up to eight independently adjustable lights. Both products share a Metal rendering engine, portable scenes and high-resolution PNG export, while the CLI also provides analytic optical calculations and reproducible experiments. The visual simulation uses physically inspired approximations rather than an exact physical solver.",

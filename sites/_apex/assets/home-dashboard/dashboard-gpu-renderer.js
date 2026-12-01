@@ -28,7 +28,7 @@ import {normalizeGlassCornerRadii,glassPaneNeedsLiveTransform,
 import {REGION_FLOATS,artworkCoverTransform,artworkCSSAlignment,createGlassArtworkAtlas} from "./dashboard-glass-artwork.js";
 import {MATERIAL_FLOATS,glassMaterialFromElement,resolveRegularMaterial,regularMaterialLanes,validateGlassMaterial,resolveInactiveClearRegion}
  from "./dashboard-glass-material.js";
-import {createTintControls,tintForTile,tintParameters,SHOWCASE_TINTS,SHOWCASE_OPACITIES} from "./dashboard-tint.js";
+import {createTintControls,tintForTile,tintParameters,rgbFromHex,SHOWCASE_TINTS,SHOWCASE_OPACITIES} from "./dashboard-tint.js";
 import {TRACK_SECONDS,phaseAtSeconds,trackPosition,trackSideOpacity} from "./dashboard-track.js";
 import {publicIconSpatialAlpha,currentPublicLogoOvalRadius,currentHomeAperture} from "./dashboard-public-icon-fade.js";
 import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from "./dashboard-glass-dropdown.js";
@@ -994,13 +994,14 @@ async function initialize(){
         uv=artworkCoverTransform(w,h,photo.naturalWidth,photo.naturalHeight,
           Math.abs(matrix.a)||1,Math.abs(matrix.d)||1,matrix.e,matrix.f,...artworkCSSAlignment(style));
       }
-      // Keep the 24-float region ABI. No Regular optical or face lanes
-      // are populated; the shader uses the shared Clear optical path.
+      // Keep the 24-float region ABI and shared Clear optical path.
+      // The previously reserved face0 RGB carries only the detail-page fade color.
       const shadeAlpha=Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node).getPropertyValue("--project-regular-progress"))||0));
       regionData.set([height*dpr,profile.blurWord,layer,opacity],b);
       regionData[b+4]=shadeAlpha;
-      // Dedicated hero only: finish the short raw-backdrop fade at exact black.
+      // Dedicated hero only: finish the raw-backdrop fade at the authored page color.
       regionData[b+5]=node.hasAttribute("data-project-detail-hero")?1:0;
+      if(regionData[b+5])regionData.set(rgbFromHex(node.dataset.projectBg),b+8);
       regionData.set(uv,b+20);
       regions.push({slug:node.dataset.projectSlug,width:w,height:h,regularHeight:height,
         regularFraction:height/h,artworkLayer:layer,artworkOpacity:opacity,shadeAlpha,
