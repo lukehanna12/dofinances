@@ -684,7 +684,7 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
   font-size:min(calc((100cqw - var(--project-card-inset))*var(--project-title-ratio,.1)),
     calc((100cqw - 2*var(--project-card-inset) - 12px)*var(--project-detail-heading-fit,.1)),
     var(--project-detail-title-max-size,115px));
-  --project-detail-icon-size:.8cap;
+  --project-detail-icon-size:1cap;
 }
 .public-project-detail .project-detail-hero .project-showcase-number{
   margin:0;font-size:inherit;

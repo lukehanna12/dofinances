@@ -70,7 +70,7 @@ export function mountProjectTitleSizing(root){
      const style=getComputedStyle(title),ctx=document.createElement("canvas").getContext("2d");
      ctx.font=style.fontStyle+" "+style.fontWeight+" 100px "+style.fontFamily;
      const cap=ctx.measureText("B").actualBoundingBoxAscent;
-     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+.8*cap)));
+     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));
      card.style.setProperty("--project-detail-title-max-size",120/lines.length/1.04+"px");
     }
     if(card.dataset.projectSlug==="terminal-scalars"){

@@ -1858,7 +1858,7 @@ try{
   assert.equal(detail.bodyColor,"rgb(0, 0, 0)");assert.equal(detail.hasX,false);assert.ok(detail.description>250);
   assert.ok(detail.logoHidden&&detail.menuVisible&&Math.abs(detail.heroTop-detail.menuBottom)<1,JSON.stringify(detail));
   assert.ok(Math.abs((detail.titleLeft-detail.heroLeft)-(detail.heroRight-detail.iconRight))<1&&detail.iconBottom<=detail.lastLineBottom+1&&detail.lastLineBottom-detail.iconBottom<detail.cap&&detail.iconLeft-detail.titleRight>=11&&detail.backBottom<detail.iconTop,JSON.stringify(detail));
-  assert.ok(Math.abs(detail.iconWidth-.8*detail.cap)<1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));
+  assert.ok(Math.abs(detail.iconWidth-detail.cap)<1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));
   assert.ok(Math.abs(detail.backLeft-detail.titleLeft)<1&&detail.backTop>=detail.heroTop&&detail.backHit&&detail.backLayer==="1",JSON.stringify(detail));
   assert.ok(detail.title.startsWith("ChatStore | Projects"),detail.title);
   await evaluate("document.querySelector('.public-projects-back').click()");
