@@ -28,13 +28,14 @@ body.public-home:has(#public-route-content .public-projects-root){
 }
 .public-projects-heading-row{
   display:flex;align-items:flex-start;justify-content:space-between;
-  gap:16px;width:100%;min-width:0
+  gap:16px;width:100%;min-width:0;
+  --project-heading-size:clamp(51.75px,4.5vw,69.75px)
 }
 @property --project-heading-scale{
   syntax:"<number>";inherits:true;initial-value:1
 }
 .public-projects-title{
-  margin:0;color:#fff;font-size:clamp(51.75px,4.5vw,69.75px);
+  margin:0;color:#fff;font-size:var(--project-heading-size);
   /* Keep the optical glyph geometry at its authored size. Scale about the
    * left-middle anchor and release the exact unused line height to the grid. */
   scale:var(--project-heading-scale);transform-origin:left center;
@@ -409,7 +410,11 @@ body.public-home:not([data-auth-gpu-scene="ready"])
  * Only GPU glassPipeline paints their optical faces when ready. */
 .public-projects-toolbar{
   position:relative;z-index:10;display:flex;align-items:center;justify-content:flex-end;
-  flex:none;gap:10px;height:40px
+  flex:none;gap:10px;height:40px;
+  /* Center on the full-size heading line, independent of its animated
+   * scale and negative bottom margin. Relative positioning preserves
+   * the original flex row height and the grid's exact expansion travel. */
+  top:calc((var(--project-heading-size)*var(--public-heading-leading) - 40px)/2)
 }
 .public-projects-search-wrap,.public-projects-filter-wrap{
   position:relative;flex:0 0 40px;width:40px;height:40px

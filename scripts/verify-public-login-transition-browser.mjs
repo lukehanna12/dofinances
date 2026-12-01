@@ -962,7 +962,7 @@ try{
   assert.equal(projectState.tools.length,2,"Only search and filter occupy the heading toolbar");
   for(const tool of projectState.tools){
     assert.equal(tool.w,40);assert.equal(tool.h,40);
-    assert.ok(Math.abs(tool.top-projectState.headingTop)<1,"Projects title and toolbar share the same top edge");
+    assert.ok(Math.abs(tool.top+tool.h/2-(projectState.headingTop+projectState.headingBottom)/2)<1,"Projects title and toolbar share the same vertical center");
   }
   assert.ok(Math.abs(projectState.tools[1].x-projectState.tools[0].x-50)<1,
     "Search and filter preserve their 10px gap");
@@ -1073,9 +1073,17 @@ try{
     ")()");
   const headingProbe=()=>evaluate(`(()=>{
     const title=document.querySelector(".public-projects-title"),r=title.getBoundingClientRect(),grid=document.querySelector(".project-showcase-grid").getBoundingClientRect();
-    return {width:r.width,height:r.height,left:r.left,center:r.top+r.height/2,opacity:+getComputedStyle(title).opacity,gridTop:grid.top};
+    const tools=[...document.querySelectorAll(".public-projects-search-button,.public-projects-filter-button")].map(node=>{const b=node.getBoundingClientRect();return [b.x,b.y,b.width,b.height]});
+    return {width:r.width,height:r.height,left:r.left,center:r.top+r.height/2,opacity:+getComputedStyle(title).opacity,gridTop:grid.top,tools};
   })()`);
   const normalHeading=await headingProbe();
+  const assertStationaryTools=heading=>{
+    assert.equal(heading.tools.length,2);
+    for(const [i,rect] of heading.tools.entries()){
+      assert.ok(rect.every((v,j)=>Math.abs(v-normalHeading.tools[i][j])<1),JSON.stringify({normalHeading,heading}));
+    }
+  };
+  assert.ok(normalHeading.tools.every(rect=>Math.abs(rect[1]+rect[3]/2-normalHeading.center)<1));
   await evaluate("document.querySelector('.public-projects-root .project-showcase-card').click()");
   assert.equal(await evaluate("location.pathname"),pathBefore,"Public project cards are not links"); 
   // The clicked panel and its attached glass X use the ORIGINAL 620ms
@@ -1221,6 +1229,7 @@ try{
       "gridLeft:grid.getBoundingClientRect().left,closeGlass:close.dataset.publicProjectGlass,"+
       "closeVisible:!close.hidden,expanded:cards[0].getAttribute('aria-expanded')};})()");
   const compactHeading=await headingProbe();
+  assertStationaryTools(compactHeading);
   assert.ok(Math.abs(compactHeading.width/normalHeading.width-.7)<.005&&Math.abs(compactHeading.height/normalHeading.height-.7)<.005,JSON.stringify(compactHeading));
   assert.ok(Math.abs(compactHeading.opacity-.7)<.005);
   assert.ok(Math.abs(compactHeading.left-normalHeading.left)<1&&Math.abs(compactHeading.center-normalHeading.center)<1);
@@ -1396,6 +1405,7 @@ try{
   assert.equal(resetFirst.hasOverlay,false,"Reversal removes the spacer");
   assert.ok(await evaluate("[...document.querySelectorAll('.project-showcase-card')].every(c=>!c.hasAttribute('aria-describedby')&&getComputedStyle(c.querySelector('.project-showcase-description')).visibility==='hidden')"));
   const restoredHeading=await headingProbe();
+  assertStationaryTools(restoredHeading);
   assert.ok(Math.abs(restoredHeading.width-normalHeading.width)<1&&Math.abs(restoredHeading.height-normalHeading.height)<1&&Math.abs(restoredHeading.gridTop-normalHeading.gridTop)<1.5&&Math.abs(restoredHeading.opacity-1)<.005,JSON.stringify(restoredHeading));
   assert.equal((await badgeProbe()).alpha,1,"Collapsed card badge must be visible again");
   const restoredRows=await evaluate("[...document.querySelectorAll('.project-showcase-card')].map(c=>({top:c.getBoundingClientRect().top,height:c.getBoundingClientRect().height}))");

@@ -325,7 +325,9 @@ test("projects glass uses the exact existing WebGPU pane pipeline, not CSS optic
   assert.match(css,/@keyframes project-showcase-exit\{\s*from\{opacity:var\(--project-exit-opacity,1\);transform:translateY\(0\) var\(--project-exit-transform,translate3d\(0,0,0\)\)\}\s*to\{opacity:0;transform:translateY\(24px\) var\(--project-exit-transform,translate3d\(0,0,0\)\)\}/);
   assert.match(css,/\.public-projects-root\.is-exiting \.project-showcase-expand-close\{\s*animation:project-showcase-exit \.42s both;\s*animation-delay:calc\(var\(--project-reverse-index,0\)\*45ms\)/);
   assert.match(css,/\.public-projects-header\{\s*display:flex;flex-direction:column;align-items:flex-start;/);
-  assert.match(css,/font-size:clamp\(51\.75px,4\.5vw,69\.75px\)/);
+  assert.match(css,/--project-heading-size:clamp\(51\.75px,4\.5vw,69\.75px\)/);
+  assert.match(css,/font-size:var\(--project-heading-size\)/);
+  assert.match(css,/top:calc\(\(var\(--project-heading-size\)\*var\(--public-heading-leading\) - 40px\)\/2\)/);
   assert.match(css,/\.public-projects-heading-row\{\s*display:flex;align-items:flex-start;justify-content:space-between;/);
   assert.match(css,/\.public-projects-title\{[\s\S]*?-webkit-user-select:none;user-select:none/);
   assert.match(await load("../sites/_apex/assets/public-home.css"),/\[data-glass-text-ready\]\{\s*color:transparent!important;/);
