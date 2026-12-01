@@ -28,7 +28,7 @@ export const PROJECT_DETAIL_PALETTES=Object.freeze({
   "colosseum":Object.freeze({bg:"#1C2214",text:"#FFEEE9"}),
   "bootscript":Object.freeze({bg:"#31322d",text:"#fffdd7"}),
   "app-caviar":Object.freeze({bg:"#2f2f2f",text:"#c4bfb6"}),
-  "hidden-functions":Object.freeze({bg:"#bdbdc7",text:"#120e0d"}),
+  "hidden-functions":Object.freeze({bg:"#9a9aa2",text:"#ffffff"}),
   "terminal-scalars":Object.freeze({bg:"#603007",text:"#fcfdfc"}),
   "latexcel":Object.freeze({bg:"#232422",text:"#d2c99d"}),
   "apple-hig-reader":Object.freeze({bg:"#696e73",text:"#eef1ef"}),

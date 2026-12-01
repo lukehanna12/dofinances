@@ -19,8 +19,8 @@ test("dedicated project page palette covers all sixteen stable project slugs",()
     "text": "#c4bfb6"
   },
   "hidden-functions": {
-    "bg": "#bdbdc7",
-    "text": "#120e0d"
+    "bg": "#9a9aa2",
+    "text": "#ffffff"
   },
   "terminal-scalars": {
     "bg": "#603007",
