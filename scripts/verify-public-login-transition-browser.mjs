@@ -1868,14 +1868,15 @@ try{
   assert.equal(detail.bodyColor,"rgb(108, 108, 120)");assert.equal(detail.routeColor,detail.bodyColor);assert.equal(detail.descriptionColor,"rgb(241, 242, 233)");assert.equal(detail.heroColor,"#6c6c78");assert.equal(detail.hasX,false);assert.ok(detail.description>250);
   assert.ok(detail.logoHidden&&detail.menuVisible&&Math.abs(detail.heroTop-detail.menuBottom)<1,JSON.stringify(detail));
   assert.ok(Math.abs((detail.titleLeft-detail.heroLeft)-(detail.heroRight-detail.iconRight))<1&&detail.iconBottom<=detail.lastLineBottom+1&&detail.lastLineBottom-detail.iconBottom<detail.cap&&detail.iconLeft-detail.titleRight>=11&&detail.backBottom<detail.iconTop,JSON.stringify(detail));
-  assert.ok(detail.iconWidth<=detail.cap+1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));
+  assert.ok(Math.abs(detail.iconWidth-detail.cap)<1.2&&Math.abs(detail.iconHeight-detail.iconWidth)<.1,JSON.stringify(detail));
   assert.ok(Math.abs(detail.backLeft-detail.titleLeft)<1&&detail.backTop>=detail.heroTop&&detail.backHit&&detail.backLayer==="1",JSON.stringify(detail));
   assert.ok(detail.title.startsWith("ChatStore | Projects"),detail.title);
   await send("Emulation.setDeviceMetricsOverride",{width:1000,height:740,deviceScaleFactor:1,mobile:false});
   const wideCondition="innerWidth===1000&&Math.abs(document.querySelector('.project-showcase-number').getBoundingClientRect().top+document.querySelector('.project-showcase-number').getBoundingClientRect().height/2-document.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().top-document.querySelector('.project-showcase-regular-boundary').getBoundingClientRect().height/2)<1";
   await until(wideCondition,100,30);
-  const wideDetail=await evaluate(`(()=>{const hero=document.querySelector(".project-detail-hero"),band=hero.querySelector(".project-showcase-regular-boundary").getBoundingClientRect(),icon=hero.querySelector(".project-showcase-number").getBoundingClientRect();return {top:band.top,height:band.height,iconTop:icon.top,iconBottom:icon.bottom,center:icon.top+icon.height/2};})()`);
+  const wideDetail=await evaluate(`(()=>{const hero=document.querySelector(".project-detail-hero"),band=hero.querySelector(".project-showcase-regular-boundary").getBoundingClientRect(),icon=hero.querySelector(".project-showcase-number").getBoundingClientRect(),s=getComputedStyle(hero.querySelector(".project-showcase-title")),ctx=document.createElement("canvas").getContext("2d");ctx.font=s.fontStyle+" "+s.fontWeight+" "+s.fontSize+" "+s.fontFamily;return {top:band.top,height:band.height,iconTop:icon.top,iconBottom:icon.bottom,center:icon.top+icon.height/2,iconWidth:icon.width,iconHeight:icon.height,cap:ctx.measureText("B").actualBoundingBoxAscent};})()`);
   assert.ok(Math.abs(wideDetail.center-(wideDetail.top+wideDetail.height*.5))<1&&wideDetail.iconTop>=wideDetail.top-1&&wideDetail.iconBottom<=wideDetail.top+wideDetail.height+1,JSON.stringify(wideDetail));
+  assert.ok(Math.abs(wideDetail.iconWidth-wideDetail.cap)<1.2&&Math.abs(wideDetail.iconHeight-wideDetail.iconWidth)<.1&&wideDetail.iconWidth>detail.iconWidth,JSON.stringify({wideDetail,compactIconWidth:detail.iconWidth}));
   await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
   await until("innerWidth===390&&Math.abs(parseFloat(document.querySelector('.project-showcase-number').style.getPropertyValue('--project-detail-icon-y'))||0)<.01",100,30);
   await evaluate("document.querySelector('.public-projects-back').click()");

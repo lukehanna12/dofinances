@@ -570,7 +570,7 @@ test("dedicated hero aligns its original silhouette on compact screens and cente
  assert.match(detail,/title\.before\(heading\);\s*heading\.append\(title,marker\)/);
  assert.match(css,/\.project-detail-heading\{\s*display:flex;align-items:last baseline;justify-content:space-between;\s*gap:12px;width:100%;margin-top:auto;margin-bottom:8px/);
  assert.match(css,/100cqw - 2\*var\(--project-card-inset\) - 12px/);
- assert.match(css,/--project-detail-icon-size:min\(1cap,calc\(var\(--project-regular-height\)\*\.5\)\)/);
+ assert.match(css,/--project-detail-icon-size:1cap;/);
  assert.match(css,/translate:0 var\(--project-detail-icon-y,0px\)/);
  assert.match(css,/line-height:var\(--project-detail-line-height,1\.15em\)/);
  assert.match(detail,/mountProjectDetailGeometry\(hero\)/);
