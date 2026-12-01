@@ -7,19 +7,19 @@ import {rgbFromHex} from "../sites/_apex/assets/home-dashboard/dashboard-tint.js
 test("dedicated project page palette covers all sixteen stable project slugs",()=>{
   const expected={
   "colosseum": {
-    "bg": "#1C2214",
+    "bg": "#13170d",
     "text": "#FFEEE9"
   },
   "bootscript": {
-    "bg": "#31322d",
+    "bg": "#1d1d1a",
     "text": "#fffdd7"
   },
   "app-caviar": {
-    "bg": "#2f2f2f",
+    "bg": "#181b26",
     "text": "#c4bfb6"
   },
   "hidden-functions": {
-    "bg": "#9a9aa2",
+    "bg": "#0c0c0c",
     "text": "#ffffff"
   },
   "terminal-scalars": {
@@ -27,31 +27,31 @@ test("dedicated project page palette covers all sixteen stable project slugs",()
     "text": "#fcfdfc"
   },
   "latexcel": {
-    "bg": "#262728",
+    "bg": "#151b21",
     "text": "#dddbd5"
   },
   "apple-hig-reader": {
-    "bg": "#406166",
+    "bg": "#3c6056",
     "text": "#eef1ef"
   },
   "ozoning-board": {
     "bg": "#080216",
-    "text": "#110a18"
+    "text": "#ffffff"
   },
   "unicode-plus": {
     "bg": "#483932",
-    "text": "#e4e1d8"
+    "text": "#ffffff"
   },
   "github-readme-chrome-extension": {
-    "bg": "#ffdbc2",
-    "text": "#000000"
+    "bg": "#7b7c9a",
+    "text": "#ffffff"
   },
   "protocol-monitor-pruner": {
     "bg": "#453422",
     "text": "#e0dece"
   },
   "chatgpt-chat-save-chrome-extension": {
-    "bg": "#4b4e61",
+    "bg": "#6c6c78",
     "text": "#f1f2e9"
   },
   "liquid-plexiglass-26": {
