@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
+import {ICON_GLOW_COLORS,roundedSquareDistance,iconGlowAt} from "../studio/previews/studio-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -14,6 +15,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
       assert.ok(html.includes('data-studio-preview="'+page+'"'));
       assert.ok(html.includes('id="cta6-mosaic"'));
       assert.ok(html.includes('href="/favicon.svg"'));
+      assert.equal(html.includes('/assets/studio-icon-glow.js'),page==="landing-page");
       assert.ok(html.includes('id="studio-preview-toggle"'));
       assert.ok(html.includes('href="/svg-editor/"'));
     }
@@ -38,4 +40,18 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.ok(!existsSync(join(dir,"app")));
     assert.ok(!existsSync(join(dir,"gallery")));
   }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle",()=>{
+  assert.equal(new Set(ICON_GLOW_COLORS).size,16);
+  const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
+  assert.ok(roundedSquareDistance(1,1,tile,17)>0);
+  assert.equal(iconGlowAt(1,1,tile,icon,17),0);
+  assert.equal(iconGlowAt(-1,50,tile,icon,17),0);
+  assert.ok(iconGlowAt(2,50,tile,icon,17)>0);
+  assert.ok(iconGlowAt(20,50,tile,icon,17)>iconGlowAt(2,50,tile,icon,17));
+  assert.ok(iconGlowAt(26,50,tile,icon,17)>iconGlowAt(25,50,tile,icon,17));
+  assert.ok(iconGlowAt(50,50,tile,icon,17)>.98);
+  const scale=r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v*2]));
+  assert.equal(iconGlowAt(100,100,scale(tile),scale(icon),34),iconGlowAt(50,50,tile,icon,17));
 });
