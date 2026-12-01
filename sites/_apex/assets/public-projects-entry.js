@@ -10,6 +10,7 @@ import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES,projectDetailBadges,PROJECT_DES
 import {projectTitleLines,projectDetailTitleLines,mountProjectTitleSizing,mountProjectDetailGeometry} from "./public-projects-title.js";
 import {mountProjectControls} from "./public-projects-controls.js";
 import {mountProjectExpansion} from "./public-projects-expand.js";
+import {mountProjectDetailSections} from "./public-project-detail-nav.js";
 import {mountProjectArtworkReveal} from "./project-artwork-reveal.js";
 import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -316,15 +317,18 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
     metadata.append(badge);
   }
   heading.after(metadata);
-  const details=hero.querySelector(".project-showcase-expanded-detail");
-  details.querySelector(".project-showcase-description").removeAttribute("aria-hidden");
-  details.classList.add("project-detail-body");
+  const originalDetails=hero.querySelector(".project-showcase-expanded-detail");
+  const description=originalDetails.querySelector(".project-showcase-description");
+  description.removeAttribute("aria-hidden");
+  const details=el("div","project-showcase-expanded-detail project-detail-body");
+  originalDetails.remove();
   root.append(head,hero,details);
   host.replaceChildren(root);
   mountProjectTitleSizing(root);
   const unmountGeometry=mountProjectDetailGeometry(hero);
   // The detail view starts immediately below global navigation.
   const abort=new AbortController();
+  const unmountSections=mountProjectDetailSections({root,details,description,scroll,signal:abort.signal});
   let closed=false,exiting=false,timer=null;
   const settle=setTimeout(()=>root.classList.add("is-settled"),reduced.matches?0:680);
   back.addEventListener("click",event=>{
@@ -339,6 +343,7 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
     },
     unmount(){
       if(closed)return;closed=true;abort.abort();clearTimeout(settle);clearTimeout(timer);
+      unmountSections();
       unmountGeometry();
       scroll?.style.removeProperty("--project-bg");
       root.remove();

@@ -732,8 +732,10 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
   position:relative;inset:auto;box-sizing:border-box;flex:1;
   min-height:240px;width:100%;padding:24px var(--project-detail-inset) 52px;
   background:var(--project-bg,#000);visibility:visible;opacity:1;pointer-events:auto;
-  grid-template-rows:auto;align-content:start;
-  row-gap:12px
+  display:grid;grid-template-columns:clamp(108px,15vw,180px) minmax(0,1fr);
+  grid-template-rows:auto;align-content:start;align-items:start;
+  column-gap:clamp(20px,4vw,64px);row-gap:0;
+  color:var(--project-text-col,#f8f8f8)
 }
 .public-project-detail .project-detail-body .project-showcase-description{pointer-events:auto;color:var(--project-text-col,#f8f8f8)}
 .public-project-detail .project-detail-body .project-showcase-description-footnote{color:var(--project-text-col,#f8f8f8)}
@@ -763,4 +765,96 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .public-projects-root .public-projects-filter-button>[data-filter-exit-glyph]>path{
   transform:none!important;filter:none!important;will-change:auto!important;
   transition:none!important;animation:none!important;
+}
+
+/* Section navigation stays in the original palette, never sampling a second
+ * backdrop or introducing a competing scrollport. The native sticky path
+ * and the fixed GPU presentation path share the same visual geometry. */
+.public-project-detail .project-detail-nav{
+  position:sticky;top:24px;align-self:start;min-width:0;
+  color:var(--project-text-col,#f8f8f8);
+  --section-marker-x:12px;--section-row-height:48px;
+}
+[data-project-scroll-sync="true"] .public-project-detail .project-detail-nav{
+  position:relative;top:auto;transform:translateY(var(--section-nav-shift,0px))
+}
+.public-project-detail .project-detail-nav-track,
+.public-project-detail .project-detail-nav-fill{
+  position:absolute;left:var(--section-marker-x);top:calc(var(--section-row-height)/2);
+  bottom:calc(var(--section-row-height)/2);width:1px;pointer-events:none;
+  background:currentColor;opacity:.22
+}
+.public-project-detail .project-detail-nav-fill{
+  opacity:.8;transform:scaleY(var(--section-progress,0));transform-origin:top
+}
+.public-project-detail .project-detail-nav-button{
+  appearance:none;border:0;background:none;color:inherit;
+  display:flex;align-items:center;gap:9px;width:100%;min-width:0;
+  height:var(--section-row-height);padding:0;text-align:left;cursor:pointer;
+  font:inherit;-webkit-tap-highlight-color:transparent;border-radius:7px
+}
+.public-project-detail .project-detail-nav-marker{
+  position:relative;display:grid;place-items:center;width:25px;height:25px;flex:none
+}
+.public-project-detail .project-detail-nav-marker::before{
+  content:"";width:5px;height:5px;border-radius:50%;background:currentColor;
+  opacity:.48;transition:opacity .22s ease,scale .28s cubic-bezier(.2,.7,.2,1),box-shadow .25s ease
+}
+.public-project-detail .project-detail-nav-marker::after{
+  content:"";position:absolute;inset:4px;border:1px solid currentColor;border-radius:50%;
+  opacity:0;scale:.55;transition:opacity .25s ease,scale .28s cubic-bezier(.2,.7,.2,1)
+}
+.public-project-detail .project-detail-nav-label{
+  min-width:0;font-size:clamp(11px,1.05vw,14px);font-weight:550;line-height:1.2;
+  opacity:.58;transition:opacity .22s ease,text-shadow .25s ease
+}
+.public-project-detail .project-detail-nav-button:hover .project-detail-nav-label,
+.public-project-detail .project-detail-nav-button:focus-visible .project-detail-nav-label{opacity:.88}
+.public-project-detail .project-detail-nav-button[aria-current="location"] .project-detail-nav-label{
+  opacity:1;text-shadow:0 0 12px color-mix(in srgb,currentColor 38%,transparent)
+}
+.public-project-detail .project-detail-nav-button[aria-current="location"] .project-detail-nav-marker::before{
+  opacity:1;scale:1.35;box-shadow:0 0 9px color-mix(in srgb,currentColor 55%,transparent)
+}
+.public-project-detail .project-detail-nav-button[aria-current="location"] .project-detail-nav-marker::after{
+  opacity:.75;scale:1
+}
+.public-project-detail .project-detail-nav-button:focus-visible{
+  outline:1px solid currentColor;outline-offset:2px
+}
+.public-project-detail .project-detail-sections{min-width:0;max-width:980px}
+.public-project-detail .project-detail-section{
+  min-height: max(260px,calc((100vh - 44px)*.65));
+  min-height: max(260px,calc((100svh - 44px)*.65));
+  padding:0 0 48px;box-sizing:border-box;scroll-margin-top:24px
+}
+.public-project-detail .project-detail-section+.project-detail-section{
+  padding-top:28px;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent)
+}
+.public-project-detail .project-detail-section:last-child{
+  min-height:max(260px,calc(100vh - 44px - 76px));
+  min-height:max(260px,calc(100svh - 44px - 76px));
+}
+.public-project-detail .project-detail-section-title{
+  margin:0 0 18px;font-size:clamp(22px,2.6vw,34px);font-weight:650;
+  letter-spacing:-.035em;line-height:1.16;overflow-wrap:anywhere
+}
+.public-project-detail .project-detail-placeholder{margin:0}
+.public-project-detail .project-detail-placeholder+.project-detail-placeholder{margin-top:1em}
+@media(max-width:600px){
+  .public-projects-root.public-project-detail .project-detail-body{
+    grid-template-columns:clamp(89px,25vw,120px) minmax(0,1fr);
+    column-gap:12px
+  }
+  .public-project-detail .project-detail-nav{--section-marker-x:9px;--section-row-height:48px}
+  .public-project-detail .project-detail-nav-button{gap:5px}
+  .public-project-detail .project-detail-nav-marker{width:19px;height:19px}
+  .public-project-detail .project-detail-nav-marker::after{inset:2px}
+  .public-project-detail .project-detail-nav-label{font-size:11px}
+  .public-project-detail .project-detail-section-title{margin-bottom:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .public-project-detail .project-detail-nav-marker::before,
+  .public-project-detail .project-detail-nav-marker::after,
+  .public-project-detail .project-detail-nav-label{transition:none}
 }
