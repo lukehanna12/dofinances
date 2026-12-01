@@ -73,6 +73,23 @@ try{
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color"))).size'),16);
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color")+"|"+t.style.getPropertyValue("--studio-icon-color-secondary"))).size'),16);
   assert.equal(await evalJS('[...document.querySelectorAll(".studio-icon-glow")].filter(g=>g.querySelector(".studio-icon-glow-spill")&&g.querySelector(".studio-icon-glow-rim")&&g.querySelector(".studio-icon-glow-shape")&&g.querySelector(".studio-icon-glow-specular")).length'),16);
+  // Inspect a stable, visible icon using actual cursor input before testing
+  // sidebar dragging. The native moving track is preserved in normal use.
+  await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await pause(850);
+  const glowTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect();if(r.left>250&&r.right<1000&&r.top>120&&r.bottom<450&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7)return {slug:t.dataset.homeProjectIcon,x:r.x+r.width/2,y:r.y+5,cx:i.x+i.width/2,cy:i.y+i.height/2}}return null})()');
+  assert.ok(glowTarget,"Visible glow target");
+  const intensity=()=>evalJS('Number(document.querySelector("[data-home-project-icon='+glowTarget.slug+']").style.getPropertyValue("--studio-icon-glow"))');
+  await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.x,y:glowTarget.y});
+  await pause(160);
+  const edgeGlow=await intensity();
+  await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.cy});
+  await pause(160);
+  assert.ok(edgeGlow>0&&edgeGlow<.6&&await intensity()>.85,"Glow must brighten inside icon bounds");
+  await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:5,y:5});
+  await pause(160);
+  assert.equal(await intensity(),0,"No glow outside a square");
+  await cmd("Emulation.setEmulatedMedia",{features:[]});
   const initial=await evalJS('(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {width:r.width,height:r.height,outline:s.outlineWidth,color:s.outlineColor,open:b.getAttribute("aria-expanded"),links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()');
   assert.equal(initial.width,40);assert.equal(initial.height,40);assert.equal(initial.outline,"1px");assert.match(initial.color,/rgba\(0, 0, 0, 0\.2\)/);
   assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Project Example","SVG Editor"]);

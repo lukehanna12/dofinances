@@ -54,6 +54,7 @@ test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle
   assert.doesNotMatch(optics,/drop-shadow\(/);
   for(const layer of ["spill","rim","shape","specular"])assert.ok(optics.includes("studio-icon-glow-"+layer));
   assert.ok(optics.includes("var(--studio-icon-color-secondary"));
+  assert.doesNotMatch(optics,/--studio-glow-unit\s*:/,"inherit the geometry-scaled optical radius from the tile");
   const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
   assert.ok(roundedSquareDistance(1,1,tile,17)>0);
   assert.equal(iconGlowAt(1,1,tile,icon,17),0);
