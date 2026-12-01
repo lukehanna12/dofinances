@@ -47,8 +47,8 @@ test("public cards retain artwork and status, omit footer rows and pin the bold 
  assert.match(css,/margin:auto 0 0;color:#fff/);
 });
 
-test("three requested projects use single-line detail titles without changing gallery wrapping",()=>{
- const requested=new Set(["hidden-functions","terminal-scalars","apple-hig-reader"]);
+test("five requested projects use single-line detail titles without changing gallery wrapping",()=>{
+ const requested=new Set(["hidden-functions","terminal-scalars","apple-hig-reader","protocol-monitor-pruner","liquid-plexiglass-26"]);
  for(const p of PROJECT_SHOWCASE){
   const lines=projectDetailTitleLines(p.name,p.slug);
   assert.deepEqual(lines,requested.has(p.slug)?[p.name]:projectTitleLines(p.name));

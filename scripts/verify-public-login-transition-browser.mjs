@@ -1903,7 +1903,7 @@ try{
   await evaluate("document.querySelector('.public-projects-back').click()");
   await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===16",100,30);
   // The dedicated title overrides must fit alongside the original icon.
-  for(const [slug,name] of [["hidden-functions","Hidden Functions"],["terminal-scalars","Terminal Scalars"],["apple-hig-reader","Apple HIGs Reader"]]){
+  for(const [slug,name] of [["hidden-functions","Hidden Functions"],["terminal-scalars","Terminal Scalars"],["apple-hig-reader","Apple HIGs Reader"],["protocol-monitor-pruner","Protocol Monitor Pruner"],["liquid-plexiglass-26","Liquid Plexiglass 26"]]){
     await evaluate("location.hash="+JSON.stringify(slug));
     await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==="+JSON.stringify(slug),100,30);
     for(const width of [320,1000]){

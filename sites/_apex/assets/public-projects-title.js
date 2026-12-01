@@ -28,7 +28,7 @@ export function projectTitleLines(title){
  lines.push(current);
  return lines;
 }
-const SINGLE_LINE_DETAIL_SLUGS=new Set(["hidden-functions","terminal-scalars","apple-hig-reader"]);
+const SINGLE_LINE_DETAIL_SLUGS=new Set(["hidden-functions","terminal-scalars","apple-hig-reader","protocol-monitor-pruner","liquid-plexiglass-26"]);
 export function projectDetailTitleLines(title,slug){
  return SINGLE_LINE_DETAIL_SLUGS.has(slug)?[validateProjectTitle(title)]:projectTitleLines(title);
 }
