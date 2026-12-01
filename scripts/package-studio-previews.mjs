@@ -32,7 +32,7 @@ export function packageStudio(output){
   const copy=(path)=>{const target=join(dest,path);mkdirSync(dirname(target),{recursive:true});cpSync(join(apex,path),target,{recursive:true});};
   copy("favicon.svg");copy("assets/home-dashboard");
   for(const file of readdirSync(join(apex,"assets")))if(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file))copy("assets/"+file);
-  copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons/paint-roller.svg");
+  copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   for(const file of ["studio-preview.css","studio-preview.js"])cpSync(join(src,file),join(assets,file));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");
@@ -47,7 +47,7 @@ export function packageStudio(output){
   if(start<0||end<0)throw Error("Studio project back contract changed");
   projects=projects.slice(0,start)+"    const showGallery=()=>{};\n"+projects.slice(end);
   writeFileSync(entry,projects);
-  const shell=readFileSync(join(apex,"index.html"),"utf8");
+  const shell=once(readFileSync(join(apex,"index.html"),"utf8"),"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page","project-example"]){
     const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+(page==="project-example"?' data-public-route="leaving" data-direct-login="true"':'')+'>');
     writeFileSync(join(dest,page+".html"),decorate(html));

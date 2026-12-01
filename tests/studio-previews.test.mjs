@@ -13,9 +13,11 @@ test("Studio deploy contains only the requested previews and public assets",()=>
       const html=readFileSync(join(dir,page+".html"),"utf8");
       assert.ok(html.includes('data-studio-preview="'+page+'"'));
       assert.ok(html.includes('id="cta6-mosaic"'));
+      assert.ok(html.includes('href="/favicon.svg"'));
       assert.ok(html.includes('id="studio-preview-toggle"'));
       assert.ok(html.includes('href="/svg-editor/"'));
     }
+    assert.deepEqual(readdirSync(join(dir,"assets/project-icons")).sort(),readdirSync(new URL("../sites/_apex/assets/project-icons/",import.meta.url)).sort());
     const router=readFileSync(join(dir,"assets/public-home-transition.js"),"utf8");
     assert.ok(router.includes('if(push||path!=="/projects"'));
     const entry=readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8");
