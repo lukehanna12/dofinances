@@ -21,15 +21,45 @@ const geometryCache=new Map();
 export function advanceSurfaceEmission(previous,target,elapsedMs){
   return Math.max(clamp(target),clamp(previous)-Math.max(0,elapsedMs)/DECAY_MS,0);
 }
-// The cross section of an extruded glass stroke is a rounded tube. The
-// nearest vector centerline defines the outward lateral normal; the cap
-// bends continuously into the front-facing normal. An elliptical depth
-// profile keeps the stroke's 2D silhouette intact.
+// A raised stroke is a planar face with inward quarter-circle fillets,
+// not a semicircular tube over its entire width. In the cross section
+// (d,z), a fillet has circle center (r-b,0), radius b, and runs from
+// (r,0) to (r-b,b). The top is tangent to the arc and the outer edge
+// is vertical. The original XY silhouette is unchanged.
+// b/r is dimensionless; choose 3/4 of the half-width for a broad bevel
+// and a flat central quarter of the full stroke width.
+export const STROKE_EDGE_RADIUS_RATIO=.75;
+export function strokeEdgeSurface(dx,dy,radius=R){
+  const r=Math.max(0,radius),b=r*STROKE_EDGE_RADIUS_RATIO;
+  const d=Math.hypot(dx,dy);
+  if(!b||d>=r)return {height:0,normal:d?[dx/d,dy/d,0]:[0,0,1],inside:d<=r,bevelRadius:b};
+  const u=clamp((d-(r-b))/b);
+  const nz=Math.sqrt(Math.max(0,1-u*u));
+  return {height:b*nz,normal:u?[dx/d*u,dy/d*u,nz]:[0,0,1],inside:true,bevelRadius:b};
+}
 export function tubeSurfaceNormal(dx,dy,radius=R){
-  const d=Math.hypot(dx,dy),s=clamp(d/radius),nz=Math.sqrt(Math.max(0,1-s*s));
-  if(d===0)return [0,0,1];
-  const nx=dx/d*s,ny=dy/d*s,n=Math.hypot(nx,ny,nz);
-  return [nx/n,ny/n,nz/n];
+  return strokeEdgeSurface(dx,dy,radius).normal;
+}
+// Pixel footprints sample the continuous bevel, rather than replacing
+// it with a fixed-pixel edge. Integrate the cross-section over the
+// covered interval analytically; this preserves the narrow bevel's
+// contribution at low display densities. The exact point normal above
+// remains the reference geometry.
+function filteredStrokeSurface(dx,dy,d,step){
+  if(!Number.isFinite(d))return {height:0,normal:[0,0,1]};
+  const b=R*STROKE_EDGE_RADIUS_RATIO,start=R-b;
+  if(d===0)return strokeEdgeSurface(0,0);
+  const ex=dx/d,ey=dy/d;
+  const half=step*.5*(Math.abs(ex)+Math.abs(ey));
+  const lo=Math.max(0,d-half),hi=Math.min(R,d+half);
+  if(hi<=lo)return strokeEdgeSurface(dx,dy);
+  const face=Math.max(0,Math.min(hi,start)-lo);
+  const a=clamp((lo-start)/b),c=clamp((hi-start)/b);
+  const integral=u=>.5*(u*Math.sqrt(Math.max(0,1-u*u))+Math.asin(u));
+  const lateral=b*(c*c-a*a)*.5;
+  const vertical=face+b*(integral(c)-integral(a));
+  const length=Math.hypot(lateral,vertical)||1;
+  return {height:b*vertical/(hi-lo),normal:[ex*lateral/length,ey*lateral/length,vertical/length]};
 }
 export function roundedTileSurface(x,y,radius=.17){
   const r=clamp(radius,.02,.49),qx=Math.abs(x-.5)-.5+r,qy=Math.abs(y-.5)-.5+r;
@@ -54,21 +84,27 @@ export function surfaceLighting(nx,ny,nz,lx,ly,lz){
 // One distributed source illuminates both the curved icon and square.
 // Integrate a smooth irradiance kernel over the disk; never use the
 // cursor as a single narrow point ray or clamp it to the icon bounds.
-export function diskSurfaceLighting(nx,ny,nz,tx,ty,tz,lx,ly,depth){
-  const z=Math.max(.20,depth),z2=z*z;
-  let energy=0,diffuse=0,specular=0,tileDiffuse=0,tileSpecular=0;
+export function diskSurfaceLighting(nx,ny,nz,tx,ty,tz,lx,ly,depth,height=0){
+  // Both materials see one source plane. Raised icon points sit closer
+  // to the disk than the tile; incidence and glints use that real depth.
+  const tileZ=Math.max(.20,depth),tileZ2=tileZ*tileZ;
+  const z=Math.max(.01,tileZ-height),z2=z*z;
+  let energy=0,tileEnergy=0,diffuse=0,specular=0,tileDiffuse=0,tileSpecular=0;
   for(const [ox,oy,w] of diskSamples){
-    const x=lx+ox,y=ly+oy,n2=x*x+y*y+z2,n=Math.sqrt(n2),a=x/n,b=y/n,c=z/n;
+    const x=lx+ox,y=ly+oy,xy2=x*x+y*y,n2=xy2+z2,n=Math.sqrt(n2),a=x/n,b=y/n,c=z/n;
     const h=1/Math.sqrt(2+2*c),weight=w*(z2/n2)**2;
-    const incidence=clamp(nx*a+ny*b+nz*c),tileIncidence=clamp(tx*a+ty*b+tz*c);
-    const half=clamp((nx*a+ny*b+nz*(c+1))*h),tileHalf=clamp((tx*a+ty*b+tz*(c+1))*h);
+    const tn2=xy2+tileZ2,tn=height?Math.sqrt(tn2):n,ta=x/tn,tb=y/tn,tc=tileZ/tn;
+    const th=height?1/Math.sqrt(2+2*tc):h,tw=height?w*(tileZ2/tn2)**2:weight;
+    const incidence=clamp(nx*a+ny*b+nz*c),tileIncidence=clamp(tx*ta+ty*tb+tz*tc);
+    const half=clamp((nx*a+ny*b+nz*(c+1))*h),tileHalf=clamp((tx*ta+ty*tb+tz*(tc+1))*th);
     energy+=weight;diffuse+=weight*(.28+.72*incidence);specular+=weight*half**18;
-    tileDiffuse+=weight*(.28+.72*tileIncidence);tileSpecular+=weight*tileHalf**18;
+    tileEnergy+=tw;tileDiffuse+=tw*(.28+.72*tileIncidence);tileSpecular+=tw*tileHalf**18;
   }
   const norm=.25+.75*(z2/(z2+ring*ring))**2;
+  const tileNorm=.25+.75*(tileZ2/(tileZ2+ring*ring))**2;
   const fresnel=n=>.38+.62*(.04+.96*(1-clamp(n))**5);
   return {beam:clamp(energy/norm),diffuse:diffuse/energy,specular:specular/energy*fresnel(nz),
-    tileDiffuse:tileDiffuse/energy,tileSpecular:tileSpecular/energy*fresnel(tz)};
+    tileBeam:clamp(tileEnergy/tileNorm),tileDiffuse:tileDiffuse/tileEnergy,tileSpecular:tileSpecular/tileEnergy*fresnel(tz)};
 }
 const srgb=v=>v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055;
 function rgb(value,convert){
@@ -140,6 +176,7 @@ function buildSurface(size,segments,radius,colors,field){
     }
   }
   const points=[],peak=new Float32Array(count*3);
+  const bevelAudit={model:"inward-quarter-circle",radius:R*STROKE_EDGE_RADIUS_RATIO,faceHeight:R*STROKE_EDGE_RADIUS_RATIO,strokeWidth:2*R,curvedSamples:0,faceSamples:0};
   for(let iy=0;iy<size;iy++)for(let ix=0;ix<size;ix++){
     const k=iy*size+ix,x=(ix+.5)*step-PAD,y=(iy+.5)*step-PAD,d=Math.sqrt(dist[k]);
     const tube=smooth((R+aa-d)/(2*aa)),wire=smooth((WIRE+aa-d)/(2*aa));
@@ -148,7 +185,10 @@ function buildSurface(size,segments,radius,colors,field){
     const rim=inside*Math.exp(-.5*((tile.distance+.009)/.018)**2);
     const spread=inside*Math.exp(-.5*((x-.5)/.27)**2-.5*((y-.5)/.23)**2);
     const color=colorAt(x,y,colors,field);
-    const [nx,ny,nz]=tubeSurfaceNormal(dxs[k],dys[k]);
+    const geometry=filteredStrokeSurface(dxs[k],dys[k],d,step);
+    const [nx,ny,nz]=geometry.normal;
+    if(tube>0&&nz>0&&nz<.999999)bevelAudit.curvedSamples++;
+    if(tube>0&&nz>=.999999)bevelAudit.faceSamples++;
     // Canonical saturated field: thin white source, translucent glass
     // face, broad chromatic penumbra and weaker tile reflection/scatter.
     const cTube=clamp(.46*tube+.32*halo+.15*spill);
@@ -161,9 +201,9 @@ function buildSurface(size,segments,radius,colors,field){
     if(peak[k*3]+peak[k*3+1]+peak[k*3+2]<.002){
       peak[k*3]=peak[k*3+1]=peak[k*3+2]=0;continue;
     }
-    points.push({k,x,y,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,tx:tile.nx,ty:tile.ny,tz:tile.nz,color});
+    points.push({k,x,y,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,height:geometry.height,tx:tile.nx,ty:tile.ny,tz:tile.nz,color});
   }
-  return {size,points,peak};
+  return {size,points,peak,bevelAudit};
 }
 function writeFrame(state){
   const {peak,values,image,ctx}=state,data=image.data;
@@ -209,7 +249,7 @@ export function createSurfaceLight(tile,img,palette,field,convert){
 }
 export function readSurfaceLight(canvas){
   const s=surfaceStates.get(canvas);
-  return s?.ready?{values:s.values,peak:s.peak,size:s.size,time:s.time,maximum:s.maximum}:null;
+  return s?.ready?{values:s.values,peak:s.peak,size:s.size,time:s.time,maximum:s.maximum,bevel:{...s.bevelAudit}}:null;
 }
 export function updateSurfaceLight(state,power,target,focus,now){
   if(!state?.ready)return false;
@@ -239,16 +279,16 @@ export function updateSurfaceLight(state,power,target,focus,now){
     for(const p of points){
       const {k,x,y,nx,ny,nz}=p,idx=k*3;
       const lx=fx-x,ly=fy-y;
-      const surface=diskSurfaceLighting(nx,ny,nz,p.tx,p.ty,p.tz,lx,ly,depth);
-      const broad=.18+.82*surface.beam;
-      // The centerline is an emitter, the curved body a secondary
-      // scatterer. Surface normals influence the glass and white glints,
-      // not the position or thickness of the actual vector wire.
+      const surface=diskSurfaceLighting(nx,ny,nz,p.tx,p.ty,p.tz,lx,ly,depth,p.height);
+      const broad=.18+.82*surface.beam,tileBroad=.18+.82*surface.tileBeam;
+      // The embedded centerline remains an emitter. The raised face and
+      // its inward quarter-circle shoulders scatter the disk light;
+      // their normals control glints, not the SVG outline or wire width.
       const wire=clamp(p.wire+.43*p.near);
       const w=clamp((.65*wire+.24*p.near)*broad+diffuse*(.55*p.tube*surface.specular+.22*p.tube*surface.diffuse+.07*p.halo)*broad);
       const c=clamp((.72*wire+.38*p.halo+.12*p.spill)*broad+diffuse*(.48*p.tube*surface.diffuse+.14*p.spill)*broad);
-      const ct=(.10*p.spread+.14*p.rim*surface.tileDiffuse)*broad*requested;
-      const wt=(.036*p.spread+.13*p.rim*surface.tileSpecular)*broad*requested;
+      const ct=(.10*p.spread+.14*p.rim*surface.tileDiffuse)*tileBroad*requested;
+      const wt=(.036*p.spread+.13*p.rim*surface.tileSpecular)*tileBroad*requested;
       for(let ch=0;ch<3;ch++){
         const a=clamp(p.color[ch]*(c+ct)),b=clamp(w+wt);
         const local=peak[idx+ch]>0?clamp((1-(1-a)*(1-b))/peak[idx+ch]):0;

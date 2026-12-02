@@ -306,3 +306,34 @@ test("Studio distributed circular source spans one square and has a broad balanc
   assert.equal(glowFocusGeometry(120,50,tile,icon).sourceX,1.2);
   assert.equal(glowFocusGeometry(50,50,tile,icon).sourceY,.5);
 });
+
+
+test("Stroke edge is an inward quarter-circle tangent to a raised planar face",async()=>{
+  const {strokeEdgeSurface,STROKE_EDGE_RADIUS_RATIO,diskSurfaceLighting}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  const r=1,b=r*STROKE_EDGE_RADIUS_RATIO,a=r-b;
+  assert.equal(STROKE_EDGE_RADIUS_RATIO,.75);
+  assert.deepEqual(strokeEdgeSurface(0,0,r).normal,[0,0,1]);
+  assert.equal(strokeEdgeSurface(a,0,r).height,b);
+  assert.deepEqual(strokeEdgeSurface(a,0,r).normal,[0,0,1]);
+  assert.equal(strokeEdgeSurface(r,0,r).height,0);
+  assert.deepEqual(strokeEdgeSurface(r,0,r).normal,[1,0,0]);
+  assert.equal(strokeEdgeSurface(r+.01,0,r).inside,false);
+  for(let i=0;i<=90;i++){
+    const angle=i*Math.PI/180,d=a+b*Math.sin(angle);
+    const f=strokeEdgeSurface(d,0,r);
+    assert.ok(Math.abs((d-a)**2+f.height**2-b*b)<1e-12);
+    assert.ok(Math.abs(f.normal[0]-Math.sin(angle))<1e-7);
+    assert.ok(Math.abs(f.normal[2]-Math.cos(angle))<1e-7);
+    assert.ok(Math.abs(Math.hypot(...f.normal)-1)<1e-12);
+    const scaled=strokeEdgeSurface(d*2,0,r*2);
+    assert.ok(Math.abs(scaled.height-2*f.height)<1e-12);
+    assert.deepEqual(scaled.normal,f.normal);
+  }
+  const right=strokeEdgeSurface(a+b/Math.sqrt(2),0,r),left=strokeEdgeSurface(-a-b/Math.sqrt(2),0,r);
+  assert.ok(Math.abs(right.height-left.height)<1e-12&&right.normal[0]===-left.normal[0]);
+  const raised=diskSurfaceLighting(...right.normal,0,0,1,.3,0,.3,.015);
+  const flat=diskSurfaceLighting(...right.normal,0,0,1,.3,0,.3,0);
+  assert.notEqual(raised.specular,flat.specular);
+  assert.ok(Math.abs(raised.tileSpecular-flat.tileSpecular)<1e-12);
+  assert.ok(Math.abs(raised.tileBeam-flat.tileBeam)<1e-12);
+});

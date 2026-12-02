@@ -99,6 +99,10 @@ try{
     throw error;
   }
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-surface-light")].every(c=>getComputedStyle(c).mixBlendMode==="screen"&&getComputedStyle(c).transitionDuration==="0s")'),"Visible emission is composited once without an additional easing layer");
+  const bevels=await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].map(c=>m.readSurfaceLight(c)?.bevel)})()`);
+  assert.equal(bevels.length,16);
+  assert.ok(bevels.every(b=>b?.model==="inward-quarter-circle"&&b.radius===b.faceHeight&&Math.abs(b.radius/b.strokeWidth-.375)<1e-12&&b.curvedSamples>0),"Every actual rendered icon uses the inward quarter-circle stroke profile");
+  console.log("PASS: inward quarter-circle stroke geometry on all sixteen live optical fields");
   await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
