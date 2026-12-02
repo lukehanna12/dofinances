@@ -560,3 +560,26 @@ jobs:
             sleep 2
           done
           exit 1
+
+
+  smoke-studio-topbar:
+    name: Confirm live Studio top bar study
+    needs: [deploy, deploy-host-router]
+    if: >-
+      ${{ github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Studio browser validation
+        uses: actions/checkout@v6
+      - name: Verify selectable desktop and mobile top bars and isolation
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if DOFINANCES_SMOKE_TARGET=topbar node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            sleep 2
+          done
+          exit 1

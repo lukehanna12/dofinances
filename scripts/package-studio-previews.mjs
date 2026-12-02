@@ -28,7 +28,7 @@ export function packageStudio(output){
   for(const file of readdirSync(join(apex,"assets")))if(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file))copy("assets/"+file);
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js"])cpSync(join(src,file),join(assets,file));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");
   routing=once(routing,'const routePath=()=>location.pathname.replace(/\\/+$/,"")||"/";','const routePath=()=>document.body.dataset.studioPreview==="project-example"?"/projects":"/";');
@@ -46,7 +46,14 @@ export function packageStudio(output){
   for(const page of ["landing-page","project-example"]){
     const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+(page==="project-example"?' data-public-route="leaving" data-direct-login="true"':'')+'>');
     const preview=versionLandingOptics(html,optics,page==="landing-page");
-    writeFileSync(join(dest,page+".html"),decorate(preview));
+    let decorated=decorate(preview);
+    if(page==="landing-page"){
+      decorated=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-topbar="original"');
+      decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar.css?v='+version("studio-topbar.css")+'">\n</head>');
+      decorated=once(decorated,"  </nav>\n</aside>", "  </nav>\n"+readFileSync(join(src,"topbar-panel.html"),"utf8")+"\n</aside>");
+      decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar.js?v='+version("studio-topbar.js")+'"></script>\n</body>');
+    }
+    writeFileSync(join(dest,page+".html"),decorated);
   }
   writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n");
   writeFileSync(join(dest,"index.html"),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/landing-page"><title>Studio | DoFinances</title></head><body><a href="/landing-page">Landing Page</a></body></html>');
