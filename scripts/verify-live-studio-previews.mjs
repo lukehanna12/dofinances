@@ -150,6 +150,7 @@ try{
     const styles=["original","custom","mosaic","ribbon","rule"];
     assert.deepEqual(await evalJS('[...document.querySelectorAll("#studio-topbar-lab input[name=studio-topbar]")].map(e=>e.value)'),["rule","original","custom","mosaic","ribbon"]);
     const selectVisible=async style=>{
+      await until('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="true"&&Math.abs(document.getElementById("studio-preview-sidebar").getBoundingClientRect().left)<.5',"Studio sidebar fully open");
       const point=await evalJS(`(()=>{const choice=document.querySelector('#studio-topbar-lab input[value="'+${JSON.stringify(style)}+'"]').closest("label");choice.scrollIntoView({block:"nearest"});const r=choice.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
       await until(`document.elementFromPoint(${point.x},${point.y})?.closest("label")?.querySelector("input")?.value===${JSON.stringify(style)}`,"Visible clickable "+style);
       await mouse("mouseMoved",point.x,point.y);await mouse("mousePressed",point.x,point.y,"left",1);await mouse("mouseReleased",point.x,point.y,"left",0);
