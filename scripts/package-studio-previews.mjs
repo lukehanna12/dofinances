@@ -25,7 +25,7 @@ export function packageStudio(output){
   const assets=join(dest,"assets");
   const copy=(path)=>{const target=join(dest,path);mkdirSync(dirname(target),{recursive:true});cpSync(join(apex,path),target,{recursive:true});};
   copy("favicon.svg");copy("assets/home-dashboard");
-  for(const file of readdirSync(join(apex,"assets")))if(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file))copy("assets/"+file);
+  for(const file of readdirSync(join(apex,"assets")))if(!/^public-home-desert\./.test(file)&&(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file)))copy("assets/"+file);
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   const optics=prepareLandingOptics(assets);
   for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js"])cpSync(join(src,file),join(assets,file));
@@ -52,7 +52,9 @@ export function packageStudio(output){
   if(start<0||end<0)throw Error("Studio project back contract changed");
   projects=projects.slice(0,start)+"    const showGallery=()=>{};\n"+projects.slice(end);
   writeFileSync(entry,projects);
-  const shell=once(readFileSync(join(apex,"index.html"),"utf8"),"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
+  const apexShell=readFileSync(join(apex,"index.html"),"utf8");
+  const publicOnlyRemoved=once(once(apexShell,"  <link rel=\"stylesheet\" href=\"/assets/public-home-desert.css\">\n",""),"  <script type=\"module\" src=\"/assets/public-home-desert.js\"></script>\n","");
+  const shell=once(publicOnlyRemoved,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page","project-example"]){
     const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+(page==="project-example"?' data-public-route="leaving" data-direct-login="true"':'')+'>');
     const preview=versionLandingOptics(html,optics,page==="landing-page");

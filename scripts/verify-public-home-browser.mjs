@@ -139,6 +139,8 @@ try{
   await sleep(80);
  }
  assert.ok(ready,"Public Home did not create its 66 Dashboard squares");
+ const desertState=await evaluate(`(()=>{const b=document.getElementById("public-desert-button");if(!b)return null;const first=b.dataset.state;b.click();const second=b.dataset.state;b.click();return {first,second,third:b.dataset.state,pressed:b.getAttribute("aria-pressed"),tag:b.tagName,role:b.getAttribute("role"),svg:!!b.querySelector("svg")};})()`);
+ assert.deepEqual(desertState,{first:"day",second:"night",third:"day",pressed:"false",tag:"BUTTON",role:null,svg:true},"Native desert control toggles both states in reduced motion");
  const expression=[
  '(()=>{const grid=document.getElementById("cta6-mosaic");',
  'const logo=document.getElementById("dashboard-title");',
@@ -165,6 +167,7 @@ try{
  'themeRemoved:!document.getElementById("public-theme-toggle"),',
  'themeMode:document.documentElement.dataset.dofTheme,',
  'footer:box(document.querySelector("body>.workspace-footer")),',
+ 'desert:box(document.getElementById("public-desert-button")),',
  'footerOpacity:getComputedStyle(document.querySelector("body>.workspace-footer")).opacity,',
  'edgeMask:getComputedStyle(grid).maskImage,',
  'gpuReady:document.body.dataset.gpuScene==="ready",',
@@ -211,12 +214,17 @@ try{
     near(g.logo.centerY,g.grid.centerY-Math.min(2.5*(950/11),Math.max(0,(height-44)/2-g.logo.height/2-12)),"Centered logo elevation",width);
   }else{
     near(g.logo.left,32,"Corner wordmark margin",width);
-    near(g.logo.top+g.logo.height,height-32,"Corner wordmark bottom",width);
+    near(g.logo.top+g.logo.height,height-24-.75*(950/11),"Corner wordmark clears desert button",width);
     assert.equal(g.font,"157.5px","Desktop logo must never shrink before snapping to centered layout");
     assert.ok(g.logo.left+g.logo.width<=width-182+1,"Wordmark must not overlap the CTA stack");
     if(width>=1440)assert.equal(g.font,"157.5px");
   }
   near(g.square.width,(1080-130)/11,"Fixed square size",width);
+  near(g.desert.height,.75*g.square.height,"Desert full animation envelope",width);
+  near(g.desert.width,g.desert.height*1717.514/1029.75,"Desert aspect ratio",width);
+  assert.ok(g.desert.left>=0&&g.desert.top>=0&&g.desert.top+g.desert.height<=height,"Desert stays inside the viewport");
+  const overlaps=(a,b)=>a.left<b.left+b.width-.5&&a.left+a.width>b.left+.5&&a.top<b.top+b.height-.5&&a.top+a.height>b.top+.5;
+  assert.ok(!overlaps(g.desert,g.logo)&&!g.items.some(item=>overlaps(g.desert,item.rect))&&!overlaps(g.desert,g.footer),"Desert hit target clears logo, CTAs and copyright");
   assert.equal(g.gap,"13px");
   assert.equal(g.logoText,"DoFinances");
   assert.equal(g.logoTypography[1],"550");

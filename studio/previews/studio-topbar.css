@@ -190,6 +190,15 @@ body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #public-menu
 /* Custom: Rule typography and inner separators, Original icon geometry and
  * transparent color-only text interactions. Original bar inset and action
  * spacing are inherited directly, including the compact-width rules. */
+/* Paint both requested edge borders without changing the established icon,
+ * button and separator centers within the 44px navigation bar. */
+body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu{
+  border-top:1px solid rgba(255,255,255,.20);
+  border-bottom:1px solid rgba(0,0,0,.10);
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-inner{
+  height:calc(100% + 1px);margin-top:-1px;
+}
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-links{
   display:flex;flex:1 1 0;min-width:0;max-width:none;height:100%;gap:0;justify-content:center;
 }
