@@ -74,7 +74,46 @@ try{
   await cmd("Network.setCacheDisabled",{cacheDisabled:true});
   const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
-  if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
+  if(process.env.DOFINANCES_SMOKE_TARGET==="studio-logo"){
+    // Real WebGPU render passes into an owned offscreen attachment, not
+    // an emulated ready state. The Linux CI swapchain is not reliable.
+    const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
+    await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+    await cmd("Page.navigate",{url:origin+"/landing-page?webgpu-offscreen-ci=1&glass-source-proof=1&release="+(process.env.GITHUB_SHA||Date.now())});
+    await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.studioLogoBackdrop?.icons===16&&window.__dashboardGpuControls?.sourceRegionDigest',"actual GPU logo lower attachment");
+    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true]").length===16',"mounted optical worker");
+    const point=await evalJS(`(()=>{
+      const brand=document.getElementById("dashboard-title").getBoundingClientRect();
+      const candidates=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{
+        const r=t.getBoundingClientRect(),s=getComputedStyle(t),x=r.left+r.width/2,y=r.top+r.height/2;
+        return {slug:t.dataset.homeProjectIcon,x,y,w:r.width,h:r.height,alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1),
+          score:Math.hypot(x-Math.max(brand.left,Math.min(x,brand.right)),y-Math.max(brand.top,Math.min(y,brand.bottom)))};
+      }).filter(q=>q.alpha>.1&&q.x>30&&q.y>65&&q.x<innerWidth-30&&q.y<innerHeight-65&&document.elementFromPoint(q.x,q.y)?.closest(".dashboard-home")&&!document.elementFromPoint(q.x,q.y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action"));
+      return candidates.sort((a,b)=>a.score-b.score)[0]||null;
+    })()`);
+    assert.ok(point,"Visible square near the logo");
+    const box=[point.x-point.w*.4,point.y-point.h*.4,point.w*.8,point.h*.8];
+    const read=kind=>evalJS('window.__dashboardGpuControls.sourceRegionDigest('+JSON.stringify(kind)+','+JSON.stringify(box)+',"numeric")');
+    const base=await read("base"),dark=await read("studio-logo");
+    assert.deepEqual([base.width,base.height],[dark.width,dark.height]);
+    assert.ok(dark.values.some((v,i)=>i%4!==3&&Math.abs(v-base.values[i])>.003),"Actual lower attachment contains square/icon color rather than raw wallpaper");
+    const before=await evalJS("window.__dashboardWebGPU.studioLogoBackdrop");
+    await mouse("mouseMoved",point.x,point.y);
+    await until('window.__dashboardWebGPU?.studioLogoBackdrop?.activeEmission>0&&window.__dashboardWebGPU.studioLogoBackdrop.emissionUploads>'+before.emissionUploads,"actual live optical texture uploaded");
+    await pause(250);
+    const lit=await read("studio-logo"),baseAfter=await read("base");
+    assert.deepEqual(baseAfter.values,base.values,"No optical feedback into original wallpaper");
+    let maxGain=0;
+    for(let i=0;i<lit.values.length;i++)if(i%4!==3)maxGain=Math.max(maxGain,lit.values[i]-dark.values[i]);
+    assert.ok(maxGain>.025,"Actual completed lower attachment includes illuminated optical source");
+    const audit=await evalJS("window.__dashboardWebGPU.studioLogoBackdrop");
+    assert.ok(audit.squareInstances>16&&audit.icons===16&&audit.mipCount>1&&audit.frames>before.frames);
+    await mouse("mouseMoved",5,5);
+    await until('window.__dashboardWebGPU?.studioLogoBackdrop?.activeEmission===0',"live glow cleared after decay");
+    const cleared=await read("studio-logo");
+    assert.ok(cleared.values.every((v,i)=>Math.abs(v-dark.values[i])<.003),"Logo lower attachment returns to unilluminated mosaic");
+    console.log("PASS: real offscreen GPU Studio logo backdrop with squares, icons, live screen-blended emission and clean decay "+JSON.stringify({audit,maxGain,point}));
+  }else if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Independent live production optical check. The CI software GPU
     // may fail the unrelated native glass swapchain. Do not spoof
     // readiness or change glass; test the actual deployed optical module
