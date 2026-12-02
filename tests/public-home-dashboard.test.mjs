@@ -137,7 +137,7 @@ test("GitHub profile opens in a new tab; remaining public top-bar controls are i
   const handler=asset("assets/public-home-menu.js");
   assert.match(handler,/toggle\.addEventListener\("click"/);
   assert.match(handler,/event\.key==="Escape"/);
-  assert.match(handler,/compact\.addEventListener\("change",close\)/);
+  assert.match(handler,/compact\.addEventListener\("change",\(\)=>\{if\(!compact\.matches\)close\(\);\}\)/);
 });
 test("Viewport side fades alter square alpha only, while the photo and logo stay intact",()=>{
   assert.doesNotMatch(home,/public-home-edge-fade/,"Never place a dark scrim over the scene");

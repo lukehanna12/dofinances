@@ -32,5 +32,6 @@ if(toggle&&panel){
       toggle.focus();
     }
   });
-  compact.addEventListener("change",close);
+  // A delayed enter-compact notification must not close a newly opened menu.
+  compact.addEventListener("change",()=>{if(!compact.matches)close();});
 }
