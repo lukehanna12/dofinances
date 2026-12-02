@@ -561,3 +561,27 @@ test("Home resize submission is GPU-paced and shares coincident reference lattic
   assert.match(gpu,/canvas\.width!==w\)canvas\.width=w/);
   assert.match(gpu,/sourceScale=continuous\?2:dpr/);
 });
+
+
+test("Dark lighting surfaces are removed from layout and scalar release reuses exact native samples",async()=>{
+  const {buildOpticalMesh,sampleOpticalPresentation}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  const mesh=buildOpticalMesh([[.3,.5,.7,.5]],.17,[[.5,.7,.9],[.9,.4,.7]],[50,50,90,80,70,40,75,70,50,60]);
+  const state={...mesh,values:new Float32Array(mesh.peak.length),uniformStrength:1,perimeterStrength:.5};
+  for(const size of [97,211,403]){
+    for(const strength of [1,.91,.42,.003]){
+      state.uniformStrength=strength;
+      const actual=sampleOpticalPresentation(state,size),cache=state.presentationUniform;
+      const exact=sampleOpticalPresentation({...state},size,true);
+      assert.deepEqual(actual.pixels,exact.pixels,"No output approximation in scalar release");
+      assert.equal(state.presentationUniform,cache);
+    }
+    state.perimeterStrength=.2;
+    assert.deepEqual(sampleOpticalPresentation(state,size).pixels,sampleOpticalPresentation({...state},size,true).pixels);
+  }
+  const source=readFileSync(new URL("../sites/_apex/assets/public-home-glow-surface.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
+  assert.match(css,/\.studio-surface-light:not\(\[data-surface-lit\]\)\{display:none\}/);
+  assert.match(source,/setSurfaceVisible\(state\.canvas,true\)/);
+  assert.match(source,/setSurfaceVisible\(state\.canvas,false\)/);
+  assert.match(source,/surfaceResizeObserver\?\?=new ResizeObserver/);
+});

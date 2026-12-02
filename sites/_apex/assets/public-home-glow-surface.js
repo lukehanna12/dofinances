@@ -28,6 +28,40 @@ const surfaceStates=new WeakMap();
 const geometryCache=new Map();
 const remoteStates=new Map();
 const pendingInputs=new Map();
+// One observer for the landing mosaic. Its delivery already follows layout;
+// dark emitters need only their border-box width, not a computed-style read.
+const surfaceByTile=new WeakMap();
+let surfaceResizeObserver=null;
+function refreshSurfaceWidth(state,width){
+  state.width=Math.max(1,width);
+  state.desiredSize=Math.max(1,Math.ceil(state.width*SPAN*(devicePixelRatio||1)));
+  state.radiusDirty=true;
+}
+function measureSurfaceRadius(state){
+  if(!state.radiusDirty)return;
+  state.radius=(parseFloat(getComputedStyle(state.tile).borderTopLeftRadius)||0)/state.width;
+  state.radiusDirty=false;
+}
+function observeSurface(state){
+  surfaceByTile.set(state.tile,state);
+  if(typeof ResizeObserver==="undefined")return;
+  surfaceResizeObserver??=new ResizeObserver(entries=>{
+    for(const entry of entries){
+      const state=surfaceByTile.get(entry.target);
+      if(!state)continue;
+      const box=Array.isArray(entry.borderBoxSize)?entry.borderBoxSize[0]:entry.borderBoxSize;
+      refreshSurfaceWidth(state,box?Math.round(box.inlineSize):entry.target.offsetWidth);
+      if(state.maximum>0||pendingInputs.has(state.id)||batchIds.has(state.id))measureSurfaceRadius(state);
+    }
+  });
+  surfaceResizeObserver.observe(state.tile,{box:"border-box"});
+}
+function setSurfaceVisible(canvas,visible){
+  // A transparent 1px backing canvas has zero optical contribution.
+  // Do not keep a full tile-sized screen-blend layer in the compositor.
+  if(visible){if(!canvas.hasAttribute("data-surface-lit"))canvas.dataset.surfaceLit="";}
+  else if(canvas.hasAttribute("data-surface-lit"))canvas.removeAttribute("data-surface-lit");
+}
 let opticalWorker=null,workerFailed=false,workerBusy=false,flushQueued=false,nextSurfaceId=1;
 const batchIds=new Set();
 
@@ -86,8 +120,12 @@ function receiveOptical(event){
     if(m.pixels&&m.size===state.desiredSize){
       if(state.canvas.width!==m.size)state.canvas.width=state.canvas.height=m.size;
       state.ctx.putImageData(new ImageData(m.pixels,m.size,m.size),0,0);
+      setSurfaceVisible(state.canvas,true);
       noteEmissionFrame(state.canvas);
-    }else if(m.clear){if(state.canvas.width!==1||state.canvas.height!==1){state.canvas.width=state.canvas.height=1;noteEmissionFrame(state.canvas);}}
+    }else if(m.clear){
+      setSurfaceVisible(state.canvas,false);
+      if(state.canvas.width!==1||state.canvas.height!==1){state.canvas.width=state.canvas.height=1;noteEmissionFrame(state.canvas);}
+    }
     state.meshAudit=m.mesh;state.perimeterStrength=m.perimeterStrength;
     if(m.rendered)state.rendered=m.rendered;
     state.ready=true;state.tile.dataset.studioSurfaceReady="true";
@@ -394,6 +432,36 @@ export function sampleOpticalPresentation(state,size,audit=false){
     for(let i=0;i<peak.length;i++)emitted[i]=actualPeak(i);
     state.presentationVertexPeak=peak;state.presentationVertexSuppression=suppression;
   }
+  // Uniform saturation/release is exactly a scalar multiplication of
+  // the same continuous field. Cache only the current presentation's
+  // unscaled sums and invalidate on any size, geometry or rim change.
+  // No display-resolution lookup is used for optical simulation.
+  if(uniform&&!audit){
+    let cache=state.presentationUniform;
+    if(!cache||cache.size!==size||cache.peak!==peak||cache.suppression!==suppression){
+      const sums=new Float64Array(size*size*3);
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        let r=0,g=0,bl=0;
+        for(let sy=0;sy<ss;sy++)for(let sx=0;sx<ss;sx++){
+          const k=(y*ss+sy)*sampleSize+x*ss+sx,t=faces[k];if(t===0xffffffff)continue;
+          const a=triangles[t]*3,b=triangles[t+1]*3,c=triangles[t+2]*3,u=weights[k*2],v=weights[k*2+1],w=1-u-v;
+          r+=u*emitted[a]+v*emitted[b]+w*emitted[c];
+          g+=u*emitted[a+1]+v*emitted[b+1]+w*emitted[c+1];
+          bl+=u*emitted[a+2]+v*emitted[b+2]+w*emitted[c+2];
+        }
+        const p=(y*size+x)*3;sums[p]=r;sums[p+1]=g;sums[p+2]=bl;
+      }
+      cache=state.presentationUniform={size,peak,suppression,sums};
+    }
+    const sums=cache.sums;
+    for(let k=0;k<size*size;k++){
+      const p=k*3,r=sums[p]*uniformStrength*factor,g=sums[p+1]*uniformStrength*factor,bl=sums[p+2]*uniformStrength*factor;
+      const alpha=Math.max(r,g,bl),j=k*4;
+      if(alpha>0){pixels[j]=Math.round(255*r/alpha);pixels[j+1]=Math.round(255*g/alpha);pixels[j+2]=Math.round(255*bl/alpha);pixels[j+3]=Math.round(255*alpha);}
+    }
+    return {pixels,peak:null,values:null,rendered:null};
+  }
+  state.presentationUniform=null;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     let r=0,g=0,bl=0,pr=0,pg=0,pb=0,slowR=0,slowG=0,slowB=0;
     for(let sy=0;sy<ss;sy++)for(let sx=0;sx<ss;sx++){
@@ -435,8 +503,10 @@ function writeFrame(state){
       const frame=sampleOpticalPresentation(state,state.size);
       if(state.canvas.width!==state.size)state.canvas.width=state.canvas.height=state.size;
       state.ctx.putImageData(new ImageData(frame.pixels,state.size,state.size),0,0);
+      setSurfaceVisible(state.canvas,true);
     }else{
-      state.canvas.width=state.canvas.height=1;state.presentation=null;
+      setSurfaceVisible(state.canvas,false);
+      state.canvas.width=state.canvas.height=1;state.presentation=null;state.presentationUniform=null;
     }
     noteEmissionFrame(state.canvas);
   }
@@ -446,10 +516,10 @@ function prepareMesh(state,size,radius){
   if(rebuilt){
     Object.assign(state,buildOpticalMesh(state.segments,radius,state.colors,state.field));
     state.geometryRadius=radius;state.values=new Float32Array(state.peak.length);state.uniformStrength=0;state.perimeterStrength=0;
-    state.presentation=null;state.saturated=false;
+    state.presentation=null;state.presentationUniform=null;state.saturated=false;
   }
   const resized=state.size!==size;
-  if(resized){state.size=size;state.presentation=null;}
+  if(resized){state.size=size;state.presentation=null;state.presentationUniform=null;}
   state.ready=true;
   return rebuilt||resized;
 }
@@ -464,25 +534,19 @@ export function createSurfaceLight(tile,img,palette,field,convert){
   const state={canvas,ctx,tile,segments:null,colors:palette.map(c=>rgb(c,convert)),field,ready:false,time:0,maximum:0,remote:!!worker,id:nextSurfaceId++};
   surfaceStates.set(canvas,state);
   if(worker)remoteStates.set(state.id,state);
-  const measure=()=>{
-    const width=Math.max(1,tile.offsetWidth);
-    state.width=width;
-    state.desiredSize=Math.max(1,Math.ceil(width*SPAN*(devicePixelRatio||1)));
-    state.radius=(parseFloat(getComputedStyle(tile).borderTopLeftRadius)||0)/width;
-  };
-  measure();
-  // Resize geometry only when actual layout dimensions change. Never
-  // force layout on every dark frame or rebuild an active afterglow.
-  const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
-  observer?.observe(tile);state.observer=observer;
+  refreshSurfaceWidth(state,tile.offsetWidth);
+  measureSurfaceRadius(state);
+  observeSurface(state);
   const resize=()=>{
     if(!state.segments)return;
+    measureSurfaceRadius(state);
     prepareMesh(state,state.desiredSize,state.radius);
     tile.dataset.studioSurfaceReady="true";
   };
   state.resize=resize;
   segmentsFor(new URL(img.getAttribute("src"),document.baseURI).href).then(segments=>{
     state.segments=segments;
+    measureSurfaceRadius(state);
     if(state.remote&&opticalWorker)opticalWorker.postMessage({kind:"init",id:state.id,segments,colors:state.colors,field,size:state.desiredSize,radius:state.radius});
     else resize();
   }).catch(e=>{canvas.dataset.surfaceError=String(e);console.error("Studio optical geometry",img.getAttribute("src"),e);});
@@ -490,7 +554,8 @@ export function createSurfaceLight(tile,img,palette,field,convert){
 }
 export function disposeSurfaceLight(state){
   if(!state)return;
-  state.observer?.disconnect();
+  surfaceResizeObserver?.unobserve(state.tile);
+  surfaceByTile.delete(state.tile);
   remoteStates.delete(state.id);pendingInputs.delete(state.id);
   if(state.remote)opticalWorker?.postMessage({kind:"dispose",id:state.id});
   state.remote=false;
@@ -505,10 +570,12 @@ export function readSurfaceLight(canvas,{history=true}={}){
 }
 export function updateSurfaceLight(state,power,target,focus,now){
   if(!state)return false;
+  // Only a contributing or queued emitter needs a current radius.
+  if(!target&&!state.maximum&&!pendingInputs.has(state.id)&&!batchIds.has(state.id))return false;
+  measureSurfaceRadius(state);
   // DPR changes update presentation only; never resample optical history.
   state.desiredSize=Math.max(1,Math.ceil(state.width*SPAN*(devicePixelRatio||1)));
   if(state.remote){
-    if(!target&&!state.maximum&&!pendingInputs.has(state.id)&&!batchIds.has(state.id))return false;
     const next={power,target,focus:focus?{...focus}:null,now};
     pendingInputs.set(state.id,mergeOpticalInput(pendingInputs.get(state.id),next));
     queueFlush();return true;
@@ -616,7 +683,7 @@ if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalSco
         if(includePeak){message.peak=frame.peak;transfers.push(message.peak.buffer);}
       }
     }
-    if(pixels&&!state.maximum){message.clear=true;if(!state.audit)state.presentation=null;}
+    if(pixels&&!state.maximum){message.clear=true;if(!state.audit){state.presentation=null;state.presentationUniform=null;}}
     globalThis.postMessage(message,transfers);
   };
   const resize=prepareMesh;

@@ -522,7 +522,10 @@ export function mountStudioIconGlow(root){
   window.addEventListener("dofinances:home-restore",()=>{syncLinks();});
   window.addEventListener("dofinances:glass-startup",()=>{syncLinks();});
   window.addEventListener("popstate",()=>{syncLinks();});
-  window.addEventListener("resize",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);},{passive:true});
+  // Native links already use percentage insets and a fixed corner radius.
+  // Resize alone changes neither their border correction nor link semantics.
+  // Media changes still update touch-first semantics immediately.
+
   for(const media of [touchOnly,finePointer,coarsePointer])media.addEventListener("change",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);});
 }
 if(typeof document!=="undefined")mountStudioIconGlow(document.getElementById("cta6-mosaic"));
