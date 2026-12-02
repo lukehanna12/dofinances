@@ -646,3 +646,19 @@ test("Cold optical meshes yield between jobs and actual input promotes its emitt
  assert.match(source,/if\(m.kind==="ready"&&initInFlight===m.id\)initInFlight=null/);
  assert.match(source,/pendingInits.delete\(state.id\)/);
 });
+
+
+test("Persistent non-Home routes never prewarm invisible optical emitters",()=>{
+ const glow=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
+ const surface=readFileSync(new URL("../sites/_apex/assets/public-home-glow-surface.js",import.meta.url),"utf8");
+ assert.match(glow,/function refresh\(prepare=home\(\)\)\{[\s\S]*?if\(!prepare\)\{[\s\S]*?syncLinks\(\);return;/);
+ assert.match(glow,/setOpticalPrewarmEnabled\(home\(\)\);\s*refresh\(\)/);
+ assert.match(glow,/if\(!home\(\)\)return;\s*sample\(event\)/);
+ assert.match(glow,/setOpticalPrewarmEnabled\(false\);gesture=null;leave\(\)/);
+ assert.match(glow,/setOpticalPrewarmEnabled\(true\);refresh\(true\)/);
+ assert.match(surface,/if\(!prewarmEnabled\|\|idleInitQueued\|\|!pendingInits.size\)return/);
+ // A real exposure remains eligible regardless of the cold-warm policy.
+ const flush=surface.slice(surface.indexOf("function flushRemoteInputs"),surface.indexOf("function queueFlush"));
+ assert.doesNotMatch(flush,/prewarmEnabled/);
+ assert.match(flush,/chooseOpticalInit\(pendingInits,pendingInputs\)/);
+});

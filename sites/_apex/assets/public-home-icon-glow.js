@@ -1,5 +1,5 @@
 import {projectFromPublicHash,publicProjectHref} from "./public-projects-catalog.js";
-import {createSurfaceLight,updateSurfaceLight,disposeSurfaceLight} from "./public-home-glow-surface.js";
+import {createSurfaceLight,updateSurfaceLight,disposeSurfaceLight,setOpticalPrewarmEnabled} from "./public-home-glow-surface.js";
 export {readSurfaceLight,advanceSurfaceEmission,tubeSurfaceNormal,roundedTileSurface,surfaceLighting} from "./public-home-glow-surface.js";
 // Shared landing optical accent. The original glass silhouette remains owned
 // by WebGPU; this masked SVG accent rides the same animated DOM tile.
@@ -277,11 +277,13 @@ export function mountStudioIconGlow(root){
     const available=linksAvailable();
     // The mosaic was previously purely decorative. Expose its actual
     // project links as an accessible group only while Home is available.
-    root.setAttribute("role","group");
-    root.setAttribute("aria-label","Project shortcuts");
-    if(available)root.removeAttribute("aria-hidden");else root.setAttribute("aria-hidden","true");
+    if(root.getAttribute("role")!=="group")root.setAttribute("role","group");
+    if(root.getAttribute("aria-label")!=="Project shortcuts")root.setAttribute("aria-label","Project shortcuts");
+    if(available){if(root.hasAttribute("aria-hidden"))root.removeAttribute("aria-hidden");}
+    else if(root.getAttribute("aria-hidden")!=="true")root.setAttribute("aria-hidden","true");
     for(const link of root.querySelectorAll("[data-home-project-link]")){
-      link.inert=!available;link.tabIndex=available?0:-1;
+      if(link.inert===available)link.inert=!available;
+      if(link.tabIndex!==(available?0:-1))link.tabIndex=available?0:-1;
     }
   }
   const set=(tile,name,value)=>{if(tile.style.getPropertyValue(name)!==value)tile.style.setProperty(name,value);};
@@ -293,7 +295,14 @@ export function mountStudioIconGlow(root){
       set(active.tile,"--studio-icon-glow","0");active=null;
     }
   }
-  function refresh(){
+  function refresh(prepare=home()){
+    // A direct route has a persistent but invisible Home mosaic. Keep
+    // its semantic shortcuts, without constructing decorative light DOM,
+    // canvases, SVG geometry requests or worker meshes for hidden content.
+    if(!prepare){
+      if(navigable)for(const tile of root.querySelectorAll(".cta6-tile--icon"))ensureProjectLink(tile);
+      syncLinks();return;
+    }
     const before=entries;
     entries=[...root.querySelectorAll(".cta6-tile--icon")].map((tile,index)=>{
       const img=tile.querySelector("img.cta6-icon");if(!img)return null;
@@ -353,8 +362,9 @@ export function mountStudioIconGlow(root){
   }
   // Module runs after the shared mosaic may have populated; observe only
   // direct mosaic children, not renderer-owned styles or our accent layers.
+  setOpticalPrewarmEnabled(home());
   refresh();
-  const observer=new MutationObserver(refresh);observer.observe(root,{childList:true});
+  const observer=new MutationObserver(()=>refresh());observer.observe(root,{childList:true});
   function tick(){
     frame=0;
     const now=performance.now();
@@ -491,6 +501,8 @@ export function mountStudioIconGlow(root){
       gesture.cancelled=true;
     if(event.pointerType==="touch"){if(touchId!==event.pointerId)return;}
     else if(touchId!==null)return;
+    // Route-owned pointer movement must not start the Home RAF loop.
+    if(!home())return;
     sample(event);
   }
   function end(event){
@@ -518,10 +530,20 @@ export function mountStudioIconGlow(root){
   window.addEventListener("pointerout",event=>{if(event.pointerType!=="touch"&&!event.relatedTarget&&touchId===null)leave();},{passive:true});
   window.addEventListener("blur",()=>leave());
   document.addEventListener("visibilitychange",()=>{if(document.hidden){gesture=null;leave();}});
-  window.addEventListener("dofinances:home-dismiss",()=>{gesture=null;leave();syncLinks();});
-  window.addEventListener("dofinances:home-restore",()=>{syncLinks();});
+  window.addEventListener("dofinances:home-dismiss",()=>{
+    setOpticalPrewarmEnabled(false);gesture=null;leave();syncLinks();
+  });
+  window.addEventListener("dofinances:home-restore",()=>{
+    // The restore event can precede the asynchronous history.back popstate.
+    // Prepare the existing Home presentation now; link availability still
+    // follows the actual route and existing startup readiness.
+    setOpticalPrewarmEnabled(true);refresh(true);syncLinks();
+  });
   window.addEventListener("dofinances:glass-startup",()=>{syncLinks();});
-  window.addEventListener("popstate",()=>{syncLinks();});
+  window.addEventListener("popstate",()=>{
+    if(home()){setOpticalPrewarmEnabled(true);if(!entries.length)refresh(true);}
+    syncLinks();
+  });
   // Native links already use percentage insets and a fixed corner radius.
   // Resize alone changes neither their border correction nor link semantics.
   // Media changes still update touch-first semantics immediately.

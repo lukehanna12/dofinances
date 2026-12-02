@@ -65,7 +65,14 @@ function setSurfaceVisible(canvas,visible){
 }
 let opticalWorker=null,workerFailed=false,workerBusy=false,flushQueued=false,nextSurfaceId=1;
 const batchIds=new Set();
-let initInFlight=null,idleInitQueued=false;
+let initInFlight=null,idleInitQueued=false,prewarmEnabled=true;
+// The persistent shell stays mounted on login and Projects. Cold light
+// geometry has no consumer there. Pending real exposures and decay retain
+// priority and continue to use the exact worker path.
+export function setOpticalPrewarmEnabled(enabled){
+  prewarmEnabled=Boolean(enabled);
+  if(prewarmEnabled)queueFlush();
+}
 
 // Only two chronologically ordered inputs per tile can be queued while
 // a worker batch runs: preserve the strongest skipped exposure (including
@@ -96,11 +103,11 @@ function startOpticalInit(id){
   opticalWorker.postMessage({kind:"init",id,segments:state.segments,colors:state.colors,field:state.field,size:state.desiredSize,radius:state.radius});
 }
 function scheduleIdleInit(){
-  if(idleInitQueued||!pendingInits.size)return;
+  if(!prewarmEnabled||idleInitQueued||!pendingInits.size)return;
   idleInitQueued=true;
   const run=()=>{
     idleInitQueued=false;
-    if(!opticalWorker||workerBusy||initInFlight!==null)return;
+    if(!prewarmEnabled||!opticalWorker||workerBusy||initInFlight!==null)return;
     const requested=chooseOpticalInit(pendingInits,pendingInputs);
     if(requested!==null){startOpticalInit(requested);return;}
     if([...pendingInputs.keys()].some(id=>remoteStates.get(id)?.ready)){queueFlush();return;}
