@@ -245,7 +245,7 @@ body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #public-me
 body[data-studio-topbar="custom"] #studio-custom-github{
   position:relative;box-sizing:border-box;width:23.1px;height:23.1px;min-height:0;
   padding:1.05px;border:0;border-radius:50%;pointer-events:auto;background:transparent;
-  color:rgba(230,230,235,.8);transform:none;
+  color:#e6e6eb;transform:none;
 }
 body[data-studio-topbar="custom"] #studio-custom-github svg{
   width:21px;height:21px;flex:none;pointer-events:none;
