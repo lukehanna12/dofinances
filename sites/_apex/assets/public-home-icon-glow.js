@@ -1,4 +1,6 @@
 import {projectFromPublicHash,publicProjectHref} from "./public-projects-catalog.js";
+import {createSurfaceLight,updateSurfaceLight} from "./public-home-glow-surface.js";
+export {readSurfaceLight,advanceSurfaceEmission,tubeSurfaceNormal,roundedTileSurface,surfaceLighting} from "./public-home-glow-surface.js";
 // Shared landing optical accent. The original glass silhouette remains owned
 // by WebGPU; this masked SVG accent rides the same animated DOM tile.
 // Broad neighboring / extended-analogous hues, deliberately separated
@@ -325,7 +327,9 @@ export function mountStudioIconGlow(root){
       set(tile,"--studio-icon-color-secondary",secondary);
       set(tile,"--studio-glow-gradient",iconGlowGradient(index%ICON_GLOW_FIELDS.length));
       ensureProjectLink(tile);
-      return {tile,img,layer,glass};
+      const previous=entries.find(e=>e.tile===tile);
+      const surface=linearDecay?(previous?.surface||createSurfaceLight(tile,img,[primary,secondary],ICON_GLOW_FIELDS[index%ICON_GLOW_FIELDS.length],glowLinearRGB)):null;
+      return {tile,img,layer,glass,surface};
     }).filter(Boolean);
     for(const tile of lightStates.keys())if(!entries.some(e=>e.tile===tile))lightStates.delete(tile);
     syncLinks();
@@ -407,7 +411,10 @@ export function mountStudioIconGlow(root){
           if(.57+.27*smooth(d/.10)+.16*smooth(d/.65)<state.power)lo=d;else hi=d;
         }
         set(tile,"--studio-glow-inner",(state.power<=.57?0:smooth((lo+hi)/.40)).toFixed(6));
-        if(state.power===0&&target===0)lightStates.delete(tile);
+        // No moving mask or nonlinear diffusion controls the visible
+        // emission anymore. Rate-limit the FINAL spatial light field.
+        const emitting=updateSurfaceLight(entry.surface,state.power,target,state.focus,now);
+        if(state.power===0&&target===0&&!emitting)lightStates.delete(tile);
       }
     }
     if(active){

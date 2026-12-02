@@ -89,6 +89,8 @@ try{
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),16);
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow-white-core")].every(e=>getComputedStyle(e).backgroundImage.includes("rgb(255, 255, 255)"))'),"Neutral white emitting cores");
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),48);
+  await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===16',"All sixteen actual optical fields prepared");
+  assert.ok(await evalJS('[...document.querySelectorAll(".studio-surface-light")].every(c=>getComputedStyle(c).mixBlendMode==="screen"&&getComputedStyle(c).transitionDuration==="0s")'),"Visible emission is composited once without an additional easing layer");
   await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
@@ -205,8 +207,16 @@ try{
     assert.ok(q,mode+" decay target");
     if(phone)await touch("touchStart",q.x,q.y);else await mouse("mouseMoved",q.x,q.y);
     await pause(160);
-    await evalJS(`(()=>{const t=document.querySelector('[data-home-project-icon="${q.slug}"]');window.__decayTrace=[];window.__traceStop=false;
-      const sample=()=>{const s=t.style;window.__decayTrace.push([performance.now(),Number(s.getPropertyValue("--studio-icon-glow")),Number(s.getPropertyValue("--studio-glow-target")),Number(s.getPropertyValue("--studio-focus-uniform")),s.getPropertyValue("--studio-glow-y"),s.getPropertyValue("--studio-focus-field")]);if(!window.__traceStop)requestAnimationFrame(sample)};requestAnimationFrame(sample)})()`);
+    await evalJS(`(async()=>{const t=document.querySelector('[data-home-project-icon="${q.slug}"]');const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),canvas=t.querySelector(".studio-surface-light");
+      window.__decayTrace=[];window.__traceStop=false;window.__fieldAudit={frames:0,channels:0,maxExcess:0,initial:0,end:0,falling:0};let previous=null,previousTime=0;
+      const sample=()=>{const s=t.style,f=m.readSurfaceLight(canvas),a=window.__fieldAudit;
+        window.__decayTrace.push([performance.now(),Number(s.getPropertyValue("--studio-icon-glow")),Number(s.getPropertyValue("--studio-glow-target")),Number(s.getPropertyValue("--studio-focus-uniform")),s.getPropertyValue("--studio-glow-y"),s.getPropertyValue("--studio-focus-field")]);
+        if(f&&f.time!==previousTime){if(!previous)a.initial=f.maximum;
+          if(previous&&previous.length===f.values.length){const dt=(f.time-previousTime)/3000;for(let k=0;k<previous.length;k++){const drop=previous[k]-f.values[k];if(drop>0)a.falling++;a.maxExcess=Math.max(a.maxExcess,drop-dt);a.channels++;}}
+          previous=f.values.slice();previousTime=f.time;a.frames++;a.end=f.maximum;
+        }
+        if(!window.__traceStop)requestAnimationFrame(sample)
+      };requestAnimationFrame(sample)})()`);
     const steps=duration<200?4:36;
     for(let j=1;j<=steps;j++){
       const y=q.y+(q.low-q.y)*j/steps;
@@ -231,7 +241,10 @@ try{
     assert.ok(moving>0&&decaying>5,mode+" exercises movement and free decay");
     assert.ok(trace[0][3]>.999&&trace[0][4]==="50.000%","Peak focus is neutral");
     assert.ok(trace.some(r=>r[1]>.2&&r[1]<.8&&r[3]===0&&r[4]!=="50.000%"&&r[5].includes("radial-gradient")),"Directional focus returns during the same linear descent");
-    console.log("PASS: "+mode+" "+duration+"ms swipe, "+trace.length+" frames, "+decaying+" free-decay intervals");
+    const fieldAudit=await evalJS("window.__fieldAudit");
+    assert.ok(fieldAudit.frames>15&&fieldAudit.channels>1000&&fieldAudit.initial>.95&&fieldAudit.end===0&&fieldAudit.falling>100,"Real emission history exercised through release");
+    assert.ok(fieldAudit.maxExcess<.00001,mode+" local emission decayed too quickly: "+JSON.stringify(fieldAudit));
+    console.log("PASS: "+mode+" "+duration+"ms swipe, "+trace.length+" frames, "+decaying+" free-decay intervals; "+fieldAudit.channels+" channel checks, max excess "+fieldAudit.maxExcess);
   };
   await checkDecay("mouse",100);await checkDecay("mouse",1800);
   await checkDecay("touch",100);await checkDecay("touch",1800);

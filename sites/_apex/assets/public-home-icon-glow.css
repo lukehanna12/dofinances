@@ -237,3 +237,18 @@ body.public-home[data-studio-preview="landing-page"] .studio-square-glow-reflect
   -webkit-mask-image:radial-gradient(ellipse var(--studio-focus-reflection-x,105%) var(--studio-focus-reflection-y,88%) at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),#000 0%,#000b 45%,transparent 100%);
   mask-image:radial-gradient(ellipse var(--studio-focus-reflection-x,105%) var(--studio-focus-reflection-y,88%) at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),#000 0%,#000b 45%,transparent 100%);
 }
+
+/* Studio's material-space emission history replaces the independently
+   animated opacity masks. Keep the old layers as a geometry/debug
+   reference, never as a second visible emitter. The actual original
+   WebGPU glass and its backdrop remain untouched. */
+body.public-home[data-studio-preview="landing-page"] .cta6-tile--icon .studio-icon-glow,
+body.public-home[data-studio-preview="landing-page"] .cta6-tile--icon .studio-square-glow{
+  visibility:hidden
+}
+body.public-home[data-studio-preview="landing-page"] .cta6-tile--icon .studio-surface-light{
+  grid-area:1/1;position:relative;z-index:3;place-self:center;
+  display:block;width:130%;height:130%;min-width:0;min-height:0;
+  pointer-events:none;user-select:none;mix-blend-mode:screen;
+  opacity:var(--public-icon-spatial-alpha,1);transition:none;
+}

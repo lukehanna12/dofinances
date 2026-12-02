@@ -263,3 +263,31 @@ test("Rapid saturation spreads over 90ms without altering downward slope",()=>{
   // The decay begins on the next elapsed interval.
   assert.ok(Math.abs(advanceGlowDisplay(1,.4,.4,300)-.9)<1e-9);
 });
+
+test("Final spatial emission has the same absolute decay even when the target relocates",async()=>{
+  const {advanceSurfaceEmission,tubeSurfaceNormal,roundedTileSurface,surfaceLighting}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  for(const cadence of [4,16.667,33,117]){
+    let v=[1,.72,.15,.95,.45,0],t=0;
+    for(let i=0;i<Math.ceil(3000/cadence)+1;i++){
+      const dt=Math.min(cadence,3000-t);t+=dt;
+      const next=v.map((p,j)=>advanceSurfaceEmission(p,0,dt));
+      for(let j=0;j<v.length;j++)assert.ok(Math.abs(next[j]-Math.max(0,v[j]-dt/3000))<1e-10);
+      v=next;
+    }
+    assert.ok(v.every(x=>x<1e-9));
+  }
+  let v=[.9,.2,.7,.1];
+  for(const dt of [1,16,50,90,150]){
+    const target=[.1,.95,.05,.8];
+    const next=v.map((p,j)=>advanceSurfaceEmission(p,target[j],dt));
+    assert.ok(next.every((n,j)=>n>=v[j]-dt/3000-1e-10));
+    v=next;
+  }
+  const center=tubeSurfaceNormal(0,0,1),left=tubeSurfaceNormal(-.8,0,1),right=tubeSurfaceNormal(.8,0,1);
+  assert.deepEqual(center,[0,0,1]);assert.ok(left[0]<0&&right[0]>0&&left[2]>0&&left[2]<1);
+  assert.ok(surfaceLighting(...left,-1,0,1).specular>surfaceLighting(...right,-1,0,1).specular);
+  assert.ok(surfaceLighting(...right,1,0,1).specular>surfaceLighting(...left,1,0,1).specular);
+  assert.ok(roundedTileSurface(.01,.5).nx<0&&roundedTileSurface(.99,.5).nx>0);
+  const corner=roundedTileSurface(.04,.04);assert.ok(corner.nx<0&&corner.ny<0);
+  const flat=roundedTileSurface(.5,.5);assert.equal(flat.nz,1);
+});
