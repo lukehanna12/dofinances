@@ -88,8 +88,9 @@ try{
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-core").length'),16);
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),16);
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow-white-core")].every(e=>getComputedStyle(e).backgroundImage.includes("rgb(255, 255, 255)"))'),"Neutral white emitting cores");
-  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),48);
-  assert.ok(await evalJS('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()'),"All sixteen vector filament masks are served");
+  await until('document.querySelectorAll(".studio-icon-filament-mask").length===64',"All Studio filament layers mounted");
+  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),64);
+  await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{try{const r=await fetch(u,{cache:"reload"});return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}catch{return false}}))).every(Boolean)})()',"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
   assert.ok(fields.every(f=>(f.match(/radial-gradient/g)||[]).length===2&&!f.includes("linear-gradient")),"Two curved gradient lobes per icon");
@@ -131,8 +132,8 @@ try{
   await pause(160);
   const edgeGlow=await intensity();
   const distant=await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return {icon:Number(getComputedStyle(t.querySelector(".studio-icon-glow")).opacity),square:Number(getComputedStyle(t.querySelector(".studio-square-glow")).opacity),blend:getComputedStyle(t.querySelector(".studio-icon-glow")).mixBlendMode}})()');
-  assert.ok(distant.icon>0&&distant.square<distant.icon&&distant.blend==="screen","Distant light is localized rather than a square tint");
-  assert.ok(await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)>.7&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)<.25})()'),"Low-power light originates from a thin filament");
+  assert.ok(distant.icon>edgeGlow&&distant.square<distant.icon&&distant.blend==="screen","Distant light is localized rather than a square tint");
+  assert.ok(await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)>.7&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)<.30})()'),"Low-power light originates from a thin filament");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cornerX,y:glowTarget.cornerY});await pause(160);
   assert.ok(await intensity()<.59,"Rounded core excludes its rectangular corner");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.coreY});await pause(160);

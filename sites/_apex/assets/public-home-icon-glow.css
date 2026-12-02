@@ -116,7 +116,10 @@ body.public-home:not([data-gpu-scene="ready"]) #cta6-mosaic[data-glass-startup="
    chromatic bloom. Screen compositing adds light rather than replacing
    the rendered glass with colored pigment. The original two nonlinear
    fields are retained as the chromatic penumbra. */
-body.public-home[data-studio-preview="landing-page"] .studio-icon-glow{mix-blend-mode:screen}
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow{
+  mix-blend-mode:screen;
+  opacity:calc(var(--studio-glow-exposure,0) * var(--public-icon-spatial-alpha,1));
+}
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-spill{
   filter:blur(calc(6.8 * var(--studio-glow-unit,1px)));
   opacity:calc((.68 + .24 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
@@ -184,21 +187,39 @@ body.public-home[data-studio-preview="landing-page"] .studio-icon-filament-mask{
   -webkit-mask:var(--studio-filament-mask) center / contain no-repeat;
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-halo{
-  filter:blur(calc(1.15 * var(--studio-glow-unit,1px)));
-  opacity:calc(.8 * (1 - var(--studio-glow-diffusion,0)));
+  /* The colored penumbra extends off the wire. A separate, tightly
+     focused near field below supplies the bright refracted shoulder. */
+  filter:blur(calc(1.65 * var(--studio-glow-unit,1px)));
+  opacity:calc(.94 * (1 - var(--studio-glow-diffusion,0)));
 }
 body.public-home[data-studio-preview="landing-page"] :is(.studio-icon-glow-filament-halo,.studio-icon-glow-filament-color)>.studio-icon-filament-mask{
   background:var(--studio-glow-gradient,transparent);
+}
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-near{
+  filter:blur(calc(.58 * var(--studio-glow-unit,1px)));
+  opacity:calc(.88 * (1 - var(--studio-glow-diffusion,0)));
+}
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-near>.studio-icon-filament-mask{
+  background:radial-gradient(ellipse 55% 50% at var(--studio-filament-x,50%) var(--studio-filament-y,50%),
+    #fff 0%,rgba(255,255,255,.88) 26%,rgba(255,255,255,.40) 58%,rgba(255,255,255,.14) 100%);
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-color{
   opacity:calc(1 - var(--studio-glow-diffusion,0));
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-hotspot{
-  opacity:calc(.9 * (1 - var(--studio-glow-diffusion,0)));
+  opacity:calc(1 - var(--studio-glow-diffusion,0));
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-hotspot>.studio-icon-filament-mask{
-  background:radial-gradient(ellipse 65% 60% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
-    #fff 0%,#fff 20%,rgba(255,255,255,.65) 48%,rgba(255,255,255,.14) 100%);
+  /* A pin-sharp white source with a less intense secondary glint,
+     then a luminous neutral shoulder along the remainder of the wire.
+     Neither glint follows the external glass perimeter. */
+  background:
+    radial-gradient(ellipse 25% 21% at var(--studio-filament-x,50%) var(--studio-filament-y,50%),
+      #fff 0%,#fff 28%,rgba(255,255,255,.64) 55%,transparent 100%),
+    radial-gradient(ellipse 18% 26% at calc(100% - var(--studio-filament-x,50%)) calc(100% - var(--studio-filament-y,50%)),
+      rgba(255,255,255,.94) 0%,rgba(255,255,255,.58) 32%,transparent 100%),
+    radial-gradient(ellipse 90% 85% at 50% 50%,
+      rgba(255,255,255,.82) 0%,rgba(255,255,255,.62) 48%,rgba(255,255,255,.38) 100%);
 }
 /* The real site's transparent shortcut cannot be faithfully lifted out
    of its WebGPU scene by iOS. Keep press lighting in the original scene.
