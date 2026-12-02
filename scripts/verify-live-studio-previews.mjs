@@ -239,13 +239,18 @@ try{
     await cmd("Page.navigate",{url:origin+(apex?"/":"/landing-page")+"?webgpu-offscreen-ci=1&glass-source-proof=1&release="+(process.env.GITHUB_SHA||Date.now())});
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.studioLogoBackdrop?.icons===16&&window.__dashboardGpuControls?.sourceRegionDigest',"actual GPU logo lower attachment");
     await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true]").length===16',"mounted optical worker");
+    if(apex)await until('window.__dashboardWebGPU?.track?.introComplete&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content")?.hidden',"settled interactive apex Home");
     const point=await evalJS(`(()=>{
       const brand=document.getElementById("dashboard-title").getBoundingClientRect();
       const candidates=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{
         const r=t.getBoundingClientRect(),s=getComputedStyle(t),x=r.left+r.width/2,y=r.top+r.height/2;
         return {slug:t.dataset.homeProjectIcon,x,y,w:r.width,h:r.height,alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1),
           score:Math.hypot(x-Math.max(brand.left,Math.min(x,brand.right)),y-Math.max(brand.top,Math.min(y,brand.bottom)))};
-      }).filter(q=>q.alpha>.1&&q.x>30&&q.y>65&&q.x<innerWidth-30&&q.y<innerHeight-65&&document.elementFromPoint(q.x,q.y)?.closest(".dashboard-home")&&(!document.elementFromPoint(q.x,q.y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action")||document.elementFromPoint(q.x,q.y)?.closest("[data-home-project-link]")));
+      }).filter(q=>{
+        const hit=document.elementFromPoint(q.x,q.y);
+        return q.alpha>${apex?".8":".1"}&&q.x>30&&q.y>65&&q.x<innerWidth-30&&q.y<innerHeight-65&&hit?.closest(".dashboard-home")&&
+          !hit.closest("#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a:not([data-home-project-link]),input,select,textarea");
+      });
       return candidates.sort((a,b)=>a.score-b.score)[0]||null;
     })()`);
     assert.ok(point,"Visible square near the logo");
