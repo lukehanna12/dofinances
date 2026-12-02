@@ -346,7 +346,17 @@ try{
       for(let i=0;i<8;i++){await mouse("mouseMoved",stable.x,stable.y);await mouse("mouseMoved",5,5);}
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===0',"rapid pointer exit");
       const after=await evalJS(probe);assert.equal(after.maskUploads,stable.maskUploads);assert.equal(after.geometryBuilds,stable.geometryBuilds);assert.ok((after.inFlight||0)<=1);
-      console.log("PASS: Studio independent clock text, exact font ratio, no capsule, hover/press scales, rapid hover reuse and responsive glyph coverage "+JSON.stringify({timings,stable,after}));
+      await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+      await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+      await until('Math.abs(('+probe+').font-('+probe+').logo*.5)<.01&&window.__dashboardWebGPU?.resizePending===false',"touch clock layout");
+      await pause(250);const touchRest=await evalJS(probe);
+      await touch("touchStart",touchRest.x,touchRest.y);
+      await until('window.__dashboardWebGPU?.studioProjectsClock?.glow>1.7',"clock touch press");
+      await touch("touchMove",touchRest.x,Math.max(100,touchRest.y-140));
+      await touch("touchEnd",touchRest.x,touchRest.y);
+      await until('window.__dashboardWebGPU?.studioProjectsClock?.glow===0',"clock touch drag release");
+      const touchAfter=await evalJS(probe);assert.equal(touchAfter.maskUploads,touchRest.maskUploads);assert.equal(touchAfter.geometryBuilds,touchRest.geometryBuilds);assert.ok((touchAfter.inFlight||0)<=1);
+      console.log("PASS: Studio independent clock text, exact font ratio, no capsule, hover/press scales, rapid hover and touch drag reuse and responsive glyph coverage "+JSON.stringify({timings,stable,after,touchRest,touchAfter}));
     }
   }else if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Independent live production optical check. The CI software GPU

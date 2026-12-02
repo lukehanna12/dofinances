@@ -455,8 +455,8 @@ function makeLayoutData(tile,scale,sceneTop=0){
   // Shared public geometry: one resolver for squares, cards, capsules,
   // rectangles, circles and foreground content.
   const b=tile.getBoundingClientRect();
-  const live=tile.hasAttribute("data-home-cta-glass")||tile.hasAttribute("data-studio-projects-clock")||
-    glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1||tile.id==="dashboard-title"||tile.hasAttribute("data-project-detail-clock");
+  const live=tile.hasAttribute("data-home-cta-glass")||
+    glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile)<1||tile.id==="dashboard-title"||tile.hasAttribute("data-project-detail-clock")||tile.hasAttribute("data-studio-projects-clock");
   const layoutW=Math.max(1,tile.offsetWidth),layoutH=Math.max(1,tile.offsetHeight);
   const w=live?Math.max(1,b.width):layoutW;
   const h=live?Math.max(1,b.height):layoutH;
@@ -1457,7 +1457,8 @@ async function initialize(){
     if(!(naturalWidth>0&&naturalHeight>0))return;
     const key=JSON.stringify([text,naturalWidth,naturalHeight,dpr,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,document.fonts?.status]);
     if(studioClock?.key===key){
-      studioClock.owner=owner;if(!owner.hasAttribute("data-glass-text-ready"))owner.dataset.glassTextReady="";return;
+      studioClock.owner=owner;if(!owner.hasAttribute("data-glass-text-ready"))owner.dataset.glassTextReady="";
+      if(!audit.studioProjectsClock)audit.studioProjectsClock={...studioClock.receipt};return;
     }
     const start=performance.now();
     try{
@@ -1474,7 +1475,8 @@ async function initialize(){
       studioClockUploads++;if(!vector)studioClockBuilds++;else studioClockBuilds=vector.geometryBuilds;
       if(!reuse){rebindGlassGroups();old?.destroy();}
       owner.dataset.glassTextReady="";
-      audit.studioProjectsClock={material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,geometryBuilds:studioClockBuilds,maskUploads:studioClockUploads,width,height,coverage:raster.filled,prepMs:performance.now()-start,scale:1,glow:0};
+      studioClock.receipt={material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,geometryBuilds:studioClockBuilds,maskUploads:studioClockUploads,width,height,coverage:raster.filled,prepMs:performance.now()-start,scale:1,glow:0};
+      audit.studioProjectsClock={...studioClock.receipt};
     }catch(error){owner.removeAttribute("data-glass-text-ready");if(studioClock)studioClock.owner=null;audit.studioProjectsClock=null;console.warn("Studio See Projects clock:",String(error));}
   }
   function syncGlassTextMask(panes){
