@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion,filamentExposure} from "../sites/_apex/assets/public-home-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion} from "../sites/_apex/assets/public-home-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -194,19 +194,11 @@ test("touch-first project shortcuts avoid detached native link snapshots while p
 test("Studio thin vector emitter precedes the full glass illumination and vanishes at the identical peak",()=>{
   assert.equal(glassDiffusion(0),0);
   assert.equal(glassDiffusion(1),1);
-  assert.ok(glassDiffusion(.25)<.06);
-  assert.ok(glassDiffusion(.5)<.23);
+  assert.ok(glassDiffusion(.25)<.03);
+  assert.ok(glassDiffusion(.5)<.17);
   assert.ok(glassDiffusion(.85)>.6);
   for(let i=1;i<=100;i++)assert.ok(glassDiffusion(i/100)>glassDiffusion((i-1)/100));
   const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
   assert.match(css,/mask:var\(--studio-filament-mask\)/);
   assert.match(css,/opacity:calc\(1 - var\(--studio-glow-diffusion,0\)\)/);
-});
-
-test("Studio exposure brightens weak emitters without increasing the peak",()=>{
-  assert.equal(filamentExposure(0),0);assert.equal(filamentExposure(1),1);
-  assert.ok(filamentExposure(.1)>.25);
-  assert.ok(filamentExposure(.3)>.60);
-  assert.ok(filamentExposure(.5)>.80);
-  for(let i=1;i<=100;i++)assert.ok(filamentExposure(i/100)>filamentExposure((i-1)/100));
 });

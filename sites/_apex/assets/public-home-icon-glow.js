@@ -19,13 +19,7 @@ export const ICON_GLOW_REACH=2.25;
 export const ICON_GLOW_CORE=.60;
 // The narrow embedded source is visible first. The broad glass emission
 // approaches the approved optical stack continuously and exactly at peak.
-export function glassDiffusion(power){return Math.pow(Math.max(0,Math.min(1,power)),2.2);}
-// Normalized display exposure, not increased peak radiance. A bright
-// small-area emitter is visible well before the larger material saturates.
-export function filamentExposure(power){
-  const p=Math.max(0,Math.min(1,power));
-  return -Math.expm1(-2.8*p)/-Math.expm1(-2.8);
-}
+export function glassDiffusion(power){return Math.pow(Math.max(0,Math.min(1,power)),2.6);}
 export function glowLinearRGB(lightness,chroma,hue){
   const angle=hue*Math.PI/180,a=chroma*Math.cos(angle),b=chroma*Math.sin(angle);
   const l=(lightness+.3963377774*a+.2158037573*b)**3;
@@ -223,9 +217,7 @@ export function mountStudioIconGlow(root){
     if(active){
       active.layer.dataset.glowRelease="";
       active.glass.dataset.glowRelease="";
-      set(active.tile,"--studio-icon-glow","0");
-      if(preview==="landing-page")set(active.tile,"--studio-glow-exposure","0");
-      active=null;
+      set(active.tile,"--studio-icon-glow","0");active=null;
     }
   }
   function refresh(){
@@ -262,7 +254,7 @@ export function mountStudioIconGlow(root){
           // SVG centerlines, not the perimeter of the glass silhouette.
           const filename=new URL(img.getAttribute("src"),document.baseURI).pathname.split("/").pop();
           layer.style.setProperty("--studio-filament-mask","url("+JSON.stringify("/assets/project-filaments/"+filename)+")");
-          for(const kind of ["filament-halo","filament-near","filament-color","filament-hotspot"]){
+          for(const kind of ["filament-halo","filament-color","filament-hotspot"]){
             const wire=document.createElement("span");
             wire.className="studio-icon-glow-"+kind;
             const mask=document.createElement("span");
@@ -319,14 +311,7 @@ export function mountStudioIconGlow(root){
       set(active.tile,"--studio-icon-glow",value.toFixed(4));
       // Freeze the diffusion ratio during the existing 1.5s release so
       // the layers fade together rather than snapping to a different shape.
-      if(preview==="landing-page"){
-        set(active.tile,"--studio-glow-diffusion",glassDiffusion(value).toFixed(4));
-        set(active.tile,"--studio-glow-exposure",filamentExposure(value).toFixed(4));
-        // Keep the focal light inside the icon even when the finger lies
-        // outside the tile. A small second reflection remains off-axis.
-        set(active.tile,"--studio-filament-x",(24+52*localX).toFixed(1)+"%");
-        set(active.tile,"--studio-filament-y",(24+52*localY).toFixed(1)+"%");
-      }
+      if(preview==="landing-page")set(active.tile,"--studio-glow-diffusion",glassDiffusion(value).toFixed(4));
       set(active.tile,"--studio-glow-inner",inner.toFixed(4));
       set(active.tile,"--studio-glow-x",(localX*100).toFixed(1)+"%");
       set(active.tile,"--studio-glow-y",(localY*100).toFixed(1)+"%");
