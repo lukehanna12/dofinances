@@ -538,3 +538,14 @@ test("Studio project selection and production content feed remain independent",a
     assert.doesNotMatch(readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8"),/projectFromPublicHash\("#bootscript"\)/);
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test("Offscreen optical timing isolation is explicitly gated and cannot pause normal visible glass",()=>{
+  const renderer=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
+  assert.ok(renderer.includes('OFFSCREEN_CI&&studioEmission&&new URLSearchParams(location.search).has("glass-source-proof")'));
+  assert.ok(renderer.includes("if(!reducedMotion.matches)throw Error("));
+  assert.ok(renderer.includes("await device.queue.onSubmittedWorkDone();"));
+  const smoke=readFileSync(new URL("../scripts/verify-live-studio-previews.mjs",import.meta.url),"utf8");
+  assert.ok(smoke.includes("fieldAudit.frames>15"));
+  assert.ok(smoke.includes("fieldAudit.maxExcess<.00001"));
+  assert.ok(smoke.includes("trace.length>15"));
+});

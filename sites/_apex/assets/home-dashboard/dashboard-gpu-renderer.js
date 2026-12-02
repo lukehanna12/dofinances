@@ -294,8 +294,12 @@ window.addEventListener("dofinances:home-restore",event=>{
   lastMotionSubmission=0;
   requestRender();
 });
+// The explicit offscreen source-proof harness can isolate the real worker
+// from SwiftShader's expensive compositor while auditing elapsed-time decay.
+// Never pause a visible canvas or change normal rendering/sampling behavior.
+let opticalAuditPaused=false;
 function requestRender(){
-  if(!homeActive()||!engine||stopped||raf)return;
+  if(opticalAuditPaused||!homeActive()||!engine||stopped||raf)return;
   raf=requestAnimationFrame(()=>{
     raf=0;
     const resizing=audit.resizePending===true;
@@ -2653,6 +2657,17 @@ async function initialize(){
       element.setAttribute("data-glass-material",material);requestRender();
     },
     invalidateBackdrop:()=>{if(!stopped){scenePending=true;requestRender()}},
+    ...(OFFSCREEN_CI&&studioEmission&&new URLSearchParams(location.search).has("glass-source-proof")?{
+      async pauseOffscreenOpticalAudit(paused){
+        if(!reducedMotion.matches)throw Error("Optical audit requires stationary reduced-motion geometry");
+        opticalAuditPaused=paused===true;
+        if(opticalAuditPaused){
+          if(raf){cancelAnimationFrame(raf);raf=0;}
+          await device.queue.onSubmittedWorkDone();
+        }else{lastFrameTime=performance.now();requestRender();}
+        return audit.frameCount;
+      }
+    }:{}),
     ...(new URLSearchParams(location.search).has("glass-source-proof")?{async sourceRegionDigest(kind,rect,mode="digest"){
       const texture=kind==="base"?scene:kind==="underlay"?(routeActiveLayers.length>1?secondRouteScene:compositeScene):kind==="studio-logo"&&studioEmission?compositeScene:null;
       if(!texture||!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))throw TypeError("Owned source region required");

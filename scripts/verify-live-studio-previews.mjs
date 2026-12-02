@@ -494,6 +494,11 @@ try{
       }return null;
     })()`);
     assert.ok(q,mode+" decay target");
+    // The actual GPU source/composition is validated independently by
+    // studio-logo and startup readback. Software GPU saturation otherwise
+    // starves the main thread (10–13 samples over seven seconds). Isolate
+    // the real optical worker, not its data or clock, for the rate test.
+    const frozenFrame=offscreen?await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(true)"):null;
     // Request the real worker history before input, so every subsequently
     // presented canvas frame can be audited atomically with its float data.
     await until(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),c=document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light'),f=m.readSurfaceLight(c);return !!(f?.values&&f?.peak)})()`,mode+" worker history available");
@@ -539,6 +544,10 @@ try{
     const fieldAudit=await evalJS("window.__fieldAudit");
     assert.ok(fieldAudit.frames>15&&fieldAudit.channels>1000&&fieldAudit.initial>.95&&fieldAudit.end===0&&fieldAudit.falling>100,"Real emission history exercised through release");
     assert.ok(fieldAudit.maxExcess<.00001,mode+" local emission decayed too quickly: "+JSON.stringify(fieldAudit));
+    if(offscreen){
+      assert.equal(await evalJS("window.__dashboardWebGPU.frameCount"),frozenFrame,"Only offscreen presentation paused; real worker trace remains active");
+      await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(false)");
+    }
     console.log("PASS: "+mode+" "+duration+"ms swipe, "+trace.length+" frames, "+decaying+" free-decay intervals; "+fieldAudit.channels+" channel checks, max excess "+fieldAudit.maxExcess);
   };
   await checkDecay("mouse",100);await checkDecay("mouse",1800);
