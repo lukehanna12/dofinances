@@ -16,7 +16,7 @@ test("Projects roster applies requested names and progress states without retire
  assert.ok(!PROJECT_SHOWCASE.some(p=>p.slug==="bootscribe"),"Retired BootScribe must not be rendered");
  assert.ok(!PROJECT_SHOWCASE.some(p=>p.slug==="3d-liquid-glass-27-swift-package"));
  assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug==="3d-liquid-glass-26-swift-package"),{
-  slug:"3d-liquid-glass-26-swift-package",name:"COE",kind:"Swift package",repository:null,status:"coming-soon"
+  slug:"3d-liquid-glass-26-swift-package",name:"COE",kind:"Swift package",repository:null,status:"in-progress"
  });
  assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board"),{
   slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"
@@ -49,7 +49,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
  ]);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.docs&&!p.repository).map(p=>p.slug),[]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="colosseum").status,"coming-soon");
- assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),[]);
+ assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="in-progress").map(p=>p.slug),["3d-liquid-glass-26-swift-package","app-caviar"]);
  assert.equal(PROJECT_SHOWCASE.find(p=>p.slug==="unicode-plus").status,"review");
  assert.equal(projectShowcaseStatus(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board")),"Review");
 });
