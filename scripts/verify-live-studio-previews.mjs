@@ -83,6 +83,30 @@ try{
   // sidebar dragging. The native moving track is preserved in normal use.
   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   await pause(850);
+  const expandedPoint=()=>evalJS(`(async()=>{
+    const m=await import(document.querySelector('script[src*="studio-icon-glow"]').src);
+    const rows=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{
+      const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),s=getComputedStyle(t);
+      return {slug:t.dataset.homeProjectIcon,r,i,radius:(parseFloat(s.borderTopLeftRadius)||0)*r.width/Math.max(1,t.offsetWidth),alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)};
+    }).filter(t=>t.alpha>.025);
+    const choices=[];
+    for(const q of rows){
+      if(q.alpha<.55)continue;
+      const r=q.r,cx=r.x+r.width/2,cy=r.y+r.height/2;
+      for(const [x,y] of [[cx,r.top-r.height*.40],[cx,r.bottom+r.height*.40],[r.left-r.width*.40,cy],[r.right+r.width*.40,cy]]){
+        const hit=document.elementFromPoint(x,y);
+        if(!hit?.closest(".dashboard-home")||hit.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel"))continue;
+        const rank=rows.map(v=>({slug:v.slug,power:m.iconGlowAt(x,y,v.r,v.i,v.radius)})).sort((a,b)=>b.power-a.power);
+        if(rank[0]?.slug===q.slug&&rank[0].power>.1)choices.push({slug:q.slug,x,y});
+      }
+    }
+    return choices[0]||null;
+  })()`);
+  const wideMouse=await expandedPoint();
+  assert.ok(wideMouse,"Cursor target beyond former 150% reach");
+  await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:wideMouse.x,y:wideMouse.y});
+  await pause(160);
+  assert.ok(await evalJS('Number(document.querySelector("[data-home-project-icon='+wideMouse.slug+']").style.getPropertyValue("--studio-icon-glow"))')>.1,"Cursor lights newly expanded margin");
   const glowTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect();if(r.left>250&&r.right<1000&&r.top>120&&r.bottom<450&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7)return {slug:t.dataset.homeProjectIcon,x:r.x+r.width/2,y:r.y+5,outerY:r.y-r.height*.12,cx:i.x+i.width/2,cy:i.y+i.height/2}}return null})()');
   assert.ok(glowTarget,"Visible glow target");
   const intensity=()=>evalJS('Number(document.querySelector("[data-home-project-icon='+glowTarget.slug+']").style.getPropertyValue("--studio-icon-glow"))');
@@ -106,6 +130,12 @@ try{
   assert.ok(targets.length,"Visible mobile icon");
   const t=targets[0],power=slug=>evalJS('Number(document.querySelector("[data-home-project-icon='+slug+']").style.getPropertyValue("--studio-icon-glow"))');
   const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
+  const wideTouch=await expandedPoint();
+  assert.ok(wideTouch,"Touch target beyond former 150% reach");
+  await touch("touchStart",wideTouch.x,wideTouch.y);
+  assert.ok(await power(wideTouch.slug)>.1,"Touch lights newly expanded margin immediately");
+  await touch("touchEnd",0,0);await pause(120);
+  assert.equal(await power(wideTouch.slug),0);
   // Start a contact in the expanded region, not merely drag there from
   // the original square. Choose unoccluded points where this icon has
   // the strongest interaction, accounting for overlaps with other tiles.
@@ -126,8 +156,8 @@ try{
   // Enable the fade before release; reduced motion deliberately suppresses it.
   await cmd("Emulation.setEmulatedMedia",{features:[]});
   await touch("touchEnd",0,0);await pause(100);
-  assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow[data-glow-release]")].some(g=>getComputedStyle(g).transitionDuration==="0.75s")'),"Long release transition is applied");
-  await pause(750);
+  assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow[data-glow-release]")].some(g=>getComputedStyle(g).transitionDuration==="1.5s")'),"Long release transition is applied");
+  await pause(1500);
   assert.equal(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].filter(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0).length'),0,"Touch release clears glow");
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});

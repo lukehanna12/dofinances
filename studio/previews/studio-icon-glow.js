@@ -14,7 +14,7 @@ export const ICON_GLOW_HUES=Object.freeze([
 // Reduce only chroma where needed to keep every endpoint in the sRGB
 // gamut, avoiding display-dependent clipping (especially blue/yellow).
 export const ICON_GLOW_LIGHTNESS=.82;
-export const ICON_GLOW_REACH=1.5;
+export const ICON_GLOW_REACH=2.25;
 export function glowLinearRGB(lightness,chroma,hue){
   const angle=hue*Math.PI/180,a=chroma*Math.cos(angle),b=chroma*Math.sin(angle);
   const l=(lightness+.3963377774*a+.2158037573*b)**3;
@@ -103,7 +103,7 @@ export function iconGlowAt(x,y,tile,icon,radius){
   // discontinuous flash at its edge while still giving it a bright core.
   const boost=.27*smooth(inside/(Math.min(halfX,halfY)*.20))+
     .16*smooth(inside/(Math.min(halfX,halfY)*.65));
-  // The 150% interaction contour does not change the visible geometry.
+  // The 225% interaction contour does not change the visible geometry.
   // The original 49% icon rectangle retains its distinct bright core.
   const edge=smooth(-distance/Math.max(1,rim*.34));
   return clamp(edge*(.12+.45*proximity+boost));

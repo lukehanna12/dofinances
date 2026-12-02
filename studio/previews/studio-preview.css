@@ -120,7 +120,7 @@ body[data-studio-preview="landing-page"] .dashboard-home{touch-action:pinch-zoom
    leaves a tile. Re-entry removes the transition so input remains direct. */
 body[data-studio-preview="landing-page"] .studio-icon-glow[data-glow-release],
 body[data-studio-preview="landing-page"] .studio-square-glow[data-glow-release]{
-  transition:opacity 750ms cubic-bezier(.25,.1,.3,1)
+  transition:opacity 1500ms cubic-bezier(.25,.1,.3,1)
 }
 @media(prefers-reduced-motion:reduce){
   body[data-studio-preview="landing-page"] .studio-icon-glow[data-glow-release],

@@ -65,14 +65,16 @@ test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle
   assert.doesNotMatch(optics,/--studio-glow-unit\s*:/,"inherit the geometry-scaled optical radius from the tile");
   const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
   assert.ok(roundedSquareDistance(1,1,tile,17)>0);
-  assert.equal(ICON_GLOW_REACH,1.5);
-  assert.deepEqual(glowInteractionRect(tile),{left:-25,top:-25,width:150,height:150,right:125,bottom:125});
+  assert.equal(ICON_GLOW_REACH,2.25);
+  assert.deepEqual(glowInteractionRect(tile),{left:-62.5,top:-62.5,width:225,height:225,right:162.5,bottom:162.5});
   assert.ok(iconGlowAt(1,1,tile,icon,17)>0);
   assert.ok(iconGlowAt(-1,50,tile,icon,17)>0);
   assert.ok(iconGlowAt(-24,50,tile,icon,17)>0);
-  assert.equal(iconGlowAt(-25,50,tile,icon,17),0);
-  assert.equal(iconGlowAt(-24,-24,tile,icon,17),0);
-  assert.equal(iconGlowAt(126,50,tile,icon,17),0);
+  assert.ok(iconGlowAt(-40,50,tile,icon,17)>.1);
+  assert.ok(iconGlowAt(-62,50,tile,icon,17)>0);
+  assert.equal(iconGlowAt(-62.5,50,tile,icon,17),0);
+  assert.equal(iconGlowAt(-62,-62,tile,icon,17),0);
+  assert.equal(iconGlowAt(163,50,tile,icon,17),0);
   assert.ok(iconGlowAt(2,50,tile,icon,17)>0);
   assert.ok(iconGlowAt(20,50,tile,icon,17)>iconGlowAt(2,50,tile,icon,17));
   assert.ok(iconGlowAt(26,50,tile,icon,17)>iconGlowAt(25,50,tile,icon,17));
@@ -93,12 +95,12 @@ test("every glow endpoint is equally light in OKLCH and inside sRGB",()=>{
     assert.ok(glowLinearRGB(l,c,h).every(v=>v>=0&&v<=1),color);
   }
 });
-test("desktop and touch share the 750ms fade with immediate re-entry",()=>{
+test("desktop and touch share the 1500ms fade with immediate re-entry",()=>{
   const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");
   const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
   assert.ok(js.includes('active.layer.dataset.glowRelease=""'));
   assert.ok(js.includes("delete active.layer.dataset.glowRelease"));
-  assert.match(css,/transition:opacity 750ms/);
+  assert.match(css,/transition:opacity 1500ms/);
 });
 
 test("square receives a clipped optical accent and synchronized afterglow",()=>{
@@ -119,7 +121,7 @@ test("touch begins sampling synchronously, including the enlarged region and fas
   assert.ok(down.includes("getComputedStyle(active.layer).opacity"));
   assert.ok(down.includes("getComputedStyle(active.glass).opacity"));
   const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
-  for(const [x,y] of [[50,-12],[50,112],[-12,50],[112,50]]){
+  for(const [x,y] of [[50,-40],[50,140],[-40,50],[140,50]]){
     assert.ok(iconGlowAt(x,y,tile,icon,17)>.1);
   }
 });
