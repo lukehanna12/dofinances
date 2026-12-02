@@ -48,6 +48,25 @@ export function utilityFiltersFromFields(rows){
  }
  return result;
 }
+const SIZE_FILTER_UNITS=Object.freeze({B:1,KB:1000,KiB:1024,MB:1000000,MiB:1048576,GB:1000000000,GiB:1073741824});
+export function utilityNumericFilters({min="",max="",minUnit="MiB",maxUnit="MiB",stars="",match="and"}={}){
+ const result={};
+ if(!["and","or"].includes(match))throw Error("Choose a valid filter relationship.");
+ for(const [key,value,unit,round] of [["min_size_bytes",min,minUnit,Math.ceil],["max_size_bytes",max,maxUnit,Math.floor]]){
+  if(String(value).trim()==="")continue;
+  if(!Object.hasOwn(SIZE_FILTER_UNITS,unit)||!/^\d+(?:\.\d+)?$|^\.\d+$/.test(String(value).trim()))throw Error("Enter a nonnegative size.");
+  const n=round(Number(value)*SIZE_FILTER_UNITS[unit]);
+  if(!Number.isSafeInteger(n)||n<0)throw Error("Size is outside the supported range.");
+  result[key]=n;
+ }
+ if(result.min_size_bytes!==undefined&&result.max_size_bytes!==undefined&&result.min_size_bytes>result.max_size_bytes)throw Error("Minimum size cannot exceed maximum size.");
+ if(String(stars).trim()!==""){
+  const n=Number(stars);
+  if(!Number.isInteger(n*2)||n<0.5||n>5)throw Error("Choose a minimum rating from 0.5 to 5 stars.");
+  result.min_stars=n;
+ }
+ return {...result,filter_match:match};
+}
 export function utilityCanManage(utility){return !!utility&&UID.test(utility.uid)&&utility.enabled!==0&&["direct","cloud"].includes(utility.route);}
 export function utilityResultLabel(utility){return utility?.name||utility?.uid||"Utility";}
 export function utilitySearchIndex(utility){
@@ -131,7 +150,8 @@ export function initColosseumUtilities(){
   sort:"name_asc",query:"",include:{},exclude:{},collectionChoices:null,collectionChoicePending:false,pageSize:25,total:null,updatedAt:null,selectionMode:false,
   selection:new Set(),selectionTransitioning:false,editMode:false,editTransitioning:false,
    renamingUid:null,renameInitial:"",renameDrafts:new Map(),editorMode:"add",editorItem:null,planned:null,pendingDelete:null,
-  fileOffset:0,fileUnits:"binary"};
+  fileOffset:0,fileUnits:"binary",numericFilters:{filter_match:"and"}};
+ const numericActive=()=>["min_size_bytes","max_size_bytes","min_stars"].some(key=>s.numericFilters[key]!==undefined);
  const selectedUtility=()=>s.utilities.find(x=>x.uid===s.activeUid)||null;
  const report=(message,error=false)=>{elements.status.textContent=message||"";elements.status.dataset.error=error?"true":"false";};
  const actionError=error=>{
@@ -217,7 +237,7 @@ export function initColosseumUtilities(){
    '<span class="ut-skeleton-class site-skeleton" data-slot="skeleton"></span></span></span></div></article>').join("");
  }
  function rowsMarkup(){
-  if(!s.utilities.length)return '<p class="ut-empty">'+(s.query||Object.keys(s.include).length||Object.keys(s.exclude).length?
+  if(!s.utilities.length)return '<p class="ut-empty">'+(s.query||Object.keys(s.include).length||Object.keys(s.exclude).length||numericActive()?
    "No catalog utilities match these search and filter conditions.":"No utilities were returned by the live catalog.")+'</p>';
   return s.utilities.map((utility,i)=>{
    const title=esc(plain(utility.name)),uid=esc(utility.uid);
@@ -497,7 +517,7 @@ export function initColosseumUtilities(){
  }
  function renderList(){
   elements.list.innerHTML=rowsMarkup();elements.list.setAttribute("aria-busy","false");
-  const unfiltered=!s.query&&!Object.keys(s.include).length&&!Object.keys(s.exclude).length;
+  const unfiltered=!s.query&&!Object.keys(s.include).length&&!Object.keys(s.exclude).length&&!numericActive();
   const pages=unfiltered&&Number.isSafeInteger(s.total)?Math.max(1,Math.ceil(s.total/s.pageSize)):
    Math.max(1,s.page+1+(s.nextCursor?1:0));
   const current=s.page+1,first=s.page*s.pageSize+1;
@@ -528,7 +548,7 @@ export function initColosseumUtilities(){
   try{
    const query=clean(elements.query.value).slice(0,160);
    const args={action:"list",query,sort:elements.sort.value,page_size:s.pageSize,
-    include:s.include,exclude:s.exclude,...(index>0?{offset:index*s.pageSize}:{})};
+    include:s.include,exclude:s.exclude,...s.numericFilters,...(index>0?{offset:index*s.pageSize}:{})};
    const result=await api(args);if(serial!==s.requestSeq)return;
    if(!Array.isArray(result.utilities))throw Error("The catalog returned an unexpected listing.");
    s.utilities=result.utilities.filter(x=>UID.test(x?.uid));s.detailCache.clear();s.page=index;
@@ -570,6 +590,11 @@ export function initColosseumUtilities(){
        choices.map(value=>'<option value="'+esc(value)+'">'+esc(value.replaceAll("_"," "))+'</option>').join("")+'</select>':
       '<input type="text" data-ut-filter-field="'+field+'" data-ut-filter-mode="'+mode+'" placeholder="Comma-separated values" autocomplete="off">')+
     '</label>')).join("");
+  const sizes=(id,label)=>'<label class="ut-filter-field"><span>'+label+'</span><span class="ut-size-input"><input type="number" min="0" step="any" inputmode="decimal" placeholder="Any" data-ut-numeric="'+id+'" aria-label="'+label+'"><select data-ut-numeric="'+id+'Unit" aria-label="'+label+' unit">'+Object.keys(SIZE_FILTER_UNITS).map(unit=>'<option value="'+unit+'"'+(unit==="MiB"?" selected":"")+'>'+unit+'</option>').join("")+'</select></span></label>';
+  elements.fields.insertAdjacentHTML("beforeend",'<div class="ut-numeric-filters"><div class="ut-filter-field ut-filter-relationship"><span>Match included filters</span><select data-ut-numeric="match" aria-label="Filter relationship"><option value="and">AND - all conditions</option><option value="or">OR - any condition</option></select></div>'+
+   sizes("min","Minimum total size")+sizes("max","Maximum total size")+
+   '<label class="ut-filter-field"><span>Minimum stars</span><select data-ut-numeric="stars"><option value="">Any rating</option>'+Array.from({length:10},(_,i)=>(i+1)/2).map(n=>'<option value="'+n+'">'+n.toFixed(1)+' stars or higher</option>').join("")+'</select></label>'+
+   '<p class="ut-numeric-help">Size uses the complete linked file manifest. Both size bounds form one range. Exclusions and search always apply. Unrated utilities do not match a minimum rating.</p></div>');
  }
  // Load collection choices only on first opening of filter controls.
  async function loadCollectionChoices(){
@@ -610,7 +635,7 @@ export function initColosseumUtilities(){
   return utilityFiltersFromFields(rows);
  }
  function filterDot(){
-  elements.filterToggle.dataset.active=String(Object.keys(s.include).length+Object.keys(s.exclude).length>0);
+  elements.filterToggle.dataset.active=String(Object.keys(s.include).length+Object.keys(s.exclude).length>0||numericActive());
  }
  function fieldsMarkup(utility={}){
   const val=(key,fallback="")=>esc(utility[key]??fallback);
@@ -882,7 +907,7 @@ export function initColosseumUtilities(){
   if(!action||s.working||s.loading||s.selectionTransitioning||s.editTransitioning)return;
   const page=action==="prev"?s.page-1:action==="next"?s.page+1:Number(action)-1;
   if(!Number.isSafeInteger(page)||page<0||page===s.page)return;
-  const filtered=!!s.query||!!Object.keys(s.include).length||!!Object.keys(s.exclude).length;
+  const filtered=!!s.query||!!Object.keys(s.include).length||!!Object.keys(s.exclude).length||numericActive();
   const max=filtered?s.page+(s.nextCursor?1:0):Math.max(0,Math.ceil((s.total??0)/s.pageSize)-1);
   if(page>max)return;
   // Stage an active inline edit before the page's row DOM is replaced.
@@ -916,13 +941,16 @@ export function initColosseumUtilities(){
     button.setAttribute("aria-pressed",String(button.dataset.utFilterTab===mode));
  });
  elements.filters.addEventListener("submit",event=>{event.preventDefault();
-  const filters=gatherFilters();s.include=filters.include;s.exclude=filters.exclude;filterDot();
+  const filters=gatherFilters();
+  try{s.numericFilters=utilityNumericFilters(Object.fromEntries([...elements.fields.querySelectorAll("[data-ut-numeric]")].map(el=>[el.dataset.utNumeric,el.value])));}catch(error){report(error.message,true);return;}
+  s.include=filters.include;s.exclude=filters.exclude;filterDot();
   elements.filters.hidden=true;elements.filterToggle.setAttribute("aria-expanded","false");
   void loadPage(0,null);
  });
  elements.clear.addEventListener("click",()=>{
   elements.fields.querySelectorAll("input,select").forEach(x=>x.value="");
-  s.include={};s.exclude={};filterDot();void loadPage(0,null);
+  elements.fields.querySelectorAll("[data-ut-numeric]").forEach(el=>{el.value=el.dataset.utNumeric==="match"?"and":el.dataset.utNumeric.endsWith("Unit")?"MiB":"";});
+  s.include={};s.exclude={};s.numericFilters={filter_match:"and"};filterDot();void loadPage(0,null);
  });
  
  elements.add.addEventListener("click",()=>openEditor("add"));

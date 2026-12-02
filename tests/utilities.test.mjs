@@ -341,3 +341,16 @@ test("File statistics show the entire manifest and support binary and decimal un
  assert.match(utilityFileStatsMarkup({count:0,total_bytes:0,bins:Array(10).fill(0),types:[]},"binary",0),/No linked files/);
  assert.match(utilityFileStatsMarkup(null),/unavailable/);
 });
+
+test("Numeric utility filters use exact byte bounds, optional thresholds and AND/OR mode",async()=>{
+ const {utilityNumericFilters}=await import("../sites/_apex/app/assets/utilities.js");
+ assert.deepEqual(utilityNumericFilters(),{filter_match:"and"});
+ assert.deepEqual(utilityNumericFilters({min:"0",max:"1.5",maxUnit:"MiB",stars:"3.5",match:"or"}),{min_size_bytes:0,max_size_bytes:1572864,min_stars:3.5,filter_match:"or"});
+ assert.deepEqual(utilityNumericFilters({min:"0.1",minUnit:"B",max:"1.9",maxUnit:"B"}),{min_size_bytes:1,max_size_bytes:1,filter_match:"and"});
+ assert.throws(()=>utilityNumericFilters({min:"2",max:"1"}),/Minimum/);
+ assert.throws(()=>utilityNumericFilters({min:"-1"}),/nonnegative/);
+ assert.throws(()=>utilityNumericFilters({stars:"3.2"}),/rating/);
+ assert.ok(js.includes("...s.numericFilters"));
+ assert.ok(js.includes("numericActive()"));
+ assert.ok(css.includes(".ut-numeric-filters"));
+});

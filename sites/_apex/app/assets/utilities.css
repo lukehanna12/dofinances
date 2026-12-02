@@ -782,3 +782,9 @@ body.utilities-title-transition.utilities-title-passed #workspace-shell .shadcn-
 #ut-root .ut-file-stats>.ut-stats-caption:last-child{margin:16px 0 0}
 @media(max-width:480px){#ut-root .ut-file-stats{padding:14px}#ut-root .ut-stats-readings{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#ut-root .ut-stats-bar{animation:none}}
+
+#ut-root .ut-numeric-filters{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;border-top:1px solid var(--ut-line);padding-top:13px;margin-top:3px}
+#ut-root .ut-filter-relationship{grid-column:1/-1}
+#ut-root .ut-size-input{display:grid;grid-template-columns:minmax(0,1fr) minmax(64px,auto);gap:6px}
+#ut-root .ut-numeric-help{grid-column:1/-1;color:#929292;font-size:11px;line-height:1.5;margin:0}
+@media(max-width:480px){#ut-root .ut-numeric-filters{grid-template-columns:1fr}}
