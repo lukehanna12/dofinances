@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {clockGlyphTransform,groupClockContours,homeClockSupported,HOME_CLOCK_WGSL,clockGridCandidates} from "../sites/_apex/assets/home-dashboard/dashboard-home-clock-vector.js";
+import {clockGlyphTransform,groupClockContours,homeClockSupported,HOME_CLOCK_WGSL,clockGridCandidates,clockReferenceSize,clockUnionGroups} from "../sites/_apex/assets/home-dashboard/dashboard-home-clock-vector.js";
 const style={fontFamily:"system-ui, sans-serif",fontSize:"63px",fontWeight:"550",fontStyle:"normal",direction:"ltr",letterSpacing:"-2.205px"};
 test("both authored clock headings opt into the continuous clock route",()=>{
  assert.equal(homeClockSupported("DoFinances",style,"MacIntel"),true);
@@ -60,4 +60,28 @@ test("detail clock supports explicit wrapped bold catalog headings and reuses gl
  assert.match(vector,/const detailGlyphCache=new Map/);
  assert.match(vector,/model.detail\?detailMetrics/);
  assert.match(renderer,/title.querySelectorAll\("\.project-showcase-title-line"\)/);
+});
+
+test("small clock reference follows the current size in the measured optical domain",()=>{
+ const at=size=>({...style,fontSize:size+"px"});
+ assert.equal(clockReferenceSize(at(19.8178),"See Projects"),19.8178);
+ assert.equal(clockReferenceSize(at(33.464),"See Projects"),33.464);
+ assert.equal(clockReferenceSize(at(40),"See Projects"),63);
+ assert.equal(clockReferenceSize(at(39.6356),"DoFinances"),63);
+ assert.equal(clockReferenceSize(at(27),"DoFinances"),27);
+ assert.equal(clockReferenceSize(at(28),"Projects"),63);
+});
+test("filled-outline partition keeps holes and transitive touching bounds together",()=>{
+ const rect=(x,y,w,h)=>{const a=[x,y],b=[x+w,y],c=[x+w,y+h],d=[x,y+h];return [[a,b],[b,c],[c,d],[d,a]];};
+ const a=rect(0,0,10,10),hole=rect(2,2,2,2),b=rect(14,0,4,10),bridge=rect(10,4,4,2),far=rect(21,0,4,4);
+ const groups=clockUnionGroups([a,hole,b,far,bridge]);
+ assert.equal(groups.length,2);
+ assert.ok(groups.some(g=>g.length===4&&g.includes(a)&&g.includes(hole)&&g.includes(b)&&g.includes(bridge)));
+ assert.ok(groups.some(g=>g.length===1&&g[0]===far));
+});
+test("clock optics consume the native content distance interval without quantizing geometry",()=>{
+ const shader=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-glass.wgsl",import.meta.url),"utf8");
+ assert.match(shader,/let d=nativeHalf1\(clamp\(signed\/pointScale,-24\.0,1\.0\)\)/);
+ assert.match(shader,/native stops \[-1,0,0\]/);
+ assert.doesNotMatch(HOME_CLOCK_WGSL,/1023|round\(/);
 });

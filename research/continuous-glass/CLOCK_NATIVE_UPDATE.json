@@ -1,0 +1,872 @@
+{
+  "schema": 1,
+  "libraryCommit": "0f9275713614ce2e591ea469c73e86c383c7bff4",
+  "source": "web/clock-font.mjs",
+  "sourceSHA256": "e7c4453f80837586a7133078879c5a5a224b4cc7c1f32aa23636d5d730a7384c",
+  "contentFormat": {
+    "bitmapInfo": 204806,
+    "pixelFormat": "RGB101010",
+    "bitsPerComponent": 10,
+    "bitsPerPixel": 32,
+    "alphaInfo": 6,
+    "producerScale": 2,
+    "colorMode": 16,
+    "opaque": true,
+    "backgroundGPUMode": 0,
+    "targetHeadroom": "unbounded",
+    "zeroValueDistance": 1,
+    "oneValueDistance": -24,
+    "wordBits": {
+      "distance": [
+        20,
+        10
+      ],
+      "normalX": [
+        10,
+        10
+      ],
+      "normalY": [
+        0,
+        10
+      ],
+      "padding": [
+        30,
+        2
+      ]
+    },
+    "coordinateSystem": "image x-right/y-down",
+    "nonzeroPaddingBits": 3
+  },
+  "gradientControls": [
+    [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        1,
+        1
+      ]
+    ],
+    [
+      [
+        0,
+        0
+      ],
+      [
+        0.6093800067901611,
+        0.006630000192672014
+      ],
+      [
+        0.47124001383781433,
+        0.9911500215530396
+      ],
+      [
+        1,
+        1
+      ]
+    ]
+  ],
+  "gradientStops": [
+    -1,
+    0,
+    0
+  ],
+  "scope": "Native content range and filled-union principle ported to browser-local geometry. The exact timing control points are retained for provenance, not evaluated over an invented positive-width terminal gradient interval. No private shader ABI or native font raster equivalence.",
+  "browser": {
+    "info": {
+      "platform": "MacIntel",
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "isFallbackAdapter": false
+    },
+    "results": {
+      "See Projects": {
+        "samples": [
+          {
+            "size": 19.8178,
+            "referenceSize": 19.8178,
+            "geometryMs": 66.10000000149012,
+            "contourDeviation": 0.03485719713475532,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000003157923646579519,
+                "normalError": 0.000004957424188711812,
+                "geometryBuilds": 1,
+                "placementWrites": 1
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000003040821070499078,
+                "normalError": 0.000004907996601966058,
+                "geometryBuilds": 1,
+                "placementWrites": 2
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.0000028515734869690354,
+                "normalError": 0.000008283769079270309,
+                "geometryBuilds": 1,
+                "placementWrites": 3
+              }
+            ]
+          },
+          {
+            "size": 24,
+            "referenceSize": 24,
+            "geometryMs": 117.89999999850988,
+            "contourDeviation": 0.03752506327381846,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.0000032588285072410184,
+                "normalError": 0.000005589445128739712,
+                "geometryBuilds": 2,
+                "placementWrites": 4
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.0000032588285072410184,
+                "normalError": 0.000005589445128739712,
+                "geometryBuilds": 2,
+                "placementWrites": 5
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000002883268573524352,
+                "normalError": 0.000005890998929558577,
+                "geometryBuilds": 2,
+                "placementWrites": 6
+              }
+            ]
+          },
+          {
+            "size": 27.75,
+            "referenceSize": 27.75,
+            "geometryMs": 101.60000000149012,
+            "contourDeviation": 0.033012212639858284,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.0000038122639283155735,
+                "normalError": 0.0000066019752033019685,
+                "geometryBuilds": 3,
+                "placementWrites": 7
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.0000036381283315956026,
+                "normalError": 0.000006566425538534482,
+                "geometryBuilds": 3,
+                "placementWrites": 8
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.0000034391331924510382,
+                "normalError": 0.000006863713227417412,
+                "geometryBuilds": 3,
+                "placementWrites": 9
+              }
+            ]
+          },
+          {
+            "size": 28,
+            "referenceSize": 28,
+            "geometryMs": 105.69999999552965,
+            "contourDeviation": 0.0370507431022364,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.0000064362926255334685,
+                "normalError": 0.000013477328374422726,
+                "geometryBuilds": 4,
+                "placementWrites": 10
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.0000065123538484090915,
+                "normalError": 0.000013038405815013476,
+                "geometryBuilds": 4,
+                "placementWrites": 11
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000003528151392447517,
+                "normalError": 0.0000065446583016881554,
+                "geometryBuilds": 4,
+                "placementWrites": 12
+              }
+            ]
+          },
+          {
+            "size": 33.464,
+            "referenceSize": 33.464,
+            "geometryMs": 128.20000000298023,
+            "contourDeviation": 0.032795260295059976,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000007640182835277898,
+                "normalError": 0.000014999823337635831,
+                "geometryBuilds": 5,
+                "placementWrites": 13
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000007728008317053892,
+                "normalError": 0.00001504880458358393,
+                "geometryBuilds": 5,
+                "placementWrites": 14
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000004500413332664266,
+                "normalError": 0.000005048453043610124,
+                "geometryBuilds": 5,
+                "placementWrites": 15
+              }
+            ]
+          },
+          {
+            "size": 39.375,
+            "referenceSize": 39.375,
+            "geometryMs": 150.5,
+            "contourDeviation": 0.03172340328610763,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.00000768047175744857,
+                "normalError": 0.00001378313402344844,
+                "geometryBuilds": 6,
+                "placementWrites": 16
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000007676553232083272,
+                "normalError": 0.000014349762914367403,
+                "geometryBuilds": 6,
+                "placementWrites": 17
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.00000798036896002922,
+                "normalError": 0.000015446089504614346,
+                "geometryBuilds": 6,
+                "placementWrites": 18
+              }
+            ]
+          },
+          {
+            "size": 40,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.03753959973339065,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.0000071756172925763195,
+                "normalError": 0.000012378967003012775,
+                "geometryBuilds": 7,
+                "placementWrites": 19
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.0000071756172925763195,
+                "normalError": 0.000012378967003012775,
+                "geometryBuilds": 7,
+                "placementWrites": 20
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000008976836258038171,
+                "normalError": 0.000017175291744109256,
+                "geometryBuilds": 7,
+                "placementWrites": 21
+              }
+            ]
+          },
+          {
+            "size": 49.2081,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.04124356883007148,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000008444315612976538,
+                "normalError": 0.000014600316276869307,
+                "geometryBuilds": 7,
+                "placementWrites": 22
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000008930036809573494,
+                "normalError": 0.000014538938862607154,
+                "geometryBuilds": 7,
+                "placementWrites": 23
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000007315127070602519,
+                "normalError": 0.000015593898422316954,
+                "geometryBuilds": 7,
+                "placementWrites": 24
+              }
+            ]
+          },
+          {
+            "size": 63,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.024580500725708353,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000015515473519300826,
+                "normalError": 0.00002774993728271724,
+                "geometryBuilds": 7,
+                "placementWrites": 25
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000015515473519300826,
+                "normalError": 0.00002774993728271724,
+                "geometryBuilds": 7,
+                "placementWrites": 26
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000009487480458740075,
+                "normalError": 0.000013799127655644838,
+                "geometryBuilds": 7,
+                "placementWrites": 27
+              }
+            ]
+          },
+          {
+            "size": 78.75,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.0498226114262491,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000010097720453572379,
+                "normalError": 0.00001873640560745571,
+                "geometryBuilds": 7,
+                "placementWrites": 28
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.00000996474897085875,
+                "normalError": 0.000019903426939471558,
+                "geometryBuilds": 7,
+                "placementWrites": 29
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000014731164926710486,
+                "normalError": 0.000029584298473495085,
+                "geometryBuilds": 7,
+                "placementWrites": 30
+              }
+            ]
+          }
+        ],
+        "geometryBuilds": 7,
+        "placementWrites": 30,
+        "contourSegments": 1350,
+        "referenceConvergence": 0.0786969063546223
+      },
+      "DoFinances": {
+        "samples": [
+          {
+            "size": 25,
+            "referenceSize": 25,
+            "geometryMs": 72.20000000298023,
+            "contourDeviation": 0.036336484377539176,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.0000033179036575958776,
+                "normalError": 0.000006948901537850993,
+                "geometryBuilds": 1,
+                "placementWrites": 1
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000003346640503609777,
+                "normalError": 0.000007271950756226886,
+                "geometryBuilds": 1,
+                "placementWrites": 2
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.0000032720048896613583,
+                "normalError": 0.000005299794694657578,
+                "geometryBuilds": 1,
+                "placementWrites": 3
+              }
+            ]
+          },
+          {
+            "size": 35,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.038997050129302456,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000007004712053948481,
+                "normalError": 0.000005284964609497678,
+                "geometryBuilds": 2,
+                "placementWrites": 4
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000006926263911744002,
+                "normalError": 0.000006804260092585501,
+                "geometryBuilds": 2,
+                "placementWrites": 5
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000004288450459929057,
+                "normalError": 0.000006642267384004974,
+                "geometryBuilds": 2,
+                "placementWrites": 6
+              }
+            ]
+          },
+          {
+            "size": 45,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.032098606695707986,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.0000068449031269679494,
+                "normalError": 0.00001372679784794606,
+                "geometryBuilds": 2,
+                "placementWrites": 7
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000007030647197314721,
+                "normalError": 0.000013846145763496409,
+                "geometryBuilds": 2,
+                "placementWrites": 8
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.0000047738731557463625,
+                "normalError": 0.0000072838519949991465,
+                "geometryBuilds": 2,
+                "placementWrites": 9
+              }
+            ]
+          },
+          {
+            "size": 63,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.024946792162046847,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000007969578337707617,
+                "normalError": 0.000012042144916790676,
+                "geometryBuilds": 2,
+                "placementWrites": 10
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000007969578337707617,
+                "normalError": 0.000012042144916790676,
+                "geometryBuilds": 2,
+                "placementWrites": 11
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000010340586509579216,
+                "normalError": 0.0000199308147035282,
+                "geometryBuilds": 2,
+                "placementWrites": 12
+              }
+            ]
+          },
+          {
+            "size": 70,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.04004440384999635,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000015963662527429534,
+                "normalError": 0.000028711140092840814,
+                "geometryBuilds": 2,
+                "placementWrites": 13
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000015940361274391357,
+                "normalError": 0.000027966420317770968,
+                "geometryBuilds": 2,
+                "placementWrites": 14
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000009235452727314927,
+                "normalError": 0.000014602613205183523,
+                "geometryBuilds": 2,
+                "placementWrites": 15
+              }
+            ]
+          },
+          {
+            "size": 80,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.04800603741047002,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000009451921958447684,
+                "normalError": 0.00001612177536980397,
+                "geometryBuilds": 2,
+                "placementWrites": 16
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000009451921958447684,
+                "normalError": 0.00001612177536980397,
+                "geometryBuilds": 2,
+                "placementWrites": 17
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000009382395195878246,
+                "normalError": 0.000016060744876811306,
+                "geometryBuilds": 2,
+                "placementWrites": 18
+              }
+            ]
+          },
+          {
+            "size": 90,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.06387924812961501,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000013816864154136965,
+                "normalError": 0.00002302799305597958,
+                "geometryBuilds": 2,
+                "placementWrites": 19
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000013816864154136965,
+                "normalError": 0.00002302799305597958,
+                "geometryBuilds": 2,
+                "placementWrites": 20
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.00000908169616368563,
+                "normalError": 0.000012128991327187144,
+                "geometryBuilds": 2,
+                "placementWrites": 21
+              }
+            ]
+          },
+          {
+            "size": 110,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.0796069241528913,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000016455617696919944,
+                "normalError": 0.000026408768630581392,
+                "geometryBuilds": 2,
+                "placementWrites": 22
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000016455617696919944,
+                "normalError": 0.000026652865419585225,
+                "geometryBuilds": 2,
+                "placementWrites": 23
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000015202661378073875,
+                "normalError": 0.000018754660758069086,
+                "geometryBuilds": 2,
+                "placementWrites": 24
+              }
+            ]
+          },
+          {
+            "size": 133.262,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.08956043185838623,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000031048829344237916,
+                "normalError": 0.0000531526846021535,
+                "geometryBuilds": 2,
+                "placementWrites": 25
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000031025679171126086,
+                "normalError": 0.00005376297944881259,
+                "geometryBuilds": 2,
+                "placementWrites": 26
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000017077901358852898,
+                "normalError": 0.000026440254719262146,
+                "geometryBuilds": 2,
+                "placementWrites": 27
+              }
+            ]
+          },
+          {
+            "size": 157.5,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.09068148644994846,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000030955174437741206,
+                "normalError": 0.000027047460894991104,
+                "geometryBuilds": 2,
+                "placementWrites": 28
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.00003109239047383028,
+                "normalError": 0.000029054461608168936,
+                "geometryBuilds": 2,
+                "placementWrites": 29
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.00001931413539916586,
+                "normalError": 0.00001649665596303862,
+                "geometryBuilds": 2,
+                "placementWrites": 30
+              }
+            ]
+          }
+        ],
+        "geometryBuilds": 2,
+        "placementWrites": 30,
+        "contourSegments": 1070,
+        "referenceConvergence": 0.07357711967301601
+      },
+      "Projects": {
+        "samples": [
+          {
+            "size": 51.75,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.036806400803642225,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.0000074072302069794205,
+                "normalError": 0.000013071573570222483,
+                "geometryBuilds": 1,
+                "placementWrites": 1
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.0000074072302069794205,
+                "normalError": 0.000013071573570222483,
+                "geometryBuilds": 1,
+                "placementWrites": 2
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000006185422817051034,
+                "normalError": 0.00001097260191063043,
+                "geometryBuilds": 1,
+                "placementWrites": 3
+              }
+            ]
+          },
+          {
+            "size": 55,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.037663262408164984,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000004398016049567133,
+                "normalError": 0.000006390127046174143,
+                "geometryBuilds": 1,
+                "placementWrites": 4
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000004398016049567133,
+                "normalError": 0.000006390127046174143,
+                "geometryBuilds": 1,
+                "placementWrites": 5
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000009124696195295101,
+                "normalError": 0.000017187909389981826,
+                "geometryBuilds": 1,
+                "placementWrites": 6
+              }
+            ]
+          },
+          {
+            "size": 60,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.038817543023681074,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000008225101355563424,
+                "normalError": 0.000008656811511187357,
+                "geometryBuilds": 1,
+                "placementWrites": 7
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000008060787038299821,
+                "normalError": 0.000009575130242467367,
+                "geometryBuilds": 1,
+                "placementWrites": 8
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000006732804142946709,
+                "normalError": 0.000006449111405515406,
+                "geometryBuilds": 1,
+                "placementWrites": 9
+              }
+            ]
+          },
+          {
+            "size": 63,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.023013437817645536,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000005529194485376365,
+                "normalError": 0.000006229488985098897,
+                "geometryBuilds": 1,
+                "placementWrites": 10
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000005529194485376365,
+                "normalError": 0.000006229488985098897,
+                "geometryBuilds": 1,
+                "placementWrites": 11
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.00000971821100688904,
+                "normalError": 0.000011903585118155924,
+                "geometryBuilds": 1,
+                "placementWrites": 12
+              }
+            ]
+          },
+          {
+            "size": 65,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.03948474137286349,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000007167511676509086,
+                "normalError": 0.000013844549644925763,
+                "geometryBuilds": 1,
+                "placementWrites": 13
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000007167511676509086,
+                "normalError": 0.000013844549644925763,
+                "geometryBuilds": 1,
+                "placementWrites": 14
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.0000074007755917667355,
+                "normalError": 0.000010017436851916806,
+                "geometryBuilds": 1,
+                "placementWrites": 15
+              }
+            ]
+          },
+          {
+            "size": 69.75,
+            "referenceSize": 63,
+            "geometryMs": 0,
+            "contourDeviation": 0.04154636275992147,
+            "densities": [
+              {
+                "dpr": 1,
+                "distanceError": 0.000009272055557119074,
+                "normalError": 0.000010801043288655165,
+                "geometryBuilds": 1,
+                "placementWrites": 16
+              },
+              {
+                "dpr": 2,
+                "distanceError": 0.000008755530462423167,
+                "normalError": 0.000011280283577441708,
+                "geometryBuilds": 1,
+                "placementWrites": 17
+              },
+              {
+                "dpr": 3,
+                "distanceError": 0.000009867386007537485,
+                "normalError": 0.000010819901802960885,
+                "geometryBuilds": 1,
+                "placementWrites": 18
+              }
+            ]
+          }
+        ],
+        "geometryBuilds": 1,
+        "placementWrites": 18,
+        "contourSegments": 855,
+        "referenceConvergence": 0.07215539784705392
+      }
+    }
+  }
+}

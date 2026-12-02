@@ -5,6 +5,10 @@
 import {prepareVectorPath} from "./dashboard-clock-vector-reference.js";
 import {alphaContours,contourDeviation} from "./dashboard-glass-local-title.js";
 export const HOME_CLOCK_REFERENCE_SIZE=63;
+// LP26 native optical axis changes shape below 28 pt. The browser's
+// independently measured See Projects domain needs a wider guard: the
+// 63px reference differed at 28px but converged at 49.2081px and above.
+export function clockReferenceSize(style,text){const size=parseFloat(style.fontSize);return size<(text==="See Projects"?40:28)?size:HOME_CLOCK_REFERENCE_SIZE;}
 export const CLOCK_WORDS=Object.freeze(["DoFinances","Projects","See Projects"]);
 export const HOME_CLOCK_GRID=16,HOME_CLOCK_GRID_PAD=.125,HOME_CLOCK_GRID_RATIO=1.25;
 export function homeClockSupported(text,style,platform=globalThis.navigator?.platform||"",detail=false){
@@ -56,7 +60,49 @@ function detailMetrics(ctx,text,style,height){
  const lines=text.split("\n"),h=height/lines.length;
  return lines.flatMap((line,i)=>metrics(ctx,line,style,h).glyphs.flatMap((g,j)=>line[j]===" "?[]:[[g[0],g[1]+i*h,g[2],g[3]+i*h]]));
 }
-export function prepareDetailClock(text,style){
+// Sample the entire shaped line, not separate glyphs, at its actual small
+// optical size. The resulting contours already represent the filled union.
+// Only the continuous controls survive; no optical raster is retained.
+// Split only disjoint contour bounds, not characters. Counters and
+// intersecting bounds stay together; no internal overlap edge is invented.
+// This also keeps the original per-path 1024-segment budget and small grids.
+export function clockUnionGroups(contours){
+ const groups=[];
+ for(const c of contours){
+  const pts=c.flat(),box=[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1])),Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))];
+  const g={box,contours:[c]};
+  // Transitive bounding-box components; recheck after each merge.
+  for(let i=0;i<groups.length;){
+   const q=groups[i],a=g.box,b=q.box;
+   if(a[2]<b[0]||b[2]<a[0]||a[3]<b[1]||b[3]<a[1]){i++;continue;}
+   g.box=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];
+   g.contours.push(...q.contours);groups.splice(i,1);i=0;
+  }
+  groups.push(g);
+ }
+ return groups.map(g=>g.contours);
+}
+function prepareCurrentClock(text,style,detail){
+ const size=parseFloat(style.fontSize),height=size*1.12;
+ const ref={fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,fontSize:size+"px",letterSpacing:style.letterSpacing};
+ let deviation=0,segments=0;
+ const lines=detail?text.split("\n"):[text];
+ const glyphs=lines.flatMap((line,lineIndex)=>{
+  // Admit the same 10M-pixel temporary budget as the prior reference.
+  // Adjust sampling only, never logical glyph size or optical coefficients.
+  const ctx=document.createElement("canvas").getContext("2d"),m=metrics(ctx,line,ref,height);
+  const fineScale=Math.min(32,Math.floor(Math.sqrt(10000000/((m.width+9)*(height+9)))));
+  if(fineScale<16)throw Error("Current clock contour budget");
+  const coarse=sample(line,ref,height,fineScale/2),fine=sample(line,ref,height,fineScale);
+  const delta=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
+  if(coarse.contours.length!==fine.contours.length||delta>.18)throw Error("Current clock contour convergence failed "+JSON.stringify({size,delta,coarse:coarse.contours.length,fine:fine.contours.length}));
+  deviation=Math.max(deviation,delta);segments+=fine.segments;
+  return clockUnionGroups(fine.contours).map(contours=>({...preparedGlyph(contours,[0,0,fine.metrics.width,height]),baseline:fine.metrics.base,lineIndex}));
+ });
+ return {glyphs,deviation,segments,detail,currentSize:size};
+}
+export function prepareDetailClock(text,style,referenceSize=clockReferenceSize(style,text)){
+ if(referenceSize!==HOME_CLOCK_REFERENCE_SIZE)return prepareCurrentClock(text,style,true);
  const size=HOME_CLOCK_REFERENCE_SIZE,ref={fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,fontSize:size+"px",letterSpacing:(-.035*size)+"px"},height=size*1.12;
  let deviation=0,segments=0;
  const glyphs=[...text].filter(ch=>ch!==" "&&ch!=="\n").map(ch=>{
@@ -73,7 +119,8 @@ export function prepareDetailClock(text,style){
  });
  return {glyphs,deviation,segments,detail:true};
 }
-export function prepareHomeClock(text,style){
+export function prepareHomeClock(text,style,referenceSize=clockReferenceSize(style,text)){
+ if(referenceSize!==HOME_CLOCK_REFERENCE_SIZE)return prepareCurrentClock(text,style,false);
  const size=HOME_CLOCK_REFERENCE_SIZE,ref={fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,fontSize:size+"px",letterSpacing:(-.035*size)+"px"},height=size*1.12;
  const coarse=sample(text,ref,height,8),fine=sample(text,ref,height,16);
  const deviation=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
@@ -122,7 +169,17 @@ export function clockGridCandidates(g,n=HOME_CLOCK_GRID){
  return cells;
 }
 export function homeClockPlacement(model,text,style,height,dpr){
- const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d"),targets=model.detail?detailMetrics(ctx,text,style,height/dpr):metrics(ctx,text,style,height/dpr).glyphs.filter((_,i)=>text[i]!==" ");
+ const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+ if(model.currentSize!==undefined){
+  if(parseFloat(style.fontSize)!==model.currentSize)throw Error("Stale current-size clock geometry");
+  const lines=model.detail?text.split("\n"):[text],h=height/dpr/lines.length;
+  const baselines=lines.map(line=>metrics(ctx,line,style,h).base);
+  return model.glyphs.flatMap(g=>{
+   const y=baselines[g.lineIndex]-g.baseline+g.lineIndex*h;
+   return [g.origin[0]*dpr,(g.origin[1]+y)*dpr,g.scale*dpr,g.scale*dpr,...g.lo,...g.hi,g.root,g.gridStart||0,g.gridSize||0,g.pointerStart||0];
+  });
+ }
+ const targets=model.detail?detailMetrics(ctx,text,style,height/dpr):metrics(ctx,text,style,height/dpr).glyphs.filter((_,i)=>text[i]!==" ");
  return model.glyphs.flatMap((g,i)=>[...clockGlyphTransform(g,targets[i],dpr),...g.lo,...g.hi,g.root,g.gridStart||0,g.gridSize||0,g.pointerStart||0]);
 }
 // Direct final-sample evaluation of the persistent prepared paths. The

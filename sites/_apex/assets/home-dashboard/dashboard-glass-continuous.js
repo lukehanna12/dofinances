@@ -1,7 +1,7 @@
 import {clockTextField} from "./dashboard-glass-text.js";
 import {readGlassSource} from "./dashboard-glass-startup.js";
 import {prepareTitleWord,portableTitleAlpha} from "./dashboard-glass-title-geometry.js";
-import {HOME_CLOCK_WGSL,HOME_CLOCK_GRID,clockGridCandidates,prepareHomeClock,prepareDetailClock,homeClockPlacement,homeClockSupported} from "./dashboard-home-clock-vector.js";
+import {HOME_CLOCK_WGSL,HOME_CLOCK_GRID,HOME_CLOCK_REFERENCE_SIZE,clockGridCandidates,prepareHomeClock,prepareDetailClock,homeClockPlacement,homeClockSupported,clockReferenceSize} from "./dashboard-home-clock-vector.js";
 // Production selection preserves the prior WebGPU path for unsupported
 // devices and an explicit rollback URL. Research opt-in may exercise f32.
 export function continuousRequested(search=globalThis.location?.search??"",nativeF16=true,limits=null,width=0,height=0){
@@ -133,12 +133,28 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   const slot=action?homeSlot+5*homeReserve:homeSlot+(detail?2*homeReserve:text==="Projects"?homeReserve:0);
   const stateKey=detail?"detail-title-slot":text;
   let state=clockModels.get(stateKey);
-  if(!state){state={model:null,key:"",placementKey:"",geometryBuilds:0,placementWrites:0};clockModels.set(stateKey,state);}
-  const key=JSON.stringify([text,style.fontFamily,style.fontStyle,style.fontWeight,style.fontKerning,document.fonts?.status]);
+  if(!state){state={model:null,key:"",placementKey:"",geometryBuilds:0,placementWrites:0,models:new Map()};clockModels.set(stateKey,state);}
+  const referenceSize=clockReferenceSize(style,text);
+  const key=JSON.stringify([text,style.fontFamily,style.fontStyle,style.fontWeight,style.fontKerning,referenceSize,referenceSize===HOME_CLOCK_REFERENCE_SIZE?null:style.letterSpacing,document.fonts?.status]);
   if(key!==state.key){
    state.key=key;state.model=null;state.placementKey="";
    try{
-    const model=detail?prepareDetailClock(text,style):prepareHomeClock(text,style),prior=rows.length;
+    let entry=state.models.get(key);
+    if(entry){
+     device.queue.writeBuffer(buffer,slot*48,entry.packed);
+     state.model=entry.model;state.geometryBuilds++;homeGeometryBuilds++;
+    }else{
+    const prepare=detail?prepareDetailClock:prepareHomeClock;
+    let model;
+    try{model=prepare(text,style,referenceSize);}
+    catch(error){
+     if(referenceSize===HOME_CLOCK_REFERENCE_SIZE)throw error;
+     // Do not claim an unqualified current-size contour as exact.
+     // Retain the previously deployed vector approximation if convergence fails.
+     console.warn("Current-size clock fallback:",String(error));
+     model={...prepare(text,style,HOME_CLOCK_REFERENCE_SIZE),referenceFallback:true};
+    }
+    const prior=rows.length;
     try{
      rows.length=slot;rows.push([0,0,0,0,slot+1,model.glyphs.length,0,0,0,0,0,0]);
      for(const g of model.glyphs)rows.push(Array(12).fill(0));
@@ -158,7 +174,14 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
      if(packed.byteLength>homeReserve*(detail?3:1)*48)throw Error("Home clock geometry budget exceeded");
      device.queue.writeBuffer(buffer,slot*48,packed);
      state.model=model;state.geometryBuilds++;homeGeometryBuilds++;
+     if(state.models.size>=3){
+      // Keep the stable large-size model if present; evict the oldest small model.
+      const victim=[...state.models].find(([,v])=>v.model.currentSize!==undefined||v.model.referenceFallback)?.[0]??state.models.keys().next().value;
+      state.models.delete(victim);
+     }
+     state.models.set(key,{model,packed});
     }finally{rows.length=prior;}
+    }
    }catch(error){console.warn("Home clock vector geometry:",String(error));}
   }
   if(!state.model)return null;
@@ -170,7 +193,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
     state.placementKey=placementKey;state.placementWrites++;homePlacementWrites++;
    }catch(error){console.warn("Home clock placement:",String(error));return null;}
   }
-  return {index:slot+1,curves:state.model.segments,deviation:state.model.deviation,geometryBuilds:state.geometryBuilds,placementWrites:state.placementWrites};
+  return {index:slot+1,curves:state.model.segments,deviation:state.model.deviation,geometryBuilds:state.geometryBuilds,placementWrites:state.placementWrites,referenceSize:state.model.currentSize??HOME_CLOCK_REFERENCE_SIZE,referenceFallback:!!state.model.referenceFallback};
  }
  function cacheField(lanes,coverageView,channel="display",allowBuild=true){
   const slot=lanes[16]-1,w=lanes[17],h=lanes[18],side=channels.get(channel)?.side||128;

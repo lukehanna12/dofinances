@@ -3,11 +3,11 @@
 // No displayed-page readback; all tests use owned glyph geometry and buffers.
 export async function runHomeClockQualification(base="/assets/home-dashboard/",text="DoFinances"){
  const {loadContinuousGlass}=await import(base+"dashboard-glass-continuous.js");
- const {prepareHomeClock,homeClockPlacement,HOME_CLOCK_WGSL}=await import(base+"dashboard-home-clock-vector.js");
+ const {prepareHomeClock,homeClockPlacement,HOME_CLOCK_WGSL,clockReferenceSize}=await import(base+"dashboard-home-clock-vector.js");
  const {alphaContours,contourDeviation}=await import(base+"dashboard-glass-local-title.js");
  const style0=getComputedStyle(document.querySelector(text==="Projects"?".public-projects-title":"#dashboard-title"));
  const style=size=>({fontFamily:style0.fontFamily,fontStyle:"normal",fontWeight:"550",fontKerning:style0.fontKerning,direction:"ltr",fontSize:size+"px",letterSpacing:(-.035*size)+"px",lineHeight:size*1.12+"px"});
- const reference=prepareHomeClock(text,style(63)),samples=[];
+ const master=prepareHomeClock(text,style(63)),samples=[];let builds=0,lastReference=null;
  const context=(canvas,st)=>{const c=canvas.getContext("2d",{willReadFrequently:true});c.font=st.fontStyle+" "+st.fontWeight+" "+st.fontSize+" "+st.fontFamily;c.letterSpacing=st.letterSpacing;c.fontKerning=st.fontKerning||"auto";c.textBaseline="alphabetic";c.textAlign="left";c.direction="ltr";return c;};
  function fresh(st,height,scale){
   const canvas=document.createElement("canvas"),c=context(canvas,st),m=c.measureText(text),pad=4;
@@ -45,19 +45,23 @@ export async function runHomeClockQualification(base="/assets/home-dashboard/",t
  const make=(data,usage)=>{const buffer=device.createBuffer({size:data.byteLength,usage:usage|B.COPY_DST});device.queue.writeBuffer(buffer,0,data);return buffer;};
  const errors=[];device.addEventListener("uncapturederror",e=>errors.push(e.error.message));
  try{
-  for(const size of (text==="Projects"?[51.75,55,60,63,65,69.75]:[25,35,45,63,70,80,90,110,133.262,157.5])){
+  for(const size of (text==="Projects"?[51.75,55,60,63,65,69.75]:text==="See Projects"?[19.8178,24,27.75,28,33.464,39.375,40,49.2081,63,78.75]:[25,35,45,63,70,80,90,110,133.262,157.5])){
    const st=style(size),m=context(document.createElement("canvas"),st).measureText(text),logicalHeight=size*1.12;
+   const referenceSize=clockReferenceSize(st,text),start=performance.now();
+   const reference=referenceSize===63?master:prepareHomeClock(text,st);
+   const geometryMs=performance.now()-start;
+   if(referenceSize!==lastReference){builds++;lastReference=referenceSize;}
    const placed=homeClockPlacement(reference,text,st,logicalHeight,1);
    const logicalSegments=reference.glyphs.map((g,i)=>{const [x,y,sx,sy]=placed.slice(i*12,i*12+4);return g.items.map(c=>[[x+c[0]*sx,y+c[1]*sy],[x+c[6]*sx,y+c[7]*sy]]);});
-   const actual=fresh(st,logicalHeight,size<=80?16:8),deviation=Math.max(contourDeviation(logicalSegments,actual),contourDeviation(actual,logicalSegments));
+   const actual=fresh(st,logicalHeight,referenceSize!==63?24:size<=80?16:8),deviation=Math.max(contourDeviation(logicalSegments,actual),contourDeviation(actual,logicalSegments));
    if(deviation>.18)throw Error("Clock contour deviation at "+size+": "+deviation);
    const points=[];
    for(let j=0;j<15;j++)for(let i=0;i<51;i++)points.push([m.width*(i+.37)/51,logicalHeight*(j+.31)/15]);
    // Probe counter holes, medial axes, and points outside ink boxes as well.
-   const result={size,contourDeviation:deviation,densities:[]};
+   const result={size,referenceSize,geometryMs,contourDeviation:deviation,densities:[]};
    for(const dpr of [1,2,3]){
     const width=Math.ceil(m.width*dpr),height=Math.ceil(logicalHeight*dpr),model=vectors.homeClock(text,st,width,height,dpr);
-    if(!model||model.geometryBuilds!==1)throw Error("Persistent geometry was rebuilt");
+    if(!model||model.geometryBuilds!==builds||model.referenceFallback||model.referenceSize!==referenceSize)throw Error("Persistent geometry was rebuilt");
     const placement=homeClockPlacement(reference,text,st,height,dpr);
     const segments=reference.glyphs.flatMap((g,i)=>{const [x,y,sx,sy]=placement.slice(i*12,i*12+4);return g.items.map(c=>[[x+c[0]*sx,y+c[1]*sy],[x+c[6]*sx,y+c[7]*sy]]);});
     const q=Float32Array.from(points.flatMap(p=>p.map(x=>x*dpr)));
@@ -78,6 +82,6 @@ export async function runHomeClockQualification(base="/assets/home-dashboard/",t
    samples.push(result);
   }
   if(errors.length)throw Error(errors.join(";"));
-  return {samples,geometryBuilds:vectors.stats().homeGeometryBuilds,placementWrites:vectors.stats().homePlacementWrites,contourSegments:reference.segments,referenceConvergence:reference.deviation};
+  return {samples,geometryBuilds:vectors.stats().homeGeometryBuilds,placementWrites:vectors.stats().homePlacementWrites,contourSegments:master.segments,referenceConvergence:master.deviation};
  }finally{vectors.dispose();device.destroy();}
 }

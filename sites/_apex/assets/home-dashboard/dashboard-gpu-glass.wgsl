@@ -513,7 +513,10 @@ fn clockBackdrop(uv:vec2<f32>,lod:f32,rawArtwork:bool)->vec3<f32>{
  return mipSample(uv,lod).rgb;
 }
 fn clockTextBase(signed:f32,normal:vec2<f32>,baseUV:vec2<f32>,extent:vec2<f32>,pointScale:f32,profile:MaterialProfile,rawArtwork:bool)->vec3<f32>{
- let d=nativeHalf1(signed/pointScale);
+ // LP26 0f92757: RGB101010 content distance endpoints, independent of size.
+ // Keep the geometric field unbounded for coverage and dismissal. Project
+ // only the clock optical input; do not quantize the continuous field.
+ let d=nativeHalf1(clamp(signed/pointScale,-24.0,1.0));
  let inner=refractionEnvelope(d,profile.optics.y,1.0/profile.optics.z);
  let uv=nativeHalf2(baseUV+nativeHalf2(normal*inner*pointScale/extent));
  let lod=glassLOD(1.2000000476837158,clockBlurDistribution(nativeHalf1(d+inner)))+profile.optics.w;
@@ -542,8 +545,11 @@ fn clockHighlightLobe(distance:f32,aa:f32,normal:vec2<f32>,direction:vec2<f32>)-
  return nativeHalf1(a/max(nativeHalf1(1.0+(1.0-a)*1.0),0.0001));
 }
 fn clockTextVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,pointScale:f32,edgeWidth:f32)->vec3<f32>{
- // CASDFGradientEffect: opaque white from -1 to 0, then transparent;
- // backdrop-aware vibrant matrix identity with RGB bias +.25.
+ // LP26 0f92757: native stops [-1,0,0], white/white/transparent.
+ // The nonlinear timing function belongs to the coincident terminal
+ // interval, not an invented finite-width fade. The browser's independent
+ // glyph coverage is applied at output; do not apply a second edge mask.
+ // Backdrop-aware vibrant matrix identity with RGB bias +.25.
  let gradient=nativeHalf3(base+vec3<f32>(0.25));
  let len=max(length(normal),0.0001);
  let dist=-signed/pointScale/len;
