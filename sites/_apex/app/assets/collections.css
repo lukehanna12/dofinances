@@ -1001,9 +1001,9 @@ body.collections-title-transition.collections-title-passed #workspace-shell .sha
 #cs-root .cs-utility-trash:focus-visible + .cs-create-tooltip{transition-delay:0s,0s,0s}
 
 /* Names are rendered as DOM text, never HTML, in a bounded scroll region. */
-#cs-root .cs-evict-items{max-height:min(260px,34vh);min-height:0;overflow:auto;margin:4px 0 16px;padding:0 0 0 18px;color:var(--cs-text);font-size:13px;line-height:1.6;scrollbar-width:thin;scrollbar-color:#525252 transparent;overflow-wrap:anywhere}
-#cs-root .cs-evict-items li{padding:4px 6px 4px 0}
-#cs-root .cs-evict-items li+li{border-top:1px solid var(--cs-border)}
+#cs-root .cs-evict-utilities{max-height:min(260px,34vh);min-height:0;overflow:auto;margin:4px 0 16px;padding:0 0 0 18px;color:var(--cs-text);font-size:13px;line-height:1.6;scrollbar-width:thin;scrollbar-color:#525252 transparent;overflow-wrap:anywhere}
+#cs-root .cs-evict-utilities li{padding:4px 6px 4px 0}
+#cs-root .cs-evict-utilities li+li{border-top:1px solid var(--cs-border)}
 #cs-root #cs-evict-collection{color:var(--cs-text)}
 #cs-root .cs-evict-warning{color:var(--cs-muted);font-size:12px;line-height:1.5}
 

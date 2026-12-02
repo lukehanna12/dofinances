@@ -202,16 +202,16 @@ test("Utilities use persistent Done checkmarks and confirmed trash removal",()=>
  assert.doesNotMatch(js,/data-cs-action="done"|data-cs-action="discard"|data-cs-action="cancel"/);
  assert.match(js,/request\("admit",\{/);
 });
-test("Real writes are owner-protected, revision-bound, and preserve underlying catalog items",()=>{
+test("Real writes are owner-protected, revision-bound, and preserve underlying catalog utilities",()=>{
  assert.match(edge,/const collections=pathname==="\/api\/colosseum\/collections"/);
  assert.match(edge,/if\(!state\.owner\)return json\(\{error:"Only the connected Colosseum administrator may manage collections/);
  assert.match(edge,/Cross-site collection management request denied/);
  assert.match(edge,/collection\.manage/);
  assert.match(js,/request\("create",\{name,description\}\)/);
  assert.match(js,/request\("edit",\{original_name:col\.name,desc:description,expected_revision:revision\}\)/);
- assert.match(js,/request\("evict",\{name:pending\.name,item_uids:pending\.uids,expected_revision:pending\.revision\}\)/);
+ assert.match(js,/request\("evict",\{name:pending\.name,utility_uids:pending\.uids,expected_revision:pending\.revision\}\)/);
  assert.match(js,/request\("destroy",\{name:col\.name,expected_revision:revision\}\)/);
- assert.match(js,/Underlying catalog items|underlying catalog items|underlying utilities/);
+ assert.match(js,/Underlying catalog utilities|underlying catalog utilities|underlying utilities/);
 });
 test("Source data is never fabricated and Refresh asks Colosseum for live data",()=>{
  assert.match(js,/const COLLECTIONS_API="\/api\/colosseum\/collections"/);
@@ -1146,16 +1146,16 @@ test("Per-collection member hide/show is owner-only and scoped to that membershi
  assert.ok(card.includes('cs-utility-is-hidden'));
  assert.ok(js.includes('stageMemberAnnotation(uid,{hidden:!memberAnnotation(uid).hidden})'));
  assert.ok(save.includes('typeof annotation.hidden!=="boolean"'));
- assert.ok(save.includes('name:col.name,item_uid:uid,rating:annotation.rating,context:annotation.context,hidden:annotation.hidden'));
+ assert.ok(save.includes('name:col.name,utility_uid:uid,rating:annotation.rating,context:annotation.context,hidden:annotation.hidden'));
  assert.ok(save.includes('expected_revision:revision'));
- assert.ok(save.includes('state.detail.item_metadata={...(state.detail.item_metadata||{}),[uid]:annotation}'));
+ assert.ok(save.includes('state.detail.utility_metadata={...(state.detail.utility_metadata||{}),[uid]:annotation}'));
  assert.ok(css.includes('#cs-root .cs-member-visibility svg{width:16px;height:16px;pointer-events:none}'));
  assert.ok(css.includes('#cs-root .cs-member-visibility[aria-pressed="true"]{color:#8c8c8c}'));
  assert.ok(css.includes('#cs-root .cs-utility-is-hidden .cs-utility-name{opacity:.54}'));
  assert.ok(!js.includes('request("catalog.update"'),"Never mutate catalog visibility");
 });
 test("Direct-membership ratings use half-star toggling without zero or X controls",()=>{
- assert.ok(js.includes('state.detail?.item_metadata?.[uid]'));
+ assert.ok(js.includes('state.detail?.utility_metadata?.[uid]'));
  assert.ok(js.includes('const annotation=memberAnnotation(uid)'));
  assert.ok(js.includes('const editingMember=localEditorActive()'));
  assert.ok(js.includes('const hasRating=annotation.rating!==null'));
@@ -1185,9 +1185,9 @@ test("Local Done persists description and member annotations with strict seriali
  assert.ok(save.includes('confirmDescriptionEdit()'));
  assert.ok(save.includes('request("edit",{original_name:col.name,desc:description,expected_revision:revision})'));
  assert.ok(save.includes('for(const [key,annotation] of state.memberDrafts)'));
- assert.ok(save.includes('collectionId!==id||!state.detail.item_uids?.includes(uid)'));
+ assert.ok(save.includes('collectionId!==id||!state.detail.utility_uids?.includes(uid)'));
  assert.ok(save.includes('request("annotate",{'));
- assert.ok(save.includes('name:col.name,item_uid:uid,rating:annotation.rating,context:annotation.context,hidden:annotation.hidden'));
+ assert.ok(save.includes('name:col.name,utility_uid:uid,rating:annotation.rating,context:annotation.context,hidden:annotation.hidden'));
  assert.ok(save.includes('expected_revision:revision'));
  assert.ok(save.includes('revision=updated.revision'));
  assert.ok(save.includes('state.memberDrafts.delete(key)'));
@@ -1280,12 +1280,12 @@ test("Utilities selection bubbles animate from the right with mounted rows",()=>
  assert.ok(css.includes('#cs-root.cs-utility-selecting .cs-utility-pick{width:26px;margin-left:8px;overflow:visible;opacity:1;visibility:visible;transform:translateX(0)'));
  assert.ok(css.includes('#cs-root .cs-utility-pick[aria-pressed="true"] .cs-select-bubble'));
  assert.ok(js.includes('const button=event.target.closest(".cs-utility-pick")'));
- assert.ok(js.includes('if(!isUid(uid)||!state.detail.item_uids?.includes(uid))return;'));
+ assert.ok(js.includes('if(!isUid(uid)||!state.detail.utility_uids?.includes(uid))return;'));
  assert.ok(!js.includes('root.addEventListener("change",event=>{'));
  assert.ok(js.includes('await waitForVisualMotion(visible,"width")'));
 });
 
-test("Native trash confirmation lists exact item names, guards writes and preserves catalog items",()=>{
+test("Native trash confirmation lists exact utility names, guards writes and preserves catalog utilities",()=>{
  const workflow=src(".github/workflows/site.yml");
  const asset=src("sites/_apex/app/assets/trash-utilities.v1.svg");
  assert.ok(asset.includes('viewBox="0 0 24.31 29.6418"'));
@@ -1297,10 +1297,10 @@ test("Native trash confirmation lists exact item names, guards writes and preser
  assert.ok(css.includes('#cs-root.cs-utility-selecting .cs-utility-trash-control{width:28px;opacity:1;visibility:visible'));
  assert.ok(css.includes('#cs-root .cs-utility-trash:hover:not(:disabled){background:rgba(239,68,68,.14)}'));
  assert.ok(html.includes('id="cs-evict-dialog" aria-labelledby="cs-evict-title" aria-describedby="cs-evict-copy"'));
- for(const id of ["cs-evict-count","cs-evict-collection","cs-evict-items","cs-evict-cancel","cs-evict-apply","cs-evict-error"])
+ for(const id of ["cs-evict-count","cs-evict-collection","cs-evict-utilities","cs-evict-cancel","cs-evict-apply","cs-evict-error"])
    assert.ok(html.includes('id="'+id+'"'));
- assert.ok(html.includes('class="cs-evict-items" id="cs-evict-items"'));
- assert.ok(css.includes('#cs-root .cs-evict-items{max-height:min(260px,34vh);min-height:0;overflow:auto'));
+ assert.ok(html.includes('class="cs-evict-utilities" id="cs-evict-utilities"'));
+ assert.ok(css.includes('#cs-root .cs-evict-utilities{max-height:min(260px,34vh);min-height:0;overflow:auto'));
  const confirmation=js.slice(js.indexOf("function openEvictDialog(){"),js.indexOf("function sizeInlineName("));
  assert.ok(confirmation.includes('list.replaceChildren(...uids.map(uid=>{'));
  assert.ok(confirmation.includes('item.textContent=names.get(uid)||uid'));
@@ -1308,8 +1308,8 @@ test("Native trash confirmation lists exact item names, guards writes and preser
  assert.ok(confirmation.includes('evictDialog.showModal()'));
  assert.ok(confirmation.includes('if(!pending||!evictDialog.open||state.busy||!state.selecting'));
  assert.ok(confirmation.includes('state.detail.revision!==pending.revision'));
- assert.ok(confirmation.includes('pending.uids.some(uid=>!state.selected.has(uid)||!state.detail.item_uids.includes(uid))'));
- assert.ok(confirmation.includes('await request("evict",{name:pending.name,item_uids:pending.uids,expected_revision:pending.revision})'));
+ assert.ok(confirmation.includes('pending.uids.some(uid=>!state.selected.has(uid)||!state.detail.utility_uids.includes(uid))'));
+ assert.ok(confirmation.includes('await request("evict",{name:pending.name,utility_uids:pending.uids,expected_revision:pending.revision})'));
  assert.ok(!confirmation.includes('confirm('),"No browser-native confirmation with unnamed records");
  assert.ok(js.includes('evictDialog.addEventListener("cancel",event=>{if(state.busy)event.preventDefault();})'));
  assert.ok(js.includes('evictDialog.addEventListener("close",()=>{pendingEvict=null;})'));
@@ -1707,16 +1707,16 @@ test("Collections popup searches owner catalog by name or UID and saves membersh
  assert.match(modal,/fetch\("\/api\/colosseum\/utilities"/);
  assert.match(modal,/method:"POST",credentials:"same-origin",cache:"no-store"/);
  assert.match(modal,/new AbortController\(\)/);
- assert.match(modal,/session\.selected\.set\(uid,item\.name\)/);
+ assert.match(modal,/session\.selected\.set\(uid,utility\.name\)/);
  assert.match(modal,/session\.selected\.delete\(uid\)/);
  assert.match(modal,/const now=getSnapshot\(\)/);
  assert.match(modal,/now\.revision!==s\.revision/);
  assert.match(modal,/await admit\(\{id:s\.id,name:s\.name,revision:s\.revision\},ids\)/);
- assert.match(modal,/result\.item_uids\?\.includes\(id\)/);
+ assert.match(modal,/result\.utility_uids\?\.includes\(id\)/);
  assert.match(modal,/await onSaved\(saved,ids\)/);
  assert.match(js,/expected_revision:current\.revision/);
  assert.match(js,/await loadList\(\{focusId:current\.id\}\)/);
- assert.match(js,/uids\.every\(uid=>state\.detail\?\.item_uids\?\.includes\(uid\)\)/);
+ assert.match(js,/uids\.every\(uid=>state\.detail\?\.utility_uids\?\.includes\(uid\)\)/);
  assert.match(js,/admission\.open\(\)/);
  assert.match(js,/admission\.close\(\)/);
  assert.match(css,/#cs-root \.cs-admit-row\[aria-pressed="true"\]/);

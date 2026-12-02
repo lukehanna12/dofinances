@@ -48,11 +48,11 @@ export function utilityFiltersFromFields(rows){
  }
  return result;
 }
-export function utilityCanManage(item){return !!item&&UID.test(item.uid)&&item.enabled!==0&&["direct","cloud"].includes(item.route);}
-export function utilityResultLabel(item){return item?.name||item?.uid||"Utility";}
-export function utilitySearchIndex(item){
- return [item.name,item.uid,item.description,item.label,item.class,item.author,item.platform,item.route,
-  item.type,...parseTags(item.languages_json),...parseTags(item.ecosystems_json),...parseTags(item.subjects_json)]
+export function utilityCanManage(utility){return !!utility&&UID.test(utility.uid)&&utility.enabled!==0&&["direct","cloud"].includes(utility.route);}
+export function utilityResultLabel(utility){return utility?.name||utility?.uid||"Utility";}
+export function utilitySearchIndex(utility){
+ return [utility.name,utility.uid,utility.description,utility.label,utility.class,utility.author,utility.platform,utility.route,
+  utility.type,...parseTags(utility.languages_json),...parseTags(utility.ecosystems_json),...parseTags(utility.subjects_json)]
    .filter(Boolean).join(" ").normalize("NFKC").toLowerCase();
 }
 const b64bytes=bytes=>{
@@ -80,13 +80,13 @@ export function initColosseumUtilities(){
   deleteInput:$("ut-delete-confirm"),deleteError:$("ut-delete-error"),
   deletePlan:$("ut-delete-plan"),deletePublish:$("ut-delete-publish"),deleteCancel:$("ut-delete-cancel")
  };
- const s={items:[],page:0,cursors:[null],nextCursor:null,loaded:false,loading:false,working:false,
+ const s={utilities:[],page:0,cursors:[null],nextCursor:null,loaded:false,loading:false,working:false,
   activeUid:null,detail:null,detailError:null,detailCache:new Map(),detailSeq:0,requestSeq:0,
   sort:"name_asc",query:"",include:{},exclude:{},collectionChoices:null,collectionChoicePending:false,pageSize:25,total:null,updatedAt:null,selectionMode:false,
   selection:new Set(),selectionTransitioning:false,editMode:false,editTransitioning:false,
    renamingUid:null,renameInitial:"",renameDrafts:new Map(),editorMode:"add",editorItem:null,planned:null,pendingDelete:null,
   fileOffset:0};
- const selectedItem=()=>s.items.find(x=>x.uid===s.activeUid)||null;
+ const selectedUtility=()=>s.utilities.find(x=>x.uid===s.activeUid)||null;
  const report=(message,error=false)=>{elements.status.textContent=message||"";elements.status.dataset.error=error?"true":"false";};
  const actionError=error=>{
   const text=String(error?.message||error||"Unable to complete the requested action.");
@@ -109,12 +109,12 @@ export function initColosseumUtilities(){
  const mutation=(kind,payload)=>fetchJSON(CATALOG_API+kind,payload);
  // Single owner request and in-memory cache update: never refetch the entire page.
  createUtilityAnnotationEditor({root,api,
-  getItem:uid=>s.detail?.item?.uid===uid?s.detail.item:s.items.find(x=>x.uid===uid),
+  getUtility:uid=>s.detail?.utility?.uid===uid?s.detail.utility:s.utilities.find(x=>x.uid===uid),
   updated:(uid,fields)=>{
-   s.items=s.items.map(item=>item.uid===uid?{...item,...fields}:item);
-   if(s.detail?.item?.uid===uid)s.detail={...s.detail,item:{...s.detail.item,...fields}};
+   s.utilities=s.utilities.map(utility=>utility.uid===uid?{...utility,...fields}:utility);
+   if(s.detail?.utility?.uid===uid)s.detail={...s.detail,utility:{...s.detail.utility,...fields}};
    const detail=s.detailCache.get(uid);
-   if(detail?.item)s.detailCache.set(uid,{...detail,item:{...detail.item,...fields}});
+   if(detail?.utility)s.detailCache.set(uid,{...detail,utility:{...detail.utility,...fields}});
    renderList();if(s.activeUid)renderDetail();
   },
   report
@@ -171,23 +171,23 @@ export function initColosseumUtilities(){
    '<span class="ut-skeleton-class site-skeleton" data-slot="skeleton"></span></span></span></div></article>').join("");
  }
  function rowsMarkup(){
-  if(!s.items.length)return '<p class="ut-empty">'+(s.query||Object.keys(s.include).length||Object.keys(s.exclude).length?
+  if(!s.utilities.length)return '<p class="ut-empty">'+(s.query||Object.keys(s.include).length||Object.keys(s.exclude).length?
    "No catalog utilities match these search and filter conditions.":"No utilities were returned by the live catalog.")+'</p>';
-  return s.items.map((item,i)=>{
-   const title=esc(plain(item.name)),uid=esc(item.uid);
-   const nameDraft=s.renameDrafts.get(item.uid)?.name??item.name;
-   const name=esc(nameDraft),selected=s.selection.has(item.uid),editable=utilityCanManage(item);
+  return s.utilities.map((utility,i)=>{
+   const title=esc(plain(utility.name)),uid=esc(utility.uid);
+   const nameDraft=s.renameDrafts.get(utility.uid)?.name??utility.name;
+   const name=esc(nameDraft),selected=s.selection.has(utility.uid),editable=utilityCanManage(utility);
    const pickInactive=s.selectionMode?'':' disabled tabindex="-1" aria-hidden="true"';
    const editInactive=s.editMode&&editable?'':' disabled tabindex="-1" aria-hidden="true"';
    return '<article class="ut-row" data-ut-uid="'+uid+'">'+
     '<button type="button" class="ut-row-main" data-ut-open="'+uid+'" aria-expanded="false" aria-controls="ut-panel-'+uid+'"'+(s.editMode||s.selectionMode?' disabled tabindex="-1"':'')+'>'+
     '<span class="ut-row-number">'+String(s.page*s.pageSize+i+1).padStart(2,"0")+'</span>'+
-    '<span class="ut-route-icon" data-route="'+esc(item.route||"unknown")+'" aria-label="'+esc(plain(item.route))+' utility" role="img"></span>'+
+    '<span class="ut-route-icon" data-route="'+esc(utility.route||"unknown")+'" aria-label="'+esc(plain(utility.route))+' utility" role="img"></span>'+
     '<span class="ut-row-copy"><span class="ut-row-title">'+
     '<span class="ut-title-measure" aria-hidden="true">'+title+'</span>'+
     '<span class="ut-title-compact" aria-hidden="true">'+title+'</span>'+
     '<span class="ut-title-expanded">'+title+'</span></span>'+
-    '<span class="ut-row-sub"><span class="ut-row-uid">'+uid+'</span><span class="ut-row-separator"> - </span><span class="ut-row-class">'+esc(plain(item.class))+'</span></span></span>'+
+    '<span class="ut-row-sub"><span class="ut-row-uid">'+uid+'</span><span class="ut-row-separator"> - </span><span class="ut-row-class">'+esc(plain(utility.class))+'</span></span></span>'+
     '<span class="ut-chevron">'+ICON_DOWN+'</span></button>'+
     '<button type="button" class="ut-row-pick" data-ut-pick="'+uid+'" aria-label="'+(selected?'Deselect ':'Select ')+title+'" aria-pressed="'+String(selected)+'"'+pickInactive+'><span class="ut-select-bubble" aria-hidden="true">'+PICK_CHECK+'</span></button>'+
     '<span class="ut-name-field" data-ut-name-field="'+uid+'">'+
@@ -198,7 +198,7 @@ export function initColosseumUtilities(){
      '<span class="ut-name-actions" hidden><button class="ut-name-confirm" type="button" data-ut-confirm-rename="'+uid+'" aria-label="Apply name change">'+NAME_APPLY+'</button>'+
      '<button class="ut-name-cancel" type="button" data-ut-cancel-rename="'+uid+'" aria-label="Cancel name change">'+NAME_CANCEL+'</button></span></span>'+
     '<div class="ut-row-panel" id="ut-panel-'+uid+'" role="region" aria-hidden="true"><div class="ut-row-panel-inner">'+
-    '<p class="ut-row-description">'+esc(item.description||"Description pending source review")+'</p>'+
+    '<p class="ut-row-description">'+esc(utility.description||"Description pending source review")+'</p>'+
     '<div class="ut-mobile-detail" data-ut-mobile></div></div></div></article>';
   }).join("");
  }
@@ -218,7 +218,7 @@ export function initColosseumUtilities(){
   modeLabel(elements.select,s.selectionMode?"Done selecting utilities":"Select utilities","select");
   busy(s.working);
   for(const row of elements.list.querySelectorAll(".ut-row")){
-   const uid=row.dataset.utUid,editable=utilityCanManage(s.items.find(x=>x.uid===uid));
+   const uid=row.dataset.utUid,editable=utilityCanManage(s.utilities.find(x=>x.uid===uid));
    const main=row.querySelector(".ut-row-main");
    if(main){main.disabled=s.editMode||s.selectionMode||s.editTransitioning||s.selectionTransitioning;main.tabIndex=main.disabled?-1:0;}
    const pick=row.querySelector(".ut-row-pick");
@@ -228,7 +228,7 @@ export function initColosseumUtilities(){
     if(pick.disabled)pick.setAttribute("aria-hidden","true");else pick.removeAttribute("aria-hidden");
     const chosen=s.selection.has(uid);
     pick.setAttribute("aria-pressed",String(chosen));
-    pick.setAttribute("aria-label",(chosen?"Deselect ":"Select ")+(s.items.find(x=>x.uid===uid)?.name||uid));
+    pick.setAttribute("aria-label",(chosen?"Deselect ":"Select ")+(s.utilities.find(x=>x.uid===uid)?.name||uid));
    }
    const pencil=row.querySelector(".ut-name-pencil");
    if(pencil){
@@ -258,9 +258,9 @@ export function initColosseumUtilities(){
   const input=field?.querySelector(".ut-inline-name");
   const name=restore?s.renameInitial:clean(input?.value).normalize("NFKC").replace(/\s+/gu," ");
   if(!restore&&(!name||name.length>200)){report("A utility name must be 1–200 characters.",true);return false;}
-  const item=s.items.find(x=>x.uid===uid);
-  if(item&&!restore){
-   if(name!==item.name)s.renameDrafts.set(uid,{name,base:{uid,revision:item.revision,updated_at:item.updated_at,name:item.name}});
+  const utility=s.utilities.find(x=>x.uid===uid);
+  if(utility&&!restore){
+   if(name!==utility.name)s.renameDrafts.set(uid,{name,base:{uid,revision:utility.revision,updated_at:utility.updated_at,name:utility.name}});
    else s.renameDrafts.delete(uid);
   }
   if(input)input.value=restore?s.renameInitial:name;
@@ -272,8 +272,8 @@ export function initColosseumUtilities(){
  }
  function startInlineRename(uid){
   if(!s.editMode||s.editTransitioning||s.working)return;
-  const item=s.items.find(x=>x.uid===uid);
-  if(!utilityCanManage(item))return;
+  const utility=s.utilities.find(x=>x.uid===uid);
+  if(!utilityCanManage(utility))return;
   if(s.renamingUid===uid)return;
   if(!finishInlineRename())return;
   const field=elements.list.querySelector('[data-ut-name-field="'+uid+'"]');
@@ -323,7 +323,7 @@ export function initColosseumUtilities(){
  }
  function toggleSelectMode(){if(s.selectionMode)void exitSelectMode();else void enterSelectMode();}
  function toggleRowPick(uid){
-  if(!s.selectionMode||s.selectionTransitioning||s.working||!s.items.some(x=>x.uid===uid))return;
+  if(!s.selectionMode||s.selectionTransitioning||s.working||!s.utilities.some(x=>x.uid===uid))return;
   if(s.selection.has(uid))s.selection.delete(uid);else s.selection.add(uid);
   syncModes();
  }
@@ -381,24 +381,24 @@ export function initColosseumUtilities(){
   return content?'<section class="ut-card-section"><h3>'+esc(label)+'</h3><div class="ut-tag-list">'+content+'</div></section>':"";
  };
  function itemCard(){
-  const item=s.detail?.item||selectedItem();
-  if(!item)return "";
+  const utility=s.detail?.utility||selectedUtility();
+  if(!utility)return "";
   if(s.detailError)return '<section class="ut-card" role="alert"><p>'+esc(s.detailError)+'</p></section>';
-  if(!s.detail||s.detail.item?.uid!==item.uid)
+  if(!s.detail||s.detail.utility?.uid!==utility.uid)
    return '<section class="ut-card" role="status"><p>Loading live utility details…</p></section>';
   const rows=[
-   ["UID",item.uid],["Enabled",item.enabled===0?"No":"Yes"],["Route",item.route],["Class",item.class],["Type",item.type],
-   ["Cardinality",item.cardinality],["Platform",item.platform],
-   ["Source mode",item.source_mode],["Revision",item.revision],["Created",displayDate(item.source_created_at)],
-   ["Last updated",displayDate(item.updated_at)],["Runtime",item.runtime],["Assets",String(s.detail.asset_count??0)]
+   ["UID",utility.uid],["Enabled",utility.enabled===0?"No":"Yes"],["Route",utility.route],["Class",utility.class],["Type",utility.type],
+   ["Cardinality",utility.cardinality],["Platform",utility.platform],
+   ["Source mode",utility.source_mode],["Revision",utility.revision],["Created",displayDate(utility.source_created_at)],
+   ["Last updated",displayDate(utility.updated_at)],["Runtime",utility.runtime],["Assets",String(s.detail.asset_count??0)]
   ];
-  const url=(()=>{try{const u=new URL(item.reference);return ["https:","http:"].includes(u.protocol)?u.href:null;}catch{return null;}})();
+  const url=(()=>{try{const u=new URL(utility.reference);return ["https:","http:"].includes(u.protocol)?u.href:null;}catch{return null;}})();
   const files=(s.detail.files||[]).map(f=>'<div class="ut-file"><code>'+esc(f.relative_path)+'</code>'+
    '<small>'+Number(f.size_bytes||0).toLocaleString()+' bytes</small></div>').join("");
-  const canEdit=utilityCanManage(item);
-  const notes=typeof item.notes==="string"?item.notes:"";
-  const rating=typeof item.rating==="number"?item.rating:null;
-  const description=typeof item.description==="string"&&item.description?item.description:null;
+  const canEdit=utilityCanManage(utility);
+  const notes=typeof utility.notes==="string"?utility.notes:"";
+  const rating=typeof utility.rating==="number"?utility.rating:null;
+  const description=typeof utility.description==="string"&&utility.description?utility.description:null;
   const editorialSection='<section class="ut-card-section ut-editorial-section"><h3>Description</h3>'+
    '<p class="ut-verified-description'+(description?'':' ut-editorial-pending')+'">'+
     esc(description||"Pending direct source review; no unverified summary has been assigned.")+'</p>'+
@@ -406,33 +406,33 @@ export function initColosseumUtilities(){
    '<p class="ut-editorial-note">'+esc(notes||"No notes yet.")+'</p>'+
    '<h3>Rating <span class="ut-editorial-optional">optional - 0.5–5 stars</span></h3>'+
    '<p class="ut-editorial-rating">'+esc(rating===null?"Not rated":rating.toFixed(1)+" / 5")+'</p>'+
-   '<button type="button" class="ut-small-button" data-ut-edit-annotation="'+esc(item.uid)+'">Edit description, notes &amp; rating</button>'+
+   '<button type="button" class="ut-small-button" data-ut-edit-annotation="'+esc(utility.uid)+'">Edit description, notes &amp; rating</button>'+
    '</section>';
   const linked=Array.isArray(s.detail.collection_names)?s.detail.collection_names:[];
   const collectionSection='<section class="ut-card-section"><h3>Collections</h3>'+
     (linked.length?'<div class="ut-tag-list">'+linked.map(name=>'<span class="ut-tag">'+esc(name)+'</span>').join("")+'</div>':
      '<p>Not a direct member of any collection.</p>')+'</section>';
-  const authorLabel=plain(item.author).replaceAll("_"," ").replace(/(^| )[a-z]/g,ch=>ch.toUpperCase());
-  return '<section class="ut-card" aria-label="'+esc(item.name)+' details>'+
-   '<div class="ut-card-header"><div><p class="ut-overline">'+esc(plain(item.route))+' UTILITY</p>'+
-   '<h2>'+esc(item.name)+'</h2></div><span class="ut-card-badges">'+
+  const authorLabel=plain(utility.author).replaceAll("_"," ").replace(/(^| )[a-z]/g,ch=>ch.toUpperCase());
+  return '<section class="ut-card" aria-label="'+esc(utility.name)+' details>'+
+   '<div class="ut-card-header"><div><p class="ut-overline">'+esc(plain(utility.route))+' UTILITY</p>'+
+   '<h2>'+esc(utility.name)+'</h2></div><span class="ut-card-badges">'+
    '<span class="ut-tag ut-author-badge">'+esc(authorLabel)+'</span>'+
-   '<span class="ut-tag">#'+esc(item.uid)+'</span></span></div>'+
-   editorialSection+'<section class="ut-card-section"><h3>Catalog label</h3><p>'+esc(plain(item.label))+'</p></section>'+
+   '<span class="ut-tag">#'+esc(utility.uid)+'</span></span></div>'+
+   editorialSection+'<section class="ut-card-section"><h3>Catalog label</h3><p>'+esc(plain(utility.label))+'</p></section>'+
    '<dl class="ut-meta">'+rows.map(([k,v])=>metadata(k,v)).join("")+'</dl>'+
-   tagSection("Languages",item.languages_json)+tagSection("Ecosystems",item.ecosystems_json)+
-   tagSection("Vendors",item.vendors_json)+tagSection("Subjects",item.subjects_json)+collectionSection+
+   tagSection("Languages",utility.languages_json)+tagSection("Ecosystems",utility.ecosystems_json)+
+   tagSection("Vendors",utility.vendors_json)+tagSection("Subjects",utility.subjects_json)+collectionSection+
    '<section class="ut-card-section"><h3>Source & dependencies</h3>'+
    (url?'<p><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a></p>':
-      '<p>'+esc(plain(item.reference))+'</p>')+
-   '<p>'+esc(plain(item.dependencies))+'</p></section>'+
+      '<p>'+esc(plain(utility.reference))+'</p>')+
+   '<p>'+esc(plain(utility.dependencies))+'</p></section>'+
    '<section class="ut-card-section"><h3>Static assets - '+Number(s.detail.asset_count||0)+'</h3>'+
    (files||'<p>No linked static assets.</p>')+
    (s.detail.files_has_more?'<button type="button" class="ut-small-button" data-ut-more-files>Load more assets</button>':"")+
    '</section>'+
    '<section class="ut-card-section"><h3>Management</h3><div class="ut-card-actions">'+
-   (canEdit?'<button type="button" class="ut-small-button" data-ut-edit="'+esc(item.uid)+'">Edit utility</button>'+
-     '<button type="button" class="ut-small-button" data-ut-remove="'+esc(item.uid)+'">Remove utility</button>':
+   (canEdit?'<button type="button" class="ut-small-button" data-ut-edit="'+esc(utility.uid)+'">Edit utility</button>'+
+     '<button type="button" class="ut-small-button" data-ut-remove="'+esc(utility.uid)+'">Remove utility</button>':
      '<p>Catalog edits are available for enabled cloud and direct utilities only.</p>')+
    '</div></section></section>';
  }
@@ -443,7 +443,7 @@ export function initColosseumUtilities(){
   elements.list.querySelectorAll("[data-ut-mobile]").forEach(el=>{
    if(el.closest(".ut-row")?.dataset.utUid===s.activeUid){
     el.innerHTML=card;
-    el.classList.toggle("ut-detail-ready",!!s.detail&&!s.detailError&&s.detail.item?.uid===s.activeUid);
+    el.classList.toggle("ut-detail-ready",!!s.detail&&!s.detailError&&s.detail.utility?.uid===s.activeUid);
    }
    else if(el.innerHTML)el.replaceChildren();
   });
@@ -455,8 +455,8 @@ export function initColosseumUtilities(){
    Math.max(1,s.page+1+(s.nextCursor?1:0));
   const current=s.page+1,first=s.page*s.pageSize+1;
   elements.count.textContent=unfiltered&&Number.isSafeInteger(s.total)?
-   (s.total?first+"–"+Math.min(first+s.items.length-1,s.total)+" of "+s.total:"0 of 0"):
-   (s.items.length?first+"–"+(first+s.items.length-1)+(s.nextCursor?" matching - more available":" matching"):"0 matching utilities");
+   (s.total?first+"–"+Math.min(first+s.utilities.length-1,s.total)+" of "+s.total:"0 of 0"):
+   (s.utilities.length?first+"–"+(first+s.utilities.length-1)+(s.nextCursor?" matching - more available":" matching"):"0 matching utilities");
   if(pages===1)elements.pages.replaceChildren();
   else{
    const from=Math.max(1,Math.min(current-2,pages-4)),to=Math.min(pages,from+4);
@@ -483,16 +483,16 @@ export function initColosseumUtilities(){
    const args={action:"list",query,sort:elements.sort.value,page_size:s.pageSize,
     include:s.include,exclude:s.exclude,...(index>0?{offset:index*s.pageSize}:{})};
    const result=await api(args);if(serial!==s.requestSeq)return;
-   if(!Array.isArray(result.items))throw Error("The catalog returned an unexpected listing.");
-   s.items=result.items.filter(x=>UID.test(x?.uid));s.detailCache.clear();s.page=index;
+   if(!Array.isArray(result.utilities))throw Error("The catalog returned an unexpected listing.");
+   s.utilities=result.utilities.filter(x=>UID.test(x?.uid));s.detailCache.clear();s.page=index;
    s.query=query;s.sort=args.sort;s.nextCursor=result.next_cursor||null;
-   if(Number.isSafeInteger(result.total_items)&&result.total_items>=0)s.total=result.total_items;
+   if(Number.isSafeInteger(result.total_utilities)&&result.total_utilities>=0)s.total=result.total_utilities;
    s.updatedAt=new Date();s.revision=result.catalog_revision||"-";s.loaded=true;
    s.activeUid=null;s.detail=null;s.detailError=null;s.detailSeq++;
    // Preserve transient selections and rename drafts when changing pages.
    // Neither is persisted until the owner confirms the operation.
    summary();renderList();report("");return true;
-  }catch(error){if(serial===s.requestSeq){actionError(error);if(!s.loaded){s.items=[];renderList();}}}
+  }catch(error){if(serial===s.requestSeq){actionError(error);if(!s.loaded){s.utilities=[];renderList();}}}
   finally{if(serial===s.requestSeq){s.loading=false;setSummaryLoading(false);busy(false);syncModes();}}
  }
  async function loadDetails(uid,{force=false}={}){
@@ -500,10 +500,10 @@ export function initColosseumUtilities(){
   const seq=++s.detailSeq;
   if(!force&&s.detailCache.has(uid)){s.detail=s.detailCache.get(uid);renderDetail();return;}
   try{
-   const item=await api({action:"get",uid,files_limit:30,files_offset:0});
+   const utility=await api({action:"get",uid,files_limit:30,files_offset:0});
    if(seq!==s.detailSeq||s.activeUid!==uid)return;
-   if(!item.found)throw Error("This utility no longer exists in the catalog.");
-   s.detail=item;s.detailError=null;s.detailCache.set(uid,item);renderDetail();
+   if(!utility.found)throw Error("This utility no longer exists in the catalog.");
+   s.detail=utility;s.detailError=null;s.detailCache.set(uid,utility);renderDetail();
   }catch(error){if(seq===s.detailSeq&&s.activeUid===uid){actionError(error);s.detail=null;s.detailError=error.message||String(error);renderDetail();}}
  }
  function choose(uid){
@@ -540,7 +540,7 @@ export function initColosseumUtilities(){
     if(!response.ok)throw Error("Could not load the live Collections registry (HTTP "+response.status+").");
     const result=await response.json();
     if(!Array.isArray(result.collections))throw Error("Invalid live Collections registry response.");
-    choices.push(...result.collections.filter(item=>typeof item?.name==="string"));
+    choices.push(...result.collections.filter(utility=>typeof utility?.name==="string"));
     if(!result.next_cursor){cursor=null;break;}
     if(seen.has(result.next_cursor))throw Error("Repeated Collections pagination cursor.");
     seen.add(result.next_cursor);cursor=result.next_cursor;
@@ -550,7 +550,7 @@ export function initColosseumUtilities(){
    for(const select of elements.fields.querySelectorAll('select[data-ut-filter-field="collections"]')){
     const previous=select.value;
     select.innerHTML='<option value="">Any collection</option>'+
-      s.collectionChoices.map(item=>'<option value="'+esc(item.name)+'">'+esc(item.name)+'</option>').join("");
+      s.collectionChoices.map(collection=>'<option value="'+esc(collection.name)+'">'+esc(collection.name)+'</option>').join("");
     select.value=previous;
    }
   }catch(error){actionError(error);}
@@ -565,14 +565,14 @@ export function initColosseumUtilities(){
  function filterDot(){
   elements.filterToggle.dataset.active=String(Object.keys(s.include).length+Object.keys(s.exclude).length>0);
  }
- function fieldsMarkup(item={}){
-  const val=(key,fallback="")=>esc(item[key]??fallback);
+ function fieldsMarkup(utility={}){
+  const val=(key,fallback="")=>esc(utility[key]??fallback);
   const input=(key,label,options={})=>'<label class="ut-field'+(options.wide?" ut-wide":"")+'">'+esc(label)+
-   (options.select?'<select name="'+key+'">'+options.select.map(x=>'<option value="'+esc(x)+'"'+(x===(item[key]??options.def)?" selected":"")+'>'+esc(x.replaceAll("_"," "))+'</option>').join("")+'</select>':
+   (options.select?'<select name="'+key+'">'+options.select.map(x=>'<option value="'+esc(x)+'"'+(x===(utility[key]??options.def)?" selected":"")+'>'+esc(x.replaceAll("_"," "))+'</option>').join("")+'</select>':
    options.area?'<textarea name="'+key+'" rows="3" maxlength="2048">'+val(key,options.def)+'</textarea>':
    '<input name="'+key+'" type="text" value="'+val(key,options.def)+'" maxlength="'+(options.max||512)+'"'+(options.required?" required":"")+' autocomplete="off" spellcheck="false">')+
    '</label>';
-  const tags=(key)=>parseTags(item[key+"_json"]).join(", ");
+  const tags=(key)=>parseTags(utility[key+"_json"]).join(", ");
   return input("uid","UID (six hexadecimal characters)",{required:true,max:6})+
     input("route","Route",{select:["cloud","direct"],def:"cloud"})+
     input("name","Name",{required:true})+
@@ -642,22 +642,22 @@ export function initColosseumUtilities(){
   elements.plan.textContent="Review changes";elements.editorError.textContent="";
   editorInputsLocked(false);
  }
- function openEditor(mode,item=null){
+ function openEditor(mode,utility=null){
   if(s.working)return;
-  if(mode==="edit"&&!utilityCanManage(item)){report("Only cloud and direct utilities can be edited.",true);return;}
-  s.editorMode=mode;s.editorItem=item;s.planned=null;
-  elements.editorTitle.textContent=mode==="add"?"Add utility":"Edit "+item.name;
+  if(mode==="edit"&&!utilityCanManage(utility)){report("Only cloud and direct utilities can be edited.",true);return;}
+  s.editorMode=mode;s.editorItem=utility;s.planned=null;
+  elements.editorTitle.textContent=mode==="add"?"Add utility":"Edit "+utility.name;
   elements.editorCopy.textContent=mode==="add"?
-    "Define a new cloud or direct catalog item. Review the read-only GitHub-first mutation plan before publishing.":
+    "Define a new cloud or direct catalog utility. Review the read-only GitHub-first mutation plan before publishing.":
     "Edit this existing catalog record. Changes must pass revision checks and a read-only plan before publishing.";
-  elements.editorFields.innerHTML=fieldsMarkup(item||{uid:randomUid()});
+  elements.editorFields.innerHTML=fieldsMarkup(utility||{uid:randomUid()});
   if(mode==="edit")elements.editorFields.querySelector('[name="uid"]').readOnly=true;
-  if(mode==="edit"){const routeField=elements.editorFields.querySelector('[name="route"]');routeField.disabled=true;routeField.dataset.originalRoute=item.route;}
-  const disabled=mode==="edit"&&item?.route!=="cloud";
+  if(mode==="edit"){const routeField=elements.editorFields.querySelector('[name="route"]');routeField.disabled=true;routeField.dataset.originalRoute=utility.route;}
+  const disabled=mode==="edit"&&utility?.route!=="cloud";
   elements.assets.hidden=disabled;
   elements.files.value="";elements.existingFiles.replaceChildren();
-  if(mode==="edit"&&item?.route==="cloud"){
-   const files=s.detail?.item?.uid===item.uid?s.detail.files||[]:[];
+  if(mode==="edit"&&utility?.route==="cloud"){
+   const files=s.detail?.utility?.uid===utility.uid?s.detail.files||[]:[];
    elements.existingFiles.innerHTML=files.map(f=>
     '<label class="ut-file"><span><input type="checkbox" data-ut-remove-file="'+esc(f.relative_path)+'"> Remove <code>'+esc(f.relative_path)+'</code></span><small>'+
     Number(f.size_bytes||0).toLocaleString()+' B</small></label>').join("");
@@ -680,7 +680,7 @@ export function initColosseumUtilities(){
    if(base.record.route==="direct"&&(assets.add_files.length||assets.remove_files.length))
     throw Error("Direct references cannot have managed static assets.");
    if(mode==="edit"&&base.record.route!=="cloud"&&(assets.add_files.length||assets.remove_files.length))
-    throw Error("Static assets are available only for cloud items.");
+    throw Error("Static assets are available only for cloud utilities.");
    const body={uid:base.uid,record,phase:"plan"};
    if(assets.add_files.length){body.add_files=assets.add_files;body.asset_payloads=assets.asset_payloads;}
    if(assets.remove_files.length)body.remove_files=assets.remove_files;
@@ -714,23 +714,23 @@ export function initColosseumUtilities(){
   finally{busy(false);elements.publish.disabled=false;}
  }
  function openDelete(uid){
-  const item=s.items.find(x=>x.uid===uid);
-  if(!utilityCanManage(item)){report("Only cloud and direct utilities can be removed.",true);return;}
-  s.pendingDelete={item,planned:null};
+  const utility=s.utilities.find(x=>x.uid===uid);
+  if(!utilityCanManage(utility)){report("Only cloud and direct utilities can be removed.",true);return;}
+  s.pendingDelete={utility,planned:null};
   elements.deleteInput.value="";elements.deleteError.textContent="";
   elements.deletePlan.disabled=true;elements.deletePlan.hidden=false;elements.deletePublish.hidden=true;
-  elements.deleteCopy.textContent='Remove "'+item.name+'" ('+item.uid+') from the catalog? Its reference associations will be updated through the GitHub-first transaction. Type the exact name to continue.';
+  elements.deleteCopy.textContent='Remove "'+utility.name+'" ('+utility.uid+') from the catalog? Its reference associations will be updated through the GitHub-first transaction. Type the exact name to continue.';
   elements.deleteDialog.showModal();
  }
  async function reviewDelete(){
-  const d=s.pendingDelete;if(!d||s.working||elements.deleteInput.value!==d.item.name)return;
+  const d=s.pendingDelete;if(!d||s.working||elements.deleteInput.value!==d.utility.name)return;
   try{
    busy(true);elements.deleteError.textContent="";
-   const body={uid:d.item.uid,phase:"plan",expected_revision:d.item.revision,expected_updated_at:d.item.updated_at};
+   const body={uid:d.utility.uid,phase:"plan",expected_revision:d.utility.revision,expected_updated_at:d.utility.updated_at};
    const plan=await mutation("remove",body);
    if(!plan?.manifest_digest)throw Error("Colosseum did not return a removal plan.");
    d.planned={body,plan};elements.deletePlan.hidden=true;elements.deletePublish.hidden=false;
-   elements.deleteInput.disabled=true;elements.deleteCopy.textContent='Removal plan reviewed for "'+d.item.name+'". Confirm removal to publish the catalog transaction.';
+   elements.deleteInput.disabled=true;elements.deleteCopy.textContent='Removal plan reviewed for "'+d.utility.name+'". Confirm removal to publish the catalog transaction.';
   }catch(error){elements.deleteError.textContent=error.message||String(error);}
   finally{busy(false);}
  }
@@ -739,9 +739,9 @@ export function initColosseumUtilities(){
   try{
    busy(true);
    const result=await mutation("remove",{...d.planned.body,phase:"publish"});
-   if(result?.phase!=="complete")throw Error("Removal requires reconciliation: "+JSON.stringify({phase:result?.phase,mutation_id:result?.mutation_id,uid:d.item.uid}));
+   if(result?.phase!=="complete")throw Error("Removal requires reconciliation: "+JSON.stringify({phase:result?.phase,mutation_id:result?.mutation_id,uid:d.utility.uid}));
    elements.deleteDialog.close();s.pendingDelete=null;s.detailCache.clear();
-   report('Removed "'+d.item.name+'" from the catalog.');
+   report('Removed "'+d.utility.name+'" from the catalog.');
    void loadPage(0,null);
   }catch(error){elements.deleteError.textContent=error.message||String(error);}
   finally{busy(false);}
@@ -751,7 +751,7 @@ export function initColosseumUtilities(){
   try{
    const offset=s.detail.files_next_offset;
    const response=await api({action:"get",uid:s.activeUid,files_limit:30,files_offset:offset});
-   if(s.activeUid!==response.item?.uid||!response.found)return;
+   if(s.activeUid!==response.utility?.uid||!response.found)return;
    s.detail={...response,files:[...(s.detail.files||[]),...(response.files||[])]};
    s.detailCache.set(s.activeUid,s.detail);renderDetail();
   }catch(error){actionError(error);}
@@ -761,12 +761,12 @@ export function initColosseumUtilities(){
   try{
    busy(true);
    elements.updateResults.textContent="Checking upstream revision records on request…";
-   const chosen=previousSelection||selectedItem();
+   const chosen=previousSelection||selectedUtility();
    const body={action:"updates"};
    if(chosen?.uid&&["safe_update","manual_update"].includes(chosen.source_mode))
     body.inventory_uids=[chosen.uid];
    const data=await api(body);
-   const results=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:
+   const results=Array.isArray(data)?data:Array.isArray(data?.utilities)?data.utilities:
     Array.isArray(data?.updates)?data.updates:Array.isArray(data?.results)?data.results:[];
    elements.updateResults.textContent=results.length?
     results.map(x=>plain(x.name||x.inventory_uid)+": "+plain(x.status||"indeterminate")+
@@ -787,7 +787,7 @@ export function initColosseumUtilities(){
   const open=event.target.closest("[data-ut-open]");
   if(open){choose(open.dataset.utOpen);return;}
   const edit=event.target.closest("[data-ut-edit]");
-  if(edit){const item=s.items.find(x=>x.uid===edit.dataset.utEdit);if(item)openEditor("edit",s.detail?.item?.uid===item.uid?s.detail.item:item);return;}
+  if(edit){const utility=s.utilities.find(x=>x.uid===edit.dataset.utEdit);if(utility)openEditor("edit",s.detail?.utility?.uid===utility.uid?s.detail.utility:utility);return;}
   const remove=event.target.closest("[data-ut-remove]");
   if(remove){openDelete(remove.dataset.utRemove);return;}
   if(event.target.closest("[data-ut-more-files]"))void moreFiles();
@@ -798,7 +798,7 @@ export function initColosseumUtilities(){
  });
  elements.inspector.addEventListener("click",event=>{
   const edit=event.target.closest("[data-ut-edit]");
-  if(edit){const item=s.items.find(x=>x.uid===edit.dataset.utEdit);if(item)openEditor("edit",s.detail?.item?.uid===item.uid?s.detail.item:item);return;}
+  if(edit){const utility=s.utilities.find(x=>x.uid===edit.dataset.utEdit);if(utility)openEditor("edit",s.detail?.utility?.uid===utility.uid?s.detail.utility:utility);return;}
   const remove=event.target.closest("[data-ut-remove]");
   if(remove){openDelete(remove.dataset.utRemove);return;}
   if(event.target.closest("[data-ut-more-files]"))void moreFiles();
@@ -830,7 +830,7 @@ export function initColosseumUtilities(){
  elements.sort.addEventListener("change",()=>void loadPage(0,null));
  async function refreshCatalog(){
   if(s.working)return;
-  const selectedBeforeRefresh=selectedItem();
+  const selectedBeforeRefresh=selectedUtility();
   s.collectionChoices=null;elements.updateResults.textContent="";
   // Updates are read-only and run only on explicit user refresh.
   // Initial route entry, search, filters and pagination remain list-only.
@@ -898,7 +898,7 @@ export function initColosseumUtilities(){
   if(event.target?.name==="route")elements.assets.hidden=event.target.value!=="cloud";
  });
  elements.deleteCancel.addEventListener("click",()=>elements.deleteDialog.close());
- elements.deleteInput.addEventListener("input",()=>{elements.deletePlan.disabled=elements.deleteInput.value!==s.pendingDelete?.item?.name;});
+ elements.deleteInput.addEventListener("input",()=>{elements.deletePlan.disabled=elements.deleteInput.value!==s.pendingDelete?.utility?.name;});
  elements.deletePlan.addEventListener("click",()=>void reviewDelete());
  elements.deletePublish.addEventListener("click",()=>void publishDelete());
  elements.deleteDialog.addEventListener("close",()=>{s.pendingDelete=null;elements.deleteInput.disabled=false;});

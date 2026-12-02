@@ -90,11 +90,11 @@ test("Utility editor is revision-reviewed and mutations remain Git-first",()=>{
 });
 test("Static asset counts and file lists are read on demand, not assembled from fake data",()=>{
  assert.ok(js.includes('asset_count'));
- assert.ok(js.includes('["Enabled",item.enabled===0?"No":"Yes"]'));
+ assert.ok(js.includes('["Enabled",utility.enabled===0?"No":"Yes"]'));
  assert.ok(js.includes("files_has_more"));
  assert.ok(js.includes("s.detailCache.clear();s.page=index"));
  assert.ok(js.includes('files_offset:offset'));
- assert.ok(js.includes("s.detail?.item?.uid===item.uid"));
+ assert.ok(js.includes("s.detail?.utility?.uid===utility.uid"));
  assert.ok(!js.includes("Array.from({length:13}"));
 });
 test("Update inspection is manual, bounded, and cannot change the catalog",()=>{
@@ -153,7 +153,7 @@ test("Utilities summary shows exact total and app-configured local refresh time"
  assert.match(view,/class="ut-summary-value">TOTAL - \/ UPDATED -/);
  assert.match(view,/class="ut-summary-skeleton"/);
  assert.equal((view.match(/class="ut-summary-dot"/g)||[]).length,2);
- assert.match(js,/Number\.isSafeInteger\(result\.total_items\)/);
+ assert.match(js,/Number\.isSafeInteger\(result\.total_utilities\)/);
  assert.match(js,/formatWorkspaceTime\(s\.updatedAt,\{hour12:true\}\)/);
  assert.doesNotMatch(js,/report\("Loading live catalog utilities/);
  assert.match(js,/Array\.from\(\{length:s\.pageSize\}/);
@@ -176,7 +176,7 @@ test("Utilities restores twenty-five compact row headers and keeps authors in ba
  assert.match(css,/#ut-root\{--ut-row-height:48px\}/);
  assert.doesNotMatch(js,/'<span class="ut-row-side">'\+esc/);
  assert.match(js,/ut-author-badge/);
- assert.doesNotMatch(js,/\["Author",item\.author\]/);
+ assert.doesNotMatch(js,/\["Author",utility\.author\]/);
 });
 test("Utilities dock uses full circular Add and invariant Select glyph dimensions",()=>{
  assert.match(view,/id="ut-add"[^>]*><img src="\/app\/assets\/add-collection\.v3\.svg"/);
@@ -230,7 +230,7 @@ test("Collections-style search focuses without requesting a catalog page",()=>{
  assert.match(css,/#ut-root \.ut-search-focus:hover/);
 });
 test("Default footer and numbered pagination match Collections",()=>{
- assert.match(js,/first\+"–"\+Math\.min\(first\+s\.items\.length-1,s\.total\)\+" of "\+s\.total/);
+ assert.match(js,/first\+"–"\+Math\.min\(first\+s\.utilities\.length-1,s\.total\)\+" of "\+s\.total/);
  assert.match(js,/const numbers=new Set\(\[1,pages\]\)/);
  assert.match(js,/class="ut-page-gap"/);
  assert.match(js,/data-ut-page="prev"/);
@@ -259,7 +259,7 @@ test("Edit Utilities dock enters inline rename mode while detailed metadata edit
 });
 test("Select Utilities is a transient unchecked picker with native CSS swap",()=>{
  assert.match(js,/elements\.select\.addEventListener\("click",toggleSelectMode\)/);
- assert.match(js,/selected=s\.selection\.has\(item\.uid\)/);
+ assert.match(js,/selected=s\.selection\.has\(utility\.uid\)/);
  assert.match(js,/class="ut-row-pick"/);
  assert.match(js,/aria-pressed="'\+String\(selected\)/);
  assert.match(js,/function toggleRowPick\(uid\)/);
@@ -290,7 +290,7 @@ test("Tooltips and shortcuts are scoped to Utilities and avoid input interceptio
 
 test("Utility editorial fields remain separate from catalog labels and collection annotations",()=>{
  const editor=source("sites/_apex/app/assets/utility-editorial-ui.js");
- assert.match(js,/item\.description\|\|"Description pending source review"/);
+ assert.match(js,/utility\.description\|\|"Description pending source review"/);
  assert.match(js,/data-ut-edit-annotation/);
  assert.match(js,/createUtilityAnnotationEditor/);
  assert.match(editor,/editorial_version/);

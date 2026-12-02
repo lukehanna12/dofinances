@@ -14,8 +14,8 @@ export function validateUtilityAnnotation(description,notes,rating) {
  return {description,notes,rating};
 }
 
-export function createUtilityAnnotationEditor({root,api,getItem,updated,report}) {
- if(!root||typeof api!=="function"||typeof getItem!=="function"||typeof updated!=="function")
+export function createUtilityAnnotationEditor({root,api,getUtility,updated,report}) {
+ if(!root||typeof api!=="function"||typeof getUtility!=="function"||typeof updated!=="function")
   throw TypeError("A Utilities owner context is required.");
  const dialog=document.createElement("dialog");
  dialog.className="ut-annotation-dialog";
@@ -50,14 +50,14 @@ export function createUtilityAnnotationEditor({root,api,getItem,updated,report})
  let uid=null,version=0,working=false;
  function open(target){
   if(working||dialog.open||!UID.test(target))return;
-  const item=getItem(target);
-  if(!item)return;
-  uid=target;version=Number.isSafeInteger(item.editorial_version)?item.editorial_version:0;
-  description.value=typeof item.description==="string"?item.description:"";
+  const utility=getUtility(target);
+  if(!utility)return;
+  uid=target;version=Number.isSafeInteger(utility.editorial_version)?utility.editorial_version:0;
+  description.value=typeof utility.description==="string"?utility.description:"";
   updateDescriptionCount();
-  note.value=typeof item.notes==="string"?item.notes:"";
-  rating.value=item.rating==null?"":String(item.rating);
-  dialog.querySelector("[data-annotation-target]").textContent=item.name+" - "+uid;
+  note.value=typeof utility.notes==="string"?utility.notes:"";
+  rating.value=utility.rating==null?"":String(utility.rating);
+  dialog.querySelector("[data-annotation-target]").textContent=utility.name+" - "+uid;
   error.textContent="";
   dialog.showModal();
   description.focus();

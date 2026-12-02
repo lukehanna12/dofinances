@@ -4,7 +4,7 @@ import {normalizeCollectionConfiguration,orderedCollectionTree,collectionDescend
 /* Live Colosseum Collections - no cached collection records, demo data, or polling.
  * The only write surface is /api/colosseum/collections behind the existing
  * DoFinances session + Cloudflare Access + bound owner + HMAC Router bridge.
- * Owner-only admission adds existing catalog items to collections.
+ * Owner-only admission adds existing catalog utilities to collections.
  */
 const COLLECTIONS_API="/api/colosseum/collections";
 const COLLECTIONS_ACCESS_REAUTH="/api/colosseum/connect?return=collections";
@@ -125,17 +125,17 @@ export function initColosseumCollections(){
  const membershipKey=(collectionId,uid)=>collectionId+":"+uid;
  const memberAnnotation=uid=>{
    const key=membershipKey(state.activeId,uid);
-   const value=state.memberDrafts.get(key)??state.detail?.item_metadata?.[uid];
+   const value=state.memberDrafts.get(key)??state.detail?.utility_metadata?.[uid];
    return {rating:validRating(value?.rating)&&value.rating>0?value.rating:null,context:typeof value?.context==="string"?value.context:"",hidden:value?.hidden===true};
  };
  function stageMemberAnnotation(uid,changes){
    if(!localEditorActive()||state.busy||!isUid(uid)||
-      !state.detail?.item_uids?.includes(uid)||!state.activeId)return;
+      !state.detail?.utility_uids?.includes(uid)||!state.activeId)return;
    const next={...memberAnnotation(uid),...changes};
    // Legacy zero values and explicit unrated both resolve to null.
    if(next.rating===0)next.rating=null;
    if(!validRating(next.rating)||typeof next.context!=="string"||[...next.context].length>250||typeof next.hidden!=="boolean")return;
-   const original=state.detail.item_metadata?.[uid];
+   const original=state.detail.utility_metadata?.[uid];
    const priorRating=validRating(original?.rating)&&original.rating>0?original.rating:null;
    if(next.rating===priorRating&&next.context===(original?.context??"")&&next.hidden===(original?.hidden===true))
      state.memberDrafts.delete(membershipKey(state.activeId,uid));
@@ -255,7 +255,7 @@ export function initColosseumCollections(){
      button.disabled=value||(action==="admit"&&(!state.detail||state.selecting||localEditorActive()||state.editing||state.collectionSelecting))||
        (action==="remove"&&(!state.selecting||!state.selected.size))||
        (action==="edit"&&(state.selecting||!state.detail))||
-       (action==="select"&&(localEditorActive()||(!state.selecting&&!state.detail?.item_uids?.length)));
+       (action==="select"&&(localEditorActive()||(!state.selecting&&!state.detail?.utility_uids?.length)));
    });
    syncUtilityChrome();
  }
@@ -328,7 +328,7 @@ export function initColosseumCollections(){
        '<span class="cs-utility-action-control"><button class="cs-utility-action" type="button" data-cs-action="edit" aria-label="'+(activeEdit?'Done editing utilities':'Edit utilities')+'" aria-pressed="'+String(activeEdit)+'"'+(!enabled||activeSelect?' disabled':'')+'>'+
          '<img class="cs-utility-glyph" src="/app/assets/edit-collections.v1.svg" alt="" aria-hidden="true">'+UTILITY_DONE_SVG+'</button>'+
        '<span class="cs-create-tooltip" role="tooltip"><span class="cs-create-tooltip-label">'+(activeEdit?'Done editing utilities':'Edit utilities')+'</span></span></span>'+
-       '<span class="cs-utility-action-control"><button class="cs-utility-action" type="button" data-cs-action="select" aria-label="'+(activeSelect?'Done selecting utilities':'Select utilities')+'" aria-pressed="'+String(activeSelect)+'"'+(!enabled||activeEdit||(!activeSelect&&!state.detail?.item_uids?.length)?' disabled':'')+'>'+
+       '<span class="cs-utility-action-control"><button class="cs-utility-action" type="button" data-cs-action="select" aria-label="'+(activeSelect?'Done selecting utilities':'Select utilities')+'" aria-pressed="'+String(activeSelect)+'"'+(!enabled||activeEdit||(!activeSelect&&!state.detail?.utility_uids?.length)?' disabled':'')+'>'+
          '<img class="cs-utility-glyph" src="/app/assets/select-collections.v3.svg" alt="" aria-hidden="true">'+UTILITY_DONE_SVG+'</button>'+
        '<span class="cs-create-tooltip" role="tooltip"><span class="cs-create-tooltip-label">'+(activeSelect?'Done selecting utilities':'Select utilities')+'</span></span></span></span></span>';
  }
@@ -427,7 +427,7 @@ export function initColosseumCollections(){
  }
  function syncActions(){
    // Count lives in the footer; update mounted desktop/mobile cards in place.
-   const count=Array.isArray(state.detail?.item_uids)?state.detail.item_uids.filter(isUid).length:null;
+   const count=Array.isArray(state.detail?.utility_uids)?state.detail.utility_uids.filter(isUid).length:null;
    const label=count===null?"Unknown utility count":count+" "+(count===1?"utility":"utilities");
    for(const badge of root.querySelectorAll(".cs-summary .cs-inline-utility-count"))
      if(badge.textContent!==label)badge.textContent=label;
@@ -436,10 +436,10 @@ export function initColosseumCollections(){
    const col=activeCollection(),current=state.detail;
    if(!col)return "";
    if(!current)return '<div class="cs-card" role="status"><span class="cs-loading">Loading live collection members…</span></div>';
-   const ids=Array.isArray(current.item_uids)?current.item_uids.filter(isUid):[];
+   const ids=Array.isArray(current.utility_uids)?current.utility_uids.filter(isUid):[];
    const subcollections=state.collections.filter(x=>state.configEntries[x.collection_id]?.parent_id===col.collection_id);
-   const items=Array.isArray(current.items)?current.items:[];
-   const map=new Map(items.filter(x=>x&&isUid(x.uid)).map(x=>[x.uid,x]));
+   const utilities=Array.isArray(current.utilities)?current.utilities:[];
+   const map=new Map(utilities.filter(x=>x&&isUid(x.uid)).map(x=>[x.uid,x]));
    const names=ids.map(uid=>{
      const item=map.get(uid)||{uid,name:uid};
      const routes=current.routes&&current.routes[uid]&&current.routes[uid].route_mode;
@@ -561,7 +561,7 @@ export function initColosseumCollections(){
        const tooltip=button.nextElementSibling?.querySelector(".cs-create-tooltip-label");
        if(tooltip)tooltip.textContent=aria;
        button.disabled=state.busy||!state.detail||
-         (name==="editing"?state.selecting:editing||(!state.selecting&&!state.detail.item_uids?.length));
+         (name==="editing"?state.selecting:editing||(!state.selecting&&!state.detail.utility_uids?.length));
      }
      if(admitButton)admitButton.disabled=state.busy||!state.detail||state.selecting||editing||state.editing||state.collectionSelecting;
      if(trash)trash.disabled=state.busy||!state.selecting||!state.selected.size;
@@ -743,18 +743,18 @@ export function initColosseumCollections(){
      // uses the immediately preceding revision to prevent lost updates.
      for(const [key,annotation] of state.memberDrafts){
        const [collectionId,uid]=key.split(":");
-       if(collectionId!==id||!state.detail.item_uids?.includes(uid)||!isUid(uid)||
+       if(collectionId!==id||!state.detail.utility_uids?.includes(uid)||!isUid(uid)||
           !validRating(annotation.rating)||typeof annotation.context!=="string"||typeof annotation.hidden!=="boolean"||
           [...annotation.context].length>250)
          throw Error("A utility annotation is invalid or no longer belongs to this collection.");
        const updated=await request("annotate",{
-         name:col.name,item_uid:uid,rating:annotation.rating,context:annotation.context,hidden:annotation.hidden,
+         name:col.name,utility_uid:uid,rating:annotation.rating,context:annotation.context,hidden:annotation.hidden,
          expected_revision:revision
        });
        if(!Number.isSafeInteger(updated.revision))throw Error("Colosseum did not confirm the membership revision.");
        revision=updated.revision;col.revision=revision;
        state.detail.revision=revision;
-       state.detail.item_metadata={...(state.detail.item_metadata||{}),[uid]:annotation};
+       state.detail.utility_metadata={...(state.detail.utility_metadata||{}),[uid]:annotation};
        state.memberDrafts.delete(key);
      }
      exitLocalEditor();
@@ -769,9 +769,9 @@ export function initColosseumCollections(){
    }
  }
  function openRowContext(uid){
-   if(!localEditorActive()||state.busy||!state.detail?.item_uids?.includes(uid))return;
+   if(!localEditorActive()||state.busy||!state.detail?.utility_uids?.includes(uid))return;
    rowContextUid=uid;
-   const member=state.detail.items?.find(item=>item.uid===uid);
+   const member=state.detail.utilities?.find(item=>item.uid===uid);
    $("cs-context-title").textContent="Utility context";
    $("cs-context-copy").textContent="Optional context for "+(member?.name||uid)+" in "+(activeCollection()?.name||"this collection")+". Limited to 250 characters.";
    $("cs-row-context").value=memberAnnotation(uid).context;
@@ -846,10 +846,10 @@ export function initColosseumCollections(){
    const col=activeCollection();
    if(!col||!Number.isSafeInteger(state.detail.revision))return;
    // Only selected direct members may enter the confirmation manifest.
-   const uids=state.detail.item_uids.filter(uid=>state.selected.has(uid)&&isUid(uid));
+   const uids=state.detail.utility_uids.filter(uid=>state.selected.has(uid)&&isUid(uid));
    if(!uids.length)return;
-   const names=new Map((Array.isArray(state.detail.items)?state.detail.items:[]).filter(item=>item&&isUid(item.uid)).map(item=>[item.uid,item.name||item.uid]));
-   const list=$("cs-evict-items");
+   const names=new Map((Array.isArray(state.detail.utilities)?state.detail.utilities:[]).filter(item=>item&&isUid(item.uid)).map(item=>[item.uid,item.name||item.uid]));
+   const list=$("cs-evict-utilities");
    list.replaceChildren(...uids.map(uid=>{
      const item=document.createElement("li");
      item.textContent=names.get(uid)||uid;
@@ -867,13 +867,13 @@ export function initColosseumCollections(){
    if(!pending||!evictDialog.open||state.busy||!state.selecting||!state.detail||
       !col||col.collection_id!==pending.collectionId||
       col.name!==pending.name||state.detail.revision!==pending.revision||
-      pending.uids.some(uid=>!state.selected.has(uid)||!state.detail.item_uids.includes(uid))){
+      pending.uids.some(uid=>!state.selected.has(uid)||!state.detail.utility_uids.includes(uid))){
      if(evictDialog.open)$("cs-evict-error").textContent="The selection changed. Cancel and choose the utilities again.";
      return;
    }
    setBusy(true);$("cs-evict-apply").disabled=true;$("cs-evict-error").textContent="";
    try{
-     await request("evict",{name:pending.name,item_uids:pending.uids,expected_revision:pending.revision});
+     await request("evict",{name:pending.name,utility_uids:pending.uids,expected_revision:pending.revision});
      evictDialog.close();pendingEvict=null;
      // Keep the selected rows mounted for the reverse 480ms transition.
      state.selecting=false;state.selected.clear();syncUtilityChrome();syncActions();
@@ -881,7 +881,7 @@ export function initColosseumCollections(){
      await waitForVisualMotion(visible,"width");
      await loadList({focusId:pending.collectionId});
      announce(pending.uids.length+" "+(pending.uids.length===1?"utility removed":"utilities removed")+
-       " from "+pending.name+". Catalog items preserved.",false,true);
+       " from "+pending.name+". Catalog utilities preserved.",false,true);
    }catch(error){
      $("cs-evict-error").textContent=error.message;
      announce(error.message,true);
@@ -1330,7 +1330,7 @@ export function initColosseumCollections(){
      return col&&state.detail&&!state.busy&&!state.selecting&&!localEditorActive()&&
        !state.editing&&!state.collectionSelecting?
        {id:col.collection_id,name:col.name,revision:state.detail.revision,
-         item_uids:state.detail.item_uids||[]}:null;
+         utility_uids:state.detail.utility_uids||[]}:null;
    },
    admit:async (current,uids)=>{
      const col=activeCollection();
@@ -1340,14 +1340,14 @@ export function initColosseumCollections(){
      setBusy(true);
      try{
        return await request("admit",{
-         name:current.name,item_uids:uids,expected_revision:current.revision
+         name:current.name,utility_uids:uids,expected_revision:current.revision
        });
      }finally{setBusy(false);}
    },
    onSaved:async (current,uids)=>{
      await loadList({focusId:current.id});
      const verified=state.activeId===current.id&&
-       uids.every(uid=>state.detail?.item_uids?.includes(uid));
+       uids.every(uid=>state.detail?.utility_uids?.includes(uid));
      announce(verified?uids.length+" "+(uids.length===1?"utility added":"utilities added")+
        " to "+current.name+".":"Colosseum confirmed the addition; refresh to verify the new members.",!verified,true);
    }
@@ -1365,7 +1365,7 @@ export function initColosseumCollections(){
        state.selecting=false;state.selected.clear();syncUtilityChrome();syncActions();
        return;
      }
-     if(!state.detail||!state.detail.item_uids?.length||localEditorActive())return;
+     if(!state.detail||!state.detail.utility_uids?.length||localEditorActive())return;
      state.selecting=true;state.selected.clear();syncUtilityChrome();syncActions();
      return;
    }
@@ -1378,7 +1378,7 @@ export function initColosseumCollections(){
    const action=event.target.closest(".cs-utility-management button[data-cs-action]");
    if(action&&!action.disabled)handleUtilityAction(action.dataset.csAction);
  });
- // Edit the membership in the currently open collection, never the catalog item.
+ // Edit the membership in the currently open collection, never the catalog utility.
  // Delegation covers the desktop detail and its mobile accordion counterpart.
  root.addEventListener("click",event=>{
    if(!localEditorActive()||state.busy)return;
@@ -1426,7 +1426,7 @@ export function initColosseumCollections(){
    const button=event.target.closest(".cs-utility-pick");
    if(!button||button.disabled||!state.selecting||state.busy||!state.detail)return;
    const uid=button.dataset.csPickUtility;
-   if(!isUid(uid)||!state.detail.item_uids?.includes(uid))return;
+   if(!isUid(uid)||!state.detail.utility_uids?.includes(uid))return;
    if(state.selected.has(uid))state.selected.delete(uid);
    else state.selected.add(uid);
    // Both responsive copies reflect the same transient set in place.
@@ -1434,7 +1434,7 @@ export function initColosseumCollections(){
  });
  // Both searches are local projections of already-loaded Colosseum data.
  // Never repaint the utilities card on each keystroke: preserving the input
- // node also preserves focus, caret position and staged item edits.
+ // node also preserves focus, caret position and staged utility edits.
  collectionSearch.addEventListener("input",()=>{
    if(collectionSearch.disabled)return;
    state.collectionQuery=collectionSearch.value;

@@ -1,4 +1,4 @@
-/* Recovered Colosseum catalog item 0001c1, CTA 6.
+/* Recovered Colosseum catalog utility 0001c1, CTA 6.
    The 11x6 lattice, exact icon coordinates, deterministic tile occupancy,
    and .03s row-plus-column entrance staggering follow cta-6.jsx.
    Icon paths are from the canonical Lucide open-source SVGs.
