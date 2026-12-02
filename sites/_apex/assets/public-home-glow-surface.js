@@ -191,8 +191,13 @@ function buildSurface(size,segments,radius,colors,field){
     if(tube>0&&nz>=.999999)bevelAudit.faceSamples++;
     // Canonical saturated field: thin white source, translucent glass
     // face, broad chromatic penumbra and weaker tile reflection/scatter.
-    const cTube=clamp(.46*tube+.32*halo+.15*spill);
-    const wTube=clamp(.84*tube+.20*near+.075*halo);
+    // At saturation, directional contrast disappears, but the raised
+    // face and curved edge still have different optical responses.
+    // Preserve the existing white core and palette, with a symmetric
+    // dielectric shoulder (grazing Fresnel) around the original outline.
+    const grazing=(1-nz)**5;
+    const cTube=clamp(.46*tube*(.90+.10*nz)+.32*halo+.15*spill);
+    const wTube=clamp(.84*tube*(.82+.18*nz)+.20*near+.075*halo+.08*tube*grazing);
     const cTile=.10*spread+.14*rim,wTile=.036*spread+.13*rim;
     for(let ch=0;ch<3;ch++){
       const c=clamp(color[ch]*(cTube+cTile)),w=clamp(wTube+wTile);
