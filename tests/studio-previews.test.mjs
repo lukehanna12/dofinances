@@ -479,10 +479,24 @@ test("Studio top bar study is local to landing, lightweight and independently se
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
 
-test("Custom controls normalize values and copy all seven named CSS properties",async()=>{
-  const {CUSTOM_DEFAULTS,normalizeCustomValues,customClipboard}=await import("../studio/previews/studio-topbar.js");
-  assert.deepEqual(normalizeCustomValues({size:999,stretchX:-1,stretchY:NaN,color:"not a color",githubTop:-8,githubRight:22,githubScale:1.75}),{...CUSTOM_DEFAULTS,size:32,stretchX:.5,githubTop:0,githubRight:22,githubScale:1.75});
-  assert.equal(customClipboard({size:24,stretchX:1.25,stretchY:.9,color:"#abcdef",githubTop:18,githubRight:26,githubScale:1.5}),"--studio-custom-text-size: 24px;\n--studio-custom-text-stretch-x: 1.25;\n--studio-custom-text-stretch-y: 0.9;\n--studio-custom-text-color: #ABCDEF;\n--studio-custom-github-top: 18px;\n--studio-custom-github-right: 26px;\n--studio-custom-github-scale: 1.5;");
+test("Custom GitHub curves hit every calibration point, are monotone, bounded and continuous",async()=>{
+  const {customGithubValues}=await import("../studio/previews/studio-topbar.js");
+  const samples=[[500,1.95,9,14,.9],[957,2.05,12,16,.95],[1640,3,15,16,.99],[3041,3,16,16,1]];
+  for(const [width,scale,top,right,opacity] of samples)assert.deepEqual(customGithubValues(width),{scale,top,right,opacity});
+  assert.deepEqual(customGithubValues(320),customGithubValues(500));
+  assert.deepEqual(customGithubValues(4096),customGithubValues(3041));
+  let previous=customGithubValues(320);
+  for(let width=321;width<=4096;width++){
+    const value=customGithubValues(width);
+    for(const key of Object.keys(value)){assert.ok(value[key]>=previous[key]-1e-12);assert.ok(value[key]-previous[key]<.02);}
+    previous=value;
+  }
+  for(const [width] of samples){
+    const left=customGithubValues(width-.001),center=customGithubValues(width),right=customGithubValues(width+.001);
+    for(const key of Object.keys(center))assert.ok(Math.abs((center[key]-left[key])-(right[key]-center[key]))<1e-8);
+  }
+  assert.doesNotMatch(read("../studio/previews/studio-topbar.js"),/studio-custom-controls|customClipboard|normalizeCustomValues/);
+  assert.doesNotMatch(read("../studio/previews/studio-topbar.css"),/studio-custom-controls|studio-custom-copy/);
 });
 
 test("Rule overflow packs only whole labels and reserves the menu only when necessary",async()=>{
