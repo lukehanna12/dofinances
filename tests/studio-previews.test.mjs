@@ -357,3 +357,24 @@ test("Optical work is coalesced and skips only provably irrelevant disk solves",
   assert.match(source,/new Worker\(import\.meta\.url/);
   assert.match(source,/if\(!opticalWorker\|\|workerBusy\|\|!pendingInputs\.size\)return/);
 });
+
+
+test("Studio optical history is a conforming adaptive material-space mesh, independent of presentation resolution",async()=>{
+  const {buildOpticalMesh,buildPresentationMap,sampleOpticalPresentation,OPTICAL_MESH_LATTICE}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  const mesh=buildOpticalMesh([[.3,.5,.7,.5]],.17,[[.5,.7,.9],[.9,.4,.7]],[50,50,90,80,70,40,75,70,50,60]);
+  assert.equal(mesh.meshAudit.model,"continuous-adaptive-triangles");
+  assert.equal(OPTICAL_MESH_LATTICE,512);
+  assert.ok(mesh.meshAudit.vertices<256*256/2,"adaptive geometry avoids a dense display raster");
+  const values=new Float32Array(mesh.peak.length).fill(.72),state={...mesh,values};
+  const original=values.slice();
+  for(const size of [31,97,211,403]){
+    const map=buildPresentationMap(mesh,size);
+    assert.ok(map.faces.every(i=>i!==0xffffffff),"conforming mesh covers the entire output");
+    const frame=sampleOpticalPresentation(state,size,true);
+    assert.equal(frame.pixels.length,size*size*4);
+    assert.ok(frame.values.every((v,i)=>frame.peak[i]===0?v===0:Math.abs(v-.72)<1e-6));
+    assert.equal(state.values,values,"display resizing never replaces simulation history");
+    assert.deepEqual(values,original);
+  }
+  assert.ok(mesh.bevelAudit.curvedSamples>0);
+});

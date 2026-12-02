@@ -1,5 +1,6 @@
-// Studio-only optical emission renderer. All geometry is defined in tile
-// units; the canvas samples the resulting continuous surface at display scale.
+// Studio-only optical emission renderer. Geometry and history live in
+// a conforming adaptive vector mesh in normalized material space. Native
+// display pixels are generated only for presentation, never for simulation.
 // The final, composited light (not a moving opacity mask) has a persistent
 // per-channel history. No focus, diffusion or highlight change can bypass it.
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -64,13 +65,16 @@ function receiveOptical(event){
   if(m.kind==="error"){state.canvas.dataset.surfaceError=m.error;failWorker();return;}
   if(m.kind==="ready"||m.kind==="frame"||m.kind==="audit"){
     if(m.size!==state.size){
-      state.size=m.size;state.canvas.width=state.canvas.height=m.size;
-      state.values=null;state.peak=null;
+      state.size=m.size;state.values=null;state.peak=null;
     }
     state.bevelAudit=m.bevel;state.maximum=m.maximum;state.time=m.time;
     if(m.peak)state.peak=m.peak;
     if(m.values)state.values=m.values;
-    if(m.pixels)state.ctx.putImageData(new ImageData(m.pixels,m.size,m.size),0,0);
+    if(m.pixels){
+      if(state.canvas.width!==m.size)state.canvas.width=state.canvas.height=m.size;
+      state.ctx.putImageData(new ImageData(m.pixels,m.size,m.size),0,0);
+    }else if(m.clear){state.canvas.width=state.canvas.height=1;}
+    state.meshAudit=m.mesh;
     state.ready=true;state.tile.dataset.studioSurfaceReady="true";
     state.stats=m.stats;
     if(m.kind==="ready")queueFlush();
@@ -82,7 +86,7 @@ function failWorker(){
   workerBusy=false;batchIds.clear();pendingInputs.clear();
   for(const state of remoteStates.values()){
     state.remote=false;state.ready=false;state.maximum=0;state.saturated=false;
-    state.size=0;state.values=null;state.peak=null;state.time=0;
+    state.size=0;state.vertices=null;state.values=null;state.peak=null;state.time=0;
     if(state.segments)state.resize();
   }
   remoteStates.clear();
@@ -235,86 +239,163 @@ async function segmentsFor(src){
   })());
   return geometryCache.get(src);
 }
-function buildSurface(size,segments,radius,colors,field){
-  const count=size*size,step=SPAN/size,aa=step*.64;
-  const dist=new Float32Array(count);dist.fill(Infinity);
-  const dxs=new Float32Array(count),dys=new Float32Array(count);
-  // Exact nearest point on short vector chords. Chords are sampled in
-  // the native SVG coordinate space, independently of canvas resolution.
+// Mesh topology is chosen in material units, independently of the
+// viewport or DPR. Refine the wire and curved stroke shoulders, not the
+// large smooth halo and empty backdrop. The finest leaf is 1/256 of the
+// domain; its center adds a further sample. No screen-pixel grid is stored.
+export const OPTICAL_MESH_LATTICE=512;
+const M=OPTICAL_MESH_LATTICE,GEOMETRY_FILTER=SPAN/256;
+function nearestStroke(segments){
+  const B=24,bins=Array.from({length:B*B},()=>[]);
+  const bin=v=>clamp(Math.floor((v+PAD)/SPAN*B),0,B-1);
   for(const [ax,ay,bx,by] of segments){
-    const vx=bx-ax,vy=by-ay,den=vx*vx+vy*vy||1,support=.15;
-    const xmin=Math.max(0,Math.floor((Math.min(ax,bx)-support+PAD)/step));
-    const xmax=Math.min(size-1,Math.ceil((Math.max(ax,bx)+support+PAD)/step));
-    const ymin=Math.max(0,Math.floor((Math.min(ay,by)-support+PAD)/step));
-    const ymax=Math.min(size-1,Math.ceil((Math.max(ay,by)+support+PAD)/step));
-    for(let iy=ymin;iy<=ymax;iy++){
-      const y=(iy+.5)*step-PAD;
-      for(let ix=xmin;ix<=xmax;ix++){
-        const x=(ix+.5)*step-PAD,k=iy*size+ix;
-        const t=clamp(((x-ax)*vx+(y-ay)*vy)/den);
-        const dx=x-ax-t*vx,dy=y-ay-t*vy,d2=dx*dx+dy*dy;
-        if(d2<dist[k]){dist[k]=d2;dxs[k]=dx;dys[k]=dy;}
-      }
-    }
+    const vx=bx-ax,vy=by-ay,s=[ax,ay,vx,vy,1/(vx*vx+vy*vy||1)];
+    for(let j=bin(Math.min(ay,by)-.15);j<=bin(Math.max(ay,by)+.15);j++)
+      for(let i=bin(Math.min(ax,bx)-.15);i<=bin(Math.max(ax,bx)+.15);i++)bins[j*B+i].push(s);
   }
-  const points=[],peak=new Float32Array(count*3);
+  return (x,y)=>{
+    let d2=Infinity,dx=0,dy=0;
+    for(const [ax,ay,vx,vy,inv] of bins[bin(y)*B+bin(x)]){
+      const t=clamp(((x-ax)*vx+(y-ay)*vy)*inv);
+      const a=x-ax-t*vx,b=y-ay-t*vy,v=a*a+b*b;
+      if(v<d2){d2=v;dx=a;dy=b;}
+    }
+    // Match the compact support used by the previous optical field.
+    return d2<=.15*.15?{d:Math.sqrt(d2),dx,dy}:{d:Infinity,dx:0,dy:0};
+  };
+}
+export function buildOpticalMesh(segments,radius,colors,field){
+  const nearest=nearestStroke(segments),leaves=[],rows=new Map(),cols=new Map();
+  const material=v=>v/M*SPAN-PAD;
+  const add=(map,a,b)=>{let set=map.get(a);if(!set)map.set(a,set=new Set());set.add(b);};
+  const corner=(x,y)=>{add(rows,y,x);add(cols,x,y);};
+  function split(x,y,w){
+    const cx=material(x+w/2),cy=material(y+w/2),d=nearest(cx,cy).d;
+    const edge=Math.abs(roundedTileSurface(cx,cy,radius).distance),h=w/M*SPAN*Math.SQRT1_2;
+    // Conservative distance bounds ensure thin strokes cannot fall
+    // between cells. Coarse regions still have continuous interpolation.
+    const limit=d-h<R+.017?2:edge-h<.035?8:d-h<.12?8:16;
+    if(w>limit){const q=w/2;split(x,y,q);split(x+q,y,q);split(x,y+q,q);split(x+q,y+q,q);return;}
+    leaves.push([x,y,w]);corner(x,y);corner(x+w,y);corner(x,y+w);corner(x+w,y+w);
+  }
+  split(0,0,M);
+  for(const [k,v] of rows)rows.set(k,[...v].sort((a,b)=>a-b));
+  for(const [k,v] of cols)cols.set(k,[...v].sort((a,b)=>a-b));
+  const vertices=[],points=[],peaks=[],triangles=[],ids=new Map();
   const bevelAudit={model:"inward-quarter-circle",radius:R*STROKE_EDGE_RADIUS_RATIO,faceHeight:R*STROKE_EDGE_RADIUS_RATIO,strokeWidth:2*R,curvedSamples:0,faceSamples:0};
-  for(let iy=0;iy<size;iy++)for(let ix=0;ix<size;ix++){
-    const k=iy*size+ix,x=(ix+.5)*step-PAD,y=(iy+.5)*step-PAD,d=Math.sqrt(dist[k]);
+  const vertex=(ix,iy)=>{
+    const key=iy*(M+1)+ix;
+    if(ids.has(key))return ids.get(key);
+    const k=vertices.length/2,x=material(ix),y=material(iy),{d,dx,dy}=nearest(x,y),aa=GEOMETRY_FILTER*.64;
+    vertices.push(ix/M,iy/M);ids.set(key,k);
     const tube=smooth((R+aa-d)/(2*aa)),wire=smooth((WIRE+aa-d)/(2*aa));
     const near=Math.exp(-.5*(d/.013)**2),halo=Math.exp(-.5*(d/.038)**2),spill=Math.exp(-.5*(d/.081)**2);
     const tile=roundedTileSurface(x,y,radius),inside=smooth((aa-tile.distance)/(2*aa));
     const rim=inside*Math.exp(-.5*((tile.distance+.009)/.018)**2);
     const spread=inside*Math.exp(-.5*((x-.5)/.27)**2-.5*((y-.5)/.23)**2);
-    const color=colorAt(x,y,colors,field);
-    const geometry=filteredStrokeSurface(dxs[k],dys[k],d,step);
+    const color=colorAt(x,y,colors,field),geometry=filteredStrokeSurface(dx,dy,d,GEOMETRY_FILTER);
     const [nx,ny,nz]=geometry.normal;
     if(tube>0&&nz>0&&nz<.999999)bevelAudit.curvedSamples++;
     if(tube>0&&nz>=.999999)bevelAudit.faceSamples++;
-    // Canonical saturated field: thin white source, translucent glass
-    // face, broad chromatic penumbra and weaker tile reflection/scatter.
-    // At saturation, directional contrast disappears, but the raised
-    // face and curved edge still have different optical responses.
-    // Preserve the existing white core and palette, with a symmetric
-    // dielectric shoulder (grazing Fresnel) around the original outline.
     const grazing=(1-nz)**5;
     const cTube=clamp(.46*tube*(.90+.10*nz)+.32*halo+.15*spill);
     const wTube=clamp(.84*tube*(.82+.18*nz)+.20*near+.075*halo+.08*tube*grazing);
     const cTile=.10*spread+.14*rim,wTile=.036*spread+.13*rim;
-    for(let ch=0;ch<3;ch++){
-      const c=clamp(color[ch]*(cTube+cTile)),w=clamp(wTube+wTile);
-      peak[k*3+ch]=1-(1-c)*(1-w);
+    const rgb=color.map(v=>1-(1-clamp(v*(cTube+cTile)))*(1-clamp(wTube+wTile)));
+    if(rgb[0]+rgb[1]+rgb[2]<.002)peaks.push(0,0,0);
+    else{
+      peaks.push(...rgb);
+      points.push({k,x,y,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,height:geometry.height,tx:tile.nx,ty:tile.ny,tz:tile.nz,color});
     }
-    if(peak[k*3]+peak[k*3+1]+peak[k*3+2]<.002){
-      peak[k*3]=peak[k*3+1]=peak[k*3+2]=0;continue;
-    }
-    points.push({k,x,y,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,height:geometry.height,tx:tile.nx,ty:tile.ny,tz:tile.nz,color});
+    return k;
+  };
+  // Conforming triangulation: every shared edge uses the same ordered
+  // vertices, including T-junctions introduced by a finer neighbor.
+  // Consequently interpolation is continuous across every leaf boundary.
+  for(const [x,y,w] of leaves){
+    const cx=vertex(x+w/2,y+w/2),edge=[];
+    for(const a of rows.get(y))if(a>=x&&a<x+w)edge.push(vertex(a,y));
+    for(const a of cols.get(x+w))if(a>=y&&a<y+w)edge.push(vertex(x+w,a));
+    const bottom=rows.get(y+w);
+    for(let i=bottom.length-1;i>=0;i--){const a=bottom[i];if(a>x&&a<=x+w)edge.push(vertex(a,y+w));}
+    const left=cols.get(x);
+    for(let i=left.length-1;i>=0;i--){const a=left[i];if(a>y&&a<=y+w)edge.push(vertex(x,a));}
+    for(let i=0;i<edge.length;i++)triangles.push(cx,edge[i],edge[(i+1)%edge.length]);
   }
-  return {size,points,peak,bevelAudit};
+  return {vertices:new Float32Array(vertices),triangles:new Uint32Array(triangles),points,peak:new Float32Array(peaks),bevelAudit,
+    meshAudit:{model:"continuous-adaptive-triangles",vertices:vertices.length/2,triangles:triangles.length/3,leaves:leaves.length,lattice:M}};
+}
+// Native presentation is a sampling operation on a continuous piecewise
+// linear field. Cache triangle lookup only for a lit or inspected icon;
+// dark icons retain no display-sized raster or lookup buffer.
+export function buildPresentationMap(mesh,size){
+  const {vertices,triangles}=mesh,count=size*size;
+  const faces=new Uint32Array(count);faces.fill(0xffffffff);
+  const weights=new Float32Array(count*2);
+  for(let i=0;i<triangles.length;i+=3){
+    const a=triangles[i]*2,b=triangles[i+1]*2,c=triangles[i+2]*2;
+    const ax=vertices[a]*size,ay=vertices[a+1]*size,bx=vertices[b]*size,by=vertices[b+1]*size,cx=vertices[c]*size,cy=vertices[c+1]*size;
+    const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+    if(!den)continue;
+    const minX=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.5)),maxX=Math.min(size-1,Math.floor(Math.max(ax,bx,cx)-.5));
+    const minY=Math.max(0,Math.ceil(Math.min(ay,by,cy)-.5)),maxY=Math.min(size-1,Math.floor(Math.max(ay,by,cy)-.5));
+    for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
+      const dx=x+.5-cx,dy=y+.5-cy,u=((by-cy)*dx+(cx-bx)*dy)/den,v=((cy-ay)*dx+(ax-cx)*dy)/den;
+      if(u>=-1e-7&&v>=-1e-7&&u+v<=1+1e-7){
+        const k=y*size+x;faces[k]=i;weights[2*k]=clamp(u);weights[2*k+1]=clamp(v,0,1-weights[2*k]);
+      }
+    }
+  }
+  return {size,faces,weights};
+}
+export function sampleOpticalPresentation(state,size,audit=false){
+  if(state.presentation?.size!==size)state.presentation=buildPresentationMap(state,size);
+  const {faces,weights}=state.presentation,{triangles,peak,values}=state;
+  const pixels=new Uint8ClampedArray(size*size*4);
+  const samplePeak=audit?new Float32Array(size*size*3):null,sampleValues=audit?new Float32Array(size*size*3):null;
+  for(let k=0;k<faces.length;k++){
+    const t=faces[k];if(t===0xffffffff)continue;
+    const a=triangles[t]*3,b=triangles[t+1]*3,c=triangles[t+2]*3,u=weights[k*2],v=weights[k*2+1],w=1-u-v;
+    const r=u*peak[a]*values[a]+v*peak[b]*values[b]+w*peak[c]*values[c];
+    const g=u*peak[a+1]*values[a+1]+v*peak[b+1]*values[b+1]+w*peak[c+1]*values[c+1];
+    const bl=u*peak[a+2]*values[a+2]+v*peak[b+2]*values[b+2]+w*peak[c+2]*values[c+2];
+    const alpha=Math.max(r,g,bl),j=k*4;
+    if(alpha>0){pixels[j]=Math.round(255*r/alpha);pixels[j+1]=Math.round(255*g/alpha);pixels[j+2]=Math.round(255*bl/alpha);pixels[j+3]=Math.round(255*alpha);}
+    if(audit)for(let ch=0;ch<3;ch++){
+      const p=u*peak[a+ch]+v*peak[b+ch]+w*peak[c+ch],e=ch===0?r:ch===1?g:bl;
+      samplePeak[k*3+ch]=p;sampleValues[k*3+ch]=p?clamp(e/p):0;
+    }
+  }
+  return {pixels,peak:samplePeak,values:sampleValues};
 }
 function writeFrame(state){
-  const {peak,values,image,ctx}=state,data=image.data;
-  for(let k=0;k<values.length;k+=3){
-    const r=values[k]*peak[k],g=values[k+1]*peak[k+1],b=values[k+2]*peak[k+2],a=Math.max(r,g,b),j=k/3*4;
-    if(a<=0){data[j]=data[j+1]=data[j+2]=data[j+3]=0;continue;}
-    // A premultiplied screen-light contribution. Quantize only here, not
-    // in the history; RGBA encoding never changes the decay controller.
-    data[j]=Math.round(255*r/a);data[j+1]=Math.round(255*g/a);data[j+2]=Math.round(255*b/a);data[j+3]=Math.round(255*a);
-  }
   state.dirty=true;
-  if(ctx)ctx.putImageData(image,0,0);
+  if(state.ctx){
+    if(state.maximum){
+      const frame=sampleOpticalPresentation(state,state.size);
+      if(state.canvas.width!==state.size)state.canvas.width=state.canvas.height=state.size;
+      state.ctx.putImageData(new ImageData(frame.pixels,state.size,state.size),0,0);
+    }else{
+      state.canvas.width=state.canvas.height=1;state.presentation=null;
+    }
+  }
 }
-function resample(old,oldSize,newSize){
-  const next=new Float32Array(newSize*newSize*3);
-  for(let y=0;y<newSize;y++)for(let x=0;x<newSize;x++){
-    const u=clamp((x+.5)*oldSize/newSize-.5,0,oldSize-1),v=clamp((y+.5)*oldSize/newSize-.5,0,oldSize-1);
-    const a=Math.floor(u),b=Math.floor(v),c=Math.min(a+1,oldSize-1),d=Math.min(b+1,oldSize-1);
-    for(let j=0;j<3;j++)next[(y*newSize+x)*3+j]=mix(mix(old[(b*oldSize+a)*3+j],old[(b*oldSize+c)*3+j],u-a),mix(old[(d*oldSize+a)*3+j],old[(d*oldSize+c)*3+j],u-a),v-b);
-  }return next;
+function prepareMesh(state,size,radius){
+  const rebuilt=!state.vertices||(!state.maximum&&Math.abs(radius-state.geometryRadius)>.002);
+  if(rebuilt){
+    Object.assign(state,buildOpticalMesh(state.segments,radius,state.colors,state.field));
+    state.geometryRadius=radius;state.values=new Float32Array(state.peak.length);
+    state.presentation=null;state.saturated=false;
+  }
+  const resized=state.size!==size;
+  if(resized){state.size=size;state.presentation=null;}
+  state.ready=true;
+  return rebuilt||resized;
 }
 export function createSurfaceLight(tile,img,palette,field,convert){
   const canvas=document.createElement("canvas");
   canvas.className="studio-surface-light";canvas.setAttribute("aria-hidden","true");
+  canvas.width=canvas.height=1;
   const ctx=canvas.getContext("2d",{alpha:true});
   if(!ctx)return null;
   tile.append(canvas);
@@ -324,7 +405,8 @@ export function createSurfaceLight(tile,img,palette,field,convert){
   if(worker)remoteStates.set(state.id,state);
   const measure=()=>{
     const width=Math.max(1,tile.offsetWidth);
-    state.desiredSize=Math.max(96,Math.min(256,Math.ceil(width*SPAN*Math.min(devicePixelRatio||1,3))));
+    state.width=width;
+    state.desiredSize=Math.max(1,Math.ceil(width*SPAN*(devicePixelRatio||1)));
     state.radius=(parseFloat(getComputedStyle(tile).borderTopLeftRadius)||0)/width;
   };
   measure();
@@ -333,14 +415,9 @@ export function createSurfaceLight(tile,img,palette,field,convert){
   const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
   observer?.observe(tile);state.observer=observer;
   const resize=()=>{
-    const size=state.desiredSize;
-    if(state.size&&state.maximum>0)return;
-    if(!state.segments||size===state.size)return;
-    const old=state.values,oldSize=state.size;
-    Object.assign(state,buildSurface(size,state.segments,state.radius,state.colors,state.field));
-    state.values=old?resample(old,oldSize,size):new Float32Array(size*size*3);
-    canvas.width=canvas.height=size;state.image=ctx.createImageData(size,size);
-    state.ready=true;tile.dataset.studioSurfaceReady="true";
+    if(!state.segments)return;
+    prepareMesh(state,state.desiredSize,state.radius);
+    tile.dataset.studioSurfaceReady="true";
   };
   state.resize=resize;
   segmentsFor(new URL(img.getAttribute("src"),document.baseURI).href).then(segments=>{
@@ -361,22 +438,27 @@ export function readSurfaceLight(canvas,{history=true}={}){
   const s=surfaceStates.get(canvas);
   if(!s?.ready)return null;
   if(history)requestHistory(s);
-  return {values:s.values,peak:s.peak,size:s.size,time:s.time,maximum:s.maximum,bevel:{...s.bevelAudit},
+  const data=!s.remote&&history?sampleOpticalPresentation(s,s.size,true):s;
+  return {values:data.values,peak:data.peak,size:s.size,time:s.time,maximum:s.maximum,bevel:{...s.bevelAudit},mesh:{...s.meshAudit},
     backend:s.remote?"worker":"main-thread-fallback",stats:s.stats??null};
 }
 export function updateSurfaceLight(state,power,target,focus,now){
   if(!state)return false;
+  // DPR changes update presentation only; never resample optical history.
+  state.desiredSize=Math.max(1,Math.ceil(state.width*SPAN*(devicePixelRatio||1)));
   if(state.remote){
     if(!target&&!state.maximum&&!pendingInputs.has(state.id)&&!batchIds.has(state.id))return false;
     const next={power,target,focus:focus?{...focus}:null,now};
     pendingInputs.set(state.id,mergeOpticalInput(pendingInputs.get(state.id),next));
     queueFlush();return true;
   }
-  return renderSurfaceLight(state,power,target,focus,now);
+  const changed=state.segments&&prepareMesh(state,state.desiredSize,state.radius);
+  const emitting=renderSurfaceLight(state,power,target,focus,now);
+  if(changed&&emitting)writeFrame(state);
+  return emitting;
 }
 function renderSurfaceLight(state,power,target,focus,now){
   if(!state?.ready)return false;
-  if(!state.maximum)state.resize();
   if(!state.maximum&&!target)return false;
   const dt=state.time?Math.max(0,now-state.time):0;
   state.time=now;
@@ -445,26 +527,25 @@ function renderSurfaceLight(state,power,target,focus,now){
 if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalScope){
   const surfaces=new Map();
   const send=(kind,state,pixels=false,includePeak=false)=>{
-    const message={kind,id:state.id,size:state.size,maximum:state.maximum,time:state.time,bevel:state.bevelAudit,stats:state.stats??null};
+    const message={kind,id:state.id,size:state.size,maximum:state.maximum,time:state.time,bevel:state.bevelAudit,mesh:state.meshAudit,stats:state.stats??null};
     const transfers=[];
-    if(pixels){message.pixels=state.image.data.slice();transfers.push(message.pixels.buffer);}
-    if(state.audit){
-      message.values=state.values.slice();transfers.push(message.values.buffer);
-      if(includePeak){message.peak=state.peak.slice();transfers.push(message.peak.buffer);}
+    if((pixels&&state.maximum)||state.audit){
+      const frame=sampleOpticalPresentation(state,state.size,state.audit);
+      if(pixels&&state.maximum){message.pixels=frame.pixels;transfers.push(message.pixels.buffer);}
+      if(state.audit){
+        message.values=frame.values;transfers.push(message.values.buffer);
+        if(includePeak){message.peak=frame.peak;transfers.push(message.peak.buffer);}
+      }
     }
+    if(pixels&&!state.maximum){message.clear=true;if(!state.audit)state.presentation=null;}
     globalThis.postMessage(message,transfers);
   };
-  const resize=(state,size,radius)=>{
-    if(state.size===size||state.maximum>0)return false;
-    Object.assign(state,buildSurface(size,state.segments,radius,state.colors,state.field));
-    state.values=new Float32Array(size*size*3);state.image={data:new Uint8ClampedArray(size*size*4)};
-    state.ready=true;state.saturated=false;state.dirty=true;return true;
-  };
+  const resize=prepareMesh;
   globalThis.onmessage=event=>{
     const m=event.data;
     try{
       if(m.kind==="init"){
-        const state={...m,kind:undefined,size:0,time:0,maximum:0,ready:false,resize:()=>{},audit:false,dirty:false};
+        const state={...m,kind:undefined,size:0,time:0,maximum:0,ready:false,audit:false,dirty:false};
         resize(state,m.size,m.radius);surfaces.set(m.id,state);
         send("ready",state);state.dirty=false;
       }else if(m.kind==="audit"){

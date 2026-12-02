@@ -105,6 +105,10 @@ try{
   console.log("PASS: inward quarter-circle stroke geometry on all sixteen live optical fields");
   assert.ok(await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].every(c=>m.readSurfaceLight(c,{history:false})?.backend==="worker")})()`),"All sixteen optical surfaces render outside the animation thread");
   console.log("PASS: all sixteen Studio surfaces use the dedicated optical worker");
+  const meshes=await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].map(c=>m.readSurfaceLight(c,{history:false})?.mesh)})()`);
+  assert.equal(meshes.length,16);
+  assert.ok(meshes.every(m=>m?.model==="continuous-adaptive-triangles"&&m.vertices>0&&m.triangles>0&&m.vertices<65536),"All live icons use a compact continuous material-space mesh");
+  console.log("PASS: display-independent adaptive vector emission meshes, vertex counts "+meshes.map(m=>m.vertices).join(","));
   await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
