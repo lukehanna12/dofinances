@@ -63,6 +63,8 @@ export function observePublicLogoOval(){
   const media=matchMedia(HOME_CENTERED_QUERY),probe=document.createElement("span");
   Object.assign(probe.style,{position:"absolute",visibility:"hidden",pointerEvents:"none",display:"inline-block",width:"max-content",whiteSpace:"nowrap"});
   title.parentElement.append(probe);
+  const studioClock=document.body.dataset.studioPreview==="landing-page"?
+    document.querySelector("[data-studio-projects-clock]"):null;
   let previous="",lastInputs="",referenceKey="",referenceWidth=0,fullSizeWidth=0,breakpoint=0;
   let fallbackKey="";
   // GPU-ready Home never uses the CSS aperture mask. Keep its analytic
@@ -97,6 +99,24 @@ export function observePublicLogoOval(){
       if(referenceWidth>0&&fullSizeWidth>0){
         breakpoint=homeLogoBreakpoint(referenceWidth,fullSizeWidth);
         referenceKey=fontKey;
+        if(studioClock){
+          // Reuse the existing font probe only when font metrics change.
+          // Fit the former 320px logo, then grow the clock continuously to
+          // 75% of its former desktop size (including its new rest scale).
+          let minLogo=45*160/referenceWidth;
+          for(let attempt=0;attempt<4;attempt++){
+            probe.style.fontSize=minLogo+"px";
+            probe.style.letterSpacing=(tracking*minLogo)+"px";
+            const actual=probe.getBoundingClientRect().width;
+            if(!(actual>0)||Math.abs(actual-160)<=.4)break;
+            minLogo*=160/actual;
+          }
+          const minSize=minLogo*.5,maxSize=HOME_DESKTOP_LOGO_SIZE*.5*.75/1.039;
+          const slope=(maxSize-minSize)/Math.max(1,breakpoint-320);
+          const curve="clamp("+minSize+"px,calc("+(minSize-320*slope)+"px + "+(100*slope)+"vw),"+maxSize+"px)";
+          if(studioClock.style.getPropertyValue("--studio-clock-size-curve")!==curve)
+            studioClock.style.setProperty("--studio-clock-size-curve",curve);
+        }
       }
     }
     if(!(referenceWidth>0&&fullSizeWidth>0&&breakpoint>0))return;

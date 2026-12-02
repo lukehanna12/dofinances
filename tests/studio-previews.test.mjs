@@ -748,7 +748,14 @@ test("Studio See Projects uses a separate natural-size clock glyph on landing on
     assert.doesNotMatch(readFileSync(join(dir,"project-example.html"),"utf8"),/data-studio-projects-clock/);
     assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/data-studio-projects-clock/);
     const css=readFileSync(join(dir,"assets/studio-preview.css"),"utf8");
-    assert.match(css,/font-size:calc\(var\(--public-home-logo-size[^;]+\* \.5\)/);
+    assert.match(css,/font-size:var\(--studio-clock-size-curve,clamp\(/);
+    assert.match(css,/@media\(max-width:320px\)[\s\S]*font-size:calc\(var\(--public-home-logo-size[^;]+\* \.5\)/);
+    assert.match(css,/--studio-clock-glow:1;\s*transform:scale\(1\.039\)/);
+    assert.match(css,/--studio-clock-glow:1\.4;transform:scale\(1\.079521\)/);
+    assert.match(css,/:active\{transform:scale\(1\.04713537\)/);
+    const logo=readFileSync(join(dir,"assets/home-dashboard/dashboard-public-icon-fade.js"),"utf8");
+    assert.match(logo,/maxSize=HOME_DESKTOP_LOGO_SIZE\*\.5\*\.75\/1\.039/);
+    assert.match(logo,/breakpoint-320/);
     assert.match(css,/background:transparent!important;box-shadow:none!important/);
     const gpu=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
     assert.match(gpu,/function syncStudioProjectsClock/);
@@ -761,7 +768,7 @@ test("Studio See Projects uses a separate natural-size clock glyph on landing on
 test("Studio clock touch press is explicit and cancellation does not depend on synthetic hover",()=>{
   const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
   const js=readFileSync(new URL("../studio/previews/studio-preview.js",import.meta.url),"utf8");
-  assert.match(css,/\[data-studio-clock-touch-pressed\]\{--studio-clock-glow:1\.8;transform:scale\(\.97\)/);
+  assert.match(css,/\[data-studio-clock-touch-pressed\]\{--studio-clock-glow:1\.8;transform:scale\(1\.00783\)/);
   assert.match(js,/finger=e\.pointerId;pressed\(true\)/);
   assert.match(js,/\["pointerup","pointercancel","lostpointercapture"\]/);
   assert.match(js,/finger=null;pressed\(false\)/);
