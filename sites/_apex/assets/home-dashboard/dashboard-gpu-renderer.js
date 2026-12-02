@@ -33,6 +33,7 @@ import {TRACK_SECONDS,phaseAtSeconds,trackPosition,trackSideOpacity} from "./das
 import {publicIconSpatialAlpha,currentPublicLogoOvalRadius,currentHomeAperture} from "./dashboard-public-icon-fade.js";
 import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from "./dashboard-glass-dropdown.js";
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
+import {studioLogoSampling,createStudioLogoEmission} from "./dashboard-studio-logo-emission.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
 import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
@@ -703,6 +704,7 @@ async function initialize(){
     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
   });
   const sourcePainter=createGlassSourcePainter(device,format);
+  const studioEmission=studioLogoSampling(document.body)?await createStudioLogoEmission(device,format):null;
   const nativeOcclusion=createNativeForegroundOcclusion(document);
   const silhouetteAtlas=createGlassSilhouetteAtlas(device,requestRender,continuous?{vectorOnly:true,hasVector:img=>Boolean(continuous.indexFor(img))}:{});
   let iconData=new Float32Array(0),iconBuffer=null,referenceIconData=new Float32Array(0),referenceIconBuffer=null;
@@ -1043,7 +1045,7 @@ async function initialize(){
   function syncGlassIcons(dt,includeHome,panes){
     iconData.fill(0);silhouetteAtlas.begin();referenceIconData.fill(0);
     const homeComposite=includeHome&&Boolean(audit.homeCtaGlass?.count)&&
-      audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002);
+      (audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002)||Boolean(studioEmission&&audit.homeCtaGlass.brandGlyphGlass&&audit.homeCtaGlass.brandSlot>=0));
     const referenceActive=!!(continuous&&(routeActiveLayers.length||homeComposite));
     // At the reference density the fixed route and the optical underlay
     // use precisely the same pixel lattice, origin and icon geometry.
@@ -2125,8 +2127,12 @@ async function initialize(){
     // toward/away from transparent green glass, avoiding idle GPU overhead.
     const homeCompositeActive=Boolean(audit.homeCtaGlass?.count)&&
       audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002);
-    if(homeCompositeActive)ensureCompositeScene(true);
-    if(homeCompositeActive&&compositeScene&&homeCapsuleGroup){
+    const brandSlot=audit.homeCtaGlass?.brandSlot??-1;
+    const studioBrand=Boolean(studioEmission&&audit.homeCtaGlass?.brandGlyphGlass&&brandSlot>=0&&tileCount&&!mosaicLayoutDirty);
+    const emission=studioEmission?.sync(trackTiles,sceneTop,physicalWidth/dpr,physicalHeight/dpr);
+    const liveComposite=homeCompositeActive||studioBrand;
+    if(liveComposite)ensureCompositeScene(true);
+    if(liveComposite&&compositeScene&&homeCapsuleGroup){
       if(continuous){const u=new Float32Array(uniform);u[20]=compositeScene.width;u[21]=compositeScene.height;device.queue.writeBuffer(homeCompositeGlobalsBuffer,0,u);audit.homeCompositeLattice=[compositeScene.width,compositeScene.height];}
       const underlay=encoder.beginRenderPass({colorAttachments:[{
         view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),
@@ -2140,29 +2146,26 @@ async function initialize(){
         underlay.setBindGroup(0,compositeGlassGroup);
         underlay.draw(6,tileCount);
       }
+      // If a CTA also samples this attachment, preserve its original
+      // square-only backdrop. Add emission only after the CTA draw.
+      if(studioBrand&&!homeCompositeActive)studioEmission.draw(underlay,"underlay");
       underlay.end();
-      for(let level=1;level<compositeScene.mipLevelCount;level++){
-        const mip=encoder.beginComputePass({label:"live square underlay mip "+level});
-        mip.setPipeline(mipPipeline);
-        mip.setBindGroup(0,compositeMips[level-1]);
-        mip.dispatchWorkgroups(Math.ceil(Math.max(1,compositeScene.width>>level)/8),
-          Math.ceil(Math.max(1,compositeScene.height>>level)/8),1);
-        mip.end();
-      }
+      mipComposite(encoder,compositeScene,compositeMips);
       homeCompositeFrames++;
       audit.homeCtaGlass.compositeFrames=homeCompositeFrames;
     }
     renderRouteDropdownBackdrop(encoder,panes);
+    const displayView=OFFSCREEN_CI?offscreenFrame.createView():context.getCurrentTexture().createView();
     const pass=encoder.beginRenderPass({
-      colorAttachments:[{view:OFFSCREEN_CI?
-          offscreenFrame.createView():context.getCurrentTexture().createView(),
-        loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]
+      colorAttachments:[{view:displayView,loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]
     });
     pass.setPipeline(copyPipeline);pass.setBindGroup(0,copyGroup);
     pass.draw(3);
     if(tileCount&&!mosaicLayoutDirty){
       pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);
       pass.draw(6,tileCount);
+      studioEmission?.draw(pass,"display");
+      pass.setPipeline(glassPipeline);
       // The three scaled capsules are separate instances of the same
       // shader on the HOMEPAGE canvas, under their real DOM text.
       if(audit.homeCtaGlass?.count){
@@ -2170,15 +2173,32 @@ async function initialize(){
         // capsules sample the GPU frame including live moving squares.
         pass.setBindGroup(0,homeCompositeActive?homeCapsuleGroup:glassGroup);
         pass.draw(6,audit.homeCtaGlass.count,0,tileCount);
-        if(audit.homeCtaGlass.brandGlyphGlass&&audit.homeCtaGlass.brandSlot>=0){
-          // Same clock-text material and static scene source as the
-          // Projects heading. No separate full-screen capture or mip pass.
+        if(audit.homeCtaGlass.brandGlyphGlass&&audit.homeCtaGlass.brandSlot>=0&&!studioBrand){
+          // Production keeps its original wallpaper-only clock source.
           pass.setBindGroup(0,glassGroup);
           pass.draw(6,1,0,tileCount+audit.homeCtaGlass.brandSlot);
         }
       }
     }
     pass.end();
+    if(studioBrand){
+      // One completed lower attachment, sampled by the original clock
+      // shader. Avoid feedback: never read the display render attachment.
+      // When a CTA has used the square-only mips, append light afterwards.
+      if(homeCompositeActive&&emission.active){
+        const glow=encoder.beginRenderPass({label:"Studio logo authored optical lower layer",
+          colorAttachments:[{view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),loadOp:"load",storeOp:"store"}]});
+        studioEmission.draw(glow,"underlay");glow.end();
+        mipComposite(encoder,compositeScene,compositeMips);
+      }
+      const brand=encoder.beginRenderPass({label:"Studio clock glass above squares, silhouettes and emission",
+        colorAttachments:[{view:displayView,loadOp:"load",storeOp:"store"}]});
+      brand.setPipeline(glassPipeline);brand.setBindGroup(0,homeCapsuleGroup);
+      brand.draw(6,1,0,tileCount+brandSlot);brand.end();
+      audit.studioLogoBackdrop={source:"completed GPU mosaic + silhouettes + authored optical emission",frames:(audit.studioLogoBackdrop?.frames||0)+1,
+        squareInstances:tileCount,icons:audit.glassSilhouettes?.homeIcons?.length||0,activeEmission:emission.active,emissionUploads:emission.uploads,
+        sourceSize:[compositeScene.width,compositeScene.height],mipCount:compositeScene.mipLevelCount};
+    }
     // Draw only the route panes above the persistent homepage DOM. This is
     // the very same glassPipeline, bind group, per-pane tint and spring data
     // as the mosaic squares, not a second approximation or CSS overlay.
@@ -2362,7 +2382,7 @@ async function initialize(){
     tileBuffer?.destroy();tintTileBuffer?.destroy();materialBuffer?.destroy();regionBuffer?.destroy();artworkAtlas.dispose();iconBuffer?.destroy();referenceIconBuffer?.destroy();referenceCoverage?.dispose();referenceGlyphTexture?.destroy();silhouetteAtlas.dispose();continuous?.dispose();
     glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
     scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
-    offscreenFrame?.destroy();photo.destroy();
+    offscreenFrame?.destroy();photo.destroy();studioEmission?.dispose();
     globalsBuffer.destroy();authGlobalsBuffer.destroy();routeCompositeGlobalsBuffer.destroy();if(continuous)homeCompositeGlobalsBuffer.destroy();routeCompositeDetailGroups.clear();
   }
   await iconsReady;
@@ -2566,6 +2586,7 @@ async function initialize(){
   routeOutlet?.addEventListener("touchmove",armElasticRefresh,{passive:true});
   window.addEventListener("dofinances:glass-dropdown-change",requestRender);
   window.addEventListener("dofinances:logo-oval-change",requestRender);
+  if(studioEmission)window.addEventListener("dofinances:studio-emission-frame",requestRender);
   window.addEventListener("dofinances:public-route-mounted",requestRender);
   document.addEventListener("load",event=>{if(event.target?.localName==="img")requestRender();},true);
   document.fonts?.ready.then(()=>{sourcePainter.invalidate();requestRender();});
@@ -2633,7 +2654,7 @@ async function initialize(){
     },
     invalidateBackdrop:()=>{if(!stopped){scenePending=true;requestRender()}},
     ...(new URLSearchParams(location.search).has("glass-source-proof")?{async sourceRegionDigest(kind,rect,mode="digest"){
-      const texture=kind==="base"?scene:kind==="underlay"?(routeActiveLayers.length>1?secondRouteScene:compositeScene):null;
+      const texture=kind==="base"?scene:kind==="underlay"?(routeActiveLayers.length>1?secondRouteScene:compositeScene):kind==="studio-logo"&&studioEmission?compositeScene:null;
       if(!texture||!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))throw TypeError("Owned source region required");
       const sampleDpr=kind==="base"?sourceDpr:texture.width/innerWidth;
       const x=Math.max(0,Math.floor(rect[0]*sampleDpr)),y=Math.max(0,Math.floor((rect[1]-sceneTop)*sampleDpr));

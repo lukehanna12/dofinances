@@ -434,3 +434,22 @@ test("Production and Studio use one material-space emitter and one content-versi
     assert.equal(readdirSync(join(assets,"project-filaments")).length,16);
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+
+test("Studio logo lower layer reuses authored emission and leaves the production clock source unchanged",async()=>{
+  const {studioLogoSampling,emissionPlacement,screenEmissionBlend}=await import("../sites/_apex/assets/home-dashboard/dashboard-studio-logo-emission.js");
+  assert.equal(studioLogoSampling({dataset:{studioPreview:"landing-page"}}),true);
+  assert.equal(studioLogoSampling({dataset:{}}),false);
+  assert.equal(studioLogoSampling({dataset:{studioPreview:"project-example"}}),false);
+  assert.deepEqual(emissionPlacement({left:25,top:64,width:130,height:130},44,500,400,.5),[.05,.05,.26,.325,.5,0,0,0]);
+  assert.equal(emissionPlacement({left:600,top:64,width:130,height:130},44,500,400,1),null);
+  assert.equal(screenEmissionBlend.color.dstFactor,"one-minus-src");
+  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+  const gpu=read("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js");
+  assert.ok(gpu.includes('studioEmission?.draw(pass,"display")'));
+  assert.ok(gpu.includes('studioEmission.draw(underlay,"underlay")'));
+  assert.ok(gpu.includes('brand.setPipeline(glassPipeline);brand.setBindGroup(0,homeCapsuleGroup)'));
+  assert.ok(gpu.includes('brandSlot>=0&&!studioBrand'));
+  assert.ok(gpu.includes('studioLogoSampling(document.body)?await createStudioLogoEmission'));
+  assert.match(read("../sites/_apex/assets/public-home-icon-glow.css"),/\[data-studio-preview="landing-page"\]\[data-gpu-scene="ready"\] \.studio-surface-light\[data-studio-gpu-emission\]\{visibility:hidden\}/);
+});

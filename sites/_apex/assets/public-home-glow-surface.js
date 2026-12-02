@@ -65,6 +65,11 @@ function requestHistory(state){
   state.audit=true;
   opticalWorker?.postMessage({kind:"audit",id:state.id});
 }
+function noteEmissionFrame(canvas){
+  canvas.__dofEmissionRevision=(canvas.__dofEmissionRevision||0)+1;
+  if(canvas.ownerDocument?.body?.dataset.studioPreview==="landing-page")
+    window.dispatchEvent(new Event("dofinances:studio-emission-frame"));
+}
 function receiveOptical(event){
   const m=event.data;
   if(m.kind==="done"){workerBusy=false;batchIds.clear();queueFlush();return;}
@@ -81,7 +86,8 @@ function receiveOptical(event){
     if(m.pixels){
       if(state.canvas.width!==m.size)state.canvas.width=state.canvas.height=m.size;
       state.ctx.putImageData(new ImageData(m.pixels,m.size,m.size),0,0);
-    }else if(m.clear){state.canvas.width=state.canvas.height=1;}
+      noteEmissionFrame(state.canvas);
+    }else if(m.clear){state.canvas.width=state.canvas.height=1;noteEmissionFrame(state.canvas);}
     state.meshAudit=m.mesh;state.perimeterStrength=m.perimeterStrength;
     if(m.rendered)state.rendered=m.rendered;
     state.ready=true;state.tile.dataset.studioSurfaceReady="true";
@@ -424,6 +430,7 @@ function writeFrame(state){
     }else{
       state.canvas.width=state.canvas.height=1;state.presentation=null;
     }
+    noteEmissionFrame(state.canvas);
   }
 }
 function prepareMesh(state,size,radius){

@@ -254,3 +254,8 @@ body.public-home:is(:not([data-studio-preview]),[data-studio-preview="landing-pa
   pointer-events:none;user-select:none;mix-blend-mode:screen;
   opacity:var(--public-icon-spatial-alpha,1);transition:none;
 }
+
+/* Studio GPU owns the same authored emission below the refracting logo.
+   Visibility preserves the source canvas's geometry and pixels. The DOM
+   fallback is still visible if the real swapchain is unavailable. */
+body.public-home[data-studio-preview="landing-page"][data-gpu-scene="ready"] .studio-surface-light[data-studio-gpu-emission]{visibility:hidden}
