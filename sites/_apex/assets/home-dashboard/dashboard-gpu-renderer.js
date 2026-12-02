@@ -2203,7 +2203,7 @@ async function initialize(){
     const brandP=(tileCount+brandSlot)*TILE_FLOATS,brandM=(tileCount+brandSlot)*MATERIAL_FLOATS;
     const brandR=(tileCount+brandSlot)*REGION_FLOATS;
     const studioClip=studioBrand&&!homeCompositeActive&&continuous&&glyphHomeContinuous&&
-      !routeActiveLayers.length&&compositeScene&&uniform[7]===0&&uniform[11]===0&&uniform[19]===0&&tileData[brandP+5]===-8&&
+      !routeActiveLayers.length&&compositeScene&&uniform[7]<=0&&uniform[11]===0&&uniform[19]===0&&tileData[brandP+5]===-8&&
       materialData[brandM]===3&&materialData[brandM+1]===-60&&materialData[brandM+2]===6&&materialData[brandM+3]===2&&regionData[brandR+6]===0&&!fullStudioUnderlay?
       studioLogoUnderlayClip({rect:Array.from(tileData.subarray(brandP,brandP+4)),dismiss:tileData[brandP+19],dpr,
         viewport:[physicalWidth,physicalHeight],source:[compositeScene.width,compositeScene.height]}):null;
