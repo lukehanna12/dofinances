@@ -145,7 +145,11 @@ function requestHistory(state){
 }
 function noteEmissionFrame(canvas){
   canvas.__dofEmissionRevision=(canvas.__dofEmissionRevision||0)+1;
-  if(canvas.ownerDocument?.body?.dataset.studioPreview==="landing-page")
+  // The completed worker frame must invalidate both public logo sources,
+  // even when the reduced-motion square track is completely stationary.
+  const body=canvas.ownerDocument?.body;
+  if(body?.dataset.studioPreview==="landing-page"||
+    (body?.classList.contains("public-home")&&!body.hasAttribute("data-studio-preview")))
     window.dispatchEvent(new Event("dofinances:studio-emission-frame"));
 }
 function receiveOptical(event){

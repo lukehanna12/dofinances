@@ -700,3 +700,17 @@ test("Studio optical source memo reuses only identical texture views and depende
   const changed={...input,dismiss:.9};
   assert.deepEqual(memo.clip(changed),studioLogoUnderlayClip(changed));
 });
+
+
+test("Both landing hosts wake the logo compositor on each authored emission revision",()=>{
+  const source=readFileSync(new URL("../sites/_apex/assets/public-home-glow-surface.js",import.meta.url),"utf8");
+  const note=source.slice(source.indexOf("function noteEmissionFrame("),source.indexOf("function receiveOptical("));
+  const run=new Function("canvas","window",note+"\nnoteEmissionFrame(canvas);");
+  for(const [preview,publicHome,expected] of [[null,true,1],["landing-page",true,1],["project-example",true,0],[null,false,0]]){
+    const body={dataset:preview?{studioPreview:preview}:{},classList:{contains:name=>publicHome&&name==="public-home"},hasAttribute:name=>name==="data-studio-preview"&&preview!==null};
+    const canvas={ownerDocument:{body}},events=[];
+    run(canvas,{dispatchEvent:e=>events.push(e.type)});
+    assert.equal(canvas.__dofEmissionRevision,1);
+    assert.deepEqual(events,expected?["dofinances:studio-emission-frame"]:[]);
+  }
+});
