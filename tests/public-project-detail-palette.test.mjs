@@ -188,8 +188,8 @@ test("Requested summary and subtitle pigments remain scoped to individual detail
     "#F4B1D4"
   ],
   "mcp": [
-    "#5A32E933",
-    "#9D89FF"
+    "#0000ff33",
+    "#7f7fff"
   ],
   "extension": [
     "#E6B43324",
