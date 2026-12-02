@@ -95,6 +95,41 @@ export function roundedSquareDistance(x,y,r,radius){
   const qx=Math.abs(x-r.left-hw)-hw+cr,qy=Math.abs(y-r.top-hh)-hh+cr;
   return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-cr;
 }
+// Screen-plane distance is the controllable proxy for optical separation.
+// A finite-source, inverse-square shoulder broadens the footprint near
+// the glass without a linear ramp or a singularity at contact.
+export function glowFocusGeometry(x,y,tile,icon){
+  const unit=Math.max(1,Math.min(tile.width,tile.height));
+  const distance=Math.max(0,roundedSquareDistance(x,y,icon,Math.min(icon.width,icon.height)*.10))/unit;
+  const proximity=1/(1+(distance/.24)**2);
+  return {x:.10+.80*clamp((x-icon.left)/Math.max(1,icon.width)),
+    y:.10+.80*clamp((y-icon.top)/Math.max(1,icon.height)),
+    squareX:clamp((x-tile.left)/Math.max(1,tile.width)),
+    squareY:clamp((y-tile.top)/Math.max(1,tile.height)),
+    proximity};
+}
+export function glowFocusOptics(focus,power){
+  // Saturated glass loses its directional contrast. The C1 shoulder
+  // spreads the source rapidly across the upper 18% of displayed power.
+  const uniform=smooth((power-.82)/.18),direction=1-uniform;
+  const mix=(a,b)=>a+(b-a)*uniform;
+  const center=v=>mix(v,.5);
+  const x=center(focus.x),y=center(focus.y);
+  const rx=mix(25+48*focus.proximity,130),ry=mix(22+43*focus.proximity,130);
+  const floor=.22+.13*focus.proximity;
+  const alpha=v=>(1-direction*(1-v)).toFixed(5);
+  // Sample a finite-source radial falloff. The second mask intersects
+  // each true vector silhouette before blur, so light spreads from
+  // inside the wire rather than from the outside of the icon.
+  const field="radial-gradient(ellipse "+rx.toFixed(3)+"% "+ry.toFixed(3)+"% at "+(x*100).toFixed(3)+"% "+(y*100).toFixed(3)+"%, "+
+    [[0,1],[22,.91],[45,.62],[72,.32],[100,0]].map(([stop,v])=>"rgba(0,0,0,"+alpha(floor+(1-floor)*v)+") "+stop+"%").join(", ")+")";
+  return {uniform,x,y,squareX:center(focus.squareX),squareY:center(focus.squareY),rx,ry,field,
+    hotspotX:mix(19+40*focus.proximity,65),hotspotY:mix(17+36*focus.proximity,60),
+    coreX:mix(30+42*focus.proximity,90),coreY:mix(27+38*focus.proximity,85),
+    specX:mix(12+26*focus.proximity,44),specY:mix(11+23*focus.proximity,39),
+    scatterX:mix(19+26*focus.proximity,48),scatterY:mix(17+23*focus.proximity,43),
+    reflectionX:mix(45+45*focus.proximity,105),reflectionY:mix(39+37*focus.proximity,88)};
+}
 function scaledGlowRect(tile,scale){
   const width=tile.width*scale,height=tile.height*scale;
   return {left:tile.left-(width-tile.width)/2,top:tile.top-(height-tile.height)/2,width,height,
@@ -320,12 +355,40 @@ export function mountStudioIconGlow(root){
         let state=lightStates.get(tile);
         if(!state&&target===0)continue;
         if(!state){state={power:0,target:0,time:now};lightStates.set(tile,state);}
-        state.power=advanceGlowStrength(state.power,state.target,now-state.time);
+        const dt=Math.max(0,now-state.time);
+        state.power=advanceGlowStrength(state.power,state.target,dt);
         state.time=now;state.target=target;
         state.power=Math.max(state.power,target);
         set(tile,"--studio-glow-target",target.toFixed(6));
         set(tile,"--studio-icon-glow",state.power.toFixed(6));
         set(tile,"--studio-glow-diffusion",glassDiffusion(state.power).toFixed(6));
+        // Follow the latest presented geometry for every illuminated
+        // icon, not just the current winner. After release, retain the
+        // last contact direction while its independent power decays.
+        if(hit&&!hit.closest(excluded)){
+          const rect=entry===best?tileRect:tile.getBoundingClientRect();
+          const ir=entry===best?iconRect:entry.img.getBoundingClientRect();
+          if(rect.width>0&&ir.width>0){
+            const next=glowFocusGeometry(x,y,rect,ir);
+            if(!state.focus)state.focus=next;
+            else {
+              const amount=-Math.expm1(-dt/42);
+              for(const key of Object.keys(next))state.focus[key]+=(next[key]-state.focus[key])*amount;
+            }
+          }
+        }
+        if(state.focus){
+          const optics=glowFocusOptics(state.focus,state.power);
+          set(tile,"--studio-focus-uniform",optics.uniform.toFixed(6));
+          set(tile,"--studio-focus-field",optics.field);
+          const percent=(name,v)=>set(tile,"--studio-"+name,(v*100).toFixed(3)+"%");
+          percent("glow-x",optics.x);percent("glow-y",optics.y);
+          percent("square-light-x",optics.squareX);percent("square-light-y",optics.squareY);
+          for(const [name,v] of Object.entries(optics)){
+            if(/^(hotspot|core|spec|scatter|reflection)[XY]$/.test(name))
+              set(tile,"--studio-focus-"+name.replace(/[XY]$/,m=>"-"+m.toLowerCase()),v.toFixed(3)+"%");
+          }
+        }
         // Recover the original inner optical tier from displayed power,
         // so diffusion and highlight strength do not jump on departure.
         let lo=0,hi=.65;
@@ -348,11 +411,13 @@ export function mountStudioIconGlow(root){
         set(active.tile,"--studio-icon-glow",value.toFixed(4));
         set(active.tile,"--studio-glow-inner",inner.toFixed(4));
       }
-      set(active.tile,"--studio-glow-x",(localX*100).toFixed(1)+"%");
-      set(active.tile,"--studio-glow-y",(localY*100).toFixed(1)+"%");
+      if(!linearDecay){
+        set(active.tile,"--studio-glow-x",(localX*100).toFixed(1)+"%");
+        set(active.tile,"--studio-glow-y",(localY*100).toFixed(1)+"%");
+        set(active.tile,"--studio-square-light-x",(clamp((x-tileRect.left)/tileRect.width)*100).toFixed(1)+"%");
+        set(active.tile,"--studio-square-light-y",(clamp((y-tileRect.top)/tileRect.height)*100).toFixed(1)+"%");
+      }
       set(active.tile,"--studio-glow-unit",Math.max(.25,active.img.offsetWidth/40).toFixed(3)+"px");
-      set(active.tile,"--studio-square-light-x",(clamp((x-tileRect.left)/tileRect.width)*100).toFixed(1)+"%");
-      set(active.tile,"--studio-square-light-y",(clamp((y-tileRect.top)/tileRect.height)*100).toFixed(1)+"%");
     }
     // The squares move even under a stationary cursor. Continue sampling
     // presented transforms while the pointer is on the page.

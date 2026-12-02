@@ -206,7 +206,7 @@ try{
     if(phone)await touch("touchStart",q.x,q.y);else await mouse("mouseMoved",q.x,q.y);
     await pause(160);
     await evalJS(`(()=>{const t=document.querySelector('[data-home-project-icon="${q.slug}"]');window.__decayTrace=[];window.__traceStop=false;
-      const sample=()=>{const s=t.style;window.__decayTrace.push([performance.now(),Number(s.getPropertyValue("--studio-icon-glow")),Number(s.getPropertyValue("--studio-glow-target"))]);if(!window.__traceStop)requestAnimationFrame(sample)};requestAnimationFrame(sample)})()`);
+      const sample=()=>{const s=t.style;window.__decayTrace.push([performance.now(),Number(s.getPropertyValue("--studio-icon-glow")),Number(s.getPropertyValue("--studio-glow-target")),Number(s.getPropertyValue("--studio-focus-uniform")),s.getPropertyValue("--studio-glow-y"),s.getPropertyValue("--studio-focus-field")]);if(!window.__traceStop)requestAnimationFrame(sample)};requestAnimationFrame(sample)})()`);
     const steps=duration<200?4:36;
     for(let j=1;j<=steps;j++){
       const y=q.y+(q.low-q.y)*j/steps;
@@ -229,6 +229,8 @@ try{
       if(n<p&&n>Math.max(f,g)+.025){assert.ok(Math.abs((p-n)-dt/3000)<.022,mode+" free descent not linear");decaying++;}
     }
     assert.ok(moving>0&&decaying>5,mode+" exercises movement and free decay");
+    assert.ok(trace[0][3]>.999&&trace[0][4]==="50.000%","Peak focus is neutral");
+    assert.ok(trace.some(r=>r[1]>.2&&r[1]<.8&&r[3]===0&&r[4]!=="50.000%"&&r[5].includes("radial-gradient")),"Directional focus returns during the same linear descent");
     console.log("PASS: "+mode+" "+duration+"ms swipe, "+trace.length+" frames, "+decaying+" free-decay intervals");
   };
   await checkDecay("mouse",100);await checkDecay("mouse",1800);

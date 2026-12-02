@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion,GLOW_DECAY_MS,advanceGlowStrength} from "../sites/_apex/assets/public-home-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion,GLOW_DECAY_MS,advanceGlowStrength,glowFocusGeometry,glowFocusOptics} from "../sites/_apex/assets/public-home-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -225,4 +225,28 @@ test("Studio glow decreases at one absolute rate for all endpoints, durations an
     assert.equal(value,0,label);
   }
   assert.equal(advanceGlowStrength(.2,.8,10),.8);
+});
+
+test("Studio focal light broadens nonlinearly near glass and loses all directional dependence at peak",()=>{
+  const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
+  const near=glowFocusGeometry(50,26,tile,icon),mid=glowFocusGeometry(50,0,tile,icon),far=glowFocusGeometry(50,-50,tile,icon);
+  assert.ok(near.proximity>mid.proximity&&mid.proximity>far.proximity);
+  assert.ok(Math.abs((near.proximity-mid.proximity)-(mid.proximity-far.proximity))>.02);
+  assert.ok(glowFocusOptics(near,.6).rx>glowFocusOptics(mid,.6).rx);
+  assert.ok(glowFocusOptics(mid,.6).rx>glowFocusOptics(far,.6).rx);
+  const left=glowFocusGeometry(-20,50,tile,icon),right=glowFocusGeometry(120,50,tile,icon);
+  assert.ok(glowFocusOptics(left,.6).x<.2&&glowFocusOptics(right,.6).x>.8);
+  assert.notEqual(glowFocusOptics(left,.6).field,glowFocusOptics(right,.6).field);
+  assert.deepEqual(glowFocusOptics(left,1),glowFocusOptics(right,1));
+  assert.deepEqual(glowFocusOptics(near,1),glowFocusOptics(far,1));
+  for(let i=82;i<100;i++)assert.ok(glowFocusOptics(left,(i+1)/100).uniform>glowFocusOptics(left,i/100).uniform);
+  assert.ok(Math.abs(glowFocusOptics(left,.999).x-.5)<.0001);
+  assert.ok(Math.abs(glowFocusOptics(left,.999).rx-glowFocusOptics(left,1).rx)<.02);
+  const scaled={left:0,top:0,width:200,height:200},scaledIcon={left:51,top:51,width:98,height:98};
+  assert.deepEqual(glowFocusGeometry(-40,100,scaled,scaledIcon),left);
+  // Focus has no authority over the power controller.
+  for(const focus of [near,mid,far,left,right]){
+    const p=advanceGlowStrength(1,.1,450);
+    assert.equal(p,.85);assert.equal(glowFocusOptics(focus,p).uniform,glowFocusOptics(left,.85).uniform);
+  }
 });

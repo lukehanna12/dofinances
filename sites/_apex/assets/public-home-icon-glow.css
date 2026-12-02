@@ -136,13 +136,13 @@ body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-white-blo
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-white-core{
   /* A white emitting contour even at low power, with a concentrated
      neutral peak and a graduated shoulder. Exact SVG mask throughout. */
-  background:radial-gradient(ellipse 90% 85% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
+  background:radial-gradient(ellipse var(--studio-focus-core-x,90%) var(--studio-focus-core-y,85%) at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
     #fff 0%,#fff 24%,rgba(255,255,255,.87) 49%,rgba(255,255,255,.52) 82%,rgba(255,255,255,.35) 100%);
   opacity:calc((.82 + .18 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
   mix-blend-mode:screen;
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-specular{
-  background:radial-gradient(ellipse 44% 39% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
+  background:radial-gradient(ellipse var(--studio-focus-spec-x,44%) var(--studio-focus-spec-y,39%) at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
     #fff 0%,rgba(255,255,255,.96) 25%,rgba(255,255,255,.30) 62%,transparent 100%);
   opacity:calc((.24 + .66 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
   mix-blend-mode:screen;
@@ -161,7 +161,7 @@ body.public-home[data-studio-preview="landing-page"] .studio-square-glow-transmi
 body.public-home[data-studio-preview="landing-page"] .studio-square-glow-scatter{
   background:
     radial-gradient(ellipse 36% 34% at 50% 50%,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 36%,transparent 100%),
-    radial-gradient(ellipse 48% 43% at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),
+    radial-gradient(ellipse var(--studio-focus-scatter-x,48%) var(--studio-focus-scatter-y,43%) at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),
       color-mix(in srgb,var(--studio-icon-color,#fff) 32%,transparent) 0%,transparent 100%),
     radial-gradient(ellipse 53% 42% at 50% 50%,
       color-mix(in srgb,var(--studio-icon-color-secondary,#fff) 21%,transparent) 0%,transparent 100%);
@@ -197,7 +197,7 @@ body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-
   opacity:calc(.9 * (1 - var(--studio-glow-diffusion,0)));
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-hotspot>.studio-icon-filament-mask{
-  background:radial-gradient(ellipse 65% 60% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
+  background:radial-gradient(ellipse var(--studio-focus-hotspot-x,65%) var(--studio-focus-hotspot-y,60%) at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
     #fff 0%,#fff 20%,rgba(255,255,255,.65) 48%,rgba(255,255,255,.14) 100%);
 }
 /* The real site's transparent shortcut cannot be faithfully lifted out
@@ -215,3 +215,25 @@ body.public-home .public-home-project-link{
    linear decay with the production homepage's release-only CSS easing. */
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow,
 body.public-home[data-studio-preview="landing-page"] .studio-square-glow{transition:none}
+
+/* Localize emission on the real SVG centerlines and glass silhouette.
+   Mask the light before convolution, preserving the out-of-shape bloom.
+   At full power the focal field is uniformly opaque, and all coordinates
+   and radii are canonical, independent of the last input position. */
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-mask,
+body.public-home[data-studio-preview="landing-page"] .studio-icon-filament-mask{
+  --studio-source-mask:var(--studio-icon-mask);
+  -webkit-mask-image:var(--studio-source-mask),var(--studio-focus-field,radial-gradient(#000,#000));
+  mask-image:var(--studio-source-mask),var(--studio-focus-field,radial-gradient(#000,#000));
+  -webkit-mask-size:contain,100% 100%;mask-size:contain,100% 100%;
+  -webkit-mask-position:center,center;mask-position:center,center;
+  -webkit-mask-repeat:no-repeat,no-repeat;mask-repeat:no-repeat,no-repeat;
+  -webkit-mask-composite:source-in;mask-composite:intersect;
+}
+body.public-home[data-studio-preview="landing-page"] .studio-icon-filament-mask{
+  --studio-source-mask:var(--studio-filament-mask);
+}
+body.public-home[data-studio-preview="landing-page"] .studio-square-glow-reflection{
+  -webkit-mask-image:radial-gradient(ellipse var(--studio-focus-reflection-x,105%) var(--studio-focus-reflection-y,88%) at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),#000 0%,#000b 45%,transparent 100%);
+  mask-image:radial-gradient(ellipse var(--studio-focus-reflection-x,105%) var(--studio-focus-reflection-y,88%) at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),#000 0%,#000b 45%,transparent 100%);
+}
