@@ -585,3 +585,14 @@ test("Dark lighting surfaces are removed from layout and scalar release reuses e
   assert.match(source,/setSurfaceVisible\(state\.canvas,false\)/);
   assert.match(source,/surfaceResizeObserver\?\?=new ResizeObserver/);
 });
+
+
+test("Studio lower-layer composition retains exact mip sequence and merges display only when safe",()=>{
+  const gpu=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
+  assert.match(gpu,/const studioLateEmission=studioBrand&&homeCompositeActive&&Boolean\(emission.active\)/);
+  assert.match(gpu,/if\(studioBrand&&!studioLateEmission\)\{\s*pass.setBindGroup\(0,homeCapsuleGroup\);\s*pass.draw\(6,1,0,tileCount\+brandSlot\)/);
+  assert.match(gpu,/if\(studioLateEmission\)\{[\s\S]*?studioEmission.draw\(glow,"underlay"\);glow.end\(\);\s*mipStudioLowerLayer/);
+  const fade=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-public-icon-fade.js",import.meta.url),"utf8");
+  assert.match(fade,/centered\|\|document.body.dataset.gpuScene==="ready"/);
+  assert.match(fade,/attributeFilter:\["data-gpu-scene"\]/);
+});

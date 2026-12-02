@@ -312,7 +312,10 @@ function createHomeFrameGate(wake){
   };
 }
 const homeFrameGate=createHomeFrameGate(requestRender);
-const gateHomeFrame=()=>routeOutlet?.hidden&&dismissStart===null&&restoreStart===null&&!opticalAuditPaused;
+// Intro/dismiss/restore also submit full Home frames while the route is
+// hidden. Do not allow those transient states to bypass GPU backpressure.
+// Route-owned scroll/paint remains on its independent original path.
+const gateHomeFrame=()=>routeOutlet?.hidden&&!opticalAuditPaused;
 function requestRender(){
   if(opticalAuditPaused||!homeActive()||!engine||stopped||raf)return;
   raf=requestAnimationFrame(()=>{
@@ -1348,6 +1351,19 @@ async function initialize(){
         Math.ceil(Math.max(1,texture.height>>level)/8),1);mip.end();
     }
   }
+  // In a compute pass, each dispatch has its own WebGPU usage scope.
+  // The existing exact 2x2 kernel, source and destination subresources
+  // and level ordering are identical; only repeated pass setup is removed.
+  function mipStudioLowerLayer(encoder,texture,groups){
+    const mip=encoder.beginComputePass({label:"Studio completed optical lower-layer mips"});
+    mip.setPipeline(mipPipeline);
+    for(let level=1;level<texture.mipLevelCount;level++){
+      mip.setBindGroup(0,groups[level-1]);
+      mip.dispatchWorkgroups(Math.ceil(Math.max(1,texture.width>>level)/8),
+        Math.ceil(Math.max(1,texture.height>>level)/8),1);
+    }
+    mip.end();
+  }
   const fullCloseUnderlay=new URLSearchParams(location.search).get("glass-close-underlay")==="full"||new URLSearchParams(location.search).has("glass-source-proof");
   function projectCloseClip(panes){
     if(!continuous||fullCloseUnderlay||!fixedProjectRoot()||!audit.projectGlass||routeActiveLayers.length!==1||authUniform[19]!==0||
@@ -1872,6 +1888,7 @@ async function initialize(){
     // A resize synchronously reapplies track motion in the same GPU frame.
     const all=activeTiles();
     for(const tile of all){tile.style.transform="";tile.style.opacity="";}
+    trackDOMTransforms=[];trackDOMOpacities=[];
     const cells=[...root.querySelectorAll(".cta6-tile")];
     const rowIndex=new Map(cells.map((cell,i)=>[cell,Math.floor(i/11)]));
     const columnIndex=new Map(cells.map((cell,i)=>[cell,i%11]));
@@ -2030,6 +2047,7 @@ async function initialize(){
     projectRegionCaptureFrames++;
     audit.projectGlass.projectRegionBackdrop.frames=projectRegionCaptureFrames;
   }
+  let trackDOMTransforms=[],trackDOMOpacities=[];
   function paintTrack(deltaSeconds){
     if(trackRunning)
       trackSeconds+=Math.max(0,Math.min(.05,deltaSeconds));
@@ -2067,24 +2085,27 @@ async function initialize(){
       // mask is removed (it hard-clipped translating icons at the grid
       // bounds), so the SVG additionally needs only the shader's spatial
       // side-edge + oval alpha, evaluated at its current scene position.
-      trackTiles[i].style.transform="translate3d("+drift.x.toFixed(3)+"px,"+
+      const transform="translate3d("+drift.x.toFixed(3)+"px,"+
         (dy+drift.y).toFixed(3)+"px,0) scale("+
         (shrink.x*intro.scale).toFixed(5)+","+(shrink.y*intro.scale).toFixed(5)+")";
-      trackTiles[i].style.opacity=(combinedOpacity*
-        tileDismissIconOpacity(dissolving)).toFixed(5);
+      const opacity=(combinedOpacity*tileDismissIconOpacity(dissolving)).toFixed(5);
+      const tileStyle=trackTiles[i].style;
+      // CSS serializes transforms and opacity differently from the input.
+      // Retain the authored strings per element, but reset on layout rebuild.
+      if(trackDOMTransforms[i]!==transform){tileStyle.transform=transform;trackDOMTransforms[i]=transform;}
+      if(trackDOMOpacities[i]!==opacity){tileStyle.opacity=opacity;trackDOMOpacities[i]=opacity;}
       // The DOM icon follows its own refracting square's brief local
       // fade and softening. No synthetic gray smoke replaces the glass.
-      if(dissolving>0&&trackIcons[i]){
-        trackIcons[i].style.filter="brightness(0) blur("+tileDismissBlur(dissolving).toFixed(3)+"px)";
-      }
-      else if(trackIcons[i])trackIcons[i].style.filter="";
       if(trackIcons[i]){
+        const iconStyle=trackIcons[i].style;
+        const filter=dissolving>0?"brightness(0) blur("+tileDismissBlur(dissolving).toFixed(3)+"px)":"";
+        if(iconStyle.filter!==filter)iconStyle.filter=filter;
         const glyphAlpha=publicIconSpatialAlpha(
           tileData[p]+tileData[p+2]*0.5,
           tileData[p+1]+tileData[p+3]*0.5,
           tileData[p+2],physicalWidth,physicalHeight,dpr,currentHomeAperture());
-        trackTiles[i].style.setProperty("--public-icon-spatial-alpha",
-          (glyphAlpha*intro.alpha).toFixed(5));
+        const alpha=(glyphAlpha*intro.alpha).toFixed(5);
+        if(tileStyle.getPropertyValue("--public-icon-spatial-alpha")!==alpha)tileStyle.setProperty("--public-icon-spatial-alpha",alpha);
       }
       if(combinedOpacity<.9999)fading++;
     }
@@ -2162,6 +2183,9 @@ async function initialize(){
     const studioBrand=Boolean(studioEmission&&audit.homeCtaGlass?.brandGlyphGlass&&brandSlot>=0&&tileCount&&!mosaicLayoutDirty);
     const emission=studioEmission?.sync(trackTiles,sceneTop,physicalWidth/dpr,physicalHeight/dpr);
     const liveComposite=homeCompositeActive||studioBrand;
+    // Only the simultaneous lit-emission + tinted-CTA case needs a
+    // second lower-layer update between the CTA and logo draws.
+    const studioLateEmission=studioBrand&&homeCompositeActive&&Boolean(emission.active);
     if(liveComposite)ensureCompositeScene(true);
     if(liveComposite&&compositeScene&&homeCapsuleGroup){
       if(continuous){const u=new Float32Array(uniform);u[20]=compositeScene.width;u[21]=compositeScene.height;device.queue.writeBuffer(homeCompositeGlobalsBuffer,0,u);audit.homeCompositeLattice=[compositeScene.width,compositeScene.height];}
@@ -2181,7 +2205,8 @@ async function initialize(){
       // square-only backdrop. Add emission only after the CTA draw.
       if(studioBrand&&!homeCompositeActive)studioEmission.draw(underlay,"underlay");
       underlay.end();
-      mipComposite(encoder,compositeScene,compositeMips);
+      if(studioBrand)mipStudioLowerLayer(encoder,compositeScene,compositeMips);
+      else mipComposite(encoder,compositeScene,compositeMips);
       homeCompositeFrames++;
       audit.homeCtaGlass.compositeFrames=homeCompositeFrames;
     }
@@ -2209,6 +2234,13 @@ async function initialize(){
           pass.setBindGroup(0,glassGroup);
           pass.draw(6,1,0,tileCount+audit.homeCtaGlass.brandSlot);
         }
+        // The full reference texture is already complete. Draw the logo
+        // at precisely the same position in the draw order, before the
+        // render pass ends; avoid a second full swapchain load/store.
+        if(studioBrand&&!studioLateEmission){
+          pass.setBindGroup(0,homeCapsuleGroup);
+          pass.draw(6,1,0,tileCount+brandSlot);
+        }
       }
     }
     pass.end();
@@ -2216,19 +2248,20 @@ async function initialize(){
       // One completed lower attachment, sampled by the original clock
       // shader. Avoid feedback: never read the display render attachment.
       // When a CTA has used the square-only mips, append light afterwards.
-      if(homeCompositeActive&&emission.active){
+      if(studioLateEmission){
         const glow=encoder.beginRenderPass({label:"Studio logo authored optical lower layer",
           colorAttachments:[{view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),loadOp:"load",storeOp:"store"}]});
         studioEmission.draw(glow,"underlay");glow.end();
-        mipComposite(encoder,compositeScene,compositeMips);
+        mipStudioLowerLayer(encoder,compositeScene,compositeMips);
+        const brand=encoder.beginRenderPass({label:"Studio clock glass above squares, silhouettes and emission",
+          colorAttachments:[{view:displayView,loadOp:"load",storeOp:"store"}]});
+        brand.setPipeline(glassPipeline);brand.setBindGroup(0,homeCapsuleGroup);
+        brand.draw(6,1,0,tileCount+brandSlot);brand.end();
       }
-      const brand=encoder.beginRenderPass({label:"Studio clock glass above squares, silhouettes and emission",
-        colorAttachments:[{view:displayView,loadOp:"load",storeOp:"store"}]});
-      brand.setPipeline(glassPipeline);brand.setBindGroup(0,homeCapsuleGroup);
-      brand.draw(6,1,0,tileCount+brandSlot);brand.end();
       audit.studioLogoBackdrop={source:"completed GPU mosaic + silhouettes + authored optical emission",frames:(audit.studioLogoBackdrop?.frames||0)+1,
         squareInstances:tileCount,icons:audit.glassSilhouettes?.homeIcons?.length||0,activeEmission:emission.active,emissionUploads:emission.uploads,
-        sourceSize:[compositeScene.width,compositeScene.height],mipCount:compositeScene.mipLevelCount};
+        sourceSize:[compositeScene.width,compositeScene.height],mipCount:compositeScene.mipLevelCount,
+        displayPass:studioLateEmission?"separate-after-cta-emission":"merged-in-display",mipPasses:studioLateEmission?2:1};
     }
     // Draw only the route panes above the persistent homepage DOM. This is
     // the very same glassPipeline, bind group, per-pane tint and spring data

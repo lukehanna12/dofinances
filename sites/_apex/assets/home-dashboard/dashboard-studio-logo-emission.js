@@ -55,14 +55,14 @@ export async function createStudioLogoEmission(device,displayFormat){
       seen.add(canvas);
       // Canvas size 1 is the optical worker's explicit fully-dark state.
       if(canvas.width<=1||canvas.height<=1||!canvas.__dofEmissionRevision){
-        canvas.removeAttribute("data-studio-gpu-emission");
         const old=entries.get(canvas);if(old)release(canvas,old);
+        else if(canvas.hasAttribute("data-studio-gpu-emission"))canvas.removeAttribute("data-studio-gpu-emission");
         continue;
       }
       const style=getComputedStyle(tile);
       const opacity=Number(style.opacity)*Number(style.getPropertyValue("--public-icon-spatial-alpha")||1);
       const placement=emissionPlacement(canvas.getBoundingClientRect(),sceneTop,width,height,opacity);
-      if(!placement){canvas.removeAttribute("data-studio-gpu-emission");continue;}
+      if(!placement){if(canvas.hasAttribute("data-studio-gpu-emission"))canvas.removeAttribute("data-studio-gpu-emission");continue;}
       let e=entries.get(canvas);
       if(!e){e={buffer:device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})};entries.set(canvas,e);}
       if(!e.texture||e.width!==canvas.width||e.height!==canvas.height){
@@ -75,9 +75,12 @@ export async function createStudioLogoEmission(device,displayFormat){
         device.queue.copyExternalImageToTexture({source:canvas},{texture:e.texture,premultipliedAlpha:true,colorSpace:"srgb"},[e.width,e.height]);
         e.revision=canvas.__dofEmissionRevision;uploads++;
       }
-      device.queue.writeBuffer(e.buffer,0,new Float32Array(placement));
+      const packed=new Float32Array(placement);
+      if(!e.placement||packed.some((v,i)=>v!==e.placement[i])){
+        device.queue.writeBuffer(e.buffer,0,packed);e.placement=packed;
+      }
       active.push(e);
-      canvas.dataset.studioGpuEmission="";
+      if(!canvas.hasAttribute("data-studio-gpu-emission"))canvas.dataset.studioGpuEmission="";
     }
     for(const [canvas,e] of entries)if(!seen.has(canvas))release(canvas,e);
     return {active:active.length,uploads};

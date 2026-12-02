@@ -64,6 +64,18 @@ export function observePublicLogoOval(){
   Object.assign(probe.style,{position:"absolute",visibility:"hidden",pointerEvents:"none",display:"inline-block",width:"max-content",whiteSpace:"nowrap"});
   title.parentElement.append(probe);
   let previous="",lastInputs="",referenceKey="",referenceWidth=0,fullSizeWidth=0,breakpoint=0;
+  let fallbackKey="";
+  // GPU-ready Home never uses the CSS aperture mask. Keep its analytic
+  // aperture current, but avoid generating a fresh SVG data URL on resize.
+  function syncFallback(centered,next,width){
+    if(centered||document.body.dataset.gpuScene==="ready"){
+      if(grid.style.getPropertyValue("--public-desktop-aperture"))grid.style.removeProperty("--public-desktop-aperture");
+      fallbackKey="";return;
+    }
+    const top=next[1]-(grid.getBoundingClientRect().top-scene.getBoundingClientRect().top);
+    const h=grid.clientHeight,key=JSON.stringify([width,h,top,next[0],next[2]]);
+    if(key!==fallbackKey){grid.style.setProperty("--public-desktop-aperture",desktopMask(width,h,top,next[0],-next[2]));fallbackKey=key;}
+  }
   function update(force=false){
     const width=scene.clientWidth,height=scene.clientHeight;
     if(!width||!height)return;
@@ -97,7 +109,7 @@ export function observePublicLogoOval(){
     const margin=HOME_DESKTOP_MARGIN;
     const bottom=parseFloat(getComputedStyle(title.parentElement).paddingBottom)||margin;
     const inputs=()=>JSON.stringify([width,height,centered,grid.clientHeight,bottom,style.fontSize,style.width,style.height]);
-    if(!force&&inputs()===lastInputs)return;
+    if(!force&&inputs()===lastInputs){syncFallback(centered,aperture,width);return;}
     let size=centered?45*(width/2)/referenceWidth:HOME_DESKTOP_LOGO_SIZE;
     const applySize=value=>{const css=value+"px";if(document.body.style.getPropertyValue("--public-home-logo-size")!==css)document.body.style.setProperty("--public-home-logo-size",css);};
     const measuredWidth=()=>parseFloat(getComputedStyle(title).width)||title.offsetWidth;
@@ -120,17 +132,14 @@ export function observePublicLogoOval(){
     lastInputs=inputs();
     const next=homeAperture({width,height,logoWidth,logoHeight,centered,margin,bottom,feather:margin*size/63});
     const key=JSON.stringify([next,grid.clientHeight]);
-    if(previous===key)return;
+    if(previous===key){syncFallback(centered,next,width);return;}
     previous=key;aperture=next;
     if(centered){
       document.body.style.setProperty("--public-home-logo-shift",(height/2-next[1])+"px");
       grid.style.setProperty("--public-logo-oval-x",next[2]+"px");
       grid.style.setProperty("--public-logo-oval-y",next[3]+"px");
-      grid.style.removeProperty("--public-desktop-aperture");
-    }else{
-      const top=next[1]-(grid.getBoundingClientRect().top-scene.getBoundingClientRect().top);
-      grid.style.setProperty("--public-desktop-aperture",desktopMask(width,grid.clientHeight,top,next[0],-next[2]));
     }
+    syncFallback(centered,next,width);
     window.dispatchEvent(new Event("dofinances:logo-oval-change"));
   }
   update();
@@ -141,6 +150,9 @@ export function observePublicLogoOval(){
   window.addEventListener("resize",onLayout,{passive:true});
   window.visualViewport?.addEventListener("resize",onLayout,{passive:true});
   new MutationObserver(onFontOrText).observe(title,{childList:true,characterData:true,subtree:true});
+  // Restore the fallback aperture immediately if GPU presentation changes.
+  new MutationObserver(()=>syncFallback(document.body.dataset.homeLayout==="centered",aperture,scene.clientWidth))
+    .observe(document.body,{attributes:true,attributeFilter:["data-gpu-scene"]});
   document.fonts?.ready.then(onFontOrText);
   document.fonts?.addEventListener?.("loadingdone",onFontOrText);
 }
