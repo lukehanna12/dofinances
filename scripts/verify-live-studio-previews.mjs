@@ -16,7 +16,10 @@ if(!binary){
 }
 assert.ok(binary,"Chrome/Chromium is required for Studio smoke");
 const profile=mkdtempSync(join(tmpdir(),"dofinances-studio-"));
-const chrome=spawn(binary,["--headless=new","--no-sandbox","--disable-dev-shm-usage",
+// The Linux headless SwiftShader swapchain can lose its Dawn instance.
+// Use an Xvfb display for the apex real-canvas smoke, not the offscreen
+// renderer or a fake readiness state. All existing checks still apply.
+const chrome=spawn(binary,[...(process.env.DOFINANCES_SMOKE_HEADFUL==="1"?[]:["--headless=new"]),"--no-sandbox","--disable-dev-shm-usage",
   // The production homepage deliberately hides glass on unsupported GPUs.
   // Linux CI has no physical GPU; explicitly use Chromium's real software
   // WebGPU adapter rather than bypassing the production startup contract.
