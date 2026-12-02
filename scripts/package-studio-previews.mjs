@@ -33,7 +33,7 @@ export function packageStudio(output){
   // the original compact menu retain their existing breakpoint.
   const menuPath=join(assets,"public-home-menu.js");
   writeFileSync(menuPath,once(readFileSync(menuPath,"utf8"),
-    'if(!compact.matches)return;','if(!compact.matches&&document.body.dataset.studioTopbar!=="rule")return;'));
+    'if(!compact.matches)return;','if(!compact.matches&&!(["rule","custom"].includes(document.body.dataset.studioTopbar)))return;'));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");
   routing=once(routing,'const routePath=()=>location.pathname.replace(/\\/+$/,"")||"/";','const routePath=()=>document.body.dataset.studioPreview==="project-example"?"/projects":"/";');

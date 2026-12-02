@@ -456,13 +456,13 @@ test("Both public landing logos sample authored emission without enabling other 
 
 test("Studio top bar study is local to landing, lightweight and independently selectable",async()=>{
   const {TOPBAR_STYLES}=await import("../studio/previews/studio-topbar.js");
-  assert.deepEqual(TOPBAR_STYLES,["original","ledger","mosaic","ribbon","rule"]);
+  assert.deepEqual(TOPBAR_STYLES,["original","custom","mosaic","ribbon","rule"]);
   const dir=mkdtempSync(join(tmpdir(),"studio-topbar-"));
   try{
     packageStudio(dir);
     const home=readFileSync(join(dir,"landing-page.html"),"utf8");
     for(const style of TOPBAR_STYLES)assert.ok(home.includes('value="'+style+'"'));
-    assert.deepEqual([...home.matchAll(/name="studio-topbar" value="([^"]+)"/g)].map(m=>m[1]),["rule","original","ledger","mosaic","ribbon"]);
+    assert.deepEqual([...home.matchAll(/name="studio-topbar" value="([^"]+)"/g)].map(m=>m[1]),["rule","original","custom","mosaic","ribbon"]);
     assert.match(home,/id="studio-topbar-lab"/);
     assert.match(home,/data-studio-topbar="rule"/);
     assert.match(home,/value="rule" checked/);
@@ -477,6 +477,12 @@ test("Studio top bar study is local to landing, lightweight and independently se
     assert.doesNotMatch(readFileSync(join(dir,"assets/studio-topbar.js"),"utf8"),/requestAnimationFrame|setInterval|fetch\(/);
     assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/studio-topbar/);
   }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test("Custom controls normalize values and copy all seven named CSS properties",async()=>{
+  const {CUSTOM_DEFAULTS,normalizeCustomValues,customClipboard}=await import("../studio/previews/studio-topbar.js");
+  assert.deepEqual(normalizeCustomValues({size:999,stretchX:-1,stretchY:NaN,color:"not a color",githubTop:-8,githubRight:22,githubScale:1.75}),{...CUSTOM_DEFAULTS,size:32,stretchX:.5,githubTop:0,githubRight:22,githubScale:1.75});
+  assert.equal(customClipboard({size:24,stretchX:1.25,stretchY:.9,color:"#abcdef",githubTop:18,githubRight:26,githubScale:1.5}),"--studio-custom-text-size: 24px;\n--studio-custom-text-stretch-x: 1.25;\n--studio-custom-text-stretch-y: 0.9;\n--studio-custom-text-color: #ABCDEF;\n--studio-custom-github-top: 18px;\n--studio-custom-github-right: 26px;\n--studio-custom-github-scale: 1.5;");
 });
 
 test("Rule overflow packs only whole labels and reserves the menu only when necessary",async()=>{
