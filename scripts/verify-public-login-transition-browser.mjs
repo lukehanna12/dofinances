@@ -146,8 +146,12 @@ try{
   // A former saved light preference must not restore light mode on reload.
   await evaluate("localStorage.setItem('dofinances-theme','light');location.reload()");
   await until("document.querySelectorAll('#cta6-mosaic>.cta6-tile').length===66");
-  // Measure the normal settled homepage, not the logo's 16px introduction.
-  await sleep(1050);
+  // Measure the normal settled homepage, not the logo's introduction
+  // or a font/layout sampled before the shared optical worker warms up.
+  // Keep the strict original pixel tolerance; wait for actual readiness.
+  await until("document.readyState==='complete'&&document.fonts.status==='loaded'&&!!document.body.dataset.homeLayout&&document.querySelector('#cta6-mosaic').dataset.glassStartup!=='pending'",170);
+  await until("[...document.querySelector('.cta6-center').getAnimations({subtree:true})].every(a=>a.playState!=='running'||a.effect?.getTiming().iterations===Infinity)",170);
+  await sleep(150);
   const home=await evaluate("(()=>{window.__persistedShell={"+
     "mosaic:document.querySelector('#cta6-mosaic'),"+
     "logo:document.querySelector('#dashboard-title'),"+
@@ -600,6 +604,7 @@ try{
   // just elapsed time. Assert the fully restored state after it actually
   // settles; a late frame must not turn 99.8% opacity into a false failure.
   await until("!document.body.dataset.publicRoute&&getComputedStyle(document.querySelector('.cta6-bottom-action')).opacity==='1'",100,60);
+  await until("[...document.querySelector('.cta6-center').getAnimations({subtree:true})].every(a=>a.playState!=='running'||a.effect?.getTiming().iterations===Infinity)",100,60);
   const returned=await evaluate("(()=>{const r=window.__persistedShell;"+
     "const b=r.logo.getBoundingClientRect();return {"+
     "mosaic:document.querySelector('#cta6-mosaic')===r.mosaic,"+
@@ -629,7 +634,7 @@ try{
       "Track lanes must keep moving after returning home without pointer input");
   }
   assert.ok(Math.abs(returned.logoY-home.homeY)<1,
-    "Reversing the route restores the original full-size doof position");
+    "Reversing the route restores the original full-size doof position: "+JSON.stringify({before:home.homeY,after:returned.logoY}));
   // Browser Forward also uses the persistent route registry.
   await evaluate("history.forward()");
   await until("location.pathname==='/login'&&window.__dofPublicRouter.state==='login'",170);
