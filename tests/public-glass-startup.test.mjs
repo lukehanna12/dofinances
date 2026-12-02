@@ -29,7 +29,8 @@ test("shared entry uses the same stagger, smoothstep and scale as WGSL",()=>{
 test("startup defers unused GPU resources without lowering quality",()=>{
  const renderer=asset("dashboard-gpu-renderer.js");
  assert.match(renderer,/Promise\.all\(\[deviceReady,ready,sourcesReady\]\)/);
- assert.match(renderer,/if\(homeCompositeActive\)ensureCompositeScene\(true\)/);
+ assert.match(renderer,/const liveComposite=homeCompositeActive\|\|studioBrand;/);
+ assert.match(renderer,/if\(liveComposite\)ensureCompositeScene\(true\)/);
  assert.match(renderer,/if\(compositeScene&&compositeScene.width===w&&compositeScene.height===h\)return/);
  assert.match(renderer,/compositeScene=rgba16Texture\(device,w,h\)/);
  assert.match(renderer,/const fixed=!!continuous/);

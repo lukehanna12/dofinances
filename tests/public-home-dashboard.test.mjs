@@ -66,7 +66,8 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(renderer,/backdrop:"GPU-composited-moving-squares"/);
   assert.match(renderer,/compositeGlassPipeline=device\.createRenderPipelineAsync\(/);
   assert.match(renderer,/underlay\.draw\(6,tileCount\)/);
-  assert.match(renderer,/mip\.setBindGroup\(0,compositeMips\[level-1\]\)/);
+  assert.match(renderer,/mipComposite\(encoder,compositeScene,compositeMips\)/);
+ assert.match(renderer,/function mipComposite\(encoder,texture,groups\)\{[\s\S]*?mip\.setBindGroup\(0,groups\[level-1\]\)/);
   assert.match(renderer,/homeCompositeActive\?homeCapsuleGroup:glassGroup/);
   assert.match(renderer,/entries:entries\(globalsBuffer,compositeSceneView\)/);
   assert.doesNotMatch(renderer,/homeCapsuleGroup=glassGroup/,
