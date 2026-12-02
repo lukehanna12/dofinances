@@ -18,6 +18,7 @@ export const ICON_GLOW_LIGHTNESS=.82;
 export const ICON_GLOW_REACH=2.25;
 export const ICON_GLOW_CORE=.60;
 export const GLOW_DECAY_MS=3000;
+export const GLOW_PEAK_SPREAD_MS=90;
 // A held input is a floor, never an easing curve. The elapsed-time
 // descent has one absolute slope, independent of endpoints or frame rate.
 export function advanceGlowStrength(strength,target,elapsedMs){
@@ -129,6 +130,16 @@ export function glowFocusOptics(focus,power){
     specX:mix(12+26*focus.proximity,44),specY:mix(11+23*focus.proximity,39),
     scatterX:mix(19+26*focus.proximity,48),scatterY:mix(17+23*focus.proximity,43),
     reflectionX:mix(45+45*focus.proximity,105),reflectionY:mix(39+37*focus.proximity,88)};
+}
+// Immediate ordinary response; only the saturation shoulder gets a
+// short continuous rise so even a very fast sweep spreads its focus
+// rather than cutting directly to the fully diffuse state.
+export function advanceGlowDisplay(power,oldTarget,target,dt){
+  const held=Math.min(oldTarget,power);
+  const decayed=advanceGlowStrength(power,held,dt);
+  if(target<=decayed)return decayed;
+  const shoulder=Math.max(decayed,Math.min(.82,target));
+  return Math.min(target,shoulder+Math.max(0,dt)*.18/GLOW_PEAK_SPREAD_MS);
 }
 function scaledGlowRect(tile,scale){
   const width=tile.width*scale,height=tile.height*scale;
@@ -356,9 +367,8 @@ export function mountStudioIconGlow(root){
         if(!state&&target===0)continue;
         if(!state){state={power:0,target:0,time:now};lightStates.set(tile,state);}
         const dt=Math.max(0,now-state.time);
-        state.power=advanceGlowStrength(state.power,state.target,dt);
+        state.power=advanceGlowDisplay(state.power,state.target,target,dt);
         state.time=now;state.target=target;
-        state.power=Math.max(state.power,target);
         set(tile,"--studio-glow-target",target.toFixed(6));
         set(tile,"--studio-icon-glow",state.power.toFixed(6));
         set(tile,"--studio-glow-diffusion",glassDiffusion(state.power).toFixed(6));

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion,GLOW_DECAY_MS,advanceGlowStrength,glowFocusGeometry,glowFocusOptics} from "../sites/_apex/assets/public-home-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion,GLOW_DECAY_MS,advanceGlowStrength,glowFocusGeometry,glowFocusOptics,advanceGlowDisplay,GLOW_PEAK_SPREAD_MS} from "../sites/_apex/assets/public-home-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -249,4 +249,17 @@ test("Studio focal light broadens nonlinearly near glass and loses all direction
     const p=advanceGlowStrength(1,.1,450);
     assert.equal(p,.85);assert.equal(glowFocusOptics(focus,p).uniform,glowFocusOptics(left,.85).uniform);
   }
+});
+
+test("Rapid saturation spreads over 90ms without altering downward slope",()=>{
+  assert.equal(GLOW_PEAK_SPREAD_MS,90);
+  let p=advanceGlowDisplay(0,0,1,0);
+  assert.equal(p,.82);
+  for(let i=0;i<3;i++)p=advanceGlowDisplay(p,1,1,30);
+  assert.ok(Math.abs(p-1)<1e-9);
+  // A falling target must never be treated as a fresh rise or a jump.
+  assert.ok(Math.abs(advanceGlowDisplay(1,1,.4,0)-1)<1e-9);
+  // First frame after the target change held the previous target.
+  // The decay begins on the next elapsed interval.
+  assert.ok(Math.abs(advanceGlowDisplay(1,.4,.4,300)-.9)<1e-9);
 });
