@@ -41,8 +41,13 @@ export function packageStudio(output){
   writeFileSync(router,routing);
   const entry=join(assets,"public-projects-entry.js");
   let projects=readFileSync(entry,"utf8");
-  projects=once(projects,'const selected=projectFromPublicHash(location.hash);','const selected=projectFromPublicHash("#bootscript");');
-  projects=once(projects,'const project=projectFromPublicHash(location.hash);','const project=projectFromPublicHash("#bootscript");');
+  // The shared detail renderer consumes the live Studio adapter, not the bundled catalog.
+  projects=once(projects,'projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash} from "./public-projects-catalog.js";','projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash,selectedProject} from "./project-example/live-project-catalog.js";');
+  projects=once(projects,'const selected=projectFromPublicHash(location.hash);','const selected=selectedProject();');
+  projects=once(projects,'const project=projectFromPublicHash(location.hash);','const project=selectedProject();');
+  projects=once(projects,'image.src=src;preparedArtwork.set(src,image);','image.crossOrigin="anonymous";image.src=src;preparedArtwork.set(src,image);');
+  projects=once(projects,'  photo.className="project-showcase-photo";','  photo.crossOrigin="anonymous";photo.className="project-showcase-photo";');
+  projects=once(projects,'    icon.src=iconSource;','    icon.crossOrigin="anonymous";icon.src=iconSource;');
   const start=projects.indexOf("    const showGallery=()=>{"),end=projects.indexOf("    mounted=project?",start);
   if(start<0||end<0)throw Error("Studio project back contract changed");
   projects=projects.slice(0,start)+"    const showGallery=()=>{};\n"+projects.slice(end);
@@ -65,7 +70,9 @@ export function packageStudio(output){
       const picker="project-example/color-picker.js";
       mkdirSync(join(assets,"project-example"),{recursive:true});
       cpSync(join(src,picker),join(assets,picker));
-      cpSync(join(src,"project-example/color-database.js"),join(assets,"project-example/color-database.js"));
+      for(const file of ["color-database.js","selection-state.js","live-project-catalog.js","project-selector.js"])cpSync(join(src,"project-example",file),join(assets,"project-example",file));
+      const selector="project-example/project-selector.js";
+      decorated=once(decorated,"</body>",'<script type="module" src="/assets/'+selector+'?v='+version(selector)+'"></script>\n</body>');
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/'+picker+'?v='+version(picker)+'"></script>\n</body>');
     }
     writeFileSync(join(dest,page+".html"),decorated);

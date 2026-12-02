@@ -116,6 +116,24 @@ try{
     assert.equal(await evalJS('getComputedStyle(document.querySelector(".project-detail-section-title")).color'),"rgb(18, 58, 188)");
     await evalJS('localStorage.removeItem("dofinances.studio.project-colors.v1")');
     console.log("PASS: saved subtitle and individual badge colors, alpha, overwrite, production diff, and reload persistence");
+    await until('document.getElementById("studio-project-selector")?.dataset.source==="live"',"live project selector");
+    const expected=await evalJS(`(async()=>{const r=await fetch("https://dofinances.com/api/public/project-preview",{cache:"no-store"});if(!r.ok)throw Error("live feed "+r.status);return (await r.json()).projects;})()`);
+    assert.equal(await evalJS('document.getElementById("studio-project-selector").shadowRoot.querySelectorAll(".option").length'),expected.length);
+    for(const slug of ["github-readme-chrome-extension","lightworks"]){
+      const project=expected.find(p=>p.slug===slug);assert.ok(project);
+      await evalJS(`(()=>{const s=document.getElementById("studio-project-selector").shadowRoot;s.getElementById("toggle").click();s.querySelector('[data-slug="'+${JSON.stringify(slug)}+'"]').click();return true;})()`);
+      await until(`document.querySelector(".public-project-detail")?.dataset.projectDetail===${JSON.stringify(slug)}&&document.getElementById("studio-project-selector")?.dataset.source==="live"`,"live "+slug);
+      const mounted=await evalJS(`(async()=>{const p=document.querySelector(".public-project-detail"),image=p.querySelector(".project-showcase-photo"),icon=p.querySelector(".project-showcase-lucide");await Promise.all([image.decode(),icon.decode()]);return {name:p.getAttribute("aria-label"),summary:p.querySelector(".project-showcase-description").textContent,background:p.style.getPropertyValue("--project-bg"),badgeLabels:[...p.querySelectorAll(".project-detail-badge")].map(e=>e.textContent),artwork:image.src,icon:icon.src,width:image.naturalWidth,stored:localStorage.getItem("dofinances.studio.project-example.selection.v1")};})()`);
+      assert.equal(mounted.name,project.name);assert.equal(mounted.summary,project.description+(project.footnote||""));
+      assert.equal(mounted.background,project.palette.bg);assert.deepEqual(mounted.badgeLabels,project.badges.map(b=>b.label));
+      assert.equal(mounted.artwork,"https://dofinances.com"+project.artwork);assert.equal(mounted.icon,"https://dofinances.com"+project.icon);
+      assert.ok(mounted.width>0);assert.equal(mounted.stored,slug);
+    }
+    await cmd("Page.navigate",{url:origin+"/project-example"});
+    await until('document.querySelector(".public-project-detail")?.dataset.projectDetail==="lightworks"',"remembered project on fresh navigation");
+    await evalJS('localStorage.removeItem("dofinances.studio.project-example.selection.v1")');
+    console.log("PASS: live project catalog, all selector options, production descriptions/badges/artwork, and persistent project selection");
+
 
     await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('document.readyState==="complete"&&!!document.getElementById("studio-topbar-lab")',"Studio-only top bar laboratory");

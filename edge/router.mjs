@@ -1,6 +1,7 @@
 import {WORKSPACE_WALLPAPERS} from "../sites/_apex/app/assets/workspace-wallpapers.js";
 import {projectApi} from "./project-api.mjs";
 import {serveProjectArtwork} from "./project-artwork.mjs";
+import {publicProjectPreviewCatalog} from "./project-preview-catalog.mjs";
 import {PROJECT_ICON_REVISIONS} from "../sites/_apex/assets/project-icon-revisions.js";
 // Host-isolated static assets and D1-free, server-enforced session routing.
 import {parseCookie, sessionCookie, expireCookie, sha256} from "./auth-core.mjs";
@@ -478,7 +479,7 @@ async function serveAsset(request,env,folder,path,privatePage=false) {
     const headers=new Headers(asset.headers);
     headers.set("X-Content-Type-Options","nosniff");
     // Studio's read-only color diff can inspect only these two public sources.
-    if(folder==="_apex"&&!privatePage&&["/_apex/assets/public-projects-catalog.js","/_apex/assets/public-projects.css"].includes(file)){
+    if(folder==="_apex"&&!privatePage&&(["/_apex/assets/public-projects-catalog.js","/_apex/assets/public-projects.css"].includes(file)||/^\/_apex\/assets\/project-(?:art|icons)\/[\w.-]+$/.test(file))){
       headers.set("Access-Control-Allow-Origin","https://stu.dofinances.com");
       headers.set("Cache-Control","no-cache");
     }
@@ -545,6 +546,11 @@ export async function handleRequest(request,env={}) {
     url.hostname=ROOT;
     return redirect(url.href,301);
   }
+  // Read-only Studio catalog, sourced from the deployed public detail catalog.
+  if(folder==="_apex"&&url.pathname==="/api/public/project-preview"){
+    if(request.method!=="GET"&&request.method!=="HEAD")return new Response("Method not allowed",{status:405,headers:{...NO_STORE,Allow:"GET, HEAD"}});
+    return new Response(request.method==="HEAD"?null:JSON.stringify(publicProjectPreviewCatalog()),{headers:{...NO_STORE,"Content-Type":"application/json; charset=utf-8","Access-Control-Allow-Origin":"https://stu.dofinances.com"}});
+  }
   // The retired Studio editor no longer accepts or issues owner grants.
   if(folder==="_apex" && url.pathname.startsWith("/api/studio/")) {
     return json({error:"Not found."},404);
@@ -585,8 +591,11 @@ export async function handleRequest(request,env={}) {
     asset.headers.set("Cache-Control","public, max-age=300, must-revalidate");
     return asset;
   }
-  if(folder==="_apex" && url.pathname.startsWith("/project-artwork/"))
-    return serveProjectArtwork(request,url.pathname);
+  if(folder==="_apex" && url.pathname.startsWith("/project-artwork/")){
+    const response=await serveProjectArtwork(request,url.pathname);
+    response.headers.set("Access-Control-Allow-Origin","https://stu.dofinances.com");
+    return response;
+  }
   if(folder==="_apex" && url.pathname.startsWith("/wallpapers/"))
     return serveWallpaper(request,env,url.pathname);
   if(folder==="_apex" && /^\/(app|dashboard)(\/|$)/.test(url.pathname)) {

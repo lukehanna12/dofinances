@@ -34,7 +34,8 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     const router=readFileSync(join(dir,"assets/public-home-transition.js"),"utf8");
     assert.ok(router.includes('if(push||path!=="/projects"'));
     const entry=readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8");
-    assert.ok(entry.includes('const project=projectFromPublicHash("#bootscript")'));
+    assert.ok(entry.includes('const project=selectedProject()'));
+    assert.ok(entry.includes('from "./project-example/live-project-catalog.js"'));
     assert.ok(entry.includes('const showGallery=()=>{}'));
     assert.deepEqual(JSON.parse(readFileSync(join(dir,"_routes.json"),"utf8")).include,["/login","/login/"]);
     assert.ok(!existsSync(join(dir,"svg-editor")));
@@ -504,4 +505,30 @@ test("Project color database replaces one property, preserves other projects and
   assert.equal(colorHex([255,255,255],1),"#ffffff");
   assert.throws(()=>formatDifferences(records,new Map()),/unavailable/);
   assert.equal(parsePalettes(readFileSync(new URL("../sites/_apex/assets/public-projects-catalog.js",import.meta.url),"utf8")).size,16);
+});
+
+test("Studio project selection and production content feed remain independent",async()=>{
+  const {chooseRememberedProject,rememberProject,SELECTION_KEY}=await import("../studio/previews/project-example/selection-state.js");
+  const {publicProjectPreviewCatalog}=await import("../edge/project-preview-catalog.mjs");
+  const {PROJECT_SHOWCASE,PROJECT_DESCRIPTIONS,PROJECT_DETAIL_PALETTES,projectDetailBadges}=await import("../sites/_apex/assets/public-projects-catalog.js");
+  const feed=publicProjectPreviewCatalog();assert.equal(feed.projects.length,PROJECT_SHOWCASE.length);
+  for(const project of feed.projects){
+    assert.equal(project.description,PROJECT_DESCRIPTIONS[project.slug]);assert.deepEqual(project.palette,PROJECT_DETAIL_PALETTES[project.slug]);
+    assert.deepEqual(project.badges,projectDetailBadges(project.slug));assert.match(project.artwork,/^\//);
+  }
+  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+  assert.equal(chooseRememberedProject(feed.projects,storage).slug,"bootscript");
+  assert.equal(rememberProject("lightworks",storage),true);assert.equal(values.get(SELECTION_KEY),"lightworks");
+  assert.equal(chooseRememberedProject(feed.projects,storage).slug,"lightworks");
+  assert.equal(chooseRememberedProject(feed.projects,storage,"github-readme-chrome-extension").slug,"github-readme-chrome-extension");
+  assert.equal(rememberProject("x",{setItem(){throw Error("disabled")}}),false);
+  const dir=mkdtempSync(join(tmpdir(),"studio-project-selector-"));
+  try{
+    packageStudio(dir);
+    const html=readFileSync(join(dir,"project-example.html"),"utf8");
+    assert.match(html,/\/assets\/project-example\/project-selector\.js\?v=[a-f0-9]{16}/);
+    for(const file of ["landing-page.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/project-selector/);
+    for(const file of ["selection-state.js","live-project-catalog.js","project-selector.js"])assert.ok(existsSync(join(dir,"assets/project-example",file)));
+    assert.doesNotMatch(readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8"),/projectFromPublicHash\("#bootscript"\)/);
+  }finally{rmSync(dir,{recursive:true,force:true})}
 });
