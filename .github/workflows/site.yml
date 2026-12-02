@@ -322,7 +322,9 @@ jobs:
             ! grep -Fq 'href="/svg-editor/' "$body"
           done
           for route in /app/ /gallery/ /gallery/assets/gallery.js /projects /jo-nah/ /unknown-studio-page /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/config.js /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js /svg-editor/LICENSE.md; do
-            code="$(curl --retry 3 --retry-delay 2 -sS --max-time 20 -w '%{http_code}' -o /dev/null "$origin$route?release=${GITHUB_SHA}")"
+            # Pages may retain a canonical slash/index redirect. Verify the
+            # final resource is absent, not merely its first redirect status.
+            code="$(curl --location --max-redirs 3 --retry 3 --retry-delay 2 -sS --max-time 20 -w '%{http_code}' -o /dev/null "$origin$route?release=${GITHUB_SHA}")"
             echo "Retired Studio $route -> HTTP $code"
             test "$code" = 404
           done
