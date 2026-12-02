@@ -34,7 +34,8 @@ test("ordinary foreground stays native, while Home icon sources stay authored SV
  assert.match(entry,/registerGlassSilhouette\(icon\)/);
  assert.match(entry,/title\.dataset\.publicProjectGlass="title"/);
  assert.match(r,/function syncProjectScrollPresentation\(/);
- assert.match(r,/trackTiles\[i\]\.style\.transform="translate3d\("/);
+ assert.match(r,/const transform="translate3d\("/);
+ assert.match(r,/if\(trackDOMTransforms\[i\]!==transform\)\{tileStyle\.transform=transform;trackDOMTransforms\[i\]=transform;/);
  assert.match(r,/--public-icon-spatial-alpha/);
  assert.match(r,/const opacity=String\(tileDismissIconOpacity\(progress\)\);/);
  assert.match(r,/if\(foreground\.style\.opacity!==opacity\)foreground\.style\.opacity=opacity;/);
