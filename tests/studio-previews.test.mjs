@@ -596,3 +596,30 @@ test("Studio lower-layer composition retains exact mip sequence and merges displ
   assert.match(fade,/centered\|\|document.body.dataset.gpuScene==="ready"/);
   assert.match(fade,/attributeFilter:\["data-gpu-scene"\]/);
 });
+
+
+test("Studio wordmark dependency clip contains every sampled source texel and mip footprint",async()=>{
+  const {studioLogoUnderlayClip}=await import("../sites/_apex/assets/home-dashboard/dashboard-studio-logo-emission.js");
+  for(const [vw,vh,dpr] of [[1440,856,1],[2880,1712,2],[4320,2568,3],[2401,1631,2]]){
+    const sw=Math.round(vw*2/dpr),sh=Math.round(vh*2/dpr);
+    const rect=[vw*.18,vh*.31,vw*.50,vh*.12];
+    for(const dismiss of [0,.2,.7,1]){
+      const clip=studioLogoUnderlayClip({rect,dismiss,dpr,viewport:[vw,vh],source:[sw,sh]});
+      if(!clip)continue;
+      const [x,y,w,h]=rect,[l,t,cw,ch]=clip,b=dismiss*dismiss*(3-2*dismiss),g=dismiss>0?8*dpr:0;
+      for(const [center,radius,extent,size,start,end] of [[x+w/2,(w/2+g)*(1+.085*b),vw,sw,l,l+cw],[y+h/2,(h/2+g)*(1+.065*b),vh,sh,t,t+ch]]){
+        for(let level=0;level<=6;level++){
+          const stride=2**level,dim=Math.max(1,Math.floor(size/stride));
+          for(const sign of [-1,1]){
+            const q=Math.max(0,Math.min(dim-1,(center+sign*(radius+64*dpr))/extent*dim-.5));
+            const first=Math.floor(q),last=Math.min(dim-1,first+1);
+            assert.ok(start<=Math.min(size-1,first*stride));
+            assert.ok(end>=Math.min(size,(last+1)*stride));
+          }
+        }
+      }
+    }
+  }
+  assert.ok(studioLogoUnderlayClip({rect:[600,500,1200,200],dismiss:0,dpr:2,viewport:[2400,1600],source:[2400,1600]}));
+  assert.equal(studioLogoUnderlayClip({rect:[0,0,500,500],dismiss:0,dpr:2,viewport:[500,500],source:[500,500]}),null);
+});

@@ -10,6 +10,46 @@ export function emissionPlacement(rect,sceneTop,width,height,opacity){
   if(x+w<=0||y+h<=0||x>=1||y>=1)return null;
   return [x,y,w,h,Math.min(1,opacity),0,0,0];
 }
+
+// The continuous Home clock's normal components are bounded by one,
+// its two displacement envelopes by 60 and 64 CSS points. Its finite
+// clock LODs are <= 5 before the source-density bias; include mip 7
+// conservatively (one extra level beyond trilinear support).
+// Return the exact base-level dependency region, including both
+// bilinear texels at EVERY possible mip and the full derivative quad.
+// Outside this region the lower square and emission fragments cannot
+// contribute to the displayed wordmark. Keep every texture dimension,
+// mip level, kernel, shader, coordinate and draw order unchanged.
+export function studioLogoUnderlayClip({rect,dismiss,dpr,viewport,source}){
+  if(!Array.isArray(rect)||rect.length!==4||!Array.isArray(viewport)||viewport.length!==2||
+    !Array.isArray(source)||source.length!==2||![...rect,...viewport,...source,dismiss,dpr].every(Number.isFinite))return null;
+  const [x,y,w,h]=rect,[vw,vh]=viewport,[sw,sh]=source;
+  if(dpr<.5||dpr>4||w<=0||h<=0||dismiss<0||dismiss>1||
+    [vw,vh,sw,sh].some(v=>v<1||v>8192||!Number.isInteger(v)))return null;
+  if([sw*dpr/(2*vw),sh*dpr/(2*vh)].some(v=>v<.99||v>1.01))return null;
+  const bloom=dismiss*dismiss*(3-2*dismiss),guard=dismiss>0?8*dpr:0;
+  const bx=(w*.5+guard)*(1+.085*bloom),by=(h*.5+guard)*(1+.065*bloom);
+  // 64 CSS points for displacement, plus numerical and raster guard.
+  const pad=68*dpr+4;
+  const range=(lo,hi,extent,size)=>{
+    let start=size,end=0;
+    const maxLevel=Math.min(7,Math.floor(Math.log2(Math.max(sw,sh))));
+    const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    for(let level=0;level<=maxLevel;level++){
+      const stride=2**level,dim=Math.max(1,Math.floor(size/stride));
+      const first=Math.floor(clamp(lo/extent*dim-.5,0,dim-1));
+      const last=Math.min(dim-1,Math.floor(clamp(hi/extent*dim-.5,0,dim-1))+1);
+      start=Math.min(start,Math.min(size-1,first*stride));
+      end=Math.max(end,Math.min(size,(last+1)*stride));
+    }
+    return [Math.max(0,Math.floor((start-4)/2)*2),Math.min(size,Math.ceil((end+4)/2)*2)];
+  };
+  const [left,right]=range(x+w*.5-bx-pad,x+w*.5+bx+pad,vw,sw);
+  const [top,bottom]=range(y+h*.5-by-pad,y+h*.5+by+pad,vh,sh);
+  if(right<=left||bottom<=top||(right-left)*(bottom-top)>=sw*sh*.98)return null;
+  return [left,top,right-left,bottom-top];
+}
+
 export const screenEmissionBlend={
   color:{srcFactor:"one",dstFactor:"one-minus-src",operation:"add"},
   alpha:{srcFactor:"zero",dstFactor:"one",operation:"add"}

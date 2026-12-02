@@ -273,6 +273,13 @@ body.public-home[data-gpu-scene="ready"] .dashboard-home .cta6-mosaic{
   -webkit-mask-image:none;
   mask-image:none;
 }
+/* Empty layout proxies never paint in the GPU-ready Home mosaic.
+   Only icon tiles carry a DOM foreground or a semantic project link.
+   Preserve every grid cell and the GPU's independent moving hit geometry. */
+body.public-home[data-gpu-scene="ready"] .dashboard-home .cta6-tile--plain.cta6-tile--webgpu{
+  visibility:hidden!important;
+  will-change:auto!important;
+}
 body.public-home[data-gpu-scene="ready"] .dashboard-home .cta6-tile--webgpu .cta6-icon{
   opacity:var(--public-icon-spatial-alpha,1);
 }

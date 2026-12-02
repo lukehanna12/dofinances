@@ -33,7 +33,7 @@ import {TRACK_SECONDS,phaseAtSeconds,trackPosition,trackSideOpacity} from "./das
 import {publicIconSpatialAlpha,currentPublicLogoOvalRadius,currentHomeAperture} from "./dashboard-public-icon-fade.js";
 import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from "./dashboard-glass-dropdown.js";
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
-import {studioLogoSampling,createStudioLogoEmission} from "./dashboard-studio-logo-emission.js";
+import {studioLogoSampling,createStudioLogoEmission,studioLogoUnderlayClip} from "./dashboard-studio-logo-emission.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
 import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
@@ -2085,6 +2085,13 @@ async function initialize(){
       // mask is removed (it hard-clipped translating icons at the grid
       // bounds), so the SVG additionally needs only the shader's spatial
       // side-edge + oval alpha, evaluated at its current scene position.
+      // The GPU owns all visible plain squares and their hit geometry.
+      // Empty DOM geometry proxies have no foreground to animate. Keep
+      // their layout boxes, and continue the identical GPU lanes above.
+      if(!trackIcons[i]&&document.body.classList.contains("public-home")&&root.dataset.gpuStatus==="ready"){
+        if(combinedOpacity<.9999)fading++;
+        continue;
+      }
       const transform="translate3d("+drift.x.toFixed(3)+"px,"+
         (dy+drift.y).toFixed(3)+"px,0) scale("+
         (shrink.x*intro.scale).toFixed(5)+","+(shrink.y*intro.scale).toFixed(5)+")";
@@ -2187,6 +2194,18 @@ async function initialize(){
     // second lower-layer update between the CTA and logo draws.
     const studioLateEmission=studioBrand&&homeCompositeActive&&Boolean(emission.active);
     if(liveComposite)ensureCompositeScene(true);
+    // Only the proved continuous local-vector clock has the normal bound
+    // used by the dependency clip. CTA consumers and whole-source numeric
+    // diagnostics retain the complete original reference attachment.
+    const brandP=(tileCount+brandSlot)*TILE_FLOATS,brandM=(tileCount+brandSlot)*MATERIAL_FLOATS;
+    const brandR=(tileCount+brandSlot)*REGION_FLOATS;
+    const studioClip=studioBrand&&!homeCompositeActive&&continuous&&glyphHomeContinuous&&
+      !routeActiveLayers.length&&compositeScene&&uniform[11]===0&&tileData[brandP+5]===-8&&
+      materialData[brandM]===3&&materialData[brandM+1]===-60&&materialData[brandM+2]===6&&materialData[brandM+3]===2&&regionData[brandR+2]===0&&
+      !new URLSearchParams(location.search).has("glass-source-proof")&&
+      new URLSearchParams(location.search).get("studio-logo-clip")!=="off"?
+      studioLogoUnderlayClip({rect:Array.from(tileData.subarray(brandP,brandP+4)),dismiss:tileData[brandP+19],dpr,
+        viewport:[physicalWidth,physicalHeight],source:[compositeScene.width,compositeScene.height]}):null;
     if(liveComposite&&compositeScene&&homeCapsuleGroup){
       if(continuous){const u=new Float32Array(uniform);u[20]=compositeScene.width;u[21]=compositeScene.height;device.queue.writeBuffer(homeCompositeGlobalsBuffer,0,u);audit.homeCompositeLattice=[compositeScene.width,compositeScene.height];}
       const underlay=encoder.beginRenderPass({colorAttachments:[{
@@ -2196,6 +2215,9 @@ async function initialize(){
       underlay.setPipeline(compositeBackdropPipeline);
       underlay.setBindGroup(0,compositeBackdropGroup);
       underlay.draw(3);
+      // The original wallpaper is still complete. Restrict only the extra
+      // Studio mosaic/lighting fragments to the wordmark's dependency set.
+      if(studioClip)underlay.setScissorRect(...studioClip);
       if(tileCount&&!mosaicLayoutDirty){
         underlay.setPipeline(compositeGlassPipeline);
         underlay.setBindGroup(0,compositeGlassGroup);
@@ -2261,7 +2283,8 @@ async function initialize(){
       audit.studioLogoBackdrop={source:"completed GPU mosaic + silhouettes + authored optical emission",frames:(audit.studioLogoBackdrop?.frames||0)+1,
         squareInstances:tileCount,icons:audit.glassSilhouettes?.homeIcons?.length||0,activeEmission:emission.active,emissionUploads:emission.uploads,
         sourceSize:[compositeScene.width,compositeScene.height],mipCount:compositeScene.mipLevelCount,
-        displayPass:studioLateEmission?"separate-after-cta-emission":"merged-in-display",mipPasses:studioLateEmission?2:1};
+        displayPass:studioLateEmission?"separate-after-cta-emission":"merged-in-display",mipPasses:studioLateEmission?2:1,
+        dependencyClip:studioClip,dependencyFraction:studioClip?studioClip[2]*studioClip[3]/(compositeScene.width*compositeScene.height):1};
     }
     // Draw only the route panes above the persistent homepage DOM. This is
     // the very same glassPipeline, bind group, per-pane tint and spring data
