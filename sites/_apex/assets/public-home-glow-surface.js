@@ -8,6 +8,14 @@ const smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const PAD=.15,SPAN=1+2*PAD,ICON=.49,R=ICON/24,WIRE=R*.31;
 const DECAY_MS=3000;
+// Match the existing rapid peak-appearance interval. Only the perimeter
+// reflection uses this independent symmetric envelope.
+export const PERIMETER_FADE_MS=90;
+export function perimeterTarget(target){return smooth((clamp(target)-.57)/.27);}
+export function advancePerimeterStrength(previous,target,elapsedMs){
+  const step=Math.max(0,elapsedMs)/PERIMETER_FADE_MS;
+  return clamp(target,Math.max(0,previous-step),Math.min(1,previous+step));
+}
 // A uniform disk, measured in full square-width units. A center sample
 // and six balanced ring samples integrate the disk, with weights and
 // second radial moment equal to those of a uniform continuous disk.
@@ -74,7 +82,8 @@ function receiveOptical(event){
       if(state.canvas.width!==m.size)state.canvas.width=state.canvas.height=m.size;
       state.ctx.putImageData(new ImageData(m.pixels,m.size,m.size),0,0);
     }else if(m.clear){state.canvas.width=state.canvas.height=1;}
-    state.meshAudit=m.mesh;
+    state.meshAudit=m.mesh;state.perimeterStrength=m.perimeterStrength;
+    if(m.rendered)state.rendered=m.rendered;
     state.ready=true;state.tile.dataset.studioSurfaceReady="true";
     state.stats=m.stats;
     if(m.kind==="ready")queueFlush();
@@ -283,7 +292,7 @@ export function buildOpticalMesh(segments,radius,colors,field){
   split(0,0,M);
   for(const [k,v] of rows)rows.set(k,[...v].sort((a,b)=>a-b));
   for(const [k,v] of cols)cols.set(k,[...v].sort((a,b)=>a-b));
-  const vertices=[],pointIndices=[],materialData=[],peaks=[],triangles=[],ids=new Map();
+  const vertices=[],pointIndices=[],materialData=[],peaks=[],rimPeaks=[],triangles=[],ids=new Map();
   const bevelAudit={model:"inward-quarter-circle",radius:R*STROKE_EDGE_RADIUS_RATIO,faceHeight:R*STROKE_EDGE_RADIUS_RATIO,strokeWidth:2*R,curvedSamples:0,faceSamples:0};
   const vertex=(ix,iy)=>{
     const key=iy*(M+1)+ix;
@@ -304,9 +313,14 @@ export function buildOpticalMesh(segments,radius,colors,field){
     const wTube=clamp(.84*tube*(.82+.18*nz)+.20*near+.075*halo+.08*tube*grazing);
     const cTile=.10*spread+.14*rim,wTile=.036*spread+.13*rim;
     const rgb=color.map(v=>1-(1-clamp(v*(cTube+cTile)))*(1-clamp(wTube+wTile)));
-    if(rgb[0]+rgb[1]+rgb[2]<.002)peaks.push(0,0,0);
+    if(rgb[0]+rgb[1]+rgb[2]<.002){peaks.push(0,0,0);rimPeaks.push(0,0,0);}
     else{
       peaks.push(...rgb);
+      // Exact incremental contribution of the square's perimeter band
+      // under the approved screen-compositing equation. The icon bevel,
+      // wire, halo, spill and broad tile transmission stay in the base.
+      const base=color.map(v=>1-(1-clamp(v*(cTube+.10*spread)))*(1-clamp(wTube+.036*spread)));
+      rimPeaks.push(...rgb.map((v,i)=>Math.max(0,v-base[i])));
       pointIndices.push(k);
       materialData.push(x,y,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,geometry.height,tile.nx,tile.ny,tile.nz,...color);
     }
@@ -326,7 +340,7 @@ export function buildOpticalMesh(segments,radius,colors,field){
     for(let i=0;i<edge.length;i++)triangles.push(cx,edge[i],edge[(i+1)%edge.length]);
   }
   const Index=vertices.length/2<=65536?Uint16Array:Uint32Array;
-  const packed={vertices:new Float32Array(vertices),triangles:new Index(triangles),pointIndices:new Index(pointIndices),materialData:new Float32Array(materialData),peak:new Float32Array(peaks)};
+  const packed={vertices:new Float32Array(vertices),triangles:new Index(triangles),pointIndices:new Index(pointIndices),materialData:new Float32Array(materialData),peak:new Float32Array(peaks),rimPeak:new Float32Array(rimPeaks)};
   const bytes=Object.values(packed).reduce((n,a)=>n+a.byteLength,0)+packed.peak.byteLength;
   return {...packed,bevelAudit,
     meshAudit:{model:"continuous-adaptive-triangles",vertices:vertices.length/2,triangles:triangles.length/3,leaves:leaves.length,lattice:M,bytes,litVertices:pointIndices.length}};
@@ -359,33 +373,46 @@ export function sampleOpticalPresentation(state,size,audit=false){
   // samples the very same mesh directly; AA is presentation-only.
   const ss=size<128?2:1,sampleSize=size*ss;
   if(state.presentation?.size!==sampleSize)state.presentation=buildPresentationMap(state,sampleSize);
-  const {faces,weights}=state.presentation,{triangles,peak,values,uniformStrength}=state;
+  const {faces,weights}=state.presentation,{triangles,peak,rimPeak,values,uniformStrength}=state;
+  const suppression=1-(state.perimeterStrength??1);
+  const actualPeak=i=>peak[i]-(rimPeak?.[i]??0)*suppression;
   const pixels=new Uint8ClampedArray(size*size*4);
   const samplePeak=audit?new Float32Array(size*size*3):null,sampleValues=audit?new Float32Array(size*size*3):null;
+  const rendered=audit?new Float32Array(size*size*3):null;
   const factor=1/(ss*ss),uniform=uniformStrength!=null;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    let r=0,g=0,bl=0,pr=0,pg=0,pb=0;
+    let r=0,g=0,bl=0,pr=0,pg=0,pb=0,slowR=0,slowG=0,slowB=0;
     for(let sy=0;sy<ss;sy++)for(let sx=0;sx<ss;sx++){
       const k=(y*ss+sy)*sampleSize+x*ss+sx,t=faces[k];if(t===0xffffffff)continue;
       const a=triangles[t]*3,b=triangles[t+1]*3,c=triangles[t+2]*3,u=weights[k*2],v=weights[k*2+1],w=1-u-v;
       if(uniform||audit){pr+=u*peak[a]+v*peak[b]+w*peak[c];pg+=u*peak[a+1]+v*peak[b+1]+w*peak[c+1];pb+=u*peak[a+2]+v*peak[b+2]+w*peak[c+2];}
-      if(!uniform){
-        r+=u*peak[a]*values[a]+v*peak[b]*values[b]+w*peak[c]*values[c];
-        g+=u*peak[a+1]*values[a+1]+v*peak[b+1]*values[b+1]+w*peak[c+1]*values[c+1];
-        bl+=u*peak[a+2]*values[a+2]+v*peak[b+2]*values[b+2]+w*peak[c+2]*values[c+2];
+      if(uniform){
+        r+=u*actualPeak(a)+v*actualPeak(b)+w*actualPeak(c);
+        g+=u*actualPeak(a+1)+v*actualPeak(b+1)+w*actualPeak(c+1);
+        bl+=u*actualPeak(a+2)+v*actualPeak(b+2)+w*actualPeak(c+2);
+      }else{
+        r+=u*actualPeak(a)*values[a]+v*actualPeak(b)*values[b]+w*actualPeak(c)*values[c];
+        g+=u*actualPeak(a+1)*values[a+1]+v*actualPeak(b+1)*values[b+1]+w*actualPeak(c+1)*values[c+1];
+        bl+=u*actualPeak(a+2)*values[a+2]+v*actualPeak(b+2)*values[b+2]+w*actualPeak(c+2)*values[c+2];
+        if(audit){
+          slowR+=u*peak[a]*values[a]+v*peak[b]*values[b]+w*peak[c]*values[c];
+          slowG+=u*peak[a+1]*values[a+1]+v*peak[b+1]*values[b+1]+w*peak[c+1]*values[c+1];
+          slowB+=u*peak[a+2]*values[a+2]+v*peak[b+2]*values[b+2]+w*peak[c+2]*values[c+2];
+        }
       }
     }
-    if(uniform){r=pr*uniformStrength;g=pg*uniformStrength;bl=pb*uniformStrength;}
+    if(uniform){r*=uniformStrength;g*=uniformStrength;bl*=uniformStrength;slowR=pr*uniformStrength;slowG=pg*uniformStrength;slowB=pb*uniformStrength;}
     r*=factor;g*=factor;bl*=factor;
     const k=y*size+x,alpha=Math.max(r,g,bl),j=k*4;
     if(alpha>0){pixels[j]=Math.round(255*r/alpha);pixels[j+1]=Math.round(255*g/alpha);pixels[j+2]=Math.round(255*bl/alpha);pixels[j+3]=Math.round(255*alpha);}
     if(audit){
       pr*=factor;pg*=factor;pb*=factor;
       samplePeak[k*3]=pr;samplePeak[k*3+1]=pg;samplePeak[k*3+2]=pb;
-      sampleValues[k*3]=pr?clamp(r/pr):0;sampleValues[k*3+1]=pg?clamp(g/pg):0;sampleValues[k*3+2]=pb?clamp(bl/pb):0;
+      sampleValues[k*3]=pr?clamp(slowR*factor/pr):0;sampleValues[k*3+1]=pg?clamp(slowG*factor/pg):0;sampleValues[k*3+2]=pb?clamp(slowB*factor/pb):0;
+      rendered[k*3]=r;rendered[k*3+1]=g;rendered[k*3+2]=bl;
     }
   }
-  return {pixels,peak:samplePeak,values:sampleValues};
+  return {pixels,peak:samplePeak,values:sampleValues,rendered};
 }
 function writeFrame(state){
   state.dirty=true;
@@ -403,7 +430,7 @@ function prepareMesh(state,size,radius){
   const rebuilt=!state.vertices||(!state.maximum&&Math.abs(radius-state.geometryRadius)>.002);
   if(rebuilt){
     Object.assign(state,buildOpticalMesh(state.segments,radius,state.colors,state.field));
-    state.geometryRadius=radius;state.values=new Float32Array(state.peak.length);state.uniformStrength=0;
+    state.geometryRadius=radius;state.values=new Float32Array(state.peak.length);state.uniformStrength=0;state.perimeterStrength=0;
     state.presentation=null;state.saturated=false;
   }
   const resized=state.size!==size;
@@ -458,7 +485,7 @@ export function readSurfaceLight(canvas,{history=true}={}){
   if(!s?.ready)return null;
   if(history)requestHistory(s);
   const data=!s.remote&&history?sampleOpticalPresentation(s,s.size,true):s;
-  return {values:data.values,peak:data.peak,size:s.size,time:s.time,maximum:s.maximum,bevel:{...s.bevelAudit},mesh:{...s.meshAudit},
+  return {values:data.values,peak:data.peak,rendered:data.rendered,perimeterStrength:s.perimeterStrength,size:s.size,time:s.time,maximum:s.maximum,bevel:{...s.bevelAudit},mesh:{...s.meshAudit},
     backend:s.remote?"worker":"main-thread-fallback",stats:s.stats??null};
 }
 export function updateSurfaceLight(state,power,target,focus,now){
@@ -482,12 +509,17 @@ function renderSurfaceLight(state,power,target,focus,now){
   const dt=state.time?Math.max(0,now-state.time):0;
   state.time=now;
   const requested=clamp(Math.min(power,target));
+  const oldPerimeter=state.perimeterStrength??0;
+  state.perimeterStrength=advancePerimeterStrength(oldPerimeter,perimeterTarget(target),dt);
   // Neither a lower input target nor a change of direction replaces the
   // visible history. All channels fall by at most elapsedMs / 3000.
   const uniform=smooth((requested-.82)/.18);
   // A fully saturated, stationary field does not need another pixel
   // upload. Still advance its clock so the next decay begins correctly.
-  if(uniform===1&&state.saturated)return true;
+  if(uniform===1&&state.saturated){
+    if(state.perimeterStrength!==oldPerimeter)writeFrame(state);
+    return true;
+  }
   const proximity=focus?.proximity??0;
   const fx=focus?.sourceX??.5,fy=focus?.sourceY??.5;
   const depth=.24+.10*proximity;
@@ -559,13 +591,13 @@ function renderSurfaceLight(state,power,target,focus,now){
 if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalScope){
   const surfaces=new Map();
   const send=(kind,state,pixels=false,includePeak=false)=>{
-    const message={kind,id:state.id,size:state.size,maximum:state.maximum,time:state.time,bevel:state.bevelAudit,mesh:state.meshAudit,stats:state.stats??null};
+    const message={kind,id:state.id,size:state.size,maximum:state.maximum,time:state.time,perimeterStrength:state.perimeterStrength,bevel:state.bevelAudit,mesh:state.meshAudit,stats:state.stats??null};
     const transfers=[];
     if((pixels&&state.maximum)||state.audit){
       const frame=sampleOpticalPresentation(state,state.size,state.audit);
       if(pixels&&state.maximum){message.pixels=frame.pixels;transfers.push(message.pixels.buffer);}
       if(state.audit){
-        message.values=frame.values;transfers.push(message.values.buffer);
+        message.values=frame.values;message.rendered=frame.rendered;transfers.push(message.values.buffer,message.rendered.buffer);
         if(includePeak){message.peak=frame.peak;transfers.push(message.peak.buffer);}
       }
     }

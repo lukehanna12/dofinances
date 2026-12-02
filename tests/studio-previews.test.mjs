@@ -385,3 +385,24 @@ test("Studio optical history is a conforming adaptive material-space mesh, indep
   assert.ok(sampled.values.every((v,i)=>Math.abs(v-general.values[i])<1e-6));
   assert.ok(sampled.pixels.every((v,i)=>Math.abs(v-general.pixels[i])<=1));
 });
+
+
+test("Perimeter band releases in the same 90ms as its appearance without altering the three-second optical history",async()=>{
+  const {PERIMETER_FADE_MS,perimeterTarget,advancePerimeterStrength,advanceSurfaceEmission,buildOpticalMesh,sampleOpticalPresentation}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  assert.equal(PERIMETER_FADE_MS,GLOW_PEAK_SPREAD_MS);
+  assert.equal(perimeterTarget(1),1);assert.equal(perimeterTarget(.57),0);
+  assert.equal(advancePerimeterStrength(0,1,45),.5);
+  assert.equal(advancePerimeterStrength(1,0,45),.5);
+  assert.equal(advancePerimeterStrength(1,0,90),0);
+  assert.equal(advanceSurfaceEmission(1,0,90),.97);
+  const mesh=buildOpticalMesh([[.3,.5,.7,.5]],.17,[[.5,.7,.9],[.9,.4,.7]],[50,50,90,80,70,40,75,70,50,60]);
+  const state={...mesh,values:new Float32Array(mesh.peak.length).fill(.97),uniformStrength:.97,perimeterStrength:1};
+  const on=sampleOpticalPresentation(state,211,true);
+  state.perimeterStrength=0;
+  const off=sampleOpticalPresentation(state,211,true);
+  assert.deepEqual(on.values,off.values,"Only the rim may bypass slow decay");
+  assert.ok(on.rendered.some((v,i)=>v-off.rendered[i]>.02),"Perimeter disappears in the actual optical output");
+  const center=(105*211+105)*3;
+  assert.ok(Math.abs(on.rendered[center]-off.rendered[center])<1e-6,"Icon center is unchanged");
+  assert.ok(off.rendered.every((v,i)=>v<=on.rendered[i]+1e-7));
+});
