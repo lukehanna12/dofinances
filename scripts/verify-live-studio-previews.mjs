@@ -128,16 +128,31 @@ try{
     for(const q of rows){
       if(q.alpha<.55)continue;
       const r=q.r,cx=r.x+r.width/2,cy=r.y+r.height/2;
-      for(const [x,y] of [[cx,r.top-r.height*.40],[cx,r.bottom+r.height*.40],[r.left-r.width*.40,cy],[r.right+r.width*.40,cy]]){
-        const hit=document.elementFromPoint(x,y);
-        if(!hit?.closest(".dashboard-home")||hit.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel"))continue;
-        const rank=rows.map(v=>({slug:v.slug,power:m.iconGlowAt(x,y,v.r,v.i,v.radius)})).sort((a,b)=>b.power-a.power);
-        if(rank[0]?.slug===q.slug&&rank[0].power>.1)choices.push({slug:q.slug,x,y});
+      // Sample the actual newly reachable annulus, not four points at
+      // one arbitrary distance. Every candidate lies strictly outside
+      // the old 150% rectangular reach, and inside the current reach.
+      for(const distance of [.77,.82,.87,.92,.97,1.02,1.07])for(const along of [0,-.15,.15,-.30,.30,-.45,.45,-.60,.60]){
+        for(const [x,y] of [[cx+along*r.width,cy-distance*r.height],[cx+along*r.width,cy+distance*r.height],[cx-distance*r.width,cy+along*r.height],[cx+distance*r.width,cy+along*r.height]]){
+          const hit=document.elementFromPoint(x,y);
+          if(!hit?.closest(".dashboard-home")||hit.closest("button,a:not([data-home-project-link]),#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,input,select,textarea"))continue;
+          const rank=rows.map(v=>({slug:v.slug,power:m.iconGlowAt(x,y,v.r,v.i,v.radius)})).sort((a,b)=>b.power-a.power);
+          if(rank[0]?.slug===q.slug&&rank[0].power>.1)choices.push({slug:q.slug,x,y,power:rank[0].power});
+        }
       }
     }
-    return choices[0]||null;
+    return choices.sort((a,b)=>b.power-a.power)[0]||null;
   })()`);
-  const wideMouse=await expandedPoint();
+  let wideMouse=await expandedPoint();
+  // A frozen mosaic can present a phase in which every outer margin is
+  // covered by another tile. Re-freeze at a new actual animation phase;
+  // do not bypass the real pointer assertion.
+  for(let i=0;!wideMouse&&i<4;i++){
+    await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
+    await pause(450);
+    await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+    await pause(350);
+    wideMouse=await expandedPoint();
+  }
   assert.ok(wideMouse,"Cursor target beyond former 150% reach");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:wideMouse.x,y:wideMouse.y});
   await pause(160);

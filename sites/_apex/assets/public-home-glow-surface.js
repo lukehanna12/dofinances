@@ -274,7 +274,9 @@ export function buildOpticalMesh(segments,radius,colors,field){
     const edge=Math.abs(roundedTileSurface(cx,cy,radius).distance),h=w/M*SPAN*Math.SQRT1_2;
     // Conservative distance bounds ensure thin strokes cannot fall
     // between cells. Coarse regions still have continuous interpolation.
-    const limit=d-h<R+.017?2:edge-h<.035?8:d-h<.12?8:16;
+    // The entire stroke and its analytic filter shoulder retain the
+    // finest geometry. Smooth adjacent halo regions need less sampling.
+    const limit=d-h<R+GEOMETRY_FILTER*1.5?2:d-h<.055?4:edge-h<.035?8:d-h<.12?8:16;
     if(w>limit){const q=w/2;split(x,y,q);split(x+q,y,q);split(x,y+q,q);split(x+q,y+q,q);return;}
     leaves.push([x,y,w]);corner(x,y);corner(x+w,y);corner(x,y+w);corner(x+w,y+w);
   }
@@ -323,7 +325,8 @@ export function buildOpticalMesh(segments,radius,colors,field){
     for(let i=left.length-1;i>=0;i--){const a=left[i];if(a>y&&a<=y+w)edge.push(vertex(x,a));}
     for(let i=0;i<edge.length;i++)triangles.push(cx,edge[i],edge[(i+1)%edge.length]);
   }
-  const packed={vertices:new Float32Array(vertices),triangles:new Uint32Array(triangles),pointIndices:new Uint32Array(pointIndices),materialData:new Float32Array(materialData),peak:new Float32Array(peaks)};
+  const Index=vertices.length/2<=65536?Uint16Array:Uint32Array;
+  const packed={vertices:new Float32Array(vertices),triangles:new Index(triangles),pointIndices:new Index(pointIndices),materialData:new Float32Array(materialData),peak:new Float32Array(peaks)};
   const bytes=Object.values(packed).reduce((n,a)=>n+a.byteLength,0)+packed.peak.byteLength;
   return {...packed,bevelAudit,
     meshAudit:{model:"continuous-adaptive-triangles",vertices:vertices.length/2,triangles:triangles.length/3,leaves:leaves.length,lattice:M,bytes,litVertices:pointIndices.length}};
