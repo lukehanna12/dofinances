@@ -495,8 +495,8 @@ test("Custom GitHub curves hit every calibration point, are monotone, bounded an
     const left=customGithubValues(width-.001),center=customGithubValues(width),right=customGithubValues(width+.001);
     for(const key of Object.keys(center))assert.ok(Math.abs((center[key]-left[key])-(right[key]-center[key]))<1e-8);
   }
-  assert.doesNotMatch(read("../studio/previews/studio-topbar.js"),/studio-custom-controls|customClipboard|normalizeCustomValues/);
-  assert.doesNotMatch(read("../studio/previews/studio-topbar.css"),/studio-custom-controls|studio-custom-copy/);
+  assert.doesNotMatch(readFileSync(new URL("../studio/previews/studio-topbar.js",import.meta.url),"utf8"),/studio-custom-controls|customClipboard|normalizeCustomValues/);
+  assert.doesNotMatch(readFileSync(new URL("../studio/previews/studio-topbar.css",import.meta.url),"utf8"),/studio-custom-controls|studio-custom-copy/);
 });
 
 test("Rule overflow packs only whole labels and reserves the menu only when necessary",async()=>{
