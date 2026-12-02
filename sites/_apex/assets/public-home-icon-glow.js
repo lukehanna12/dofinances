@@ -183,7 +183,8 @@ export function mountStudioIconGlow(root){
   const preview=document.body.dataset.studioPreview;
   if(!root||!document.body.classList.contains("public-home")||(preview&&preview!=="landing-page"))return;
   const navigable=!preview;
-  const linearDecay=preview==="landing-page";
+  // Both public landing surfaces use exactly the same optical controller.
+  const linearDecay=!preview||preview==="landing-page";
   const lightStates=new Map();
   // Touch-first browsers can lift an href into a native link preview.
   // That snapshot omits the separately composited viewport glass canvas.
@@ -307,12 +308,12 @@ export function mountStudioIconGlow(root){
           const shape=document.createElement("span");shape.className="studio-icon-glow-mask";
           halo.append(shape);layer.append(halo);
         }
-        for(const kind of preview==="landing-page"?["shape","white-bloom","white-core","specular"]:["shape","specular"]){
+        for(const kind of linearDecay?["shape","white-bloom","white-core","specular"]:["shape","specular"]){
           const face=document.createElement("span");face.className="studio-icon-glow-mask studio-icon-glow-"+kind;
           layer.append(face);
         }
-        if(preview==="landing-page"){
-          // The Studio packager derives this narrow vector from the original
+        if(linearDecay){
+          // The shared landing packager derives this narrow vector from the original
           // SVG centerlines, not the perimeter of the glass silhouette.
           const filename=new URL(img.getAttribute("src"),document.baseURI).pathname.split("/").pop();
           layer.style.setProperty("--studio-filament-mask","url("+JSON.stringify("/assets/project-filaments/"+filename)+")");

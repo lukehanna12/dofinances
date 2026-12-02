@@ -4,6 +4,7 @@ import {cpSync,mkdirSync,readFileSync,writeFileSync,rmSync,readdirSync,existsSyn
 import {resolve,join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
+import {prepareLandingOptics,versionLandingOptics} from "./package-public-home-optics.mjs";
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const apex=join(repo,"sites/_apex"),src=join(repo,"studio/previews");
 const overlay=()=>readFileSync(join(src,"overlay.html"),"utf8");
@@ -35,19 +36,8 @@ export function packageStudio(output){
   copy("favicon.svg");copy("assets/home-dashboard");
   for(const file of readdirSync(join(apex,"assets")))if(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file))copy("assets/"+file);
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
-  // All original icons are stroked vectors. The embedded filament uses
-  // precisely those centerlines, with a narrower stroke and white alpha.
-  const filaments=join(assets,"project-filaments");mkdirSync(filaments,{recursive:true});
-  for(const filename of readdirSync(join(apex,"assets/project-icons")).filter(f=>f.endsWith(".svg"))){
-    const original=readFileSync(join(apex,"assets/project-icons",filename),"utf8");
-    const filament=once(original,'stroke-width="2"','stroke-width="0.62"');
-    writeFileSync(join(filaments,filename),once(filament,'stroke="currentColor"','stroke="white"'));
-  }
+  const optics=prepareLandingOptics(assets);
   for(const file of ["studio-preview.css","studio-preview.js"])cpSync(join(src,file),join(assets,file));
-  const surfaceModule=join(assets,"public-home-glow-surface.js");
-  const glowModule=join(assets,"public-home-icon-glow.js");
-  const surfaceVersion=createHash("sha256").update(readFileSync(surfaceModule)).digest("hex").slice(0,16);
-  writeFileSync(glowModule,readFileSync(glowModule,"utf8").replaceAll('"./public-home-glow-surface.js"','"./public-home-glow-surface.js?v='+surfaceVersion+'"'));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");
   routing=once(routing,'const routePath=()=>location.pathname.replace(/\\/+$/,"")||"/";','const routePath=()=>document.body.dataset.studioPreview==="project-example"?"/projects":"/";');
@@ -64,10 +54,7 @@ export function packageStudio(output){
   const shell=once(readFileSync(join(apex,"index.html"),"utf8"),"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page","project-example"]){
     const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+(page==="project-example"?' data-public-route="leaving" data-direct-login="true"':'')+'>');
-    const glowScript='<script type="module" src="/assets/public-home-icon-glow.js"></script>';
-    const sharedVersion=file=>createHash("sha256").update(readFileSync(join(apex,"assets",file))).digest("hex").slice(0,16);
-    let preview=once(html,glowScript,page==="landing-page"?'<script type="module" src="/assets/public-home-icon-glow.js?v='+createHash("sha256").update(readFileSync(glowModule)).digest("hex").slice(0,16)+'"></script>':"");
-    preview=once(preview,'href="/assets/public-home-icon-glow.css"','href="/assets/public-home-icon-glow.css?v='+sharedVersion("public-home-icon-glow.css")+'"');
+    const preview=versionLandingOptics(html,optics,page==="landing-page");
     writeFileSync(join(dest,page+".html"),decorate(preview));
   }
   writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n");

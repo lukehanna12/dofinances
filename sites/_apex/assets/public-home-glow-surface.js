@@ -1,4 +1,4 @@
-// Studio-only optical emission renderer. Geometry and history live in
+// Shared public landing optical emission renderer. Geometry and history live in
 // a conforming adaptive vector mesh in normalized material space. Native
 // display pixels are generated only for presentation, never for simulation.
 // The final, composited light (not a moving opacity mask) has a persistent

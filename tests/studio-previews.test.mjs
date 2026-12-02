@@ -5,6 +5,7 @@ import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion,GLOW_DECAY_MS,advanceGlowStrength,glowFocusGeometry,glowFocusOptics,advanceGlowDisplay,GLOW_PEAK_SPREAD_MS} from "../sites/_apex/assets/public-home-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
+import {prepareLandingOptics,versionLandingOptics} from "../scripts/package-public-home-optics.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
   try{
@@ -173,7 +174,7 @@ test("Home project links are exposed to accessibility only when the glass is ava
 test("Studio optical source has white core and bloom, screen light, and weaker distant glass scatter",()=>{
   const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
   const js=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
-  assert.ok(js.includes('preview==="landing-page"?["shape","white-bloom","white-core","specular"]'));
+  assert.ok(js.includes('linearDecay?["shape","white-bloom","white-core","specular"]'));
   const study=css.slice(css.indexOf("/* Studio lighting study:"));
   assert.match(study,/studio-icon-glow-white-core\{[\s\S]*?#fff 0%,#fff 24%/);
   assert.match(study,/studio-icon-glow-white-bloom\{\s*background:#fff/);
@@ -405,4 +406,31 @@ test("Perimeter band releases in the same 90ms as its appearance without alterin
   const center=(105*211+105)*3;
   assert.ok(Math.abs(on.rendered[center]-off.rendered[center])<1e-6,"Icon center is unchanged");
   assert.ok(off.rendered.every((v,i)=>v<=on.rendered[i]+1e-7));
+});
+
+
+test("Production and Studio use one material-space emitter and one content-versioned asset pipeline",()=>{
+  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+  const js=read("../sites/_apex/assets/public-home-icon-glow.js");
+  const css=read("../sites/_apex/assets/public-home-icon-glow.css");
+  const workflow=read("../.github/workflows/site.yml");
+  assert.ok(js.includes('const linearDecay=!preview||preview==="landing-page"'));
+  assert.ok(js.includes("const navigable=!preview"));
+  assert.ok(js.includes("if(linearDecay){"));
+  assert.match(css,/body\.public-home:is\(:not\(\[data-studio-preview\]\),\[data-studio-preview="landing-page"\]\) \.cta6-tile--icon \.studio-surface-light\{/);
+  assert.match(workflow,/node scripts\/package-public-home-optics\.mjs sites\/_apex/);
+  const dir=mkdtempSync(join(tmpdir(),"shared-optics-"));
+  try{
+    packageStudio(dir);
+    const assets=join(dir,"assets"),versions=prepareLandingOptics(assets);
+    const apex=versionLandingOptics(read("../sites/_apex/index.html"),versions);
+    const studio=readFileSync(join(dir,"landing-page.html"),"utf8");
+    for(const name of ["public-home-icon-glow.js","public-home-icon-glow.css"]){
+      const v=name.endsWith(".js")?versions.scriptVersion:versions.cssVersion;
+      assert.ok(apex.includes("/assets/"+name+"?v="+v));
+      assert.ok(studio.includes("/assets/"+name+"?v="+v));
+    }
+    assert.ok(!apex.includes('data-studio-preview="landing-page"'));
+    assert.equal(readdirSync(join(assets,"project-filaments")).length,16);
+  }finally{rmSync(dir,{recursive:true,force:true})}
 });

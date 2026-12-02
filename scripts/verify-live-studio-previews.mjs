@@ -74,14 +74,30 @@ try{
   await cmd("Network.setCacheDisabled",{cacheDisabled:true});
   const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
-  if(process.env.DOFINANCES_SMOKE_TARGET==="optics"){
+  if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Independent live production optical check. The CI software GPU
     // may fail the unrelated native glass swapchain. Do not spoof
     // readiness or change glass; test the actual deployed optical module
     // and its worker/canvas against the actual production SVG.
-    const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
-    await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});
-    await until('document.body.dataset.studioPreview==="landing-page"&&document.readyState==="complete"&&document.querySelector(".cta6-tile--icon img")?.complete',"live optical source and icon");
+    const apex=process.env.DOFINANCES_SMOKE_TARGET==="apex-optics";
+    const origin=apex?(process.env.PUBLIC_HOME_ORIGIN||"https://dofinances.com"):(process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com");
+    await cmd("Page.navigate",{url:origin+(apex?"/":"/landing-page")+"?release="+(process.env.GITHUB_SHA||Date.now())});
+    await until('document.readyState==="complete"&&document.querySelector(".cta6-tile--icon img")?.complete',"live optical source and icon");
+    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===16',"all sixteen actual mounted optical surfaces");
+    const mounted=await evalJS(`(async()=>{
+      const entry=document.querySelector('script[src*="public-home-icon-glow"]'),m=await import(entry.src);
+      const canvases=[...document.querySelectorAll(".cta6-tile--icon .studio-surface-light")];
+      return {preview:document.body.dataset.studioPreview??null,links:document.querySelectorAll("[data-home-project-link]").length,
+        allWorker:canvases.length===16&&canvases.every(c=>m.readSurfaceLight(c,{history:false})?.backend==="worker"),
+        allMesh:canvases.every(c=>m.readSurfaceLight(c,{history:false})?.mesh.model==="continuous-adaptive-triangles"),
+        allScreen:canvases.every(c=>getComputedStyle(c).mixBlendMode==="screen"&&getComputedStyle(c).transitionDuration==="0s"),
+        noDuplicate:[...document.querySelectorAll(".studio-icon-glow,.studio-square-glow")].every(e=>getComputedStyle(e).display==="none"),
+        versioned:/[?&]v=[a-f0-9]{16}/.test(entry.src)};
+    })()`);
+    assert.equal(mounted.preview,apex?null:"landing-page");
+    assert.equal(mounted.links,apex?16:0);
+    assert.ok(mounted.allWorker&&mounted.allMesh&&mounted.allScreen&&mounted.noDuplicate&&mounted.versioned,"Actual mounted shared landing optics, without duplicate emitters");
+    console.log("PASS: "+origin+" mounted shared optical renderer "+JSON.stringify(mounted));
     const result=await evalJS(`(async()=>{
       const entry=document.querySelector('script[src*="public-home-icon-glow"]');
       const source=await fetch(entry.src).then(r=>r.text());
@@ -119,7 +135,7 @@ try{
     assert.deepEqual(result.rise,[0,.5,1]);assert.deepEqual(result.fall,[1,.5,0]);
     assert.ok(Math.abs(result.otherGlow-.97)<1e-6,"Other illumination follows the original three-second decay");
     assert.ok(result.maxRemoved>.02&&result.maxSlowDrop<=.030001&&result.centerError<.00001&&result.maxCanvasError<.012,"Actual displayed perimeter disappears while the icon's afterglow remains");
-    console.log("PASS: live independent perimeter fade, native worker/canvas and unchanged icon decay "+JSON.stringify(result));
+    console.log("PASS: "+origin+" live independent perimeter fade, native worker/canvas and unchanged icon decay "+JSON.stringify(result));
   }else if(process.env.DOFINANCES_SMOKE_TARGET!=="home"){
   const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
   await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});

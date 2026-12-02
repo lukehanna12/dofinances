@@ -196,9 +196,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sites/_apex/login sites/_apex/projects sites/_apex/assets
+          cp -R dist/assets/. sites/_apex/assets/
+          node scripts/package-public-home-optics.mjs sites/_apex
           sed -e 's/<body class="public-home">/<body class="public-home" data-public-route="leaving" data-direct-login="true">/' -e 's/<title>DoFinances<\/title>/<title>Sign in | DoFinances<\/title>/' sites/_apex/index.html > sites/_apex/login/index.html
           sed -e 's/<body class="public-home">/<body class="public-home" data-public-route="leaving" data-direct-login="true">/' -e 's/<title>DoFinances<\/title>/<title>Projects | DoFinances<\/title>/' sites/_apex/index.html > sites/_apex/projects/index.html
-          cp -R dist/assets/. sites/_apex/assets/
           test -s sites/_apex/login/index.html
           test -s sites/_apex/projects/index.html
           test -s sites/_apex/assets/public-login-manifest.json
@@ -572,11 +573,11 @@ jobs:
     steps:
       - name: Checkout optical validation script
         uses: actions/checkout@v6
-      - name: Verify live perimeter fade independently of the glass swapchain
+      - name: Verify live Studio and apex optical emission independently of the glass swapchain
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if DOFINANCES_SMOKE_TARGET=optics node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            if DOFINANCES_SMOKE_TARGET=optics node scripts/verify-live-studio-previews.mjs && DOFINANCES_SMOKE_TARGET=apex-optics node scripts/verify-live-studio-previews.mjs; then exit 0; fi
             sleep 2
           done
           exit 1
