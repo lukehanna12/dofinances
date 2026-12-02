@@ -390,7 +390,10 @@ export function sampleOpticalPresentation(state,size,audit=false){
   // Cache suppressed peak channels in Float64 without quantization.
   const emitted=state.presentationVertexRGB?.length===peak.length?state.presentationVertexRGB:
     (state.presentationVertexRGB=new Float64Array(peak.length));
-  for(let i=0;i<peak.length;i++)emitted[i]=actualPeak(i);
+  if(state.presentationVertexPeak!==peak||state.presentationVertexSuppression!==suppression){
+    for(let i=0;i<peak.length;i++)emitted[i]=actualPeak(i);
+    state.presentationVertexPeak=peak;state.presentationVertexSuppression=suppression;
+  }
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     let r=0,g=0,bl=0,pr=0,pg=0,pb=0,slowR=0,slowG=0,slowB=0;
     for(let sy=0;sy<ss;sy++)for(let sx=0;sx<ss;sx++){

@@ -178,7 +178,8 @@ test("touch-first project shortcuts avoid detached native link snapshots while p
   const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
   const js=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
   assert.ok(js.includes('window.matchMedia("(hover: none) and (pointer: coarse)")'));
-  assert.ok(js.includes('link.removeAttribute("href");link.setAttribute("role","link")'));
+  assert.ok(js.includes('if(link.hasAttribute("href"))link.removeAttribute("href")'));
+  assert.ok(js.includes('if(link.getAttribute("role")!=="link")link.setAttribute("role","link")'));
   assert.ok(js.includes('detail:{href:link.dataset.projectHref}'));
   assert.ok(js.includes('link.href=link.dataset.projectHref'));
   assert.ok(js.includes('event.timeStamp-gesture.started>=500'));
