@@ -501,6 +501,7 @@ try{
     await pause(220);
     await until(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),c=document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light');return m.readSurfaceLight(c)?.maximum>=.95})()`,mode+" worker presents peak emission");
     assert.ok(await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),c=document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light'),f=m.readSurfaceLight(c);if(!f||f.maximum<.95||!f.rendered)return false;const rgba=c.getContext("2d").getImageData(0,0,f.size,f.size).data;let count=0;for(let i=0;i<f.peak.length;i+=3){if(Math.max(f.peak[i],f.peak[i+1],f.peak[i+2])<.3)continue;const j=i/3*4;for(let k=0;k<3;k++){if(Math.abs(rgba[j+k]*rgba[j+3]/65025-f.rendered[i+k])>.012)return false;count++}}return count>10})()`),"Canvas encodes the audited emitted light field");
+    await until(`Number(document.querySelector('[data-home-project-icon="${q.slug}"]').style.getPropertyValue("--studio-icon-glow"))>=.999999`,mode+" neutral peak before trace");
     await evalJS(`(async()=>{const t=document.querySelector('[data-home-project-icon="${q.slug}"]');const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),canvas=t.querySelector(".studio-surface-light");
       window.__decayTrace=[];window.__traceStop=false;window.__fieldAudit={frames:0,channels:0,maxExcess:0,initial:0,end:0,falling:0};let previous=null,previousTime=0;
       const sample=()=>{const s=t.style,f=m.readSurfaceLight(canvas),a=window.__fieldAudit;
@@ -510,7 +511,7 @@ try{
           previous=f.values.slice();previousTime=f.time;a.frames++;a.end=f.maximum;
         }
         if(!window.__traceStop)requestAnimationFrame(sample)
-      };requestAnimationFrame(sample)})()`);
+      };sample()})()`);
     const steps=duration<200?4:36;
     for(let j=1;j<=steps;j++){
       const y=q.y+(q.low-q.y)*j/steps;
@@ -519,9 +520,9 @@ try{
     }
     await pause(1700);
     if(phone)await touch("touchEnd",0,0);else await mouse("mouseMoved",5,5);
-    await pause(3100);
+    await until(`Number(document.querySelector('[data-home-project-icon="${q.slug}"]').style.getPropertyValue("--studio-icon-glow"))===0&&window.__fieldAudit.end===0&&window.__decayTrace.at(-1)?.[1]===0`,mode+" fully settled emission trace");
     const trace=await evalJS("window.__traceStop=true;window.__decayTrace");
-    assert.ok(trace.length>15&&trace[0][1]>.95&&trace.at(-1)[1]===0,mode+" full trace");
+    assert.ok(trace.length>15&&trace[0][1]>.95&&trace.at(-1)[1]===0,mode+" full trace "+JSON.stringify({frames:trace.length,first:trace[0],last:trace.at(-1),field:await evalJS("window.__fieldAudit")}));
     let moving=0,decaying=0;
     for(let i=1;i<trace.length;i++){
       const [a,p,f]=trace[i-1],[b,n,g]=trace[i],dt=b-a;
@@ -698,10 +699,10 @@ try{
   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"',"Browser Back restores Home");
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:3,mobile:true});
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+  await until('matchMedia("(hover: none) and (pointer: coarse)").matches&&[...document.querySelectorAll("[data-home-project-link]")].every(l=>!l.hasAttribute("href")&&l.getAttribute("role")==="link"&&l.dataset.projectHref.startsWith("/projects#"))',"Touch-first media and semantic links");
   await pause(650);
   const phone=await chooseLink();
   assert.ok(phone,"Visible phone project link");
-  assert.ok(await evalJS('[...document.querySelectorAll("[data-home-project-link]")].every(l=>!l.hasAttribute("href")&&l.getAttribute("role")==="link"&&l.dataset.projectHref.startsWith("/projects#"))'),"Touch-first shortcuts cannot be lifted into native link previews");
   await touch("touchStart",phone.cx,phone.cy);await pause(700);
   await touch("touchEnd",0,0);await pause(200);
   assert.equal(await evalJS("location.pathname"),"/","Holding a touch keeps illumination in the scene, rather than navigating");
@@ -709,9 +710,11 @@ try{
   await touch("touchMove",phone.cx,phone.cy+20);
   await touch("touchEnd",0,0);await pause(180);
   assert.equal(await evalJS("location.pathname"),"/","Finger drag never opens a project");
-  await touch("touchStart",phone.cx,phone.coreY);await touch("touchEnd",0,0);
-  await until(detailFor(phone.slug),"Phone tap inside rounded core opens project");
-  assert.equal(await evalJS("location.pathname+location.hash"),phone.href);
+  const tap=await chooseLink();
+  assert.ok(tap,"Visible phone target after drag");
+  await touch("touchStart",tap.cx,tap.coreY);await touch("touchEnd",0,0);
+  await until(detailFor(tap.slug),"Phone tap inside rounded core opens project");
+  assert.equal(await evalJS("location.pathname+location.hash"),tap.href);
   assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"',"Phone project back returns Home");

@@ -181,7 +181,9 @@ test("touch-first project shortcuts avoid detached native link snapshots while p
   assert.ok(js.includes('link.removeAttribute("href");link.setAttribute("role","link")'));
   assert.ok(js.includes('detail:{href:link.dataset.projectHref}'));
   assert.ok(js.includes('link.href=link.dataset.projectHref'));
-  assert.ok(js.includes('performance.now()-gesture.started>=500'));
+  assert.ok(js.includes('event.timeStamp-gesture.started>=500'));
+  assert.ok(js.includes('if(accepted)dispatchEvent(new CustomEvent("dofinances:home-project"'));
+  assert.ok(js.includes('if(gesture?.id===event.pointerId)gesture=null;'));
   assert.match(css,/-webkit-touch-callout:none/);
 });
 

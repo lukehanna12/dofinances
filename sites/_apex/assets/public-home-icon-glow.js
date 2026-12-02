@@ -191,6 +191,12 @@ export function mountStudioIconGlow(root){
   // Keep a semantic, keyboard-operable link, but route touch-first
   // shortcuts in-page without an href that WebKit can detach.
   const touchOnly=window.matchMedia("(hover: none) and (pointer: coarse)");
+  // Some touch-first browsers report a primary hover device transiently.
+  // A coarse non-hovering surface or touch-capable device without any fine
+  // pointing device must never expose a detachable native anchor preview.
+  const finePointer=window.matchMedia("(any-pointer: fine)");
+  const coarsePointer=window.matchMedia("(any-pointer: coarse)");
+  const isTouchFirst=()=>touchOnly.matches||(navigator.maxTouchPoints>0&&!finePointer.matches&&coarsePointer.matches);
   let entries=[],pointer=null,frame=0,active=null,touchId=null,gesture=null;
   const excluded="#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a:not([data-home-project-link]),input,select,textarea";
   const home=()=>preview==="landing-page"||(!document.body.dataset.publicRoute?.includes("leaving")&&
@@ -236,13 +242,13 @@ export function mountStudioIconGlow(root){
         }
       });
       link.addEventListener("contextmenu",event=>{
-        if(touchOnly.matches||event.pointerType==="touch"||gesture?.pointerType==="touch"){
+        if(isTouchFirst()||event.pointerType==="touch"||gesture?.pointerType==="touch"){
           event.preventDefault();if(gesture)gesture.cancelled=true;
         }
       });
       tile.append(link);
     }
-    if(touchOnly.matches){
+    if(isTouchFirst()){
       link.removeAttribute("href");link.setAttribute("role","link");
     }else{
       link.href=link.dataset.projectHref;link.removeAttribute("role");
@@ -459,7 +465,7 @@ export function mountStudioIconGlow(root){
     if(navigable){
       const link=event.target?.closest?.("[data-home-project-link]");
       gesture=event.isPrimary&&event.button===0&&link&&coreHit(link.parentElement,event.clientX,event.clientY)?
-        {link,id:event.pointerId,pointerType:event.pointerType,started:performance.now(),x:event.clientX,y:event.clientY,released:false,cancelled:false}:null;
+        {link,id:event.pointerId,pointerType:event.pointerType,started:event.timeStamp,x:event.clientX,y:event.clientY,released:false,cancelled:false}:null;
     }
     if(event.pointerType!=="touch")return;
     if(!event.isPrimary){leave();return;}
@@ -486,12 +492,19 @@ export function mountStudioIconGlow(root){
     if(gesture&&event.pointerId===gesture.id){
       gesture.released=true;
       const hit=document.elementFromPoint(event.clientX,event.clientY);
-      if(event.type==="pointercancel"||(gesture.pointerType==="touch"&&performance.now()-gesture.started>=500)||
+      if(event.type==="pointercancel"||(gesture.pointerType==="touch"&&event.timeStamp-gesture.started>=500)||
         hit?.closest("[data-home-project-link]")!==gesture.link||
         !coreHit(gesture.link.parentElement,event.clientX,event.clientY)||
         Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>8)gesture.cancelled=true;
     }
-    if(event.pointerType==="touch"&&event.pointerId===touchId)leave();
+    if(event.pointerType==="touch"){
+      // Commit a valid touch on its own pointerup. An anchor without href
+      // cannot rely on an engine-dependent compatibility mouse click.
+      const accepted=gesture?.id===event.pointerId&&gesture.released&&!gesture.cancelled&&linksAvailable()?gesture.link:null;
+      if(gesture?.id===event.pointerId)gesture=null;
+      if(event.pointerId===touchId)leave();
+      if(accepted)dispatchEvent(new CustomEvent("dofinances:home-project",{detail:{href:accepted.dataset.projectHref}}));
+    }
   }
   window.addEventListener("pointerdown",down,{passive:true});
   window.addEventListener("pointermove",move,{passive:true});
@@ -505,6 +518,6 @@ export function mountStudioIconGlow(root){
   window.addEventListener("dofinances:glass-startup",()=>{syncLinks();});
   window.addEventListener("popstate",()=>{syncLinks();});
   window.addEventListener("resize",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);},{passive:true});
-  touchOnly.addEventListener("change",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);});
+  for(const media of [touchOnly,finePointer,coarsePointer])media.addEventListener("change",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);});
 }
 if(typeof document!=="undefined")mountStudioIconGlow(document.getElementById("cta6-mosaic"));
