@@ -42,5 +42,7 @@ try{
   results[text]=await ev('(async()=>{const m=await import("/research/home-clock-qualification.mjs");return m.runHomeClockQualification(undefined,'+JSON.stringify(text)+')})()');
   console.log(JSON.stringify({text,...results[text]}));
  }
- console.log(JSON.stringify({info,results}));
+ const workerParity=await ev('(async()=>{const m=await import("/research/clock-worker-qualification.mjs");return m.qualifyClockWorker()})()');
+ assert.ok(workerParity.cases>=12&&workerParity.words>0);
+ console.log(JSON.stringify({info,results,workerParity}));
 }finally{socket?.close();chrome.kill();await new Promise(r=>{if(chrome.exitCode!==null)r();else chrome.once("exit",r);});server.close();rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
