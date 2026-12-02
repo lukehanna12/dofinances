@@ -108,7 +108,8 @@ try{
   const meshes=await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].map(c=>m.readSurfaceLight(c,{history:false})?.mesh)})()`);
   assert.equal(meshes.length,16);
   assert.ok(meshes.every(m=>m?.model==="continuous-adaptive-triangles"&&m.vertices>0&&m.triangles>0&&m.vertices<65536),"All live icons use a compact continuous material-space mesh");
-  console.log("PASS: display-independent adaptive vector emission meshes, vertex counts "+meshes.map(m=>m.vertices).join(","));
+  assert.ok(meshes.every(m=>m.bytes>0&&m.litVertices>0&&m.bytes<8*1024*1024),"Packed geometry has bounded material-space memory");
+  console.log("PASS: display-independent adaptive vector emission meshes, vertex counts "+meshes.map(m=>m.vertices).join(",")+"; packed total bytes "+meshes.reduce((n,m)=>n+m.bytes,0));
   await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
@@ -271,6 +272,25 @@ try{
   };
   await checkDecay("mouse",100);await checkDecay("mouse",1800);
   await checkDecay("touch",100);await checkDecay("touch",1800);
+  // The same lit surface must reconstruct at a new native DPR without
+  // a geometry rebuild, dropped history, or the old 256-pixel limit.
+  await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
+  await pause(400);
+  const scaleTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(r.left>0&&r.right<innerWidth&&r.top>60&&r.bottom<innerHeight-100&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7&&document.elementFromPoint(x,y)?.closest(".dashboard-home"))return {slug:t.dataset.homeProjectIcon,x,y}}return null})()');
+  assert.ok(scaleTarget,"DPR test target");
+  const scaleRead=`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),t=document.querySelector('[data-home-project-icon="${scaleTarget.slug}"]'),c=t.querySelector(".studio-surface-light"),f=m.readSurfaceLight(c,{history:false});return {mesh:f.mesh,size:f.size,maximum:f.maximum,canvas:c.width,expected:Math.ceil(t.offsetWidth*1.3*devicePixelRatio)}})()`;
+  await mouse("mouseMoved",scaleTarget.x,scaleTarget.y);
+  await until(`(async()=>{const f=await ${scaleRead};return f.maximum>=.95&&f.canvas===f.expected})()`,"native one-DPR optical field");
+  const beforeScale=await evalJS(scaleRead);
+  await mouse("mouseMoved",5,5);
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:3,mobile:false});
+  await until(`(async()=>{const f=await ${scaleRead};return f.size===f.expected&&f.canvas===f.expected&&f.size>${beforeScale.size}})()`,"native three-DPR optical reconstruction");
+  const afterScale=await evalJS(scaleRead);
+  assert.deepEqual(afterScale.mesh,beforeScale.mesh,"DPR change preserves continuous optical topology");
+  assert.ok(afterScale.maximum>0&&afterScale.maximum<=beforeScale.maximum,"Active afterglow survives output scaling");
+  console.log("PASS: active optical history and topology preserved at DPR 1 to 3; native output "+beforeScale.size+" to "+afterScale.size);
+  await pause(3100);
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[]});

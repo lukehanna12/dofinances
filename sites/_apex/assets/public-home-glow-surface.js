@@ -281,7 +281,7 @@ export function buildOpticalMesh(segments,radius,colors,field){
   split(0,0,M);
   for(const [k,v] of rows)rows.set(k,[...v].sort((a,b)=>a-b));
   for(const [k,v] of cols)cols.set(k,[...v].sort((a,b)=>a-b));
-  const vertices=[],points=[],peaks=[],triangles=[],ids=new Map();
+  const vertices=[],pointIndices=[],materialData=[],peaks=[],triangles=[],ids=new Map();
   const bevelAudit={model:"inward-quarter-circle",radius:R*STROKE_EDGE_RADIUS_RATIO,faceHeight:R*STROKE_EDGE_RADIUS_RATIO,strokeWidth:2*R,curvedSamples:0,faceSamples:0};
   const vertex=(ix,iy)=>{
     const key=iy*(M+1)+ix;
@@ -305,7 +305,8 @@ export function buildOpticalMesh(segments,radius,colors,field){
     if(rgb[0]+rgb[1]+rgb[2]<.002)peaks.push(0,0,0);
     else{
       peaks.push(...rgb);
-      points.push({k,x,y,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,height:geometry.height,tx:tile.nx,ty:tile.ny,tz:tile.nz,color});
+      pointIndices.push(k);
+      materialData.push(x,y,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,geometry.height,tile.nx,tile.ny,tile.nz,...color);
     }
     return k;
   };
@@ -322,8 +323,10 @@ export function buildOpticalMesh(segments,radius,colors,field){
     for(let i=left.length-1;i>=0;i--){const a=left[i];if(a>y&&a<=y+w)edge.push(vertex(x,a));}
     for(let i=0;i<edge.length;i++)triangles.push(cx,edge[i],edge[(i+1)%edge.length]);
   }
-  return {vertices:new Float32Array(vertices),triangles:new Uint32Array(triangles),points,peak:new Float32Array(peaks),bevelAudit,
-    meshAudit:{model:"continuous-adaptive-triangles",vertices:vertices.length/2,triangles:triangles.length/3,leaves:leaves.length,lattice:M}};
+  const packed={vertices:new Float32Array(vertices),triangles:new Uint32Array(triangles),pointIndices:new Uint32Array(pointIndices),materialData:new Float32Array(materialData),peak:new Float32Array(peaks)};
+  const bytes=Object.values(packed).reduce((n,a)=>n+a.byteLength,0)+packed.peak.byteLength;
+  return {...packed,bevelAudit,
+    meshAudit:{model:"continuous-adaptive-triangles",vertices:vertices.length/2,triangles:triangles.length/3,leaves:leaves.length,lattice:M,bytes,litVertices:pointIndices.length}};
 }
 // Native presentation is a sampling operation on a continuous piecewise
 // linear field. Cache triangle lookup only for a lit or inspected icon;
@@ -349,21 +352,34 @@ export function buildPresentationMap(mesh,size){
   return {size,faces,weights};
 }
 export function sampleOpticalPresentation(state,size,audit=false){
-  if(state.presentation?.size!==size)state.presentation=buildPresentationMap(state,size);
-  const {faces,weights}=state.presentation,{triangles,peak,values}=state;
+  // Small native outputs integrate four subpixel samples. Fine output
+  // samples the very same mesh directly; AA is presentation-only.
+  const ss=size<128?2:1,sampleSize=size*ss;
+  if(state.presentation?.size!==sampleSize)state.presentation=buildPresentationMap(state,sampleSize);
+  const {faces,weights}=state.presentation,{triangles,peak,values,uniformStrength}=state;
   const pixels=new Uint8ClampedArray(size*size*4);
   const samplePeak=audit?new Float32Array(size*size*3):null,sampleValues=audit?new Float32Array(size*size*3):null;
-  for(let k=0;k<faces.length;k++){
-    const t=faces[k];if(t===0xffffffff)continue;
-    const a=triangles[t]*3,b=triangles[t+1]*3,c=triangles[t+2]*3,u=weights[k*2],v=weights[k*2+1],w=1-u-v;
-    const r=u*peak[a]*values[a]+v*peak[b]*values[b]+w*peak[c]*values[c];
-    const g=u*peak[a+1]*values[a+1]+v*peak[b+1]*values[b+1]+w*peak[c+1]*values[c+1];
-    const bl=u*peak[a+2]*values[a+2]+v*peak[b+2]*values[b+2]+w*peak[c+2]*values[c+2];
-    const alpha=Math.max(r,g,bl),j=k*4;
+  const factor=1/(ss*ss),uniform=uniformStrength!=null;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    let r=0,g=0,bl=0,pr=0,pg=0,pb=0;
+    for(let sy=0;sy<ss;sy++)for(let sx=0;sx<ss;sx++){
+      const k=(y*ss+sy)*sampleSize+x*ss+sx,t=faces[k];if(t===0xffffffff)continue;
+      const a=triangles[t]*3,b=triangles[t+1]*3,c=triangles[t+2]*3,u=weights[k*2],v=weights[k*2+1],w=1-u-v;
+      if(uniform||audit){pr+=u*peak[a]+v*peak[b]+w*peak[c];pg+=u*peak[a+1]+v*peak[b+1]+w*peak[c+1];pb+=u*peak[a+2]+v*peak[b+2]+w*peak[c+2];}
+      if(!uniform){
+        r+=u*peak[a]*values[a]+v*peak[b]*values[b]+w*peak[c]*values[c];
+        g+=u*peak[a+1]*values[a+1]+v*peak[b+1]*values[b+1]+w*peak[c+1]*values[c+1];
+        bl+=u*peak[a+2]*values[a+2]+v*peak[b+2]*values[b+2]+w*peak[c+2]*values[c+2];
+      }
+    }
+    if(uniform){r=pr*uniformStrength;g=pg*uniformStrength;bl=pb*uniformStrength;}
+    r*=factor;g*=factor;bl*=factor;
+    const k=y*size+x,alpha=Math.max(r,g,bl),j=k*4;
     if(alpha>0){pixels[j]=Math.round(255*r/alpha);pixels[j+1]=Math.round(255*g/alpha);pixels[j+2]=Math.round(255*bl/alpha);pixels[j+3]=Math.round(255*alpha);}
-    if(audit)for(let ch=0;ch<3;ch++){
-      const p=u*peak[a+ch]+v*peak[b+ch]+w*peak[c+ch],e=ch===0?r:ch===1?g:bl;
-      samplePeak[k*3+ch]=p;sampleValues[k*3+ch]=p?clamp(e/p):0;
+    if(audit){
+      pr*=factor;pg*=factor;pb*=factor;
+      samplePeak[k*3]=pr;samplePeak[k*3+1]=pg;samplePeak[k*3+2]=pb;
+      sampleValues[k*3]=pr?clamp(r/pr):0;sampleValues[k*3+1]=pg?clamp(g/pg):0;sampleValues[k*3+2]=pb?clamp(bl/pb):0;
     }
   }
   return {pixels,peak:samplePeak,values:sampleValues};
@@ -384,7 +400,7 @@ function prepareMesh(state,size,radius){
   const rebuilt=!state.vertices||(!state.maximum&&Math.abs(radius-state.geometryRadius)>.002);
   if(rebuilt){
     Object.assign(state,buildOpticalMesh(state.segments,radius,state.colors,state.field));
-    state.geometryRadius=radius;state.values=new Float32Array(state.peak.length);
+    state.geometryRadius=radius;state.values=new Float32Array(state.peak.length);state.uniformStrength=0;
     state.presentation=null;state.saturated=false;
   }
   const resized=state.size!==size;
@@ -474,16 +490,28 @@ function renderSurfaceLight(state,power,target,focus,now){
   const depth=.24+.10*proximity;
   const diffuse=clamp(requested)**1.75;
   let max=0;
-  const {values,peak,points}=state,fall=dt/DECAY_MS;
+  const {values,peak,pointIndices,materialData}=state,fall=dt/DECAY_MS;
   let solved=0,skipped=0;
+  // Saturation and its unchallenged release are a single exact scalar
+  // over the mesh. No per-vertex history writes, disk solves, or material
+  // allocations are required until a new local exposure can win.
+  const remaining=state.uniformStrength==null?-1:Math.max(0,state.uniformStrength-fall);
+  if(uniform>=1||remaining>=requested){
+    state.uniformStrength=uniform>=1?1:remaining;state.maximum=state.uniformStrength;
+    state.saturated=uniform>=1;state.stats={solved:0,skipped:pointIndices.length,points:pointIndices.length,uniform:true};
+    writeFrame(state);return state.maximum>0;
+  }
+  if(state.uniformStrength!=null){
+    for(let i=0;i<values.length;i++)values[i]=peak[i]>0?state.uniformStrength:0;
+    state.uniformStrength=null;
+  }
   if(!requested){
     for(let i=0;i<values.length;i++){const v=Math.max(0,values[i]-dt/DECAY_MS);values[i]=v;if(v>max)max=v;}
-  }else if(uniform>=1){
-    for(let i=0;i<values.length;i++)values[i]=peak[i]>0?1:0;
-    max=1;
   }else{
-    for(const p of points){
-      const {k,x,y,nx,ny,nz}=p,idx=k*3;
+    for(let n=0;n<pointIndices.length;n++){
+      const idx=pointIndices[n]*3,o=n*19;
+      const x=materialData[o],y=materialData[o+1],tube=materialData[o+2],wireBase=materialData[o+3],near=materialData[o+4],halo=materialData[o+5],spill=materialData[o+6],rim=materialData[o+7],spread=materialData[o+8],
+        nx=materialData[o+9],ny=materialData[o+10],nz=materialData[o+11],height=materialData[o+12],tx=materialData[o+13],ty=materialData[o+14],tz=materialData[o+15];
       // Every local goal is <= requested. While an existing channel's
       // linear afterglow exceeds that upper bound, the expensive disk
       // integral cannot possibly change the answer. This is exact, and
@@ -494,18 +522,18 @@ function renderSurfaceLight(state,power,target,focus,now){
       }
       solved++;
       const lx=fx-x,ly=fy-y;
-      const surface=diskSurfaceLighting(nx,ny,nz,p.tx,p.ty,p.tz,lx,ly,depth,p.height);
+      const surface=diskSurfaceLighting(nx,ny,nz,tx,ty,tz,lx,ly,depth,height);
       const broad=.18+.82*surface.beam,tileBroad=.18+.82*surface.tileBeam;
       // The embedded centerline remains an emitter. The raised face and
       // its inward quarter-circle shoulders scatter the disk light;
       // their normals control glints, not the SVG outline or wire width.
-      const wire=clamp(p.wire+.43*p.near);
-      const w=clamp((.65*wire+.24*p.near)*broad+diffuse*(.55*p.tube*surface.specular+.22*p.tube*surface.diffuse+.07*p.halo)*broad);
-      const c=clamp((.72*wire+.38*p.halo+.12*p.spill)*broad+diffuse*(.48*p.tube*surface.diffuse+.14*p.spill)*broad);
-      const ct=(.10*p.spread+.14*p.rim*surface.tileDiffuse)*tileBroad*requested;
-      const wt=(.036*p.spread+.13*p.rim*surface.tileSpecular)*tileBroad*requested;
+      const wire=clamp(wireBase+.43*near);
+      const w=clamp((.65*wire+.24*near)*broad+diffuse*(.55*tube*surface.specular+.22*tube*surface.diffuse+.07*halo)*broad);
+      const c=clamp((.72*wire+.38*halo+.12*spill)*broad+diffuse*(.48*tube*surface.diffuse+.14*spill)*broad);
+      const ct=(.10*spread+.14*rim*surface.tileDiffuse)*tileBroad*requested;
+      const wt=(.036*spread+.13*rim*surface.tileSpecular)*tileBroad*requested;
       for(let ch=0;ch<3;ch++){
-        const a=clamp(p.color[ch]*(c+ct)),b=clamp(w+wt);
+        const a=clamp(materialData[o+16+ch]*(c+ct)),b=clamp(w+wt);
         const local=peak[idx+ch]>0?clamp((1-(1-a)*(1-b))/peak[idx+ch]):0;
         const goal=requested*mix(local,1,uniform);
         const v=advanceSurfaceEmission(values[idx+ch],goal,dt);
@@ -514,7 +542,8 @@ function renderSurfaceLight(state,power,target,focus,now){
     }
   }
   state.maximum=max;state.saturated=uniform===1;
-  state.stats={solved,skipped,points:points.length};
+  if(!max)state.uniformStrength=0;
+  state.stats={solved,skipped,points:pointIndices.length,uniform:false};
   writeFrame(state);return max>0;
 }
 

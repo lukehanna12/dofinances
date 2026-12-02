@@ -377,4 +377,10 @@ test("Studio optical history is a conforming adaptive material-space mesh, indep
     assert.deepEqual(values,original);
   }
   assert.ok(mesh.bevelAudit.curvedSamples>0);
+  assert.ok(mesh.materialData instanceof Float32Array&&mesh.pointIndices instanceof Uint32Array);
+  assert.equal(mesh.materialData.length,mesh.pointIndices.length*19);
+  const sampled=sampleOpticalPresentation({...mesh,values,uniformStrength:.72},97,true);
+  const general=sampleOpticalPresentation({...mesh,values},97,true);
+  assert.ok(sampled.values.every((v,i)=>Math.abs(v-general.values[i])<1e-6));
+  assert.ok(sampled.pixels.every((v,i)=>Math.abs(v-general.pixels[i])<=1));
 });
