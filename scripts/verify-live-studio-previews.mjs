@@ -17,6 +17,11 @@ if(!binary){
 assert.ok(binary,"Chrome/Chromium is required for Studio smoke");
 const profile=mkdtempSync(join(tmpdir(),"dofinances-studio-"));
 const chrome=spawn(binary,["--headless=new","--no-sandbox","--disable-dev-shm-usage",
+  // The production homepage deliberately hides glass on unsupported GPUs.
+  // Linux CI has no physical GPU; explicitly use Chromium's real software
+  // WebGPU adapter rather than bypassing the production startup contract.
+  ...(process.platform==="linux"?["--enable-unsafe-webgpu","--use-webgpu-adapter=swiftshader",
+    "--use-angle=swiftshader","--enable-unsafe-swiftshader"]:["--enable-unsafe-webgpu"]),
   "--no-first-run","--remote-debugging-port=0","--window-size=1280,940",
   "--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
 let socket;
@@ -224,6 +229,15 @@ try{
   await cmd("Page.navigate",{url:apex+"/?release="+(process.env.GITHUB_SHA||Date.now())});
   await until('document.querySelectorAll("[data-home-project-link]").length===16&&window.__dofPublicRouter?.state==="home"',"live Home project links");
   await until('document.readyState==="complete"&&document.querySelectorAll(".studio-square-glow").length===16',"live Home shared glow");
+  // Wait for actual presented glass rather than fixed network timing.
+  for(let i=0;i<300;i++){
+    const startup=await evalJS('({state:document.getElementById("cta6-mosaic").dataset.glassStartup,error:document.getElementById("cta6-mosaic").dataset.gpuError,phase:document.getElementById("cta6-mosaic").dataset.gpuPhase})');
+    if(startup.state==="ready")break;
+    assert.notEqual(startup.state,"unavailable","Headless WebGPU unavailable: "+JSON.stringify(startup));
+    if(i===299)throw Error("Timed out waiting for live WebGPU: "+JSON.stringify(startup));
+    await pause(150);
+  }
+  await until('document.querySelectorAll("[data-home-project-link]:not([inert])").length===16&&!document.getElementById("cta6-mosaic").hasAttribute("aria-hidden")',"live project links exposed after GPU startup");
   await pause(650);
   const linked=await evalJS(`(async()=>{
     const catalog=await import("/assets/public-projects-catalog.js");

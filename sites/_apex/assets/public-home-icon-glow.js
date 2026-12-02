@@ -126,6 +126,7 @@ export function mountStudioIconGlow(root){
   const excluded="#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a:not([data-home-project-link]),input,select,textarea";
   const home=()=>preview==="landing-page"||(!document.body.dataset.publicRoute?.includes("leaving")&&
     (location.pathname.replace(/\/+$/,"")||"/")==="/"&&document.getElementById("public-route-content")?.hidden);
+  const linksAvailable=()=>home()&&root.dataset.glassStartup!=="pending"&&root.dataset.glassStartup!=="unavailable";
   function coreHit(tile,x,y){
     const rect=tile.getBoundingClientRect(),s=getComputedStyle(tile);
     const alpha=Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1);
@@ -134,7 +135,7 @@ export function mountStudioIconGlow(root){
   }
   function activateLink(link,event){
     // Native modifier clicks retain their ordinary new-tab behavior.
-    if(!home()){event.preventDefault();return;}
+    if(!linksAvailable()){event.preventDefault();return;}
     if(event.detail!==0){
       const accepted=gesture?.link===link&&gesture.released&&!gesture.cancelled&&
         coreHit(link.parentElement,event.clientX,event.clientY);
@@ -161,8 +162,8 @@ export function mountStudioIconGlow(root){
       link.addEventListener("dragstart",event=>event.preventDefault());
       tile.append(link);
     }
-    link.tabIndex=home()?0:-1;
-    link.inert=!home();
+    link.tabIndex=linksAvailable()?0:-1;
+    link.inert=!linksAvailable();
     // A one-pixel border surrounds the tile's absolute containing block.
     // Correct the percentage inset for the actual border-box dimensions.
     const s=getComputedStyle(tile),radius=parseFloat(s.borderTopLeftRadius)||0;
@@ -177,8 +178,14 @@ export function mountStudioIconGlow(root){
   }
   function syncLinks(){
     if(!navigable)return;
+    const available=linksAvailable();
+    // The mosaic was previously purely decorative. Expose its actual
+    // project links as an accessible group only while Home is available.
+    root.setAttribute("role","group");
+    root.setAttribute("aria-label","Project shortcuts");
+    if(available)root.removeAttribute("aria-hidden");else root.setAttribute("aria-hidden","true");
     for(const link of root.querySelectorAll("[data-home-project-link]")){
-      link.inert=!home();link.tabIndex=home()?0:-1;
+      link.inert=!available;link.tabIndex=available?0:-1;
     }
   }
   const set=(tile,name,value)=>{if(tile.style.getPropertyValue(name)!==value)tile.style.setProperty(name,value);};
@@ -227,6 +234,7 @@ export function mountStudioIconGlow(root){
       ensureProjectLink(tile);
       return {tile,img,layer,glass};
     }).filter(Boolean);
+    syncLinks();
   }
   // Module runs after the shared mosaic may have populated; observe only
   // direct mosaic children, not renderer-owned styles or our accent layers.
@@ -329,6 +337,7 @@ export function mountStudioIconGlow(root){
   document.addEventListener("visibilitychange",()=>{if(document.hidden){gesture=null;leave();}});
   window.addEventListener("dofinances:home-dismiss",()=>{gesture=null;leave();syncLinks();});
   window.addEventListener("dofinances:home-restore",()=>{syncLinks();});
+  window.addEventListener("dofinances:glass-startup",()=>{syncLinks();});
   window.addEventListener("popstate",()=>{syncLinks();});
   window.addEventListener("resize",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);},{passive:true});
 }

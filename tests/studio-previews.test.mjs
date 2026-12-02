@@ -154,3 +154,11 @@ test("the live shell and Studio share glow assets, but only the live home has pr
   assert.ok(router.includes("dofinancesProjectFromHome:true"));
   assert.ok(detail.includes("if(backToHome){onBack();return;}"));
 });
+
+test("Home project links are exposed to accessibility only when the glass is available",()=>{
+  const glow=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
+  assert.ok(glow.includes('root.removeAttribute("aria-hidden")'));
+  assert.ok(glow.includes('root.setAttribute("aria-hidden","true")'));
+  assert.ok(glow.includes('dofinances:glass-startup'));
+  assert.ok(glow.includes('root.dataset.glassStartup!=="unavailable"'));
+});
