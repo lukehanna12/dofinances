@@ -34,7 +34,8 @@ const pendingInits=new Map();
 const surfaceByTile=new WeakMap();
 let surfaceResizeObserver=null;
 function refreshSurfaceWidth(state,width){
-  state.width=Math.max(1,width);
+  const next=Math.max(1,width);
+  state.width=next;
   state.desiredSize=Math.max(1,Math.ceil(state.width*SPAN*(devicePixelRatio||1)));
   state.radiusDirty=true;
 }
@@ -350,9 +351,12 @@ function nearestStroke(segments){
     for(let j=bin(Math.min(ay,by)-.15);j<=bin(Math.max(ay,by)+.15);j++)
       for(let i=bin(Math.min(ax,bx)-.15);i<=bin(Math.max(ax,bx)+.15);i++)bins[j*B+i].push(s);
   }
+  const packed=bins.map(bin=>new Float64Array(bin.flat()));
   return (x,y)=>{
     let d2=Infinity,dx=0,dy=0;
-    for(const [ax,ay,vx,vy,inv] of bins[bin(y)*B+bin(x)]){
+    const chords=packed[bin(y)*B+bin(x)];
+    for(let i=0;i<chords.length;i+=5){
+      const ax=chords[i],ay=chords[i+1],vx=chords[i+2],vy=chords[i+3],inv=chords[i+4];
       const t=clamp(((x-ax)*vx+(y-ay)*vy)*inv);
       const a=x-ax-t*vx,b=y-ay-t*vy,v=a*a+b*b;
       if(v<d2){d2=v;dx=a;dy=b;}
@@ -364,10 +368,16 @@ function nearestStroke(segments){
 export function buildOpticalMesh(segments,radius,colors,field){
   const nearest=nearestStroke(segments),leaves=[],rows=new Map(),cols=new Map();
   const material=v=>v/M*SPAN-PAD;
+  // Subdivision centers also become triangulation vertices. Reuse the
+  // exact nearest-chord result instead of solving the same point twice.
+  const nearestCenters=new Map();
+  const pointKey=(x,y)=>y*(M+1)+x;
+  const lowerBound=(a,v)=>{let lo=0,hi=a.length;while(lo<hi){const mid=(lo+hi)>>>1;if(a[mid]<v)lo=mid+1;else hi=mid;}return lo;};
   const add=(map,a,b)=>{let set=map.get(a);if(!set)map.set(a,set=new Set());set.add(b);};
   const corner=(x,y)=>{add(rows,y,x);add(cols,x,y);};
   function split(x,y,w){
-    const cx=material(x+w/2),cy=material(y+w/2),d=nearest(cx,cy).d;
+    const ix=x+w/2,iy=y+w/2,cx=material(ix),cy=material(iy),sample=nearest(cx,cy),d=sample.d;
+    nearestCenters.set(pointKey(ix,iy),sample);
     const edge=Math.abs(roundedTileSurface(cx,cy,radius).distance),h=w/M*SPAN*Math.SQRT1_2;
     // Conservative distance bounds ensure thin strokes cannot fall
     // between cells. Coarse regions still have continuous interpolation.
@@ -385,7 +395,7 @@ export function buildOpticalMesh(segments,radius,colors,field){
   const vertex=(ix,iy)=>{
     const key=iy*(M+1)+ix;
     if(ids.has(key))return ids.get(key);
-    const k=vertices.length/2,x=material(ix),y=material(iy),{d,dx,dy}=nearest(x,y),aa=GEOMETRY_FILTER*.64;
+    const k=vertices.length/2,x=material(ix),y=material(iy),{d,dx,dy}=nearestCenters.get(key)??nearest(x,y),aa=GEOMETRY_FILTER*.64;
     vertices.push(ix/M,iy/M);ids.set(key,k);
     const tube=smooth((R+aa-d)/(2*aa)),wire=smooth((WIRE+aa-d)/(2*aa));
     const near=Math.exp(-.5*(d/.013)**2),halo=Math.exp(-.5*(d/.038)**2),spill=Math.exp(-.5*(d/.081)**2);
@@ -419,12 +429,13 @@ export function buildOpticalMesh(segments,radius,colors,field){
   // Consequently interpolation is continuous across every leaf boundary.
   for(const [x,y,w] of leaves){
     const cx=vertex(x+w/2,y+w/2),edge=[];
-    for(const a of rows.get(y))if(a>=x&&a<x+w)edge.push(vertex(a,y));
-    for(const a of cols.get(x+w))if(a>=y&&a<y+w)edge.push(vertex(x+w,a));
-    const bottom=rows.get(y+w);
-    for(let i=bottom.length-1;i>=0;i--){const a=bottom[i];if(a>x&&a<=x+w)edge.push(vertex(a,y+w));}
-    const left=cols.get(x);
-    for(let i=left.length-1;i>=0;i--){const a=left[i];if(a>y&&a<=y+w)edge.push(vertex(x,a));}
+    // Sorted edge lists: visit just the incident vertices, in the same
+    // order as the original complete row/column scans.
+    const top=rows.get(y),right=cols.get(x+w),bottom=rows.get(y+w),left=cols.get(x);
+    for(let i=lowerBound(top,x);i<top.length&&top[i]<x+w;i++)edge.push(vertex(top[i],y));
+    for(let i=lowerBound(right,y);i<right.length&&right[i]<y+w;i++)edge.push(vertex(x+w,right[i]));
+    for(let i=lowerBound(bottom,x+w+1)-1;i>=0&&bottom[i]>x;i--)edge.push(vertex(bottom[i],y+w));
+    for(let i=lowerBound(left,y+w+1)-1;i>=0&&left[i]>y;i--)edge.push(vertex(x,left[i]));
     for(let i=0;i<edge.length;i++)triangles.push(cx,edge[i],edge[(i+1)%edge.length]);
   }
   const Index=vertices.length/2<=65536?Uint16Array:Uint32Array;
@@ -692,8 +703,9 @@ function renderSurfaceLight(state,power,target,focus,now){
       const c=clamp((.72*wire+.38*halo+.12*spill)*broad+diffuse*(.48*tube*surface.diffuse+.14*spill)*broad);
       const ct=(.10*spread+.14*rim*surface.tileDiffuse)*tileBroad*requested;
       const wt=(.036*spread+.13*rim*surface.tileSpecular)*tileBroad*requested;
+      const b=clamp(w+wt);
       for(let ch=0;ch<3;ch++){
-        const a=clamp(materialData[o+16+ch]*(c+ct)),b=clamp(w+wt);
+        const a=clamp(materialData[o+16+ch]*(c+ct));
         const local=peak[idx+ch]>0?clamp((1-(1-a)*(1-b))/peak[idx+ch]):0;
         const goal=requested*mix(local,1,uniform);
         const v=advanceSurfaceEmission(values[idx+ch],goal,dt);
