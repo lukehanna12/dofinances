@@ -333,29 +333,33 @@ try{
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow>1.7&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.00783)<.001',"clock press");
       await mouse("mouseReleased",rest.x,rest.y,"left",0);await mouse("mouseMoved",5,5);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===0&&window.__dashboardWebGPU.studioProjectsClock.scale===1',"clock release");
+      const settleClock=async(width,height,beforeFrame)=>{
+        const predicate='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),logo=document.getElementById("dashboard-title"),ls=getComputedStyle(logo),a=window.__dashboardWebGPU,c=a?.studioProjectsClock;return innerWidth==='+width+'&&innerHeight==='+height+'&&a?.frameCount>'+beforeFrame+'&&a.resizePending===false&&!a.homeGpuFramesInFlight&&c?.coverage>0&&Math.abs(c.fontSize-parseFloat(s.fontSize))<.01&&Math.abs(c.layoutWidth-parseFloat(s.width))<.05&&Math.abs(c.layoutHeight-parseFloat(s.height))<.05&&c.maskDpr===devicePixelRatio&&Math.abs(parseFloat(s.fontSize)-parseFloat(ls.fontSize)*.5)<.01&&r.left>=-1&&r.right<=innerWidth+1&&(document.body.dataset.homeLayout==="centered"?Math.abs(parseFloat(ls.width)-innerWidth/2)<2:Math.abs(parseFloat(ls.fontSize)-157.5)<.01)})()';
+        await until(predicate,"settled clock and current-size glyph mask "+width+"x"+height);
+        return evalJS(probe);
+      };
       const timings=[];
       for(const width of [1100,950,650,390,1280]){
+        const before=await evalJS(probe);
         await cmd("Emulation.setDeviceMetricsOverride",{width,height:940,deviceScaleFactor:1,mobile:false});
-        await until('Math.abs(('+probe+').font-('+probe+').logo*.5)<.01&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0&&window.__dashboardWebGPU?.resizePending===false',"clock responsive typography "+width);
-        await pause(250);const q=await evalJS(probe);
+        const q=await settleClock(width,940,before.frame);
         assert.ok(q.left>=-1&&q.right<=width+1,"clock inside viewport "+JSON.stringify(q));
         assert.ok(Math.abs(q.font-q.logo*.5)<.01);assert.ok(q.ready);
         timings.push({width,prepMs:q.prepMs,completionMs:q.completion,uploads:q.maskUploads,geometryBuilds:q.geometryBuilds});
       }
       const stable=await evalJS(probe);
       for(let i=0;i<8;i++){await mouse("mouseMoved",stable.x,stable.y);await mouse("mouseMoved",5,5);}
-      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===0',"rapid pointer exit");
-      const after=await evalJS(probe);assert.equal(after.maskUploads,stable.maskUploads);assert.equal(after.geometryBuilds,stable.geometryBuilds);assert.ok((after.inFlight||0)<=1);
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===0&&window.__dashboardWebGPU.studioProjectsClock.scale===1',"rapid pointer exit");
+      const after=await settleClock(1280,940,stable.frame);assert.equal(after.maskUploads,stable.maskUploads);assert.equal(after.geometryBuilds,stable.geometryBuilds);assert.ok((after.inFlight||0)<=1);
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
       await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
-      await until('Math.abs(('+probe+').font-('+probe+').logo*.5)<.01&&window.__dashboardWebGPU?.resizePending===false',"touch clock layout");
-      await pause(250);const touchRest=await evalJS(probe);
+      const touchRest=await settleClock(390,844,after.frame);
       await touch("touchStart",touchRest.x,touchRest.y);
       await until('window.__dashboardWebGPU?.studioProjectsClock?.glow>1.7',"clock touch press");
       await touch("touchMove",touchRest.x,Math.max(100,touchRest.y-140));
       await touch("touchEnd",touchRest.x,touchRest.y);
       await until('window.__dashboardWebGPU?.studioProjectsClock?.glow===0',"clock touch drag release");
-      const touchAfter=await evalJS(probe);assert.equal(touchAfter.maskUploads,touchRest.maskUploads);assert.equal(touchAfter.geometryBuilds,touchRest.geometryBuilds);assert.ok((touchAfter.inFlight||0)<=1);
+      const touchAfter=await settleClock(390,844,touchRest.frame);assert.equal(touchAfter.maskUploads,touchRest.maskUploads);assert.equal(touchAfter.geometryBuilds,touchRest.geometryBuilds);assert.ok((touchAfter.inFlight||0)<=1);
       console.log("PASS: Studio independent clock text, exact font ratio, no capsule, hover/press scales, rapid hover and touch drag reuse and responsive glyph coverage "+JSON.stringify({timings,stable,after,touchRest,touchAfter}));
     }
   }else if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){

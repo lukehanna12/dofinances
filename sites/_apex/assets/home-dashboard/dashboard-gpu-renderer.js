@@ -1475,7 +1475,7 @@ async function initialize(){
       studioClockUploads++;if(!vector)studioClockBuilds++;else studioClockBuilds=vector.geometryBuilds;
       if(!reuse){rebindGlassGroups();old?.destroy();}
       owner.dataset.glassTextReady="";
-      studioClock.receipt={material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,geometryBuilds:studioClockBuilds,maskUploads:studioClockUploads,width,height,coverage:raster.filled,prepMs:performance.now()-start,scale:1,glow:0};
+      studioClock.receipt={material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,geometryBuilds:studioClockBuilds,maskUploads:studioClockUploads,width,height,fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,coverage:raster.filled,prepMs:performance.now()-start,scale:1,glow:0};
       audit.studioProjectsClock={...studioClock.receipt};
     }catch(error){owner.removeAttribute("data-glass-text-ready");if(studioClock)studioClock.owner=null;audit.studioProjectsClock=null;console.warn("Studio See Projects clock:",String(error));}
   }
