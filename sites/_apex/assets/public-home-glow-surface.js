@@ -126,13 +126,14 @@ function buildSurface(size,segments,radius,colors,field){
     const cTube=clamp(.46*tube+.32*halo+.15*spill);
     const wTube=clamp(.84*tube+.20*near+.075*halo);
     const cTile=.10*spread+.14*rim,wTile=.036*spread+.13*rim;
-    const pc=[],pw=[];
     for(let ch=0;ch<3;ch++){
       const c=clamp(color[ch]*(cTube+cTile)),w=clamp(wTube+wTile);
-      pc[ch]=c;pw[ch]=w;peak[k*3+ch]=1-(1-c)*(1-w);
+      peak[k*3+ch]=1-(1-c)*(1-w);
     }
-    if(peak[k*3]+peak[k*3+1]+peak[k*3+2]<.002)continue;
-    points.push({k,x,y,d,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,tx:tile.nx,ty:tile.ny,tz:tile.nz,color,pc,pw,cTube,wTube,cTile,wTile});
+    if(peak[k*3]+peak[k*3+1]+peak[k*3+2]<.002){
+      peak[k*3]=peak[k*3+1]=peak[k*3+2]=0;continue;
+    }
+    points.push({k,x,y,tube,wire,near,halo,spill,rim,spread,nx,ny,nz,tx:tile.nx,ty:tile.ny,tz:tile.nz,color});
   }
   return {size,points,peak};
 }
@@ -185,10 +186,14 @@ export function readSurfaceLight(canvas){
 export function updateSurfaceLight(state,power,target,focus,now){
   if(!state?.ready)return false;
   if(!state.maximum)state.resize();
+  if(!state.maximum&&!target)return false;
   const dt=state.time?Math.max(0,now-state.time):0;
   state.time=now;
   const requested=clamp(Math.min(power,target));
   const uniform=smooth((requested-.82)/.18);
+  // A fully saturated, stationary field does not need another pixel
+  // upload. Still advance its clock so the next decay begins correctly.
+  if(uniform===1&&state.saturated)return true;
   const proximity=focus?.proximity??0;
   const fx=.255+ICON*(focus?.x??.5),fy=.255+ICON*(focus?.y??.5);
   const tx=focus?.squareX??.5,ty=focus?.squareY??.5;
@@ -226,5 +231,5 @@ export function updateSurfaceLight(state,power,target,focus,now){
       }
     }
   }
-  state.maximum=max;writeFrame(state);return max>0;
+  state.maximum=max;state.saturated=uniform===1;writeFrame(state);return max>0;
 }
