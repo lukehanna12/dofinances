@@ -60,6 +60,7 @@ export function packageStudio(output){
     const preview=versionLandingOptics(html,optics,page==="landing-page");
     let decorated=decorate(preview);
     if(page==="landing-page"){
+      decorated=once(decorated,'data-home-cta-glass data-public-target="/projects">See Projects','data-studio-projects-clock data-glass-text="clock-text" data-glass-material="clock-text" data-public-target="/projects">See Projects');
       // The glyph-only wrapper keeps the interactive rectangle unchanged.
       // All other studies inherit the original inline text layout.
       decorated=decorated.replace(/(<button class="global-menu-control"[^>]*>)([^<]+)(<\/button>)/g,'$1<span class="studio-custom-text">$2</span>$3');

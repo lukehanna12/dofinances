@@ -31,3 +31,47 @@
 #studio-preview-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){#studio-preview-sidebar,#studio-preview-toggle{transition:none!important}}
 
+
+/* Studio-only clock lettering. The existing button owns hit testing and
+ * its original scale states; only the glyphs own optical paint. */
+@property --studio-clock-glow {
+  syntax:"<number>"; inherits:false; initial-value:0;
+}
+body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]{
+  --studio-clock-glow:0;
+  font-family:var(--public-heading-family);
+  font-weight:var(--public-heading-weight);
+  font-size:calc(var(--public-home-logo-size,min(157.5px,14vw)) * .5);
+  line-height:var(--public-heading-leading);
+  letter-spacing:var(--public-heading-tracking);
+  width:max-content;min-width:0;height:auto;min-height:0;
+  padding:0;border:0;border-radius:0;
+  justify-self:end;
+  appearance:none;-webkit-appearance:none;
+  background:transparent!important;box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  color:#f7f9fa;
+  text-shadow:0 0 calc(6px * var(--studio-clock-glow)) rgb(255 255 255 / calc(var(--studio-clock-glow) * .12));
+  transition:transform 180ms cubic-bezier(.2,.78,.2,1),--studio-clock-glow 180ms cubic-bezier(.2,.78,.2,1);
+  -webkit-tap-highlight-color:transparent;
+}
+body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]{
+  justify-self:center;
+  font-size:calc(var(--public-home-logo-size,9vw) * .5);
+}
+@media(max-width:1125px),(any-pointer:coarse),(min-width:2560px){
+  body.public-home[data-studio-preview="landing-page"]:not([data-home-layout]) .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]{
+    justify-self:center;font-size:calc(var(--public-home-logo-size,9vw) * .5);
+  }
+}
+body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]:is(:hover,:focus-visible){--studio-clock-glow:1}
+body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]:active{--studio-clock-glow:1.8}
+@media(hover:none) and (pointer:coarse){
+  body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]:hover:not(:active):not(:focus-visible){--studio-clock-glow:0}
+}
+body.public-home[data-studio-preview="landing-page"][data-gpu-scene="ready"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-glass-text-ready][data-public-target="/projects"]{
+  color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+  body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]{transition:none!important}
+}

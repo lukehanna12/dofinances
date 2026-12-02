@@ -5,7 +5,7 @@
 import {prepareVectorPath} from "./dashboard-clock-vector-reference.js";
 import {alphaContours,contourDeviation} from "./dashboard-glass-local-title.js";
 export const HOME_CLOCK_REFERENCE_SIZE=63;
-export const CLOCK_WORDS=Object.freeze(["DoFinances","Projects"]);
+export const CLOCK_WORDS=Object.freeze(["DoFinances","Projects","See Projects"]);
 export const HOME_CLOCK_GRID=16,HOME_CLOCK_GRID_PAD=.125,HOME_CLOCK_GRID_RATIO=1.25;
 export function homeClockSupported(text,style,platform=globalThis.navigator?.platform||"",detail=false){
  const defaults=(!style.fontStretch||["normal","100%"].includes(style.fontStretch))&&(!style.fontVariationSettings||style.fontVariationSettings==="normal")&&(!style.fontFeatureSettings||style.fontFeatureSettings==="normal")&&(!style.fontOpticalSizing||style.fontOpticalSizing==="auto");
@@ -78,14 +78,15 @@ export function prepareHomeClock(text,style){
  const coarse=sample(text,ref,height,8),fine=sample(text,ref,height,16);
  const deviation=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
  if(coarse.contours.length!==fine.contours.length||deviation>.18)throw Error("Clock reference convergence failed");
- const groups=groupClockContours(fine.contours,fine.metrics.glyphs);
- if(!CLOCK_WORDS.includes(text)||groups.length!==[...text].length)throw Error("Unexpected clock glyph count");
+ const bounds=fine.metrics.glyphs.filter((_,i)=>text[i]!==" ");
+ const groups=groupClockContours(fine.contours,bounds);
+ if(!CLOCK_WORDS.includes(text)||groups.length!==[...text].filter(ch=>ch!==" ").length)throw Error("Unexpected clock glyph count");
  const glyphs=groups.map((contours,i)=>{
   const model=prepareVectorPath(contours,{fillRule:"evenodd",tolerance:.003}),curves=model.curves;
   const items=Array.from({length:curves.length/12},(_,j)=>Array.from(curves.subarray(j*12,(j+1)*12)));
   if(items.some(c=>c[8]!==1))throw Error("Unsupported clock reference curve");
   const pts=items.flatMap(c=>[[c[0],c[1]],[c[6],c[7]]]);
-  return {origin:model.origin,scale:model.scale,reference:fine.metrics.glyphs[i],items,lo:[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1]))],hi:[Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))]};
+  return {origin:model.origin,scale:model.scale,reference:bounds[i],items,lo:[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1]))],hi:[Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))]};
  });
  return {glyphs,deviation,segments:fine.segments};
 }
@@ -121,7 +122,7 @@ export function clockGridCandidates(g,n=HOME_CLOCK_GRID){
  return cells;
 }
 export function homeClockPlacement(model,text,style,height,dpr){
- const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d"),targets=model.detail?detailMetrics(ctx,text,style,height/dpr):metrics(ctx,text,style,height/dpr).glyphs;
+ const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d"),targets=model.detail?detailMetrics(ctx,text,style,height/dpr):metrics(ctx,text,style,height/dpr).glyphs.filter((_,i)=>text[i]!==" ");
  return model.glyphs.flatMap((g,i)=>[...clockGlyphTransform(g,targets[i],dpr),...g.lo,...g.hi,g.root,g.gridStart||0,g.gridSize||0,g.pointerStart||0]);
 }
 // Direct final-sample evaluation of the persistent prepared paths. The

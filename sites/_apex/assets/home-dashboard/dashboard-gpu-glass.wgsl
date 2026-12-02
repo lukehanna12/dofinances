@@ -698,12 +698,12 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   // native compute_sdf_with_mode uses an i32 mode gate, so only the selected
   // path participates in arithmetic and its half-return rounding.
   let glassTitle=tile.properties.y == -8.0 && clockText;
-  let titleScale=select(1.0,clamp(tile.properties.x,0.7,1.0),glassTitle);
+  let titleScale=select(1.0,clamp(tile.properties.x,0.7,1.05),glassTitle);
   var field:vec3<f32>;
   var glyphCoverage:f32=1.0;
   if(glassTitle){
     var glyph:vec4<f32>;
-    if(titleScale<1.0){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}
+    if(abs(titleScale-1.0)>0.00001){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}
     else{
       glyph=titleGlyphField(in.local);
       if(tile.motion.w>0.0){glyph=titleDismissField(in.local,dimensions,in.tileIndex,glyph);}
@@ -866,6 +866,10 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   if(clockText){
     let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);
     color=clockTextVibrancy(base,signed,field.yz,pointScale,nativeWidth);
+    // Interactive clock extension: neutral native-derived hover and press
+    // light gains, on the existing vibrant glyph only, never a button face.
+    let gain=clamp(region.optics.w,0.0,1.8);
+    if(gain>0.0){color=clamp(color+vec3<f32>(0.075*min(gain,1.0)+0.075*max(gain-1.0,0.0)),vec3<f32>(-0.75),vec3<f32>(1.2));}
   }else if(regular){
     let source=mipSample(interactiveInnerUV,innerLOD);
     // Source is opaque. No extra fill blend or endpoint color ramp:

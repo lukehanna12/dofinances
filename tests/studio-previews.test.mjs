@@ -738,3 +738,22 @@ test("Both landing hosts wake the logo compositor on each authored emission revi
     assert.deepEqual(events,expected?["dofinances:studio-emission-frame"]:[]);
   }
 });
+
+test("Studio See Projects uses a separate natural-size clock glyph on landing only",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"studio-projects-clock-"));
+  try{
+    packageStudio(dir);
+    const home=readFileSync(join(dir,"landing-page.html"),"utf8");
+    assert.match(home,/data-studio-projects-clock data-glass-text="clock-text" data-glass-material="clock-text" data-public-target="\/projects">See Projects/);
+    assert.doesNotMatch(readFileSync(join(dir,"project-example.html"),"utf8"),/data-studio-projects-clock/);
+    assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/data-studio-projects-clock/);
+    const css=readFileSync(join(dir,"assets/studio-preview.css"),"utf8");
+    assert.match(css,/font-size:calc\(var\(--public-home-logo-size[^;]+\* \.5\)/);
+    assert.match(css,/background:transparent!important;box-shadow:none!important/);
+    const gpu=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
+    assert.match(gpu,/function syncStudioProjectsClock/);
+    assert.match(gpu,/if\(studioClock\?\.key===key\)/);
+    assert.match(gpu,/studioClockCompositeGroup/);
+    assert.match(gpu,/studioClock\.width\*scale/);
+  }finally{rmSync(dir,{recursive:true,force:true})}
+});

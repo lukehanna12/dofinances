@@ -323,6 +323,31 @@ try{
     const cleared=await read("studio-logo");
     assert.ok(cleared.values.every((v,i)=>Math.abs(v-dark.values[i])<.003),"Logo lower attachment returns to unilluminated mosaic");
     console.log("PASS: real offscreen GPU "+(apex?"apex":"Studio")+" logo backdrop with squares, icons, live screen-blended emission and clean decay "+JSON.stringify({audit,maxGain,point}));
+    if(!apex){
+      const probe='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),a=window.__dashboardWebGPU;return {x:r.x+r.width/2,y:r.y+r.height/2,left:r.left,right:r.right,font:parseFloat(s.fontSize),logo:parseFloat(getComputedStyle(document.getElementById("dashboard-title")).fontSize),background:s.backgroundColor,shadow:s.boxShadow,ready:b.hasAttribute("data-glass-text-ready"),...a.studioProjectsClock,frame:a.frameCount,completion:a.homeGpuCompletionMs,inFlight:a.homeGpuFramesInFlight}})()';
+      await until('window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"independent clock glyph");
+      const rest=await evalJS(probe);assert.ok(rest.ready&&rest.coverage>0);assert.equal(rest.material,"clock-text");assert.equal(rest.background,"rgba(0, 0, 0, 0)");assert.equal(rest.shadow,"none");assert.ok(Math.abs(rest.font-rest.logo*.5)<.01);
+      await mouse("mouseMoved",rest.x,rest.y);
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock hover");
+      await mouse("mousePressed",rest.x,rest.y,"left",1);
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow>1.7&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.00783)<.001',"clock press");
+      await mouse("mouseReleased",rest.x,rest.y,"left",0);await mouse("mouseMoved",5,5);
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===0&&window.__dashboardWebGPU.studioProjectsClock.scale===1',"clock release");
+      const timings=[];
+      for(const width of [1100,950,650,390,1280]){
+        await cmd("Emulation.setDeviceMetricsOverride",{width,height:940,deviceScaleFactor:1,mobile:false});
+        await until('Math.abs(('+probe+').font-('+probe+').logo*.5)<.01&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0&&window.__dashboardWebGPU?.resizePending===false',"clock responsive typography "+width);
+        await pause(250);const q=await evalJS(probe);
+        assert.ok(q.left>=-1&&q.right<=width+1,"clock inside viewport "+JSON.stringify(q));
+        assert.ok(Math.abs(q.font-q.logo*.5)<.01);assert.ok(q.ready);
+        timings.push({width,prepMs:q.prepMs,completionMs:q.completion,uploads:q.maskUploads,geometryBuilds:q.geometryBuilds});
+      }
+      const stable=await evalJS(probe);
+      for(let i=0;i<8;i++){await mouse("mouseMoved",stable.x,stable.y);await mouse("mouseMoved",5,5);}
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===0',"rapid pointer exit");
+      const after=await evalJS(probe);assert.equal(after.maskUploads,stable.maskUploads);assert.equal(after.geometryBuilds,stable.geometryBuilds);assert.ok((after.inFlight||0)<=1);
+      console.log("PASS: Studio independent clock text, exact font ratio, no capsule, hover/press scales, rapid hover reuse and responsive glyph coverage "+JSON.stringify({timings,stable,after}));
+    }
   }else if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Independent live production optical check. The CI software GPU
     // may fail the unrelated native glass swapchain. Do not spoof

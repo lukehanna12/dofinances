@@ -6,6 +6,7 @@ const style={fontFamily:"system-ui, sans-serif",fontSize:"63px",fontWeight:"550"
 test("both authored clock headings opt into the continuous clock route",()=>{
  assert.equal(homeClockSupported("DoFinances",style,"MacIntel"),true);
  assert.equal(homeClockSupported("Projects",style,"MacIntel"),true);
+ assert.equal(homeClockSupported("See Projects",style,"MacIntel"),true);
  assert.equal(homeClockSupported("Other",style,"MacIntel"),false);
  assert.equal(homeClockSupported("DoFinances",style,"Linux"),false);
  assert.equal(homeClockSupported("DoFinances",{...style,letterSpacing:"0px"},"MacIntel"),false);
@@ -29,7 +30,7 @@ test("direct clock path is independent of an output-sized optical texture",()=>{
  assert.match(renderer,/if\(glyphHomeContinuous\)lanes\[5\]=1/);
  assert.match(continuous,/homeSlot=titleSlot\+titleReserve/);
  assert.match(continuous,/if\(key!==state.key\)/);
- assert.match(continuous,/slot=homeSlot\+\(detail\?2\*homeReserve:text==="Projects"\?homeReserve:0\)/);
+ assert.match(continuous,/slot=action\?homeSlot\+5\*homeReserve:homeSlot\+\(detail\?2\*homeReserve:text==="Projects"\?homeReserve:0\)/);
  assert.match(continuous,/if\(placementKey!==state.placementKey\)/);
  assert.match(continuous,/homeClockField\(title,local,d\),-1.0/);
  assert.match(HOME_CLOCK_WGSL,/homeClockPath/);
