@@ -454,10 +454,12 @@ export function buildPresentationMap(mesh,size){
   for(let i=0;i<triangles.length;i+=3){
     const a=triangles[i]*2,b=triangles[i+1]*2,c=triangles[i+2]*2;
     const ax=vertices[a]*size,ay=vertices[a+1]*size,bx=vertices[b]*size,by=vertices[b+1]*size,cx=vertices[c]*size,cy=vertices[c+1]*size;
-    const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
-    if(!den)continue;
     const minX=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.5)),maxX=Math.min(size-1,Math.floor(Math.max(ax,bx,cx)-.5));
     const minY=Math.max(0,Math.ceil(Math.min(ay,by,cy)-.5)),maxY=Math.min(size-1,Math.floor(Math.max(ay,by,cy)-.5));
+    // Empty pixel-center bounds have no ownership candidates.
+    if(minX>maxX||minY>maxY)continue;
+    const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+    if(!den)continue;
     for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
       const dx=x+.5-cx,dy=y+.5-cy,u=((by-cy)*dx+(cx-bx)*dy)/den,v=((cy-ay)*dx+(ax-cx)*dy)/den;
       if(u>=-1e-7&&v>=-1e-7&&u+v<=1+1e-7){
@@ -471,7 +473,8 @@ export function sampleOpticalPresentation(state,size,audit=false){
   // Small native outputs integrate four subpixel samples. Fine output
   // samples the very same mesh directly; AA is presentation-only.
   const ss=size<128?2:1,sampleSize=size*ss;
-  if(state.presentation?.size!==sampleSize)state.presentation=buildPresentationMap(state,sampleSize);
+  const reused=state.presentation?.size===sampleSize;
+  if(!reused)state.presentation=buildPresentationMap(state,sampleSize);
   const {faces,weights}=state.presentation,{triangles,peak,rimPeak,values,uniformStrength}=state;
   const suppression=1-(state.perimeterStrength??1);
   const actualPeak=i=>peak[i]-(rimPeak?.[i]??0)*suppression;
@@ -517,7 +520,35 @@ export function sampleOpticalPresentation(state,size,audit=false){
     return {pixels,peak:null,values:null,rendered:null};
   }
   state.presentationUniform=null;
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  // Leave the uniform scalar fast path untouched. For a reused native
+  // lattice, nonuniform presentation need not visit pixels whose exact
+  // assigned subpixel triangles have all-zero peaks. Use the existing
+  // triangle map rather than changing edge ownership or interpolation.
+  let activePixels=null;
+  if(!audit&&reused){
+    const map=state.presentation;
+    if(map.activeSize!==size||map.activePeak!==peak){
+      const active=new Uint32Array(size*size);let count=0;
+      const lit=new Uint8Array(peak.length/3);
+      for(let i=0;i<lit.length;i++)lit[i]=Boolean(peak[i*3]||peak[i*3+1]||peak[i*3+2]);
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        let nonzero=false;
+        for(let sy=0;sy<ss&&!nonzero;sy++)for(let sx=0;sx<ss;sx++){
+          const t=faces[(y*ss+sy)*sampleSize+x*ss+sx];
+          if(t!==0xffffffff&&(lit[triangles[t]]||lit[triangles[t+1]]||lit[triangles[t+2]])){nonzero=true;break;}
+        }
+        if(nonzero)active[count++]=y*size+x;
+      }
+      // Dense fields retain the original complete traversal; do not
+      // retain an unnecessary second native-sized map.
+      map.activePixels=count<size*size*.85?active.slice(0,count):null;
+      map.activeSize=size;map.activePeak=peak;
+    }
+    activePixels=map.activePixels;
+  }
+  const count=activePixels?activePixels.length:size*size;
+  for(let i=0;i<count;i++){
+    const pixel=activePixels?activePixels[i]:i,y=Math.floor(pixel/size),x=pixel-y*size;
     let r=0,g=0,bl=0,pr=0,pg=0,pb=0,slowR=0,slowG=0,slowB=0;
     for(let sy=0;sy<ss;sy++)for(let sx=0;sx<ss;sx++){
       const k=(y*ss+sy)*sampleSize+x*ss+sx,t=faces[k];if(t===0xffffffff)continue;

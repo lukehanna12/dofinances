@@ -33,7 +33,7 @@ import {TRACK_SECONDS,phaseAtSeconds,trackPosition,trackSideOpacity} from "./das
 import {publicIconSpatialAlpha,currentPublicLogoOvalRadius,currentHomeAperture} from "./dashboard-public-icon-fade.js";
 import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from "./dashboard-glass-dropdown.js";
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
-import {studioLogoSampling,createStudioLogoEmission,studioLogoUnderlayClip} from "./dashboard-studio-logo-emission.js";
+import {studioLogoSampling,createStudioLogoEmission} from "./dashboard-studio-logo-emission.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
 import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
@@ -2232,12 +2232,12 @@ async function initialize(){
     const studioClip=studioBrand&&!homeCompositeActive&&continuous&&glyphHomeContinuous&&
       !routeActiveLayers.length&&compositeScene&&uniform[7]<=0&&uniform[11]===0&&uniform[19]===0&&tileData[brandP+5]===-8&&
       materialData[brandM]===3&&materialData[brandM+1]===-60&&materialData[brandM+2]===6&&materialData[brandM+3]===2&&regionData[brandR+6]===0&&!fullStudioUnderlay?
-      studioLogoUnderlayClip({rect:Array.from(tileData.subarray(brandP,brandP+4)),dismiss:tileData[brandP+19],dpr,
+      studioEmission.clip({rect:Array.from(tileData.subarray(brandP,brandP+4)),dismiss:tileData[brandP+19],dpr,
         viewport:[physicalWidth,physicalHeight],source:[compositeScene.width,compositeScene.height]}):null;
     if(liveComposite&&compositeScene&&homeCapsuleGroup){
       if(continuous){const u=new Float32Array(uniform);u[20]=compositeScene.width;u[21]=compositeScene.height;device.queue.writeBuffer(homeCompositeGlobalsBuffer,0,u);audit.homeCompositeLattice=[compositeScene.width,compositeScene.height];}
       const underlay=encoder.beginRenderPass({colorAttachments:[{
-        view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),
+        view:studioBrand?studioEmission.baseView(compositeScene):compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),
         loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"
       }]});
       underlay.setPipeline(compositeBackdropPipeline);
@@ -2300,7 +2300,7 @@ async function initialize(){
       // When a CTA has used the square-only mips, append light afterwards.
       if(studioLateEmission){
         const glow=encoder.beginRenderPass({label:"Studio logo authored optical lower layer",
-          colorAttachments:[{view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),loadOp:"load",storeOp:"store"}]});
+          colorAttachments:[{view:studioEmission.baseView(compositeScene),loadOp:"load",storeOp:"store"}]});
         studioEmission.draw(glow,"underlay");glow.end();
         mipStudioLowerLayer(encoder,compositeScene,compositeMips);
         const brand=encoder.beginRenderPass({label:"Studio clock glass above squares, silhouettes and emission",

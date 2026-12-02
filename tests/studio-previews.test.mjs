@@ -662,3 +662,37 @@ test("Persistent non-Home routes never prewarm invisible optical emitters",()=>{
  assert.doesNotMatch(flush,/prewarmEnabled/);
  assert.match(flush,/chooseOpticalInit\(pendingInits,pendingInputs\)/);
 });
+
+
+test("Nonuniform optical presentation skips only exact zero-peak pixels",async()=>{
+  const {buildOpticalMesh,sampleOpticalPresentation}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  const mesh=buildOpticalMesh([[.3,.5,.7,.5]],.17,[[.5,.7,.9],[.9,.4,.7]],[50,50,90,80,70,40,75,70,50,60]);
+  const values=new Float32Array(mesh.peak.length).map((_,i)=>(i%113)/113);
+  const state={...mesh,values,uniformStrength:null,perimeterStrength:.5};
+  // 64 and 128 deliberately share the same native subpixel map size.
+  for(const size of [64,128,97,224,403]){
+    for(let i=0;i<3;i++){
+      state.perimeterStrength=i*.4;
+      const actual=sampleOpticalPresentation(state,size),exact=sampleOpticalPresentation({...state},size,true);
+      assert.deepEqual(actual.pixels,exact.pixels,"Every native RGBA byte must match");
+    }
+    assert.equal(state.presentation.activeSize,size);
+    assert.ok(state.presentation.activePixels.length<size*size);
+  }
+});
+
+test("Studio optical source memo reuses only identical texture views and dependency inputs",async()=>{
+  const {createStudioLogoSourceMemo,studioLogoUnderlayClip}=await import("../sites/_apex/assets/home-dashboard/dashboard-studio-logo-emission.js");
+  const memo=createStudioLogoSourceMemo();let calls=0;
+  const make=()=>({createView(options){calls++;return {options};}});
+  const a=make(),b=make(),view=memo.baseView(a);
+  assert.equal(memo.baseView(a),view);
+  assert.notEqual(memo.baseView(b),view);assert.equal(calls,2);
+  assert.deepEqual(view.options,{baseMipLevel:0,mipLevelCount:1});
+  const input={rect:[600,500,1200,200],dismiss:0,dpr:2,viewport:[2400,1600],source:[2400,1600]};
+  const clip=memo.clip(input);
+  assert.deepEqual(clip,studioLogoUnderlayClip(input));
+  assert.equal(memo.clip({...input,rect:[...input.rect]}),clip);
+  const changed={...input,dismiss:.9};
+  assert.deepEqual(memo.clip(changed),studioLogoUnderlayClip(changed));
+});

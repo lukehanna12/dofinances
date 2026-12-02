@@ -50,6 +50,26 @@ export function studioLogoUnderlayClip({rect,dismiss,dpr,viewport,source}){
   return [left,top,right-left,bottom-top];
 }
 
+// A view has no optical state of its own. Keep the exact mip-zero
+// subresource view for the lifetime of its owning texture. The clip is
+// memoized only when every input is identical, including resize/dismiss.
+export function createStudioLogoSourceMemo(){
+  const views=new WeakMap();
+  let previous=null,clip=null;
+  return {
+    baseView(texture){
+      let view=views.get(texture);
+      if(!view){view=texture.createView({baseMipLevel:0,mipLevelCount:1});views.set(texture,view);}
+      return view;
+    },
+    clip(input){
+      const key=[...input.rect,input.dismiss,input.dpr,...input.viewport,...input.source];
+      if(!previous||key.some((v,i)=>!Object.is(v,previous[i]))){previous=key;clip=studioLogoUnderlayClip(input);}
+      return clip;
+    }
+  };
+}
+
 export const screenEmissionBlend={
   color:{srcFactor:"one",dstFactor:"one-minus-src",operation:"add"},
   alpha:{srcFactor:"zero",dstFactor:"one",operation:"add"}
@@ -83,15 +103,20 @@ export async function createStudioLogoEmission(device,displayFormat){
     primitive:{topology:"triangle-list"}});
   const [display,underlay]=await Promise.all([make(displayFormat),make("rgba16float")]);
   const sampler=device.createSampler({magFilter:"linear",minFilter:"linear",addressModeU:"clamp-to-edge",addressModeV:"clamp-to-edge"});
-  const entries=new Map();
-  let uploads=0,active=[];
+  const entries=new Map(),canvasByTile=new WeakMap(),seen=new Set(),active=[];
+  const memo=createStudioLogoSourceMemo();
+  let uploads=0;
   function release(canvas,e){canvas.removeAttribute("data-studio-gpu-emission");e.texture?.destroy();e.buffer.destroy();entries.delete(canvas);}
   function sync(tiles,sceneTop,width,height){
-    active=[];
-    const seen=new Set();
+    active.length=0;seen.clear();
     for(const tile of tiles){
-      const canvas=tile.querySelector(".studio-surface-light");
+      // Only icon tiles can own an authored optical canvas. Keep its
+      // identity across frames, but re-resolve if the DOM is replaced.
+      if(!tile.classList.contains("cta6-tile--icon"))continue;
+      const cached=canvasByTile.get(tile);
+      const canvas=cached?.parentElement===tile?cached:tile.querySelector(".studio-surface-light");
       if(!canvas)continue;
+      if(canvas!==cached)canvasByTile.set(tile,canvas);
       seen.add(canvas);
       // Canvas size 1 is the optical worker's explicit fully-dark state.
       if(canvas.width<=1||canvas.height<=1||!canvas.__dofEmissionRevision){
@@ -115,10 +140,13 @@ export async function createStudioLogoEmission(device,displayFormat){
         device.queue.copyExternalImageToTexture({source:canvas},{texture:e.texture,premultipliedAlpha:true,colorSpace:"srgb"},[e.width,e.height]);
         e.revision=canvas.__dofEmissionRevision;uploads++;
       }
-      const packed=new Float32Array(placement);
-      if(!e.placement||packed.some((v,i)=>v!==e.placement[i])){
-        device.queue.writeBuffer(e.buffer,0,packed);e.placement=packed;
+      const packed=e.placement??new Float32Array(8);
+      let changed=!e.placement;
+      for(let i=0;i<packed.length;i++){
+        const v=Math.fround(placement[i]);
+        if(packed[i]!==v){packed[i]=v;changed=true;}
       }
+      if(changed){device.queue.writeBuffer(e.buffer,0,packed);e.placement=packed;}
       active.push(e);
       if(!canvas.hasAttribute("data-studio-gpu-emission"))canvas.dataset.studioGpuEmission="";
     }
@@ -130,5 +158,5 @@ export async function createStudioLogoEmission(device,displayFormat){
     pass.setPipeline(target==="underlay"?underlay:display);
     for(const e of active){pass.setBindGroup(0,e.group);pass.draw(6);}
   }
-  return {sync,draw,dispose(){for(const [canvas,e] of entries)release(canvas,e);active=[];}};
+  return {sync,draw,baseView:memo.baseView,clip:memo.clip,dispose(){for(const [canvas,e] of entries)release(canvas,e);active.length=0;seen.clear();}};
 }
