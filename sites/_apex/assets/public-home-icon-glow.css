@@ -119,32 +119,32 @@ body.public-home:not([data-gpu-scene="ready"]) #cta6-mosaic[data-glass-startup="
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow{mix-blend-mode:screen}
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-spill{
   filter:blur(calc(6.8 * var(--studio-glow-unit,1px)));
-  opacity:calc(.68 + .24 * var(--studio-glow-inner,0));
+  opacity:calc((.68 + .24 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-rim{
   filter:blur(calc(2.15 * var(--studio-glow-unit,1px)));
-  opacity:calc(.72 + .20 * var(--studio-glow-inner,0));
+  opacity:calc((.72 + .20 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-shape{
-  opacity:calc(.24 + .20 * var(--studio-glow-inner,0));
+  opacity:calc((.24 + .20 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-white-bloom{
   background:#fff;
   filter:blur(calc(.95 * var(--studio-glow-unit,1px)));
-  opacity:calc(.48 + .30 * var(--studio-glow-inner,0));
+  opacity:calc((.48 + .30 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-white-core{
   /* A white emitting contour even at low power, with a concentrated
      neutral peak and a graduated shoulder. Exact SVG mask throughout. */
   background:radial-gradient(ellipse 90% 85% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
     #fff 0%,#fff 24%,rgba(255,255,255,.87) 49%,rgba(255,255,255,.52) 82%,rgba(255,255,255,.35) 100%);
-  opacity:calc(.82 + .18 * var(--studio-glow-inner,0));
+  opacity:calc((.82 + .18 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
   mix-blend-mode:screen;
 }
 body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-specular{
   background:radial-gradient(ellipse 44% 39% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
     #fff 0%,rgba(255,255,255,.96) 25%,rgba(255,255,255,.30) 62%,transparent 100%);
-  opacity:calc(.24 + .66 * var(--studio-glow-inner,0));
+  opacity:calc((.24 + .66 * var(--studio-glow-inner,0)) * var(--studio-glow-diffusion,0));
   mix-blend-mode:screen;
 }
 body.public-home[data-studio-preview="landing-page"] .studio-square-glow{
@@ -173,6 +173,32 @@ body.public-home[data-studio-preview="landing-page"] .studio-square-glow-reflect
     inset 0 calc(-.8 * var(--studio-glow-unit,1px)) calc(3.4 * var(--studio-glow-unit,1px)) var(--studio-icon-color-secondary,#fff),
     inset 0 0 calc(7 * var(--studio-glow-unit,1px)) color-mix(in srgb,var(--studio-icon-color,#fff) 20%,transparent);
   opacity:calc(.14 + .29 * var(--studio-glow-inner,0));
+}
+
+/* An independently drawn emitter, seated along the original stroke
+   centerlines. The thin wire is resolved as vector geometry at any
+   viewport scale, not as a shrunken icon or an eroded raster outline. */
+body.public-home[data-studio-preview="landing-page"] .studio-icon-filament-mask{
+  position:absolute;inset:0;display:block;
+  mask:var(--studio-filament-mask) center / contain no-repeat;
+  -webkit-mask:var(--studio-filament-mask) center / contain no-repeat;
+}
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-halo{
+  filter:blur(calc(1.15 * var(--studio-glow-unit,1px)));
+  opacity:calc(.8 * (1 - var(--studio-glow-diffusion,0)));
+}
+body.public-home[data-studio-preview="landing-page"] :is(.studio-icon-glow-filament-halo,.studio-icon-glow-filament-color)>.studio-icon-filament-mask{
+  background:var(--studio-glow-gradient,transparent);
+}
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-color{
+  opacity:calc(1 - var(--studio-glow-diffusion,0));
+}
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-hotspot{
+  opacity:calc(.9 * (1 - var(--studio-glow-diffusion,0)));
+}
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow-filament-hotspot>.studio-icon-filament-mask{
+  background:radial-gradient(ellipse 65% 60% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
+    #fff 0%,#fff 20%,rgba(255,255,255,.65) 48%,rgba(255,255,255,.14) 100%);
 }
 /* The real site's transparent shortcut cannot be faithfully lifted out
    of its WebGPU scene by iOS. Keep press lighting in the original scene.

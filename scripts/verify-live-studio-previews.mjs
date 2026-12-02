@@ -88,6 +88,8 @@ try{
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-core").length'),16);
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),16);
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow-white-core")].every(e=>getComputedStyle(e).backgroundImage.includes("rgb(255, 255, 255)"))'),"Neutral white emitting cores");
+  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),48);
+  assert.ok(await evalJS('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()'),"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
   assert.ok(fields.every(f=>(f.match(/radial-gradient/g)||[]).length===2&&!f.includes("linear-gradient")),"Two curved gradient lobes per icon");
@@ -130,6 +132,7 @@ try{
   const edgeGlow=await intensity();
   const distant=await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return {icon:Number(getComputedStyle(t.querySelector(".studio-icon-glow")).opacity),square:Number(getComputedStyle(t.querySelector(".studio-square-glow")).opacity),blend:getComputedStyle(t.querySelector(".studio-icon-glow")).mixBlendMode}})()');
   assert.ok(distant.icon>0&&distant.square<distant.icon&&distant.blend==="screen","Distant light is localized rather than a square tint");
+  assert.ok(await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)>.7&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)<.25})()'),"Low-power light originates from a thin filament");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cornerX,y:glowTarget.cornerY});await pause(160);
   assert.ok(await intensity()<.59,"Rounded core excludes its rectangular corner");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.coreY});await pause(160);
@@ -137,6 +140,7 @@ try{
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.cy});
   await pause(160);
   assert.ok(edgeGlow>0&&edgeGlow<.6&&await intensity()>.85,"Glow must brighten inside the rounded glass core");
+  assert.ok(await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)<.01&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)>.98})()'),"At peak the approved full glass glow takes over");
   assert.ok(await evalJS('Number(getComputedStyle(document.querySelector("[data-home-project-icon='+glowTarget.slug+'] .studio-square-glow")).opacity)>.5'),"Surrounding glass illuminates with icon");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:5,y:5});
   await pause(160);

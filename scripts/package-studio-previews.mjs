@@ -35,6 +35,14 @@ export function packageStudio(output){
   copy("favicon.svg");copy("assets/home-dashboard");
   for(const file of readdirSync(join(apex,"assets")))if(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file))copy("assets/"+file);
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
+  // All original icons are stroked vectors. The embedded filament uses
+  // precisely those centerlines, with a narrower stroke and white alpha.
+  const filaments=join(assets,"project-filaments");mkdirSync(filaments,{recursive:true});
+  for(const filename of readdirSync(join(apex,"assets/project-icons")).filter(f=>f.endsWith(".svg"))){
+    const original=readFileSync(join(apex,"assets/project-icons",filename),"utf8");
+    const filament=once(original,'stroke-width="2"','stroke-width="0.62"');
+    writeFileSync(join(filaments,filename),once(filament,'stroke="currentColor"','stroke="white"'));
+  }
   for(const file of ["studio-preview.css","studio-preview.js"])cpSync(join(src,file),join(assets,file));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");

@@ -17,6 +17,9 @@ export const ICON_GLOW_HUES=Object.freeze([
 export const ICON_GLOW_LIGHTNESS=.82;
 export const ICON_GLOW_REACH=2.25;
 export const ICON_GLOW_CORE=.60;
+// The narrow embedded source is visible first. The broad glass emission
+// approaches the approved optical stack continuously and exactly at peak.
+export function glassDiffusion(power){return Math.pow(Math.max(0,Math.min(1,power)),2.6);}
 export function glowLinearRGB(lightness,chroma,hue){
   const angle=hue*Math.PI/180,a=chroma*Math.cos(angle),b=chroma*Math.sin(angle);
   const l=(lightness+.3963377774*a+.2158037573*b)**3;
@@ -246,6 +249,19 @@ export function mountStudioIconGlow(root){
           const face=document.createElement("span");face.className="studio-icon-glow-mask studio-icon-glow-"+kind;
           layer.append(face);
         }
+        if(preview==="landing-page"){
+          // The Studio packager derives this narrow vector from the original
+          // SVG centerlines, not the perimeter of the glass silhouette.
+          const filename=new URL(img.getAttribute("src"),document.baseURI).pathname.split("/").pop();
+          layer.style.setProperty("--studio-filament-mask","url("+JSON.stringify("/assets/project-filaments/"+filename)+")");
+          for(const kind of ["filament-halo","filament-color","filament-hotspot"]){
+            const wire=document.createElement("span");
+            wire.className="studio-icon-glow-"+kind;
+            const mask=document.createElement("span");
+            mask.className="studio-icon-filament-mask";
+            wire.append(mask);layer.append(wire);
+          }
+        }
         tile.append(layer);
       }
       const [primary,secondary]=ICON_GLOW_PALETTES[index%ICON_GLOW_PALETTES.length];
@@ -293,6 +309,9 @@ export function mountStudioIconGlow(root){
       const localX=clamp((x-iconRect.left)/iconRect.width),localY=clamp((y-iconRect.top)/iconRect.height);
       const inner=glowCoreStrength(x,y,tileRect,tileRadius);
       set(active.tile,"--studio-icon-glow",value.toFixed(4));
+      // Freeze the diffusion ratio during the existing 1.5s release so
+      // the layers fade together rather than snapping to a different shape.
+      if(preview==="landing-page")set(active.tile,"--studio-glow-diffusion",glassDiffusion(value).toFixed(4));
       set(active.tile,"--studio-glow-inner",inner.toFixed(4));
       set(active.tile,"--studio-glow-x",(localX*100).toFixed(1)+"%");
       set(active.tile,"--studio-glow-y",(localY*100).toFixed(1)+"%");
