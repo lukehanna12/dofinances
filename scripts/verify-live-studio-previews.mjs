@@ -521,6 +521,34 @@ try{
   await pause(550);
   assert.equal(await evalJS("location.pathname"),"/project-example");
   assert.equal(await evalJS('document.querySelector(".public-project-detail h1").textContent'),"BootScript");
+  await until('document.getElementById("studio-project-color-picker")?.shadowRoot?.getElementById("cp-root").dataset.ready==="true"',"Studio color picker");
+  const pickerReport=await evalJS(`(()=>{
+    const s=document.getElementById("studio-project-color-picker").shadowRoot;
+    const p=document.querySelector(".public-project-detail");
+    const d=p.querySelector(".project-showcase-description:not(.project-detail-placeholder)");
+    const field=s.getElementById("cp-hex");
+    const background=field.value,initialText=getComputedStyle(d).color;
+    const enter=value=>{field.focus();field.value=value;field.dispatchEvent(new Event("input",{bubbles:true}));field.blur();};
+    const expected=rgb=>"#"+rgb.match(/\\d+/g).slice(0,3).map(v=>Number(v).toString(16).padStart(2,"0")).join("");
+    s.querySelector("[data-mode=text].cp-segment").click();
+    const startText=field.value;
+    enter("123abc");
+    const textChanged=getComputedStyle(d).color==="rgb(18, 58, 188)";
+    const backgroundUnchanged=getComputedStyle(p).getPropertyValue("--project-bg").trim();
+    enter(startText);
+    s.querySelector("[data-mode=background].cp-segment").click();
+    const backgroundRestored=field.value===background;
+    enter("#abcdef");
+    const backgroundChanged=getComputedStyle(p).getPropertyValue("--project-bg").includes("171, 205, 239");
+    const scrollChanged=getComputedStyle(p.closest("#public-route-content")).getPropertyValue("--project-bg").includes("171, 205, 239");
+    const textRestored=getComputedStyle(d).color===initialText;
+    enter(background);
+    return {startText,expectedText:expected(initialText),textChanged,backgroundUnchanged,backgroundRestored,backgroundChanged,scrollChanged,textRestored};
+  })()`);
+  assert.equal(pickerReport.startText,pickerReport.expectedText);
+  for(const key of ["textChanged","backgroundRestored","backgroundChanged","scrollChanged","textRestored"])assert.equal(pickerReport[key],true,key);
+  console.log("PASS: independent Studio project color picker, computed initial colors, text and background overrides");
+
   // Section navigation remains active because it is in-page navigation.
   await evalJS('document.querySelectorAll(".project-detail-nav-button")[2].click()');
   await until('document.querySelector(".project-detail-nav-button[aria-current]")?.textContent==="Download"',"BootScript section navigation");

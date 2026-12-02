@@ -473,3 +473,17 @@ test("Rule overflow packs only whole labels and reserves the menu only when nece
   assert.deepEqual(fitRuleLabels([180,90,50,100],170,130),[false,true,false,false]);
   assert.deepEqual(fitRuleLabels([180,90,50,100],40,0),[false,false,false,false]);
 });
+
+test("Studio project example color picker is an independent, preview-only module",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"studio-color-picker-"));
+  try{
+    packageStudio(dir);
+    const source=readFileSync(new URL("../studio/previews/project-example/color-picker.js",import.meta.url),"utf8");
+    assert.equal(readFileSync(join(dir,"assets/project-example/color-picker.js"),"utf8"),source);
+    assert.match(readFileSync(join(dir,"project-example.html"),"utf8"),/\/assets\/project-example\/color-picker\.js\?v=[a-f0-9]{16}/);
+    for(const file of ["landing-page.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/project-example\/color-picker/);
+    assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/project-example\/color-picker/);
+    assert.doesNotMatch(source,/bootscript|github-readme-chrome-extension/);
+    assert.doesNotThrow(()=>new Function(source));
+  }finally{rmSync(dir,{recursive:true,force:true})}
+});

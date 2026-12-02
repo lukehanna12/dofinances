@@ -61,6 +61,12 @@ export function packageStudio(output){
       decorated=once(decorated,"  </nav>\n</aside>", "  </nav>\n"+readFileSync(join(src,"topbar-panel.html"),"utf8")+"\n</aside>");
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar.js?v='+version("studio-topbar.js")+'"></script>\n</body>');
     }
+    if(page==="project-example"){
+      const picker="project-example/color-picker.js";
+      mkdirSync(join(assets,"project-example"),{recursive:true});
+      cpSync(join(src,picker),join(assets,picker));
+      decorated=once(decorated,"</body>",'<script type="module" src="/assets/'+picker+'?v='+version(picker)+'"></script>\n</body>');
+    }
     writeFileSync(join(dest,page+".html"),decorated);
   }
   writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n");
