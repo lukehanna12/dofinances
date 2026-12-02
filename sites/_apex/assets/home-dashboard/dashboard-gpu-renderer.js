@@ -298,11 +298,31 @@ window.addEventListener("dofinances:home-restore",event=>{
 // from SwiftShader's expensive compositor while auditing elapsed-time decay.
 // Never pause a visible canvas or change normal rendering/sampling behavior.
 let opticalAuditPaused=false;
+// Keep one submitted Home frame in flight. Coalesce obsolete resize and
+// animation invalidations rather than queuing full-size optical attachments
+// faster than the GPU can consume them. Route-owned scrolling is unchanged.
+function createHomeFrameGate(wake){
+  let inFlight=false,pending=false;
+  return {
+    defer(){if(!inFlight)return false;pending=true;return true;},
+    submit(completion,onError){
+      inFlight=true;
+      completion.then(()=>{inFlight=false;if(pending){pending=false;wake();}},error=>{inFlight=false;pending=false;onError(error);});
+    }
+  };
+}
+const homeFrameGate=createHomeFrameGate(requestRender);
+const gateHomeFrame=()=>routeOutlet?.hidden&&dismissStart===null&&restoreStart===null&&!opticalAuditPaused;
 function requestRender(){
   if(opticalAuditPaused||!homeActive()||!engine||stopped||raf)return;
   raf=requestAnimationFrame(()=>{
     raf=0;
     const resizing=audit.resizePending===true;
+    const gated=gateHomeFrame();
+    if(gated&&homeFrameGate.defer()){
+      audit.homeGpuCoalescedFrames=(audit.homeGpuCoalescedFrames||0)+1;
+      return;
+    }
     if(!resizing&&trackRunning&&!pointerPressFramePending&&
        performance.now()-lastMotionSubmission<TRACK_FRAME_INTERVAL&&
        performance.now()>=authScrollRefreshUntil){
@@ -337,6 +357,10 @@ function requestRender(){
         animating=engine.render();
       }
     }catch(e){void fallback(e);return;}
+    if(gated&&!stopped){
+      audit.homeGpuFramesInFlight=1;
+      homeFrameGate.submit(engine.device.queue.onSubmittedWorkDone().then(()=>{audit.homeGpuFramesInFlight=0;}),fallback);
+    }
     if(!stopped&&(animating||trackRunning||
       (!authUsesCompositor()&&performance.now()<authScrollRefreshUntil)||
       (dismissStart!==null&&performance.now()-dismissStart<DISMISS_MS+90)||
@@ -1054,8 +1078,11 @@ async function initialize(){
     // At the reference density the fixed route and the optical underlay
     // use precisely the same pixel lattice, origin and icon geometry.
     // Share the actual coverage and analytic sample textures, not a resample.
-    const sharedReference=referenceActive&&!includeHome&&authUniform[11]===0&&
+    const sameHomeLattice=includeHome&&homeComposite&&routeActiveLayers.length===0&&
+      sourceWidth===physicalWidth&&sourceHeight===physicalHeight;
+    const sameRouteLattice=!includeHome&&authUniform[11]===0&&
       sourceWidth===physicalWidth&&sourceHeight===physicalAuthHeight&&physicalAuthHeight===physicalHeight;
+    const sharedReference=referenceActive&&(sameHomeLattice||sameRouteLattice);
     const separateReference=referenceActive&&!sharedReference;
     if(separateReference&&!referenceCoverage)referenceCoverage=createVectorCoverageAtlas(device,requestRender);
     const before=silhouetteAtlas.view,beforeCoverage=silhouetteAtlas.coverageView,beforeField=continuous?.fieldView,icons=[],homeIcons=[];
@@ -1138,7 +1165,7 @@ async function initialize(){
           // continuous evaluation avoids rebuilding a large cache every
           // frame; stationary/reduced-motion icons use exact sample reuse.
           if(trackRunning||!audit.track?.introComplete||dismiss>0)movingSlots.add(i);
-          if(homeComposite){
+          if(homeComposite&&separateReference){
             const ref=referenceCoverage.sync(img,slot,bounds,rect,dismiss,[sourceWidth/physicalWidth,sourceHeight/physicalHeight],intro.scale);
             if(ref){const q=referenceIconData.subarray(i*GLASS_ICON_FLOATS,(i+1)*GLASS_ICON_FLOATS);q.set(lanes);q.set(ref.rect,12);q.set(ref.meta,16);q[19]=lanes[19];}
           }

@@ -249,12 +249,15 @@ export function mountStudioIconGlow(root){
       tile.append(link);
     }
     if(isTouchFirst()){
-      link.removeAttribute("href");link.setAttribute("role","link");
+      if(link.hasAttribute("href"))link.removeAttribute("href");
+      if(link.getAttribute("role")!=="link")link.setAttribute("role","link");
     }else{
-      link.href=link.dataset.projectHref;link.removeAttribute("role");
+      if(link.getAttribute("href")!==link.dataset.projectHref)link.href=link.dataset.projectHref;
+      if(link.hasAttribute("role"))link.removeAttribute("role");
     }
-    link.tabIndex=linksAvailable()?0:-1;
-    link.inert=!linksAvailable();
+    const available=linksAvailable();
+    if(link.tabIndex!==(available?0:-1))link.tabIndex=available?0:-1;
+    if(link.inert===available)link.inert=!available;
     // A one-pixel border surrounds the tile's absolute containing block.
     // Correct the percentage inset for the actual border-box dimensions.
     const s=getComputedStyle(tile),radius=parseFloat(s.borderTopLeftRadius)||0;
@@ -264,8 +267,10 @@ export function mountStudioIconGlow(root){
       const offset=.20*(near+far)-near;
       return "calc(20% "+(offset<0?"- ":"+ ")+Math.abs(offset)+"px)";
     };
-    link.style.inset=[inset(top,bottom),inset(right,left),inset(bottom,top),inset(left,right)].join(" ");
-    link.style.borderRadius=(radius*ICON_GLOW_CORE)+"px";
+    const insets=[inset(top,bottom),inset(right,left),inset(bottom,top),inset(left,right)].join(" ");
+    const borderRadius=(radius*ICON_GLOW_CORE)+"px";
+    if(link.style.inset!==insets)link.style.inset=insets;
+    if(link.style.borderRadius!==borderRadius)link.style.borderRadius=borderRadius;
   }
   function syncLinks(){
     if(!navigable)return;

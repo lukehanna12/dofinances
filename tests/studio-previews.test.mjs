@@ -549,3 +549,14 @@ test("Offscreen optical timing isolation is explicitly gated and cannot pause no
   assert.ok(smoke.includes("fieldAudit.maxExcess<.00001"));
   assert.ok(smoke.includes("trace.length>15"));
 });
+
+
+test("Home resize submission is GPU-paced and shares coincident reference lattices",()=>{
+  const gpu=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
+  assert.match(gpu,/if\(gated&&homeFrameGate\.defer\(\)\)/);
+  assert.match(gpu,/homeFrameGate\.submit\(engine\.device\.queue\.onSubmittedWorkDone\(\)/);
+  assert.match(gpu,/const sharedReference=referenceActive&&\(sameHomeLattice\|\|sameRouteLattice\)/);
+  assert.match(gpu,/if\(homeComposite&&separateReference\)/);
+  assert.match(gpu,/canvas\.width!==w\)canvas\.width=w/);
+  assert.match(gpu,/sourceScale=continuous\?2:dpr/);
+});

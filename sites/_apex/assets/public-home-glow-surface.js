@@ -83,11 +83,11 @@ function receiveOptical(event){
     state.bevelAudit=m.bevel;state.maximum=m.maximum;state.time=m.time;
     if(m.peak)state.peak=m.peak;
     if(m.values)state.values=m.values;
-    if(m.pixels){
+    if(m.pixels&&m.size===state.desiredSize){
       if(state.canvas.width!==m.size)state.canvas.width=state.canvas.height=m.size;
       state.ctx.putImageData(new ImageData(m.pixels,m.size,m.size),0,0);
       noteEmissionFrame(state.canvas);
-    }else if(m.clear){state.canvas.width=state.canvas.height=1;noteEmissionFrame(state.canvas);}
+    }else if(m.clear){if(state.canvas.width!==1||state.canvas.height!==1){state.canvas.width=state.canvas.height=1;noteEmissionFrame(state.canvas);}}
     state.meshAudit=m.mesh;state.perimeterStrength=m.perimeterStrength;
     if(m.rendered)state.rendered=m.rendered;
     state.ready=true;state.tile.dataset.studioSurfaceReady="true";
@@ -386,6 +386,11 @@ export function sampleOpticalPresentation(state,size,audit=false){
   const samplePeak=audit?new Float32Array(size*size*3):null,sampleValues=audit?new Float32Array(size*size*3):null;
   const rendered=audit?new Float32Array(size*size*3):null;
   const factor=1/(ss*ss),uniform=uniformStrength!=null;
+  // Material vertices are shared by many native output samples.
+  // Cache suppressed peak channels in Float64 without quantization.
+  const emitted=state.presentationVertexRGB?.length===peak.length?state.presentationVertexRGB:
+    (state.presentationVertexRGB=new Float64Array(peak.length));
+  for(let i=0;i<peak.length;i++)emitted[i]=actualPeak(i);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     let r=0,g=0,bl=0,pr=0,pg=0,pb=0,slowR=0,slowG=0,slowB=0;
     for(let sy=0;sy<ss;sy++)for(let sx=0;sx<ss;sx++){
@@ -393,13 +398,13 @@ export function sampleOpticalPresentation(state,size,audit=false){
       const a=triangles[t]*3,b=triangles[t+1]*3,c=triangles[t+2]*3,u=weights[k*2],v=weights[k*2+1],w=1-u-v;
       if(uniform||audit){pr+=u*peak[a]+v*peak[b]+w*peak[c];pg+=u*peak[a+1]+v*peak[b+1]+w*peak[c+1];pb+=u*peak[a+2]+v*peak[b+2]+w*peak[c+2];}
       if(uniform){
-        r+=u*actualPeak(a)+v*actualPeak(b)+w*actualPeak(c);
-        g+=u*actualPeak(a+1)+v*actualPeak(b+1)+w*actualPeak(c+1);
-        bl+=u*actualPeak(a+2)+v*actualPeak(b+2)+w*actualPeak(c+2);
+        r+=u*emitted[a]+v*emitted[b]+w*emitted[c];
+        g+=u*emitted[a+1]+v*emitted[b+1]+w*emitted[c+1];
+        bl+=u*emitted[a+2]+v*emitted[b+2]+w*emitted[c+2];
       }else{
-        r+=u*actualPeak(a)*values[a]+v*actualPeak(b)*values[b]+w*actualPeak(c)*values[c];
-        g+=u*actualPeak(a+1)*values[a+1]+v*actualPeak(b+1)*values[b+1]+w*actualPeak(c+1)*values[c+1];
-        bl+=u*actualPeak(a+2)*values[a+2]+v*actualPeak(b+2)*values[b+2]+w*actualPeak(c+2)*values[c+2];
+        r+=u*emitted[a]*values[a]+v*emitted[b]*values[b]+w*emitted[c]*values[c];
+        g+=u*emitted[a+1]*values[a+1]+v*emitted[b+1]*values[b+1]+w*emitted[c+1]*values[c+1];
+        bl+=u*emitted[a+2]*values[a+2]+v*emitted[b+2]*values[b+2]+w*emitted[c+2]*values[c+2];
         if(audit){
           slowR+=u*peak[a]*values[a]+v*peak[b]*values[b]+w*peak[c]*values[c];
           slowG+=u*peak[a+1]*values[a+1]+v*peak[b+1]*values[b+1]+w*peak[c+1]*values[c+1];
