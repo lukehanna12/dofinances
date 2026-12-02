@@ -253,3 +253,7 @@ body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #public-menu
 @media(prefers-reduced-motion:reduce){
   body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-control{transition:none}
 }
+
+/* Keep the latest study above the fold even on compact phones. */
+#studio-topbar-lab .studio-topbar-option:has(input[value="rule"]) .studio-topbar-choice{border-color:#657c70}
+#studio-topbar-lab .studio-topbar-option:has(input[value="rule"]:checked) .studio-topbar-choice{border-color:#a8bfb2}

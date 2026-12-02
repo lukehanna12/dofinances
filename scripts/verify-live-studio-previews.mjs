@@ -72,6 +72,13 @@ try{
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Network.enable");
   await cmd("Network.setCacheDisabled",{cacheDisabled:true});
+  const offscreen=process.env.DOFINANCES_SMOKE_GPU_MODE==="offscreen";
+  const gpuQuery=offscreen?"webgpu-offscreen-ci=1&glass-source-proof=1&":"";
+  const waitGPU=async(label)=>{
+    await until('window.__dashboardWebGPU?.status==="ready"&&document.getElementById("cta6-mosaic")?.dataset.gpuPresentation==='+JSON.stringify(offscreen?"offscreen-ci":"visible-canvas"),label);
+    if(offscreen)assert.equal(await evalJS("window.__dashboardWebGPU.offscreenPixelProof[3]"),255,"Actual WebGPU attachment readback");
+    else assert.equal(await evalJS('document.getElementById("cta6-mosaic").dataset.glassStartup'),"ready");
+  };
   const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
   if(process.env.DOFINANCES_SMOKE_TARGET==="topbar"){
@@ -135,11 +142,20 @@ try{
     console.log("PASS: live project catalog, all selector options, production descriptions/badges/artwork, and persistent project selection");
 
 
-    await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});
-    await until('document.readyState==="complete"&&!!document.getElementById("studio-topbar-lab")',"Studio-only top bar laboratory");
+    // Do not bypass the real canonical URL or reuse the older saved style.
+    await cmd("Page.navigate",{url:origin+"/landing-page"});
+    await until('document.readyState==="complete"&&!!document.getElementById("studio-topbar-lab")&&document.querySelector("#studio-topbar-lab input[value=rule]")?.checked&&document.body.dataset.studioTopbar==="rule"',"Latest Rule study on canonical landing page");
     await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="true"',"open Studio control panel");
     const styles=["original","orbit","ledger","mosaic","ribbon","split","rule"];
+    const selectVisible=async style=>{
+      const point=await evalJS(`(()=>{const choice=document.querySelector('#studio-topbar-lab input[value="'+${JSON.stringify(style)}+'"]').closest("label");choice.scrollIntoView({block:"nearest"});const r=choice.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+      await until(`document.elementFromPoint(${point.x},${point.y})?.closest("label")?.querySelector("input")?.value===${JSON.stringify(style)}`,"Visible clickable "+style);
+      await mouse("mouseMoved",point.x,point.y);await mouse("mousePressed",point.x,point.y,"left",1);await mouse("mouseReleased",point.x,point.y,"left",0);
+      await until('document.body.dataset.studioTopbar==='+JSON.stringify(style),"selected top bar "+style);
+    };
+    // Rule must be the first visible choice, including on a compact viewport.
+    await until('(()=>{const l=document.querySelector("#studio-topbar-lab input[value=rule]").closest("label"),r=l.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("label")===l})()',"Rule immediately visible");
     const measure=`(()=>{const bar=document.getElementById("global-menu"),r=bar.getBoundingClientRect(),links=[...bar.querySelectorAll(".global-menu-inner .global-menu-control")].filter(e=>getComputedStyle(e).display!=="none"&&e.getBoundingClientRect().width>0);
       return {style:document.body.dataset.studioTopbar,height:r.height,top:r.top,width:r.width,viewport:innerWidth,bottom:r.bottom,controls:links.map(e=>{const q=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:q.x,y:q.y,w:q.width,h:q.height,radius:s.borderRadius,bg:s.backgroundColor,border:s.borderLeftWidth}}),background:getComputedStyle(bar).backgroundColor,menu:getComputedStyle(document.getElementById("public-menu-toggle")).display};})()`;
     const signatures=new Set();
@@ -147,8 +163,7 @@ try{
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
       await pause(200);
       for(const style of styles){
-        await evalJS('document.querySelector(\'#studio-topbar-lab input[value="'+style+'"]\').click()');
-        await until('document.body.dataset.studioTopbar==='+JSON.stringify(style),"selected top bar "+style);
+        await selectVisible(style);
         const q=await evalJS(measure);
         assert.equal(q.height,44);assert.equal(q.top,0);assert.equal(q.width,q.viewport);
         assert.ok(q.controls.every(c=>c.x>=-.1&&c.x+c.w<=q.width+.1&&c.y>=-.1&&c.y+c.h<=44.1),"Unclipped controls "+style+" "+JSON.stringify(q));
@@ -164,7 +179,7 @@ try{
     }
     assert.equal(signatures.size,styles.length,"Each top bar has distinct geometry and paint");
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
-    await evalJS('document.querySelector(\'#studio-topbar-lab input[value="rule"]\').click()');
+    await selectVisible("rule");
     await evalJS('document.getElementById("studio-topbar-full-preview").click()');
     await pause(400);
     await mouse("mouseMoved",640,400);
@@ -175,10 +190,10 @@ try{
     assert.equal(rule.divider,"22px");assert.equal(rule.dividerWidth,"1px");assert.equal(rule.dividerColor,"rgb(200, 200, 200)");
     assert.equal(rule.h,36);assert.equal(rule.bg,"rgba(0, 0, 0, 0)");
     assert.equal(await evalJS('getComputedStyle(document.querySelector("#global-menu-links button")).fontSize'),"30px");
-    await mouse("mouseMoved",rule.x,rule.y);await pause(160);
-    assert.equal((await evalJS(ruleRead)).bg,"rgb(153, 157, 162)");
-    await mouse("mousePressed",rule.x,rule.y,"left",1);await pause(160);
-    assert.equal((await evalJS(ruleRead)).bg,"rgb(133, 137, 143)");
+    await mouse("mouseMoved",rule.x,rule.y);
+    await until(`(${ruleRead}).bg==="rgb(153, 157, 162)"`,"settled hover face");
+    await mouse("mousePressed",rule.x,rule.y,"left",1);
+    await until(`(${ruleRead}).bg==="rgb(133, 137, 143)"`,"settled pressed face");
     await mouse("mouseReleased",rule.x,rule.y,"left",0);await mouse("mouseMoved",640,400);
     const overflowRead=`(()=>{const bar=document.getElementById("global-menu"),links=document.getElementById("global-menu-links"),panel=document.getElementById("public-menu-panel");
       const read=node=>[...node.querySelectorAll("button")].map(e=>e.textContent.trim());
@@ -318,8 +333,10 @@ try{
     console.log("PASS: "+origin+" live independent perimeter fade, native worker/canvas and unchanged icon decay "+JSON.stringify(result));
   }else if(process.env.DOFINANCES_SMOKE_TARGET!=="home"){
   const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
-  await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});
+  await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await cmd("Page.navigate",{url:origin+"/landing-page?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
   await until('document.body.dataset.studioPreview==="landing-page"&&!!document.getElementById("studio-preview-toggle")',"landing preview");
+  await waitGPU("Studio live GPU attachment ready");
   await until('document.readyState==="complete"',"landing page readiness");
   await until('document.querySelectorAll(".cta6-tile--icon img").length===16&&[...document.querySelectorAll(".cta6-tile--icon img")].every(img=>img.complete&&img.naturalWidth>0)',"all 16 home mosaic icons");
   await until('document.querySelectorAll(".studio-icon-glow").length===16',"Shared glow accents");
@@ -395,7 +412,7 @@ try{
     await pause(350);
     wideMouse=await expandedPoint();
   }
-  assert.ok(wideMouse,"Cursor target beyond former 150% reach");
+  assert.ok(wideMouse,"Cursor target beyond former 150% reach; "+JSON.stringify(await evalJS('({gpu:document.body.dataset.gpuScene,tiles:[...document.querySelectorAll(".cta6-tile--icon")].map(t=>({slug:t.dataset.homeProjectIcon,opacity:getComputedStyle(t).opacity,alpha:getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha"),rect:t.getBoundingClientRect().toJSON()}))})'))));
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:wideMouse.x,y:wideMouse.y});
   await pause(160);
   assert.ok(await evalJS('Number(document.querySelector("[data-home-project-icon='+wideMouse.slug+']").style.getPropertyValue("--studio-icon-glow"))')>.1,"Cursor lights newly expanded margin");
@@ -457,16 +474,12 @@ try{
   await touch("touchMove",t.cx,t.cy);await pause(180);
   assert.ok(await power(t.slug)>.85,"Touch center glow");
   if(targets.length>1){const other=targets[1];await touch("touchMove",other.cx,other.cy);await pause(180);assert.equal(await power(t.slug),0);assert.ok(await power(other.slug)>.85,"Touch drag follows finger");}
-  await cmd("Emulation.setEmulatedMedia",{features:[]});
   await touch("touchEnd",0,0);await pause(100);
   assert.ok(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].some(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0&&Number(t.style.getPropertyValue("--studio-glow-target"))===0)'),"Released glow continues its linear descent");
   await pause(3100);
   assert.equal(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].filter(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0).length'),0,"Touch release clears glow");
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
-  await cmd("Emulation.setEmulatedMedia",{features:[]});
-  await pause(350);
-  await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   await pause(500);
   const checkDecay=async(mode,duration)=>{
     const phone=mode==="touch";
@@ -628,17 +641,11 @@ try{
   const apex=process.env.PUBLIC_HOME_ORIGIN||"https://dofinances.com";
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
-  await cmd("Page.navigate",{url:apex+"/?release="+(process.env.GITHUB_SHA||Date.now())});
+  await cmd("Page.navigate",{url:apex+"/?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
   await until('document.querySelectorAll("[data-home-project-link]").length===16&&window.__dofPublicRouter?.state==="home"',"live Home project links");
   await until('document.readyState==="complete"&&document.querySelectorAll(".studio-square-glow").length===16',"live Home shared glow");
-  // Wait for actual presented glass rather than fixed network timing.
-  for(let i=0;i<300;i++){
-    const startup=await evalJS('({state:document.getElementById("cta6-mosaic").dataset.glassStartup,error:document.getElementById("cta6-mosaic").dataset.gpuError,phase:document.getElementById("cta6-mosaic").dataset.gpuPhase})');
-    if(startup.state==="ready")break;
-    assert.notEqual(startup.state,"unavailable","Headless WebGPU unavailable: "+JSON.stringify(startup));
-    if(i===299)throw Error("Timed out waiting for live WebGPU: "+JSON.stringify(startup));
-    await pause(150);
-  }
+  // Validate the actual GPU render target before exercising hit testing.
+  await waitGPU("Apex live GPU attachment ready");
   await until('document.querySelectorAll("[data-home-project-link]:not([inert])").length===16&&!document.getElementById("cta6-mosaic").hasAttribute("aria-hidden")',"live project links exposed after GPU startup");
   await pause(650);
   const linked=await evalJS(`(async()=>{
@@ -710,7 +717,7 @@ try{
   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"',"Phone project back returns Home");
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
-  await cmd("Page.navigate",{url:apex+"/projects#bootscript"});
+  await cmd("Page.navigate",{url:apex+"/projects"+(offscreen?"?"+gpuQuery.slice(0,-1):"")+"#bootscript"});
   await until(detailFor("bootscript"),"Direct project deep link");
   assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to Projects");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');

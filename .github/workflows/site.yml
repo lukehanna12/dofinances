@@ -479,7 +479,7 @@ jobs:
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if DOFINANCES_SMOKE_TARGET=studio node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            if DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=studio node scripts/verify-live-studio-previews.mjs; then exit 0; fi
             sleep 2
           done
           exit 1
@@ -494,7 +494,7 @@ jobs:
           done
 
   smoke-home-browser:
-    name: Confirm live apex WebGPU and navigation
+    name: Confirm live apex GPU attachment and navigation
     needs: [deploy, deploy-host-router]
     if: >-
       ${{ github.event_name != 'pull_request' &&
@@ -506,11 +506,11 @@ jobs:
     steps:
       - name: Checkout UI validation script
         uses: actions/checkout@v6
-      - name: Verify live apex WebGPU and project navigation in a fresh runner
+      - name: Verify actual GPU attachment and project navigation in Linux CI
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if xvfb-run -a -s "-screen 0 1600x1200x24" env DOFINANCES_SMOKE_HEADFUL=1 DOFINANCES_SMOKE_TARGET=home node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            if DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=home node scripts/verify-live-studio-previews.mjs; then exit 0; fi
             sleep 2
           done
           exit 1

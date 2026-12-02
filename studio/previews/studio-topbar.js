@@ -1,7 +1,7 @@
 /* A single page-local state change; no replacement DOM, render loop, or
  * navigation rewiring. Keep the existing 44px optical viewport boundary. */
 export const TOPBAR_STYLES=Object.freeze(["original","orbit","ledger","mosaic","ribbon","split","rule"]);
-const key="dofinances.studio.landing.topbar.v1";
+const key="dofinances.studio.landing.topbar.v2";
 // Pack in original order, skipping labels that cannot fit without clipping.
 // Reserve the hamburger only when at least one actual label overflows.
 export function fitRuleLabels(widths,withoutMenu,withMenu){
@@ -65,7 +65,7 @@ if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landin
       for(const choice of choices)choice.checked=choice.value===style;
       try{sessionStorage.setItem(key,style)}catch{}
     };
-    let stored="original";
+    let stored="rule";
     try{stored=sessionStorage.getItem(key)||stored}catch{}
     select(stored);
     lab.addEventListener("change",event=>{
@@ -76,6 +76,6 @@ if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landin
       if(toggle?.getAttribute("aria-expanded")==="true")toggle.click();
       toggle?.focus({preventScroll:true});
     });
-    window.addEventListener("pageshow",event=>{if(event.persisted){try{select(sessionStorage.getItem(key)||"original")}catch{}}});
+    window.addEventListener("pageshow",event=>{if(event.persisted){try{select(sessionStorage.getItem(key)||"rule")}catch{}}});
   }
 }

@@ -456,6 +456,10 @@ test("Studio top bar study is local to landing, lightweight and independently se
     const home=readFileSync(join(dir,"landing-page.html"),"utf8");
     for(const style of TOPBAR_STYLES)assert.ok(home.includes('value="'+style+'"'));
     assert.match(home,/id="studio-topbar-lab"/);
+    assert.match(home,/data-studio-topbar="rule"/);
+    assert.match(home,/value="rule" checked/);
+    assert.ok(home.indexOf('value="rule" checked')<home.indexOf('value="original"'));
+    assert.match(readFileSync(join(dir,"_headers"),"utf8"),/\/landing-page\n  Cache-Control: no-store/);
     assert.equal((home.match(/class="studio-rule-text"/g)||[]).length,8);
     assert.match(home,/studio-topbar\.css\?v=[a-f0-9]{16}/);
     assert.match(home,/studio-topbar\.js\?v=[a-f0-9]{16}/);
