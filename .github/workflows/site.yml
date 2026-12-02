@@ -557,3 +557,26 @@ jobs:
             sleep 2
           done
           exit 1
+
+
+  smoke-studio-optical:
+    name: Confirm live Studio optical emission
+    needs: [deploy, deploy-host-router]
+    if: >-
+      ${{ github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout optical validation script
+        uses: actions/checkout@v6
+      - name: Verify live perimeter fade independently of the glass swapchain
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if DOFINANCES_SMOKE_TARGET=optics node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            sleep 2
+          done
+          exit 1

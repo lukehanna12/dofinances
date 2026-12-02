@@ -74,7 +74,53 @@ try{
   await cmd("Network.setCacheDisabled",{cacheDisabled:true});
   const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
-  if(process.env.DOFINANCES_SMOKE_TARGET!=="home"){
+  if(process.env.DOFINANCES_SMOKE_TARGET==="optics"){
+    // Independent live production optical check. The CI software GPU
+    // may fail the unrelated native glass swapchain. Do not spoof
+    // readiness or change glass; test the actual deployed optical module
+    // and its worker/canvas against the actual production SVG.
+    const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
+    await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});
+    await until('document.body.dataset.studioPreview==="landing-page"&&document.readyState==="complete"&&document.querySelector(".cta6-tile--icon img")?.complete',"live optical source and icon");
+    const result=await evalJS(`(async()=>{
+      const entry=document.querySelector('script[src*="public-home-icon-glow"]');
+      const source=await fetch(entry.src).then(r=>r.text());
+      const match=source.match(/from\\s+"(\\.\\/public-home-glow-surface\\.js[^"]*)"/);
+      if(!match)throw Error("Missing deployed optical module");
+      const m=await import(new URL(match[1],entry.src).href),g=await import(entry.src);
+      const tile=document.createElement("div"),img=document.querySelector(".cta6-tile--icon img").cloneNode();
+      tile.className="cta6-tile--icon";tile.style.cssText="position:fixed;width:100px;height:100px;left:0;top:0;border-radius:17px;z-index:99999";
+      document.body.append(tile);tile.append(img);
+      const state=m.createSurfaceLight(tile,img,g.ICON_GLOW_PALETTES[0],g.ICON_GLOW_FIELDS[0],g.glowLinearRGB),c=tile.querySelector(".studio-surface-light");
+      const delay=ms=>new Promise(r=>setTimeout(r,ms));
+      const wait=async(test,label)=>{for(let i=0;i<300;i++){const f=m.readSurfaceLight(c);if(f&&test(f))return f;await delay(20);}throw Error(label+" "+c.dataset.surfaceError)};
+      try{
+        await wait(f=>!!f.peak,"worker ready and audited");
+        const base=performance.now(),focus={proximity:1,sourceX:.5,sourceY:.5};
+        const step=async(ms,power,target)=>{
+          const t=base+ms;m.updateSurfaceLight(state,power,target,focus,t);
+          const f=await wait(v=>v.time===t&&!!v.rendered,"presented optical timestamp "+ms);
+          return {rim:f.perimeterStrength,maximum:f.maximum,backend:f.backend,mesh:f.mesh.model,size:f.size,values:f.values.slice(),emitted:f.rendered.slice(),pixels:c.getContext("2d").getImageData(0,0,c.width,c.height).data};
+        };
+        const first=await step(0,1,1),rise=await step(45,1,1),peak=await step(90,1,1),half=await step(135,1,0),off=await step(180,1,0);
+        let maxRemoved=0,maxSlowDrop=0,maxCanvasError=0;
+        for(let i=0;i<peak.emitted.length;i++){
+          maxRemoved=Math.max(maxRemoved,peak.emitted[i]*.97-off.emitted[i]);
+          maxSlowDrop=Math.max(maxSlowDrop,peak.values[i]-off.values[i]);
+          const j=Math.floor(i/3)*4;maxCanvasError=Math.max(maxCanvasError,Math.abs(off.pixels[j+i%3]*off.pixels[j+3]/65025-off.emitted[i]));
+        }
+        const center=(Math.floor(off.size/2)*off.size+Math.floor(off.size/2))*3;
+        const centerError=Math.abs(peak.emitted[center]*.97-off.emitted[center]);
+        return {backend:off.backend,mesh:off.mesh,fade:m.PERIMETER_FADE_MS,rise:[first.rim,rise.rim,peak.rim],fall:[peak.rim,half.rim,off.rim],otherGlow:off.maximum,maxRemoved,maxSlowDrop,maxCanvasError,centerError};
+      }finally{m.disposeSurfaceLight(state);tile.remove();}
+    })()`);
+    assert.equal(result.backend,"worker");assert.equal(result.mesh,"continuous-adaptive-triangles");
+    assert.equal(result.fade,90);
+    assert.deepEqual(result.rise,[0,.5,1]);assert.deepEqual(result.fall,[1,.5,0]);
+    assert.ok(Math.abs(result.otherGlow-.97)<1e-6,"Other illumination follows the original three-second decay");
+    assert.ok(result.maxRemoved>.02&&result.maxSlowDrop<=.030001&&result.centerError<.00001&&result.maxCanvasError<.012,"Actual displayed perimeter disappears while the icon's afterglow remains");
+    console.log("PASS: live independent perimeter fade, native worker/canvas and unchanged icon decay "+JSON.stringify(result));
+  }else if(process.env.DOFINANCES_SMOKE_TARGET!=="home"){
   const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
   await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});
   await until('document.body.dataset.studioPreview==="landing-page"&&!!document.getElementById("studio-preview-toggle")',"landing preview");
