@@ -20,22 +20,21 @@ function configure(ctx,style){
  ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
  ctx.letterSpacing=style.letterSpacing;ctx.fontKerning=style.fontKerning||"auto";ctx.direction="ltr";ctx.textAlign="left";ctx.textBaseline="alphabetic";
 }
-function metrics(ctx,text,style,height){
+function metrics(ctx,text,style,height,withGlyphs=true){
  configure(ctx,style);const m=ctx.measureText(text),base=(height-m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)*.5+m.fontBoundingBoxAscent;
- return {width:m.width,base,glyphs:[...text].map((ch,i)=>{
+ return {width:m.width,base,glyphs:withGlyphs?[...text].map((ch,i)=>{
   const b=ctx.measureText(ch),x=ctx.measureText(text.slice(0,i+1)).width-b.width;
   return [x-b.actualBoundingBoxLeft,base-b.actualBoundingBoxAscent,x+b.actualBoundingBoxRight,base+b.actualBoundingBoxDescent];
- })};
+ }):[]};
 }
-function sample(text,style,height,scale){
- const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true}),m=metrics(ctx,text,style,height),pad=4;
+function sample(text,style,height,scale,withGlyphs=true){
+ const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true}),m=metrics(ctx,text,style,height,withGlyphs),pad=4;
  canvas.width=Math.ceil((m.width+pad*2)*scale);canvas.height=Math.ceil((height+pad*2)*scale);
  if(canvas.width*canvas.height>10000000)throw Error("Clock reference budget");
  try{
   configure(ctx,style);ctx.scale(scale,scale);ctx.fillStyle="#fff";ctx.fillText(text,pad,pad+m.base);
-  const data=ctx.getImageData(0,0,canvas.width,canvas.height).data,alpha=new Uint8Array(canvas.width*canvas.height);
-  for(let i=0;i<alpha.length;i++)alpha[i]=data[i*4+3];
-  return {...alphaContours(alpha,canvas.width,canvas.height,scale,.025,[pad,pad]),metrics:m};
+  const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  return {...alphaContours(data,canvas.width,canvas.height,scale,.025,[pad,pad],4),metrics:m};
  }finally{canvas.width=canvas.height=0;}
 }
 export function groupClockContours(contours,bounds){
@@ -90,10 +89,10 @@ function prepareCurrentClock(text,style,detail){
  const glyphs=lines.flatMap((line,lineIndex)=>{
   // Admit the same 10M-pixel temporary budget as the prior reference.
   // Adjust sampling only, never logical glyph size or optical coefficients.
-  const ctx=document.createElement("canvas").getContext("2d"),m=metrics(ctx,line,ref,height);
+  const ctx=document.createElement("canvas").getContext("2d"),m=metrics(ctx,line,ref,height,false);
   const fineScale=Math.min(32,Math.floor(Math.sqrt(10000000/((m.width+9)*(height+9)))));
   if(fineScale<16)throw Error("Current clock contour budget");
-  const coarse=sample(line,ref,height,fineScale/2),fine=sample(line,ref,height,fineScale);
+  const coarse=sample(line,ref,height,fineScale/2,false),fine=sample(line,ref,height,fineScale,false);
   const delta=Math.max(contourDeviation(coarse.contours,fine.contours),contourDeviation(fine.contours,coarse.contours));
   if(coarse.contours.length!==fine.contours.length||delta>.18)throw Error("Current clock contour convergence failed "+JSON.stringify({size,delta,coarse:coarse.contours.length,fine:fine.contours.length}));
   deviation=Math.max(deviation,delta);segments+=fine.segments;
@@ -153,18 +152,23 @@ export function clockGlyphTransform(g,target,dpr){
 export function clockGridCandidates(g,n=HOME_CLOCK_GRID){
  const pad=HOME_CLOCK_GRID_PAD,lo=g.lo.map(x=>x-pad),hi=g.hi.map(x=>x+pad);
  const dx=(hi[0]-lo[0])/n,dy=(hi[1]-lo[1])/n,radius=Math.hypot(dx,dy)*.5+1e-6;
- const distance=(c,x,y)=>{
-  const a=c[0]-x,b=c[1]-y,u=c[6]-c[0],v=c[7]-c[1],q=u*u+v*v;
-  const t=q?Math.max(0,Math.min(1,-(a*u+b*v)/q)):0;
-  return Math.hypot(a+t*u,b+t*v);
- };
- const cells=[];
+ // Hoist segment invariants and reuse the scratch distances for every cell.
+ // Keep Math.hypot, the same candidate threshold and the original ordering.
+ const segments=g.items.map(c=>{const u=c[6]-c[0],v=c[7]-c[1];return {x:c[0],y:c[1],u,v,q:u*u+v*v,minY:Math.min(c[1],c[7]),maxY:Math.max(c[1],c[7]),maxX:Math.max(c[0],c[6])};});
+ const distances=new Float64Array(segments.length),cells=[];
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const lx=lo[0]+x*dx,ly=lo[1]+y*dy,hx=lx+dx,hy=ly+dy;
-  const distances=g.items.map(c=>distance(c,(lx+hx)*.5,(ly+hy)*.5));
-  const upper=HOME_CLOCK_GRID_RATIO*(Math.min(...distances)+radius)+radius+1e-6;
-  cells.push(g.items.flatMap((c,i)=>distances[i]<=upper||
-   (Math.min(c[1],c[7])<=hy+1e-6&&Math.max(c[1],c[7])>=ly-1e-6&&Math.max(c[0],c[6])>=lx-1e-6)?[i]:[]));
+  const lx=lo[0]+x*dx,ly=lo[1]+y*dy,hx=lx+dx,hy=ly+dy,cx=(lx+hx)*.5,cy=(ly+hy)*.5;
+  let best=Infinity;
+  for(let i=0;i<segments.length;i++){
+   const {x,y,u,v,q}=segments[i],a=x-cx,b=y-cy,t=q?Math.max(0,Math.min(1,-(a*u+b*v)/q)):0;
+   const d=Math.hypot(a+t*u,b+t*v);distances[i]=d;best=Math.min(best,d);
+  }
+  const upper=HOME_CLOCK_GRID_RATIO*(best+radius)+radius+1e-6,cell=[];
+  for(let i=0;i<segments.length;i++){
+   const c=segments[i];
+   if(distances[i]<=upper||(c.minY<=hy+1e-6&&c.maxY>=ly-1e-6&&c.maxX>=lx-1e-6))cell.push(i);
+  }
+  cells.push(cell);
  }
  return cells;
 }
@@ -173,7 +177,7 @@ export function homeClockPlacement(model,text,style,height,dpr){
  if(model.currentSize!==undefined){
   if(parseFloat(style.fontSize)!==model.currentSize)throw Error("Stale current-size clock geometry");
   const lines=model.detail?text.split("\n"):[text],h=height/dpr/lines.length;
-  const baselines=lines.map(line=>metrics(ctx,line,style,h).base);
+  const baselines=lines.map(line=>metrics(ctx,line,style,h,false).base);
   return model.glyphs.flatMap(g=>{
    const y=baselines[g.lineIndex]-g.baseline+g.lineIndex*h;
    return [g.origin[0]*dpr,(g.origin[1]+y)*dpr,g.scale*dpr,g.scale*dpr,...g.lo,...g.hi,g.root,g.gridStart||0,g.gridSize||0,g.pointerStart||0];

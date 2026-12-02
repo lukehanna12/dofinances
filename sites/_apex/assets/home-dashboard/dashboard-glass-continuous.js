@@ -141,6 +141,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
    try{
     let entry=state.models.get(key);
     if(entry){
+     state.models.delete(key);state.models.set(key,entry);
      device.queue.writeBuffer(buffer,slot*48,entry.packed);
      state.model=entry.model;state.geometryBuilds++;homeGeometryBuilds++;
     }else{
@@ -174,12 +175,15 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
      if(packed.byteLength>homeReserve*(detail?3:1)*48)throw Error("Home clock geometry budget exceeded");
      device.queue.writeBuffer(buffer,slot*48,packed);
      state.model=model;state.geometryBuilds++;homeGeometryBuilds++;
-     if(state.models.size>=3){
-      // Keep the stable large-size model if present; evict the oldest small model.
-      const victim=[...state.models].find(([,v])=>v.model.currentSize!==undefined||v.model.referenceFallback)?.[0]??state.models.keys().next().value;
-      state.models.delete(victim);
-     }
+     // Keep more exact-size models for resize reversals, with a bounded
+     // per-word packed-byte budget and count cap. No size quantization.
      state.models.set(key,{model,packed});
+     let bytes=0;for(const v of state.models.values())bytes+=v.packed.byteLength;
+     while(state.models.size>16||bytes>4*1024*1024){
+      const victim=[...state.models].find(([k,v])=>k!==key&&(v.model.currentSize!==undefined||v.model.referenceFallback))?.[0]??[...state.models.keys()].find(k=>k!==key);
+      if(victim===undefined)break;
+      bytes-=state.models.get(victim).packed.byteLength;state.models.delete(victim);
+     }
     }finally{rows.length=prior;}
     }
    }catch(error){console.warn("Home clock vector geometry:",String(error));}

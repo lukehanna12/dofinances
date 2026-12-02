@@ -13,22 +13,31 @@ function simplify(points,tol){
 // Marching squares on pixel CENTER values, with linear edge interpolation.
 // Shared edges use canonical integer keys, avoiding epsilon-based stitching.
 // Ambiguous saddle cells are rejected (no silent topology change).
-export function alphaContours(alpha,w,h,scale,tol=.035,offset=[0,0]){
- if(!Number.isInteger(w)||!Number.isInteger(h)||alpha.length!==w*h||!(scale>0)||!(tol>0))throw RangeError("Invalid alpha contour input");
+export function alphaContours(alpha,w,h,scale,tol=.035,offset=[0,0],stride=1){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||![1,4].includes(stride)||alpha.length!==w*h*stride||!(scale>0)||!(tol>0))throw RangeError("Invalid alpha contour input");
  const nodes=new Map(),edges=new Map(),add=(key,p)=>{if(!nodes.has(key)){nodes.set(key,p);edges.set(key,[]);}return key;};
  const link=(a,b)=>{edges.get(a).push(b);edges.get(b).push(a);};
  const edge=(x,y,i,v)=>{
   const x0=x+(i===1?1:0),y0=y+(i===2?1:0),vert=i===1||i===3;
   const a=vert?(i===1?v[1]:v[0]):(i===2?v[3]:v[0]),b=vert?(i===1?v[2]:v[3]):(i===2?v[2]:v[1]),t=(threshold-a)/(b-a);
-  return add((vert?"v":"h")+":"+x0+":"+y0,[(x0+.5+(vert?0:t))/scale-offset[0],(y0+.5+(vert?t:0))/scale-offset[1]]);
+  return add((y0*w+x0)*2+Number(vert),[(x0+.5+(vert?0:t))/scale-offset[0],(y0+.5+(vert?t:0))/scale-offset[1]]);
  };
- for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
-  const k=y*w+x,a=alpha[k],b=alpha[k+1],c=alpha[k+w+1],d=alpha[k+w];
-  const u=a>threshold,v=b>threshold,z=c>threshold,t=d>threshold;
-  if(u===v&&v===z&&z===t)continue;
-  const e=[];if(u!==v)e.push(0);if(v!==z)e.push(1);if(z!==t)e.push(2);if(t!==u)e.push(3);
-  if(e.length!==2)throw Error("Unresolved glyph contour saddle");
-  link(edge(x,y,e[0],[a,b,c,d]),edge(x,y,e[1],[a,b,c,d]));
+ // Preserve cell order, threshold, and every alpha value. RGBA readback
+ // can be consumed directly; no full-size alpha extraction is needed.
+ const lane=stride-1,row=w*stride;
+ for(let y=0;y<h-1;y++){
+  let k=y*row+lane,a=alpha[k],d=alpha[k+row];
+  for(let x=0;x<w-1;x++){
+   const b=alpha[k+stride],c=alpha[k+row+stride];
+   const u=a>threshold,v=b>threshold,z=c>threshold,t=d>threshold;
+   if(!(u===v&&v===z&&z===t)){
+    const e=[];if(u!==v)e.push(0);if(v!==z)e.push(1);if(z!==t)e.push(2);if(t!==u)e.push(3);
+    if(e.length!==2)throw Error("Unresolved glyph contour saddle");
+    const values=[a,b,c,d];
+    link(edge(x,y,e[0],values),edge(x,y,e[1],values));
+   }
+   a=b;d=c;k+=stride;
+  }
  }
  if([...edges.values()].some(neighbors=>neighbors.length!==2))throw Error("Open glyph contour");
  const contours=[];let rawVertices=0;
@@ -59,16 +68,37 @@ function capture(text,style,logicalHeight,scale,tol,budgetScale=scale){
  const w=Math.ceil(logicalWidth*scale),h=Math.ceil(paddedHeight*scale);
  canvas.width=w;canvas.height=h;
  try{configure();ctx.scale(scale,scale);ctx.fillStyle="#fff";ctx.fillText(text,padding,padding+baseline);
-  const data=ctx.getImageData(0,0,w,h).data,alpha=new Uint8Array(w*h);
-  for(let i=0;i<alpha.length;i++)alpha[i]=data[4*i+3];
-  return {...alphaContours(alpha,w,h,scale,tol,[padding,padding]),scale};
+  const data=ctx.getImageData(0,0,w,h).data;
+  return {...alphaContours(data,w,h,scale,tol,[padding,padding],4),scale};
  }finally{canvas.width=canvas.height=0;}
 }
 // Finite convergence diagnostic, comparing vertices and midpoints in both
 // directions. It is not a certified Hausdorff bound on the unknown font.
 export function contourDeviation(a,b){
  const seg=b.flat().map(s=>({s,loX:Math.min(s[0][0],s[1][0]),hiX:Math.max(s[0][0],s[1][0]),loY:Math.min(s[0][1],s[1][1]),hiY:Math.max(s[0][1],s[1][1])}));
- const one=v=>{let best=Infinity;for(const q of seg){const dx=Math.max(q.loX-v[0],0,v[0]-q.hiX),dy=Math.max(q.loY-v[1],0,v[1]-q.hiY);if(dx*dx+dy*dy<best)best=Math.min(best,distance2(v,q.s[0],q.s[1]));}return Math.sqrt(best);};let max=0;
+ if(!seg.length)return a.some(c=>c.length)?Infinity:0;
+ function build(items){
+  let loX=Infinity,loY=Infinity,hiX=-Infinity,hiY=-Infinity;
+  for(const q of items){loX=Math.min(loX,q.loX);loY=Math.min(loY,q.loY);hiX=Math.max(hiX,q.hiX);hiY=Math.max(hiY,q.hiY);}
+  const node={loX,loY,hiX,hiY};
+  if(items.length<=8){node.items=items;return node;}
+  const x=hiX-loX>=hiY-loY;
+  items.sort(x?(a,b)=>a.loX+a.hiX-b.loX-b.hiX:(a,b)=>a.loY+a.hiY-b.loY-b.hiY);
+  const middle=items.length>>1;node.left=build(items.slice(0,middle));node.right=build(items.slice(middle));return node;
+ }
+ const root=build(seg);
+ const lower=(q,v)=>{const dx=Math.max(q.loX-v[0],0,v[0]-q.hiX),dy=Math.max(q.loY-v[1],0,v[1]-q.hiY);return dx*dx+dy*dy;};
+ const one=v=>{
+  let best=Infinity;
+  function visit(q,bound){
+   // Same per-segment arithmetic. A parent box contains each child.
+   if(bound>=best)return;
+   if(q.items){for(const s of q.items)if(lower(s,v)<best)best=Math.min(best,distance2(v,s.s[0],s.s[1]));return;}
+   const l=lower(q.left,v),r=lower(q.right,v);
+   if(l<=r){visit(q.left,l);visit(q.right,r);}else{visit(q.right,r);visit(q.left,l);}
+  }
+  visit(root,lower(root,v));return Math.sqrt(best);
+ };let max=0;
  for(const c of a)for(const s of c){max=Math.max(max,one(s[0]),one([(s[0][0]+s[1][0])*.5,(s[0][1]+s[1][1])*.5]));}
  return max;
 }
