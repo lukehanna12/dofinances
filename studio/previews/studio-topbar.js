@@ -1,15 +1,15 @@
 /* A single page-local state change; no replacement DOM, render loop, or
  * navigation rewiring. Keep the existing 44px optical viewport boundary. */
-export const TOPBAR_STYLES=Object.freeze(["original","custom","mosaic","ribbon","rule"]);
+export const TOPBAR_STYLES=Object.freeze(["custom","original"]);
 const key="dofinances.studio.landing.topbar.v2";
 // Pack in original order, skipping labels that cannot fit without clipping.
 // Reserve the hamburger only when at least one actual label overflows.
-export function fitRuleLabels(widths,withoutMenu,withMenu){
+export function fitCustomLabels(widths,withoutMenu,withMenu){
   if(widths.reduce((a,b)=>a+b,0)<=withoutMenu)return widths.map(()=>true);
   let remaining=Math.max(0,withMenu);
   return widths.map(w=>{if(w>remaining)return false;remaining-=w;return true});
 }
-function createRuleLayout(){
+function createCustomLayout(){
   const bar=document.getElementById("global-menu"),inner=bar.querySelector(".global-menu-inner"),
     links=document.getElementById("global-menu-links"),panel=document.getElementById("public-menu-panel"),
     menu=document.getElementById("public-menu-toggle");
@@ -23,18 +23,18 @@ function createRuleLayout(){
     // All original nodes are retained; measure the real font and padding in
     // the actual flex row, once per resize. No persistent measurement clone.
     links.append(...labels);panel.replaceChildren();
-    bar.dataset.ruleOverflow="none";
+    bar.dataset.customOverflow="none";
     if(document.body.dataset.studioTopbar==="custom")for(const el of labels){
-      const glyph=el.querySelector(".studio-rule-text");
+      const glyph=el.querySelector(".studio-custom-text");
       glyph.style.setProperty("--studio-glyph-width",glyph.offsetWidth+"px");
     }
     const widths=labels.map(el=>{const q=el.getBoundingClientRect(),s=getComputedStyle(el);return Math.ceil((q.width+parseFloat(s.marginLeft)+parseFloat(s.marginRight))*64)/64});
     const without=links.clientWidth;
-    bar.dataset.ruleOverflow="measure";
+    bar.dataset.customOverflow="measure";
     const withMenu=links.clientWidth;
-    const keep=fitRuleLabels(widths,without,withMenu);
+    const keep=fitCustomLabels(widths,without,withMenu);
     labels.forEach((el,i)=>{if(!keep[i])panel.append(el)});
-    bar.dataset.ruleOverflow=keep.every(Boolean)?"none":"true";
+    bar.dataset.customOverflow=keep.every(Boolean)?"none":"true";
     if(keep.every(Boolean))close();else if(wasOpen)panel.hidden=false;
     if(labels.includes(focused)&&focused.isConnected){
       if(focused.parentElement===panel&&panel.hidden)menu.focus({preventScroll:true});
@@ -47,7 +47,7 @@ function createRuleLayout(){
   function disable(){
     if(!active)return;
     active=false;close();links.append(...labels);panel.replaceChildren(...originalPanel);
-    delete bar.dataset.ruleOverflow;
+    delete bar.dataset.customOverflow;
   }
   // Width changes only, not animation frames; font readiness may change
   // intrinsic label widths on first load.
@@ -129,21 +129,20 @@ if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landin
   const lab=document.getElementById("studio-topbar-lab");
   if(lab){
     const choices=[...lab.querySelectorAll('input[name="studio-topbar"]')];
-    const ruleLayout=createRuleLayout();
+    const customLayout=createCustomLayout();
     const customStudy=createCustomStudy();
     const select=value=>{
-      if(value==="ledger")value="custom";
-      const style=TOPBAR_STYLES.includes(value)?value:"original";
-      ruleLayout.disable();customStudy.disable();
+      const style=TOPBAR_STYLES.includes(value)?value:"custom";
+      customLayout.disable();customStudy.disable();
       document.body.dataset.studioTopbar=style;
       if(style==="custom")customStudy.enable();
-      if(style==="rule"||style==="custom")ruleLayout.enable();
+      if(style==="custom")customLayout.enable();
       for(const choice of choices)choice.checked=choice.value===style;
       try{sessionStorage.setItem(key,style)}catch{}
     };
     // Retire obsolete saved control values; they must never override the design.
     try{localStorage.removeItem("dofinances.studio.landing.custom.v1")}catch{}
-    let stored="rule";
+    let stored="custom";
     try{stored=sessionStorage.getItem(key)||stored}catch{}
     select(stored);
     lab.addEventListener("change",event=>{
@@ -154,6 +153,6 @@ if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landin
       if(toggle?.getAttribute("aria-expanded")==="true")toggle.click();
       toggle?.focus({preventScroll:true});
     });
-    window.addEventListener("pageshow",event=>{if(event.persisted){try{select(sessionStorage.getItem(key)||"rule")}catch{}}});
+    window.addEventListener("pageshow",event=>{if(event.persisted){try{select(sessionStorage.getItem(key)||"custom")}catch{}}});
   }
 }

@@ -456,24 +456,27 @@ test("Both public landing logos sample authored emission without enabling other 
 
 test("Studio top bar study is local to landing, lightweight and independently selectable",async()=>{
   const {TOPBAR_STYLES}=await import("../studio/previews/studio-topbar.js");
-  assert.deepEqual(TOPBAR_STYLES,["original","custom","mosaic","ribbon","rule"]);
+  assert.deepEqual(TOPBAR_STYLES,["custom","original"]);
   const dir=mkdtempSync(join(tmpdir(),"studio-topbar-"));
   try{
     packageStudio(dir);
     const home=readFileSync(join(dir,"landing-page.html"),"utf8");
     for(const style of TOPBAR_STYLES)assert.ok(home.includes('value="'+style+'"'));
-    assert.deepEqual([...home.matchAll(/name="studio-topbar" value="([^"]+)"/g)].map(m=>m[1]),["rule","original","custom","mosaic","ribbon"]);
+    assert.deepEqual([...home.matchAll(/name="studio-topbar" value="([^"]+)"/g)].map(m=>m[1]),["custom","original"]);
     assert.match(home,/id="studio-topbar-lab"/);
-    assert.match(home,/data-studio-topbar="rule"/);
-    assert.match(home,/value="rule" checked/);
-    assert.ok(home.indexOf('value="rule" checked')<home.indexOf('value="original"'));
+    assert.match(home,/data-studio-topbar="custom"/);
+    assert.match(home,/value="custom" checked/);
+    assert.ok(home.indexOf('value="custom" checked')<home.indexOf('value="original"'));
     assert.match(readFileSync(join(dir,"_headers"),"utf8"),/\/landing-page\n  Cache-Control: no-store/);
-    assert.equal((home.match(/class="studio-rule-text"/g)||[]).length,8);
+    assert.equal((home.match(/class="studio-custom-text"/g)||[]).length,8);
     assert.match(home,/studio-topbar\.css\?v=[a-f0-9]{16}/);
     assert.match(home,/studio-topbar\.js\?v=[a-f0-9]{16}/);
     for(const file of ["project-example.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/studio-topbar/);
     const css=readFileSync(join(dir,"assets/studio-topbar.css"),"utf8");
     assert.doesNotMatch(css,/url\(|@import|blur\(/);
+    assert.doesNotMatch(css,/data-(?:studio-topbar|style)="(?:rule|mosaic|ribbon|split|orbit)"/i);
+    assert.doesNotMatch(home,/name="studio-topbar" value="(?:rule|mosaic|ribbon|split|orbit)"/i);
+    assert.doesNotMatch(readFileSync(join(dir,"assets/studio-topbar.js"),"utf8"),/["\x27](?:rule|mosaic|ribbon|split|orbit)["\x27]/i);
     assert.doesNotMatch(readFileSync(join(dir,"assets/studio-topbar.js"),"utf8"),/requestAnimationFrame|setInterval|fetch\(/);
     assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/studio-topbar/);
   }finally{rmSync(dir,{recursive:true,force:true})}
@@ -499,12 +502,12 @@ test("Custom GitHub curves hit every calibration point, are monotone, bounded an
   assert.doesNotMatch(readFileSync(new URL("../studio/previews/studio-topbar.css",import.meta.url),"utf8"),/studio-custom-controls|studio-custom-copy/);
 });
 
-test("Rule overflow packs only whole labels and reserves the menu only when necessary",async()=>{
-  const {fitRuleLabels}=await import("../studio/previews/studio-topbar.js");
-  assert.deepEqual(fitRuleLabels([180,90,50,100],420,380),[true,true,true,true]);
-  assert.deepEqual(fitRuleLabels([180,90,50,100],250,210),[true,false,false,false]);
-  assert.deepEqual(fitRuleLabels([180,90,50,100],170,130),[false,true,false,false]);
-  assert.deepEqual(fitRuleLabels([180,90,50,100],40,0),[false,false,false,false]);
+test("Custom overflow packs only whole labels and reserves the menu only when necessary",async()=>{
+  const {fitCustomLabels}=await import("../studio/previews/studio-topbar.js");
+  assert.deepEqual(fitCustomLabels([180,90,50,100],420,380),[true,true,true,true]);
+  assert.deepEqual(fitCustomLabels([180,90,50,100],250,210),[true,false,false,false]);
+  assert.deepEqual(fitCustomLabels([180,90,50,100],170,130),[false,true,false,false]);
+  assert.deepEqual(fitCustomLabels([180,90,50,100],40,0),[false,false,false,false]);
 });
 
 test("Studio project example color picker is an independent, preview-only module",()=>{

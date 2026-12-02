@@ -33,7 +33,7 @@ export function packageStudio(output){
   // the original compact menu retain their existing breakpoint.
   const menuPath=join(assets,"public-home-menu.js");
   writeFileSync(menuPath,once(readFileSync(menuPath,"utf8"),
-    'if(!compact.matches)return;','if(!compact.matches&&!(["rule","custom"].includes(document.body.dataset.studioTopbar)))return;'));
+    'if(!compact.matches)return;','if(!compact.matches&&document.body.dataset.studioTopbar!=="custom")return;'));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");
   routing=once(routing,'const routePath=()=>location.pathname.replace(/\\/+$/,"")||"/";','const routePath=()=>document.body.dataset.studioPreview==="project-example"?"/projects":"/";');
@@ -62,8 +62,8 @@ export function packageStudio(output){
     if(page==="landing-page"){
       // The glyph-only wrapper keeps the interactive rectangle unchanged.
       // All other studies inherit the original inline text layout.
-      decorated=decorated.replace(/(<button class="global-menu-control"[^>]*>)([^<]+)(<\/button>)/g,'$1<span class="studio-rule-text">$2</span>$3');
-      decorated=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-topbar="rule"');
+      decorated=decorated.replace(/(<button class="global-menu-control"[^>]*>)([^<]+)(<\/button>)/g,'$1<span class="studio-custom-text">$2</span>$3');
+      decorated=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-topbar="custom"');
       decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar.css?v='+version("studio-topbar.css")+'">\n</head>');
       decorated=once(decorated,"  </nav>\n</aside>", "  </nav>\n"+readFileSync(join(src,"topbar-panel.html"),"utf8")+"\n</aside>");
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar.js?v='+version("studio-topbar.js")+'"></script>\n</body>');
