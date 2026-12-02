@@ -696,22 +696,22 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 }
 .public-projects-root.public-project-detail .project-detail-badge{
   opacity:1;clip-path:none;transition:none;max-width:100%;
-  background:color-mix(in srgb,var(--detail-badge-color,#fff) 9%,transparent);
+  background:var(--detail-badge-bg,color-mix(in srgb,var(--detail-badge-color,#fff) 9%,transparent));
   color:var(--detail-badge-color,#fff)
 }
 .public-projects-root.public-project-detail .project-detail-badge::before{display:none}
 .public-projects-root.public-project-detail .project-detail-badge .project-showcase-badge-label{opacity:1;transition:none}
-.public-project-detail .project-detail-badge--app{--detail-badge-color:#70a9ff}
+.public-project-detail .project-detail-badge--app{--detail-badge-bg:#5995F124;--detail-badge-color:#70B3FF}
 .public-project-detail .project-detail-badge--addon{--detail-badge-color:#45d685}
 .public-project-detail .project-detail-badge--package{--detail-badge-color:#ff9b50}
 .public-project-detail .project-detail-badge--library{--detail-badge-color:#c19aff}
-.public-project-detail .project-detail-badge--plugin{--detail-badge-color:#f69acb}
-.public-project-detail .project-detail-badge--mcp{--detail-badge-color:#ffffff}
-.public-project-detail .project-detail-badge--extension{--detail-badge-color:#e6b433}
-.public-project-detail .project-detail-badge--size{--detail-badge-color:#b8b8b8}
-.public-project-detail .project-detail-badge--requirement{--detail-badge-color:#ff8282}
+.public-project-detail .project-detail-badge--plugin{--detail-badge-bg:#E657A324;--detail-badge-color:#F4B1D4}
+.public-project-detail .project-detail-badge--mcp{--detail-badge-bg:#5A32E933;--detail-badge-color:#9D89FF}
+.public-project-detail .project-detail-badge--extension{--detail-badge-bg:#E6B43324;--detail-badge-color:#F2BC32}
+.public-project-detail .project-detail-badge--size{--detail-badge-bg:#B8B8B81A;--detail-badge-color:#ABABAB}
+.public-project-detail .project-detail-badge--requirement{--detail-badge-bg:#E6333324;--detail-badge-color:#FF5555}
 .public-projects-root.public-project-detail .project-detail-badge--cli{
-  background:#000;color:#fff;outline:1px solid rgba(255,255,255,.2);outline-offset:-1px
+  background:#000;color:#D6D6D6;outline:1px solid rgba(255,255,255,.1);outline-offset:-1px
 }
 .public-project-detail .project-detail-hero .project-showcase-number{
   margin:0;font-size:inherit;
@@ -737,8 +737,24 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
   column-gap:clamp(20px,4vw,64px);row-gap:0;
   color:var(--project-text-col,#f8f8f8)
 }
-.public-project-detail .project-detail-body .project-showcase-description{pointer-events:auto;color:var(--project-text-col,#f8f8f8)}
-.public-project-detail .project-detail-body .project-showcase-description-footnote{color:var(--project-text-col,#f8f8f8)}
+.public-project-detail .project-detail-body .project-showcase-description{pointer-events:auto;color:var(--project-summary-color,var(--project-text-col,#f8f8f8))}
+.public-project-detail .project-detail-body .project-showcase-description-footnote{color:var(--project-summary-color,var(--project-text-col,#f8f8f8))}
+/* Project-specific summary and subtitle pigments. Keep the shared palette's
+ * navigation and other inherited text colors independent of these overrides. */
+.public-project-detail[data-project-detail="app-caviar"]{--project-subtitle-color:#77796D;--project-summary-color:#E4E4E4}
+.public-project-detail[data-project-detail="bootscript"]{--project-subtitle-color:#908C7C}
+.public-project-detail[data-project-detail="chatgpt-chat-save-chrome-extension"]{--project-subtitle-color:#D1A56B}
+.public-project-detail[data-project-detail="3d-liquid-glass-26-swift-package"]{--project-subtitle-color:#C97657}
+.public-project-detail[data-project-detail="colosseum"]{--project-subtitle-color:#5B7D5E;--project-summary-color:#F8EDE9}
+.public-project-detail[data-project-detail="latexcel"]{--project-subtitle-color:#AA9D76}
+.public-project-detail[data-project-detail="lightworks"]{--project-subtitle-color:#946F58;--project-summary-color:#FEF1E8}
+.public-project-detail[data-project-detail="liquid-plexiglass-26"]{--project-subtitle-color:#F6D17E;--project-summary-color:#F9F8EB}
+.public-project-detail[data-project-detail="ozoning-board"]{--project-subtitle-color:#C6A98F}
+.public-project-detail[data-project-detail="protocol-monitor-pruner"]{--project-subtitle-color:#BA7864;--project-summary-color:#FFFCE8}
+.public-project-detail[data-project-detail="github-readme-chrome-extension"]{--project-subtitle-color:#D0A0CD;--project-summary-color:#EAE4F6}
+.public-project-detail[data-project-detail="terminal-scalars"]{--project-subtitle-color:#69A9A0}
+.public-project-detail[data-project-detail="thin-airbrush"]{--project-subtitle-color:#FFD8BB;--project-summary-color:#FFFFFF}
+.public-project-detail[data-project-detail="unicode-plus"]{--project-subtitle-color:#BFA77C;--project-summary-color:#FFFBEF}
 .public-project-detail.is-exiting .project-detail-body{opacity:0;transition:opacity .25s ease}
 .public-projects-root .project-showcase-card.is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{opacity:1;transform:scale(1)}
 .public-projects-root .project-showcase-card[data-project-slug="terminal-scalars"].is-photo-ready:has(>.project-showcase-trigger:focus-visible) .project-showcase-photo{transform:scale(1.03)}
@@ -837,7 +853,8 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 }
 .public-project-detail .project-detail-section-title{
   margin:0 0 18px;font-size:clamp(22px,2.6vw,34px);font-weight:650;
-  letter-spacing:-.035em;line-height:1.16;overflow-wrap:anywhere
+  letter-spacing:-.035em;line-height:1.16;overflow-wrap:anywhere;
+  color:var(--project-subtitle-color,inherit)
 }
 .public-project-detail .project-detail-placeholder{margin:0}
 .public-project-detail .project-detail-placeholder+.project-detail-placeholder{margin-top:1em}

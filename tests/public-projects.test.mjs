@@ -611,5 +611,7 @@ test("detail geometry keeps compact baseline alignment, smooth responsive center
   if(types.every(t=>t.tone==="mcp"))assert.equal(badges.filter(b=>b.tone==="requirement").length,0);
  }
  assert.deepEqual(projectDetailBadges("3d-liquid-glass-26-swift-package").map(b=>b.label),["Swift Package","Size pending"]);
- assert.equal(projectDetailBadges("bootscript")[1].label,"Source: 1.28 MB");
+ assert.equal(projectDetailBadges("bootscript")[1].label,"1.28 MB");
+ assert.ok(projectDetailBadges("colosseum").find(b=>b.tone==="size").title.includes("Mirror repository tracked source"));
+ for(const p of PUBLIC_PROJECTS)assert.match(projectDetailBadges(p.slug).find(b=>b.tone==="size").label,/^(?:\d+\.\d+ (?:MB|KB)|Size pending)$/);
  });

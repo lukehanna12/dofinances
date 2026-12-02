@@ -1850,7 +1850,7 @@ try{
   await evaluate("document.querySelector('.project-showcase-card.is-expanded .project-showcase-action').click()");
   await until("location.hash==='#chatstore'&&!!document.querySelector('.public-project-detail.is-settled')",100,30);
   const detailBadges=await evaluate(`(()=>{const row=document.querySelector('.project-detail-badges'),title=document.querySelector('.project-detail-heading'),r=row.getBoundingClientRect();return {labels:[...row.children].map(n=>n.textContent),visible:[...row.children].every(n=>getComputedStyle(n).opacity==="1"&&getComputedStyle(n.firstElementChild).opacity==="1"),below:r.top>=title.getBoundingClientRect().bottom,inside:r.right<=innerWidth};})()`);
-  assert.deepEqual(detailBadges.labels,["Chrome Extension","Source: 1.81 MB","Chrome >=116"]);
+  assert.deepEqual(detailBadges.labels,["Chrome Extension","1.81 MB","Chrome >=116"]);
   assert.ok(detailBadges.visible&&detailBadges.below&&detailBadges.inside,JSON.stringify(detailBadges));
   const detail=await evaluate(`(()=>{
     const hero=document.querySelector('.project-detail-hero'),body=document.querySelector('.project-detail-body'),r=hero.getBoundingClientRect(),b=body.getBoundingClientRect();

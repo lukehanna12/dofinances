@@ -7,15 +7,15 @@ import {rgbFromHex} from "../sites/_apex/assets/home-dashboard/dashboard-tint.js
 test("dedicated project page palette covers all sixteen stable project slugs",()=>{
   const expected={
   "colosseum": {
-    "bg": "#13170d",
+    "bg": "#111915",
     "text": "#FFEEE9"
   },
   "bootscript": {
-    "bg": "#1d1d1a",
+    "bg": "#262521",
     "text": "#fffeeb"
   },
   "app-caviar": {
-    "bg": "#181b26",
+    "bg": "#1F2125",
     "text": "#c4bfb6"
   },
   "hidden-functions": {
@@ -39,19 +39,19 @@ test("dedicated project page palette covers all sixteen stable project slugs",()
     "text": "#ffffff"
   },
   "unicode-plus": {
-    "bg": "#483932",
+    "bg": "#30221D",
     "text": "#ffffff"
   },
   "github-readme-chrome-extension": {
-    "bg": "#3f4a66",
+    "bg": "#323F6B",
     "text": "#ffffff"
   },
   "protocol-monitor-pruner": {
-    "bg": "#453422",
+    "bg": "#4D412E",
     "text": "#e0dece"
   },
   "chatgpt-chat-save-chrome-extension": {
-    "bg": "#6c6c78",
+    "bg": "#39352F",
     "text": "#f1f2e9"
   },
   "liquid-plexiglass-26": {
@@ -59,7 +59,7 @@ test("dedicated project page palette covers all sixteen stable project slugs",()
     "text": "#efedd7"
   },
   "thin-airbrush": {
-    "bg": "#41342b",
+    "bg": "#3F332A",
     "text": "#f7e7db"
   },
   "lightworks": {
@@ -104,4 +104,106 @@ test("dedicated detail edges match the public menu separator without changing ge
   assert.match(rule,/position:absolute;inset:0/);
   assert.match(rule,/pointer-events:none/);
   assert.doesNotMatch(rule,/border-(?:top|bottom):/);
+});
+
+
+test("Requested summary and subtitle pigments remain scoped to individual detail pages; badge tones are shared",()=>{
+ const css=readFileSync(new URL("../sites/_apex/assets/public-projects.css",import.meta.url),"utf8");
+ const expected={
+  "app-caviar": {
+    "bg": "#1F2125",
+    "summary": "#E4E4E4",
+    "subtitle": "#77796D"
+  },
+  "bootscript": {
+    "bg": "#262521",
+    "subtitle": "#908C7C"
+  },
+  "chatgpt-chat-save-chrome-extension": {
+    "bg": "#39352F",
+    "subtitle": "#D1A56B"
+  },
+  "3d-liquid-glass-26-swift-package": {
+    "subtitle": "#C97657"
+  },
+  "colosseum": {
+    "bg": "#111915",
+    "summary": "#F8EDE9",
+    "subtitle": "#5B7D5E"
+  },
+  "latexcel": {
+    "subtitle": "#AA9D76"
+  },
+  "lightworks": {
+    "summary": "#FEF1E8",
+    "subtitle": "#946F58"
+  },
+  "liquid-plexiglass-26": {
+    "summary": "#F9F8EB",
+    "subtitle": "#F6D17E"
+  },
+  "ozoning-board": {
+    "subtitle": "#C6A98F"
+  },
+  "protocol-monitor-pruner": {
+    "bg": "#4D412E",
+    "summary": "#FFFCE8",
+    "subtitle": "#BA7864"
+  },
+  "github-readme-chrome-extension": {
+    "bg": "#323F6B",
+    "summary": "#EAE4F6",
+    "subtitle": "#D0A0CD"
+  },
+  "terminal-scalars": {
+    "subtitle": "#69A9A0"
+  },
+  "thin-airbrush": {
+    "bg": "#3F332A",
+    "summary": "#FFFFFF",
+    "subtitle": "#FFD8BB"
+  },
+  "unicode-plus": {
+    "bg": "#30221D",
+    "summary": "#FFFBEF",
+    "subtitle": "#BFA77C"
+  }
+};
+ for(const [slug,colors] of Object.entries(expected)){
+  const selector='.public-project-detail[data-project-detail="'+slug+'"]{';
+  const declarations=css.split(selector)[1]?.split("}")[0];assert.ok(declarations,slug);
+  assert.ok(declarations.includes("--project-subtitle-color:"+colors.subtitle),slug);
+  if(colors.summary)assert.ok(declarations.includes("--project-summary-color:"+colors.summary),slug);
+  if(colors.bg)assert.equal(PROJECT_DETAIL_PALETTES[slug].bg,colors.bg);
+ }
+ assert.ok(css.includes("color:var(--project-summary-color,var(--project-text-col,#f8f8f8))"));
+ assert.ok(css.includes("color:var(--project-subtitle-color,inherit)"));
+ const badges={
+  "app": [
+    "#5995F124",
+    "#70B3FF"
+  ],
+  "plugin": [
+    "#E657A324",
+    "#F4B1D4"
+  ],
+  "mcp": [
+    "#5A32E933",
+    "#9D89FF"
+  ],
+  "extension": [
+    "#E6B43324",
+    "#F2BC32"
+  ],
+  "size": [
+    "#B8B8B81A",
+    "#ABABAB"
+  ],
+  "requirement": [
+    "#E6333324",
+    "#FF5555"
+  ]
+};
+ for(const [tone,[bg,text]] of Object.entries(badges))assert.ok(css.includes(".public-project-detail .project-detail-badge--"+tone+"{--detail-badge-bg:"+bg+";--detail-badge-color:"+text+"}"),tone);
+ assert.ok(css.includes("background:#000;color:#D6D6D6;outline:1px solid rgba(255,255,255,.1);outline-offset:-1px"));
 });

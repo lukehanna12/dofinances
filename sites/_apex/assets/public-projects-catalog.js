@@ -25,20 +25,20 @@ export const PROJECT_SHOWCASE=Object.freeze([
 // Keep proposed features and comparative research distinct from shipped facts.
 // Authored colors for dedicated project pages only, keyed by stable catalog slug.
 export const PROJECT_DETAIL_PALETTES=Object.freeze({
-  "colosseum":Object.freeze({bg:"#13170d",text:"#FFEEE9"}),
-  "bootscript":Object.freeze({bg:"#1d1d1a",text:"#fffeeb"}),
-  "app-caviar":Object.freeze({bg:"#181b26",text:"#c4bfb6"}),
+  "colosseum":Object.freeze({bg:"#111915",text:"#FFEEE9"}),
+  "bootscript":Object.freeze({bg:"#262521",text:"#fffeeb"}),
+  "app-caviar":Object.freeze({bg:"#1F2125",text:"#c4bfb6"}),
   "hidden-functions":Object.freeze({bg:"#0c0c0c",text:"#ffffff"}),
   "terminal-scalars":Object.freeze({bg:"#060307",text:"#fcfdfc"}),
   "latexcel":Object.freeze({bg:"#151b21",text:"#dddbd5"}),
   "apple-hig-reader":Object.freeze({bg:"#3c6056",text:"#eef1ef"}),
   "ozoning-board":Object.freeze({bg:"#080216",text:"#ffffff"}),
-  "unicode-plus":Object.freeze({bg:"#483932",text:"#ffffff"}),
-  "github-readme-chrome-extension":Object.freeze({bg:"#3f4a66",text:"#ffffff"}),
-  "protocol-monitor-pruner":Object.freeze({bg:"#453422",text:"#e0dece"}),
-  "chatgpt-chat-save-chrome-extension":Object.freeze({bg:"#6c6c78",text:"#f1f2e9"}),
+  "unicode-plus":Object.freeze({bg:"#30221D",text:"#ffffff"}),
+  "github-readme-chrome-extension":Object.freeze({bg:"#323F6B",text:"#ffffff"}),
+  "protocol-monitor-pruner":Object.freeze({bg:"#4D412E",text:"#e0dece"}),
+  "chatgpt-chat-save-chrome-extension":Object.freeze({bg:"#39352F",text:"#f1f2e9"}),
   "liquid-plexiglass-26":Object.freeze({bg:"#191b21",text:"#efedd7"}),
-  "thin-airbrush":Object.freeze({bg:"#41342b",text:"#f7e7db"}),
+  "thin-airbrush":Object.freeze({bg:"#3F332A",text:"#f7e7db"}),
   "lightworks":Object.freeze({bg:"#1d1510",text:"#fcf6e3"}),
   "3d-liquid-glass-26-swift-package":Object.freeze({bg:"#030303",text:"#e6dfdc"})
 });
@@ -275,7 +275,7 @@ export function projectDetailBadges(slug){
  const size=data.bytes===null?"Size pending":data.bytes>=1000000?(data.bytes/1000000).toFixed(2)+" MB":(data.bytes/1000).toFixed(1)+" KB";
  const scope=data.scope==="mirror"?"Mirror":"Source";
  return [...data.types.map(type=>({...type,title:"Project type: "+type.label})),
-  {label:data.bytes===null?size:scope+": "+size,tone:"size",title:data.bytes===null?"Storage size not yet available":scope+" repository tracked source: "+data.bytes.toLocaleString("en-US")+" bytes (2026-12-01); not installed size"},
+  {label:size,tone:"size",title:data.bytes===null?"Storage size not yet available":scope+" repository tracked source: "+data.bytes.toLocaleString("en-US")+" bytes (2026-12-01); not installed size"},
   ...data.requirements.map(label=>({label,tone:"requirement",title:"Requirement: "+label}))];
 }
 
