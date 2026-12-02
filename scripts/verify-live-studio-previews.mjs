@@ -214,6 +214,88 @@ try{
   await evalJS('document.getElementById("studio-preview-toggle").click()');
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
   console.log("PASS: three public Studio pages, inactive preview routing, exact circle, drag/push, sticky sidebar, and mobile bounds");
+
+  // The same optical assets are now public on the real homepage. Confirm
+  // all canonical destinations, actual rounded hit geometry, and origin-aware
+  // history behavior in the deployed application, not only the preview.
+  const apex=process.env.PUBLIC_HOME_ORIGIN||"https://dofinances.com";
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
+  await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await cmd("Page.navigate",{url:apex+"/?release="+(process.env.GITHUB_SHA||Date.now())});
+  await until('document.querySelectorAll("[data-home-project-link]").length===16&&window.__dofPublicRouter?.state==="home"',"live Home project links");
+  await until('document.readyState==="complete"&&document.querySelectorAll(".studio-square-glow").length===16',"live Home shared glow");
+  await pause(650);
+  const linked=await evalJS(`(async()=>{
+    const catalog=await import("/assets/public-projects-catalog.js");
+    return [...document.querySelectorAll("[data-home-project-link]")].map(link=>{
+      const tile=link.parentElement,r=tile.getBoundingClientRect(),a=link.getBoundingClientRect();
+      const project=catalog.projectFromPublicHash(tile.dataset.homeProjectIcon);
+      return {slug:tile.dataset.homeProjectIcon,href:link.getAttribute("href"),expected:catalog.publicProjectHref(project),
+        width:a.width/r.width,height:a.height/r.height,rounded:parseFloat(getComputedStyle(link).borderTopLeftRadius)>0};
+    });
+  })()`);
+  assert.equal(new Set(linked.map(p=>p.href)).size,16,"All projects have unique detail destinations");
+  assert.ok(linked.every(p=>p.href===p.expected&&Math.abs(p.width-.6)<.004&&Math.abs(p.height-.6)<.004&&p.rounded),"Canonical links and centered rounded 60% hit geometry");
+  const chooseLink=()=>evalJS(`(()=>{
+    for(const link of document.querySelectorAll("[data-home-project-link]")){
+      const t=link.parentElement,r=t.getBoundingClientRect(),s=getComputedStyle(t);
+      if(r.left<0||r.right>innerWidth||r.top<50||r.bottom>innerHeight-80||
+        Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)<.7)continue;
+      const cx=r.x+r.width/2,cy=r.y+r.height/2,coreY=r.y+r.height*.23,outerY=r.y+r.height*.19,
+        cornerX=r.x+r.width*.205,cornerY=r.y+r.height*.205;
+      if(document.elementFromPoint(cx,cy)!==link||document.elementFromPoint(cx,coreY)!==link)continue;
+      return {slug:t.dataset.homeProjectIcon,href:link.getAttribute("href"),cx,cy,coreY,outerY,cornerX,cornerY};
+    }
+    return null;
+  })()`);
+  const selected=await chooseLink();
+  assert.ok(selected,"Visible native home link");
+  const clickAt=async(x,y)=>{
+    await mouse("mouseMoved",x,y);await mouse("mousePressed",x,y,"left",1);await mouse("mouseReleased",x,y,"left",0);
+  };
+  await clickAt(selected.cx,selected.outerY);await pause(150);
+  assert.equal(await evalJS("location.pathname"),"/","Outer glow is not a navigation target");
+  await clickAt(selected.cornerX,selected.cornerY);await pause(150);
+  assert.equal(await evalJS("location.pathname"),"/","Rounded core corner is not clickable");
+  await mouse("mouseMoved",selected.cx,selected.coreY);await pause(160);
+  assert.ok(await evalJS('Number(document.querySelector("[data-home-project-icon='+selected.slug+']").style.getPropertyValue("--studio-icon-glow"))')>.83,"Glow remains active over the live clickable core");
+  await clickAt(selected.cx,selected.coreY);
+  const detailFor=slug=>'document.querySelector(".public-project-detail")?.dataset.projectDetail==='+JSON.stringify(slug);
+  await until(detailFor(selected.slug),"Direct desktop Home-to-project detail");
+  assert.equal(await evalJS("location.pathname+location.hash"),selected.href);
+  assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
+  assert.ok(await evalJS('history.state?.dofinancesProjectFromHome===true'));
+  assert.equal(await evalJS('document.querySelectorAll("[data-home-project-link]:not([inert])").length'),0,"No inactive Home links on the detail route");
+  await evalJS('document.querySelector("[data-project-detail-back]").click()');
+  await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&document.querySelectorAll("[data-home-project-link]:not([inert])").length===16',"Home back restores links");
+  await evalJS("history.forward()");
+  await until(detailFor(selected.slug),"Browser Forward restores the same project");
+  assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
+  await evalJS("history.back()");
+  await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"',"Browser Back restores Home");
+  await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:3,mobile:true});
+  await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+  await pause(650);
+  const phone=await chooseLink();
+  assert.ok(phone,"Visible phone project link");
+  await touch("touchStart",phone.cx,phone.cy);
+  await touch("touchMove",phone.cx,phone.cy+20);
+  await touch("touchEnd",0,0);await pause(180);
+  assert.equal(await evalJS("location.pathname"),"/","Finger drag never opens a project");
+  await touch("touchStart",phone.cx,phone.coreY);await touch("touchEnd",0,0);
+  await until(detailFor(phone.slug),"Phone tap inside rounded core opens project");
+  assert.equal(await evalJS("location.pathname+location.hash"),phone.href);
+  assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
+  await evalJS('document.querySelector("[data-project-detail-back]").click()');
+  await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"',"Phone project back returns Home");
+  await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
+  await cmd("Page.navigate",{url:apex+"/projects#bootscript"});
+  await until(detailFor("bootscript"),"Direct project deep link");
+  assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to Projects");
+  await evalJS('document.querySelector("[data-project-detail-back]").click()');
+  await until('location.pathname==="/projects"&&!location.hash&&document.querySelectorAll(".project-showcase-grid .project-showcase-card").length===16',"Direct project back still opens gallery");
+  console.log("PASS: sixteen live project links, exact rounded core, desktop and touch navigation, drag exclusion, homepage return, browser history and gallery fallback");
 }finally{
   try{socket?.close();}catch{}
   try{chrome.kill("SIGTERM");}catch{}

@@ -168,7 +168,10 @@ export function mountStudioIconGlow(root){
     const s=getComputedStyle(tile),radius=parseFloat(s.borderTopLeftRadius)||0;
     const top=parseFloat(s.borderTopWidth)||0,right=parseFloat(s.borderRightWidth)||0,
       bottom=parseFloat(s.borderBottomWidth)||0,left=parseFloat(s.borderLeftWidth)||0;
-    const inset=(near,far)=>"calc(20% + "+(.20*(near+far)-near)+"px)";
+    const inset=(near,far)=>{
+      const offset=.20*(near+far)-near;
+      return "calc(20% "+(offset<0?"- ":"+ ")+Math.abs(offset)+"px)";
+    };
     link.style.inset=[inset(top,bottom),inset(right,left),inset(bottom,top),inset(left,right)].join(" ");
     link.style.borderRadius=(radius*ICON_GLOW_CORE)+"px";
   }
