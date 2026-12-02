@@ -1269,7 +1269,7 @@ async function initialize(){
       {binding:1,resource:{buffer:tileBuffer}},
       {binding:2,resource:{buffer}},
       {binding:3,resource:{buffer:tintTileBuffer}},
-      {binding:4,resource:(clockTexture||(reference&&referenceGlyphTexture&&!(buffer===routeCompositeGlobalsBuffer&&routeGlyphSharesDisplay)?referenceGlyphTexture:glyphMaskTexture)).createView()},
+      {binding:4,resource:clockTexture?clockTexture.createView():(reference&&referenceGlyphTexture&&!(buffer===routeCompositeGlobalsBuffer&&routeGlyphSharesDisplay)?referenceGlyphTexture:glyphMaskTexture).createView()},
       {binding:5,resource:{buffer:materialBuffer}},
       {binding:6,resource:{buffer:regionBuffer}},
       // Source-only artwork binding 7 belongs exclusively to the capture
