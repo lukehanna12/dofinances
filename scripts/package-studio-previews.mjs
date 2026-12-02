@@ -29,6 +29,11 @@ export function packageStudio(output){
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   const optics=prepareLandingOptics(assets);
   for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js"])cpSync(join(src,file),join(assets,file));
+  // Permit the landing-only overflow menu at any width. Other studies and
+  // the original compact menu retain their existing breakpoint.
+  const menuPath=join(assets,"public-home-menu.js");
+  writeFileSync(menuPath,once(readFileSync(menuPath,"utf8"),
+    'if(!compact.matches)return;','if(!compact.matches&&document.body.dataset.studioTopbar!=="rule")return;'));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");
   routing=once(routing,'const routePath=()=>location.pathname.replace(/\\/+$/,"")||"/";','const routePath=()=>document.body.dataset.studioPreview==="project-example"?"/projects":"/";');

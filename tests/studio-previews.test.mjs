@@ -465,3 +465,11 @@ test("Studio top bar study is local to landing, lightweight and independently se
     assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/studio-topbar/);
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test("Rule overflow packs only whole labels and reserves the menu only when necessary",async()=>{
+  const {fitRuleLabels}=await import("../studio/previews/studio-topbar.js");
+  assert.deepEqual(fitRuleLabels([180,90,50,100],420,380),[true,true,true,true]);
+  assert.deepEqual(fitRuleLabels([180,90,50,100],250,210),[true,false,false,false]);
+  assert.deepEqual(fitRuleLabels([180,90,50,100],170,130),[false,true,false,false]);
+  assert.deepEqual(fitRuleLabels([180,90,50,100],40,0),[false,false,false,false]);
+});

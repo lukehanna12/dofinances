@@ -93,7 +93,7 @@ try{
         const q=await evalJS(measure);
         assert.equal(q.height,44);assert.equal(q.top,0);assert.equal(q.width,q.viewport);
         assert.ok(q.controls.every(c=>c.x>=-.1&&c.x+c.w<=q.width+.1&&c.y>=-.1&&c.y+c.h<=44.1),"Unclipped controls "+style+" "+JSON.stringify(q));
-        assert.equal(q.controls.length,width<749?3:6);
+        if(style!=="rule")assert.equal(q.controls.length,width<749?3:6);
         if(width===1280)signatures.add(JSON.stringify([q.background,q.controls]));
         else{
           await evalJS('document.getElementById("public-menu-toggle").click()');
@@ -111,15 +111,39 @@ try{
     await mouse("mouseMoved",640,400);
     const ruleRead=`(()=>{const e=document.querySelector("#global-menu .global-menu-links button"),r=e.getBoundingClientRect(),s=getComputedStyle(e),d=getComputedStyle(e,"::after"),t=getComputedStyle(e.querySelector(".studio-rule-text"));return {x:r.x+r.width/2,y:r.y+r.height/2,h:r.height,bg:s.backgroundColor,color:s.color,weight:s.fontWeight,caps:s.textTransform,scale:new DOMMatrix(t.transform).d,divider:d.height,dividerWidth:d.width,dividerColor:d.backgroundColor,bar:getComputedStyle(document.getElementById("global-menu")).backgroundColor}})()`;
     const rule=await evalJS(ruleRead);
-    assert.equal(rule.bar,"rgb(155, 155, 155)");assert.equal(rule.color,"rgb(53, 53, 53)");
+    assert.equal(rule.bar,"rgb(103, 107, 113)");assert.equal(rule.color,"rgb(32, 32, 32)");
     assert.equal(rule.weight,"700");assert.equal(rule.caps,"uppercase");assert.ok(Math.abs(rule.scale-1.1)<.00001);
     assert.equal(rule.divider,"22px");assert.equal(rule.dividerWidth,"1px");assert.equal(rule.dividerColor,"rgb(200, 200, 200)");
     assert.equal(rule.h,36);assert.equal(rule.bg,"rgba(0, 0, 0, 0)");
+    assert.equal(await evalJS('getComputedStyle(document.querySelector("#global-menu-links button")).fontSize'),"30px");
     await mouse("mouseMoved",rule.x,rule.y);await pause(160);
-    assert.equal((await evalJS(ruleRead)).bg,"rgb(178, 178, 178)");
+    assert.equal((await evalJS(ruleRead)).bg,"rgb(153, 157, 162)");
     await mouse("mousePressed",rule.x,rule.y,"left",1);await pause(160);
-    assert.equal((await evalJS(ruleRead)).bg,"rgb(136, 136, 136)");
+    assert.equal((await evalJS(ruleRead)).bg,"rgb(133, 137, 143)");
     await mouse("mouseReleased",rule.x,rule.y,"left",0);await mouse("mouseMoved",640,400);
+    const overflowRead=`(()=>{const bar=document.getElementById("global-menu"),links=document.getElementById("global-menu-links"),panel=document.getElementById("public-menu-panel");
+      const read=node=>[...node.querySelectorAll("button")].map(e=>e.textContent.trim());
+      const r=links.getBoundingClientRect();
+      return {visible:read(links),overflow:read(panel),width:r.width,menu:getComputedStyle(document.getElementById("public-menu-toggle")).display,
+      fits:[...links.querySelectorAll("button")].every(e=>{const q=e.getBoundingClientRect();return q.left>=r.left-.5&&q.right<=r.right+.5})};})()`;
+    const counts=[];
+    for(const width of [1280,960,800,640,500,390,320]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
+      await pause(240);
+      const q=await evalJS(overflowRead);
+      assert.deepEqual([...q.visible,...q.overflow].sort(),["FAQs","Projects","Quick Downloads","Settings"].sort());
+      assert.ok(q.fits,"Rule visible labels fit their actual available width "+JSON.stringify(q));
+      assert.equal(q.menu!=="none",q.overflow.length>0);
+      counts.push(q.visible.length);
+      if(q.overflow.length){
+        await evalJS('document.getElementById("public-menu-toggle").click()');
+        await until('!document.getElementById("public-menu-panel").hidden',"overflow opens at "+width);
+        assert.deepEqual((await evalJS(overflowRead)).overflow,q.overflow);
+        await evalJS('document.getElementById("public-menu-panel").querySelector("button").click()');
+      }
+    }
+    assert.equal(counts[0],4);assert.ok(counts[5]>0&&counts[5]<4);assert.ok(new Set(counts).size>=3);
+    console.log("PASS: Rule adaptive overflow widths and visible counts "+JSON.stringify(counts));
     await evalJS('document.getElementById("studio-preview-toggle").click()');
     await evalJS('document.getElementById("studio-topbar-full-preview").click()');
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
