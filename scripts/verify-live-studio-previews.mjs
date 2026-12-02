@@ -79,7 +79,7 @@ try{
     if(offscreen)assert.equal(await evalJS("window.__dashboardWebGPU.offscreenPixelProof[3]"),255,"Actual WebGPU attachment readback");
     else assert.equal(await evalJS('document.getElementById("cta6-mosaic").dataset.glassStartup'),"ready");
   };
-  const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
+  const touch=(type,x,y,timestamp)=>cmd("Input.dispatchTouchEvent",{type,...(timestamp===undefined?{}:{timestamp}),touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
   if(process.env.DOFINANCES_SMOKE_TARGET==="topbar"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
@@ -721,8 +721,23 @@ try{
   assert.equal(await evalJS("location.pathname"),"/","Finger drag never opens a project");
   const tap=await chooseLink();
   assert.ok(tap,"Visible phone target after drag");
-  await touch("touchStart",tap.cx,tap.coreY);await touch("touchEnd",0,0);
-  await until(detailFor(tap.slug),"Phone tap inside rounded core opens project");
+  // CDP commands are acknowledged only after Chromium processes their input.
+  // Software WebGPU can delay that acknowledgement past the app's 500ms
+  // long-press threshold. Represent a real 60ms physical tap, not two
+  // timestamps separated by renderer/transport latency. The hold and
+  // drag checks above still exercise their real durations and movement.
+  await evalJS(`(()=>{window.__phoneTapTrace=[];for(const type of ["pointerdown","pointerup","pointercancel","contextmenu","dofinances:home-project"]){
+    window.addEventListener(type,e=>{const hit=e.clientX===undefined?null:document.elementFromPoint(e.clientX,e.clientY);
+      window.__phoneTapTrace.push({type,time:e.timeStamp,handled:performance.now(),x:e.clientX,y:e.clientY,
+        target:e.target?.closest?.("[data-home-project-link]")?.dataset.projectHref,hit:hit?.closest?.("[data-home-project-link]")?.dataset.projectHref,href:e.detail?.href});},{capture:true});
+  }})()`);
+  const tapStarted=Date.now()/1000;
+  const commandStarted=Date.now();
+  await touch("touchStart",tap.cx,tap.coreY,tapStarted);
+  const downAckMs=Date.now()-commandStarted;
+  await touch("touchEnd",0,0,tapStarted+.060);
+  try{await until(detailFor(tap.slug),"Phone tap inside rounded core opens project");}
+  catch(error){console.error("Phone tap diagnostics",JSON.stringify({tap,downAckMs,trace:await evalJS("window.__phoneTapTrace"),route:await evalJS("location.pathname+location.hash")}));throw error;}
   assert.equal(await evalJS("location.pathname+location.hash"),tap.href);
   assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
