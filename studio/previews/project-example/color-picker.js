@@ -1,3 +1,4 @@
+import {propertyFor,readColors,saveColor,productionDifferences,colorHex} from "./color-database.js";
 // Studio-only project example utility. No project slug, catalog or example artwork dependencies.
 const hostId="studio-project-color-picker";
 if(document.body.dataset.studioPreview==="project-example"&&!document.getElementById(hostId)){
@@ -7,6 +8,7 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
   const icon=path=>'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
   const copy=icon('<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>');
   const pipette=icon('<path d="m12 9-8.414 8.414A2 2 0 0 0 3 18.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 0 3.828 21h1.344a2 2 0 0 0 1.414-.586L15 12"/><path d="m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z"/><path d="m2 22 .414-.414"/>');
+  const scrollIcon=icon('<path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M18 17V5a2 2 0 0 0-2-2H4"/>');
   const check=icon('<path d="M20 6 9 17l-5-5"/>');
   shadow.innerHTML=`
     <style>
@@ -14,12 +16,13 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
       *{box-sizing:border-box}
       #cp-root{background:#1a1a1a;color:#eee;border:1px solid #333;border-radius:8px;padding:12px;box-shadow:0 10px 30px #000}
       #cp-header{cursor:move;padding-bottom:8px;border-bottom:1px solid #333;margin-bottom:10px;font-weight:bold;text-transform:uppercase;opacity:.6;touch-action:none}
-      #cp-segments{position:relative;display:flex;background:#292929;border-radius:5px;padding:2px;margin-bottom:10px;height:27px;isolation:isolate}
-      #cp-segment-thumb{position:absolute;inset:2px auto 2px 2px;width:calc((100% - 4px)/2);background:#505050;border-radius:4px;transition:transform 200ms cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:-1}
-      #cp-segments[data-mode=text] #cp-segment-thumb{transform:translateX(100%)}
+      #cp-segments{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;background:#292929;border-radius:5px;padding:2px;margin-bottom:7px}
+      .cp-segment{grid-column:span 2;min-height:26px}.cp-segment:nth-last-child(-n+2){grid-column:span 3}
       button,input{font:inherit;color:inherit}
       .cp-segment{flex:1;border:0;background:transparent;color:#999;font-weight:500;padding:0;border-radius:4px;cursor:pointer}
-      .cp-segment[aria-pressed=true],.cp-segment:hover{color:#fff}
+      .cp-segment[aria-pressed=true]{color:#fff;background:#505050}.cp-segment:hover{color:#fff}
+      #cp-badge-wrap{margin:0 0 8px}#cp-badge-wrap[hidden]{display:none}#cp-badge{width:100%;background:#333;color:#fff;border:0;border-radius:4px;padding:5px;font:11px system-ui}
+      #cp-actions{display:flex;gap:4px;margin-top:7px;height:28px}#cp-save,#cp-report{background:#444;color:#fff;border:0;border-radius:4px;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;gap:5px}#cp-save{flex:1}#cp-report{width:32px;flex:none}#cp-save:hover,#cp-report:hover{background:#555}#cp-status{min-height:14px;margin-top:6px;font-size:10px;color:#bbb;overflow-wrap:anywhere}#cp-status:empty{display:none}#cp-report-output{width:100%;height:74px;background:#292929;color:#eee;border:1px solid #555;border-radius:4px;margin-top:6px;resize:vertical;font:10px monospace;user-select:text}#cp-report-output[hidden]{display:none}
       #cp-map{width:100%;height:100px;position:relative;border-radius:4px;overflow:hidden;cursor:crosshair;touch-action:none}
       #cp-white,#cp-black{position:absolute;inset:0;pointer-events:none}
       #cp-white{background:linear-gradient(to right,#fff,transparent)}
@@ -50,14 +53,16 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
     </style>
     <div id="cp-root" data-ready="false">
       <div id="cp-header">Theme Color Control</div>
-      <div id="cp-segments" data-mode="background" role="group" aria-label="Color target"><div id="cp-segment-thumb"></div>
-        <button type="button" class="cp-segment" data-mode="background" aria-pressed="true">Background</button>
-        <button type="button" class="cp-segment" data-mode="text" aria-pressed="false">Text</button>
+      <div id="cp-segments" data-mode="background" role="group" aria-label="Color target">
+        ${[["background","Background"],["text","Summary"],["subtitle","Subtitles"],["badge-bg","Badge background"],["badge-text","Badge text"]].map(([mode,label])=>`<button type="button" class="cp-segment" data-mode="${mode}" aria-pressed="${mode==="background"}">${label}</button>`).join("")}
       </div>
+      <div id="cp-badge-wrap" hidden><select id="cp-badge" aria-label="Badge type"></select></div>
       <div id="cp-map"><div id="cp-white"></div><div id="cp-black"></div><div id="cp-tick"></div></div>
       <input id="cp-hue" type="range" min="0" max="360" aria-label="Hue">
       ${["r","g","b","a"].map(c=>`<div class="cp-row"><span>${c.toUpperCase()}</span><input type="number" id="cp-i-${c}" min="0" max="${c==="a"?1:255}" step="${c==="a"?.01:1}" aria-label="${c.toUpperCase()} value"><input type="range" id="cp-s-${c}" min="0" max="${c==="a"?1:255}" step="${c==="a"?.01:1}" aria-label="${c.toUpperCase()} slider"></div>`).join("")}
       <div id="cp-hex-wrap"><button type="button" id="cp-dropper" title="Sample color" aria-label="Sample color">${pipette}</button><input type="text" id="cp-hex" aria-label="Hexadecimal color" maxlength="7" autocomplete="off" spellcheck="false"><button type="button" id="cp-copy" title="Copy hex color" aria-label="Copy hex color"><span id="cp-copy-icon">${copy}</span><span id="cp-check">${check}</span></button></div>
+      <div id="cp-actions"><button type="button" id="cp-save">Save</button><button type="button" id="cp-report" title="Copy saved color differences" aria-label="Copy saved color differences">${scrollIcon}</button></div>
+      <div id="cp-status" role="status" aria-live="polite"></div><textarea id="cp-report-output" aria-label="Color differences" readonly hidden></textarea>
     </div>`;
   document.body.append(host);
   const $=id=>shadow.getElementById(id),root=$("cp-root"),hexInput=$("cp-hex");
@@ -85,6 +90,10 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
     value=value.trim();
     const hex=hexRGB(value);
     if(hex)return [...hex,1];
+    if(/^#[0-9a-f]{8}$/i.test(value))return [0,2,4,6].map((i,n)=>parseInt(value.slice(i+1,i+3),16)/(n===3?255:1));
+    if(/^#[0-9a-f]{4}$/i.test(value))return cssColor("#"+[...value.slice(1)].map(c=>c+c).join(""));
+    const srgb=value.match(/^color\(srgb\s+([-\d.e+]+)\s+([-\d.e+]+)\s+([-\d.e+]+)(?:\s*\/\s*([-\d.e+]+%?))?\s*\)$/i);
+    if(srgb)return [...srgb.slice(1,4).map(x=>clamp(Number(x)*255,0,255)),srgb[4]===undefined?1:clamp(parseFloat(srgb[4])/(srgb[4].endsWith("%")?100:1),0,1)];
     const match=value.match(/^rgba?\(\s*([\d.]+%?)\s*[, ]\s*([\d.]+%?)\s*[, ]\s*([\d.]+%?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
     if(match){
       const channel=x=>clamp(parseFloat(x)*(x.endsWith("%")?2.55:1),0,255);
@@ -98,13 +107,41 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
     const [r,g,b,a]=ctx.getImageData(0,0,1,1).data;return [r,g,b,a/255];
   };
   // Only the preview's mounted detail is targeted. Never choose an unrelated card or placeholder.
-  let mode="background",project=null,description=null,state={h:0,s:0,v:0,a:1};
+  let mode="background",project=null,description=null,badgeTone="",state={h:0,s:0,v:0,a:1};
   const histories=new WeakMap();
-  const target=()=>mode==="text"?description:project;
+  const badgeMode=()=>mode.startsWith("badge-");
+  const badgeGroups=()=>{
+    const groups=new Map();
+    for(const badge of project?.querySelectorAll(".project-detail-badge")||[]){
+      const tone=[...badge.classList].find(c=>c.startsWith("project-detail-badge--"))?.slice("project-detail-badge--".length);
+      if(tone){if(!groups.has(tone))groups.set(tone,[]);groups.get(tone).push(badge);}
+    }
+    return groups;
+  };
+  const elements=()=>{
+    if(!project)return [];
+    if(mode==="background")return [project];
+    if(mode==="text")return description?[description]:[];
+    if(mode==="subtitle")return [...project.querySelectorAll(".project-detail-section-title")];
+    return badgeGroups().get(badgeTone)||[];
+  };
+  const target=()=>elements()[0]||null;
+  const property=()=>propertyFor(mode,badgeTone);
+  const status=message=>{$("cp-status").textContent=message;};
+  function updateBadgeChoices(){
+    const select=$("cp-badge"),groups=badgeGroups();
+    if(!groups.has(badgeTone))badgeTone=groups.keys().next().value||"";
+    select.replaceChildren(...[...groups].map(([tone,els])=>{
+      const option=document.createElement("option");option.value=tone;option.textContent=els.map(e=>e.textContent.trim()).join(" / ");return option;
+    }));
+    select.value=badgeTone;$("cp-badge-wrap").hidden=!badgeMode();
+  }
   function history(){
-    const el=target();if(!el)return null;
-    if(!histories.has(el))histories.set(el,[]);
-    return histories.get(el);
+    if(!project||!target())return null;
+    if(!histories.has(project))histories.set(project,new Map());
+    const h=histories.get(project),key=property();
+    if(!h.has(key))h.set(key,[]);
+    return h.get(key);
   }
   function remember(){
     const h=history();if(!h)return;
@@ -122,10 +159,11 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
       $("cp-s-"+c).value=value;if(preserve!==input)input.value=value;
     });
     root.dataset.ready=String(Boolean(target()));
-    for(const el of shadow.querySelectorAll("input,#cp-copy,#cp-dropper"))el.disabled=!target()||(el.id==="cp-dropper"&&!("EyeDropper" in window));
+    for(const el of shadow.querySelectorAll("input,#cp-copy,#cp-dropper,#cp-save"))el.disabled=!target()||(el.id==="cp-dropper"&&!("EyeDropper" in window));
     if(!apply||!target()?.isConnected)return;
-    if(mode==="text"){
-      description.style.setProperty("color",rgba,"important");
+    if(mode!=="background"){
+      for(const el of elements())el.style.setProperty(mode==="badge-bg"?"background-color":"color",rgba,"important");
+      if(mode==="text")for(const el of description.querySelectorAll(".project-showcase-description-footnote"))el.style.setProperty("color",rgba,"important");
     }else{
       // The actual detail background and artwork fade share this existing CSS token.
       project.style.setProperty("--project-bg",rgba,"important");
@@ -137,8 +175,8 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
   function load(){
     const el=target();
     const css=el&&getComputedStyle(el);
-    const color=cssColor(mode==="text"?css?.color:css?.getPropertyValue("--project-bg"))||
-      (mode==="text"?[255,255,255,1]:[0,0,0,1]);
+    const color=cssColor(mode==="background"?css?.getPropertyValue("--project-bg"):mode==="badge-bg"?css?.backgroundColor:css?.color)||
+      (mode==="background"?[0,0,0,1]:[255,255,255,1]);
     const [h,s,v]=toHSV(...color.slice(0,3));state={h,s,v,a:color[3]};
     render();
   }
@@ -146,7 +184,24 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
     const next=document.querySelector(".public-project-detail[data-project-detail]");
     const desc=next?.querySelector(".project-showcase-description:not(.project-detail-placeholder)")||null;
     if(next===project&&desc===description)return;
-    project=next;description=desc;load();
+    project=next;description=desc;updateBadgeChoices();
+    if(project){
+      try{
+        const originalMode=mode,originalTone=badgeTone;
+        for(const record of readColors().filter(r=>r.slug===project.dataset.projectDetail)){
+          const badge=record.property.match(/^project-detail-badge--([a-z][a-z0-9-]*)#(color|background-color)$/);
+          mode=badge?(badge[2]==="color"?"badge-text":"badge-bg"):record.property===propertyFor("background")?"background":record.property===propertyFor("text")?"text":record.property===propertyFor("subtitle")?"subtitle":"";
+          if(!mode)continue;
+          if(badge)badgeTone=badge[1];
+          if(!target())continue;
+          const color=cssColor(record.hex);if(!color)continue;
+          const [h,s,v]=toHSV(...color.slice(0,3));state={h,s,v,a:color[3]};
+          render(true);
+        }
+        mode=originalMode;badgeTone=originalTone;updateBadgeChoices();
+      }catch(error){status("Saved colors unavailable: "+error.message);}
+    }
+    load();
   }
   const observer=new MutationObserver(sync);
   observer.observe(document.body,{childList:true,subtree:true});
@@ -154,12 +209,13 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
     if(mode===button.dataset.mode)return;
     mode=button.dataset.mode;$("cp-segments").dataset.mode=mode;
     shadow.querySelectorAll(".cp-segment").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
-    load();
+    updateBadgeChoices();load();
   }));
+  $("cp-badge").addEventListener("change",()=>{badgeTone=$("cp-badge").value;load();});
   // Scope undo and keyboard events to the tool; leave native text undo alone.
   shadow.addEventListener("keydown",e=>{
     e.stopPropagation();
-    if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&!e.target.matches("input:not([type=range])")){
+    if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&!e.target.matches("input:not([type=range]),textarea,select")){
       const h=history();if(h?.length){state=h.pop();render(true);e.preventDefault();}
     }
   });
@@ -220,21 +276,43 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
     });
   });
   $("cp-dropper").addEventListener("click",async()=>{
-    const selected=target(),selectedMode=mode;
+    const selected=target(),selectedMode=mode,selectedProperty=property();
     if(!selected||!("EyeDropper" in window))return;
     try{
       const {sRGBHex}=await new EyeDropper().open();
-      if(mode!==selectedMode||target()!==selected)return;
+      if(mode!==selectedMode||target()!==selected||property()!==selectedProperty)return;
       const rgb=hexRGB(sRGBHex);if(rgb){remember();setRGB(rgb);render(true);}
     }catch(error){if(error.name!=="AbortError")console.warn("Studio color picker:",error);}
   });
   let copiedTimer;
   $("cp-copy").addEventListener("click",async()=>{
     try{
-      await navigator.clipboard.writeText(toHex(toRGB(state)));
+      await navigator.clipboard.writeText(colorHex(toRGB(state),state.a));
       const button=$("cp-copy");button.classList.add("copied");button.title="Copied!";
       clearTimeout(copiedTimer);copiedTimer=setTimeout(()=>{button.classList.remove("copied");button.title="Copy hex color";},2000);
     }catch(error){console.warn("Studio color picker: clipboard unavailable",error);}
+  });
+  $("cp-save").addEventListener("click",()=>{
+    if(!target())return;
+    try{
+      const name=project.getAttribute("aria-label")||project.querySelector("h1")?.textContent.trim()||project.dataset.projectDetail;
+      saveColor({slug:project.dataset.projectDetail,name,property:property(),hex:colorHex(toRGB(state),state.a)});
+      status("Saved "+name+" | "+property());
+    }catch(error){status("Save failed: "+error.message);}
+  });
+  $("cp-report").addEventListener("click",async()=>{
+    const button=$("cp-report"),output=$("cp-report-output");
+    button.disabled=true;output.hidden=true;output.value="";status("Comparing saved colors with production...");
+    try{
+      const records=readColors(),report=await productionDifferences(records,cssColor);
+      if(!report){status(records.length?"No saved color differences.":"No saved colors.");return;}
+      output.value=report;
+      // Fetching production may outlast clipboard user activation in some browsers.
+      // Leave a selectable copyable result if the automatic write is rejected.
+      try{await navigator.clipboard.writeText(report);status("Copied "+report.split("\n").length+" color differences.");}
+      catch{output.hidden=false;output.focus();output.select();status("Report ready. Copy the selected text.");}
+    }catch(error){status("Comparison failed: "+error.message);}
+    finally{button.disabled=false;}
   });
   let offsetX=0,offsetY=0;
   const place=(x,y)=>{

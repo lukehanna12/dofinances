@@ -76,6 +76,47 @@ try{
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
   if(process.env.DOFINANCES_SMOKE_TARGET==="topbar"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
+    // Direct picker verification runs independently of landing optical assertions.
+    await cmd("Page.navigate",{url:origin+"/project-example?release="+(process.env.GITHUB_SHA||Date.now())});
+    await until('document.getElementById("studio-project-color-picker")?.shadowRoot?.getElementById("cp-root").dataset.ready==="true"',"Studio project colors");
+    const result=await evalJS(`(async()=>{
+      const s=document.getElementById("studio-project-color-picker").shadowRoot;
+      const p=document.querySelector(".public-project-detail"),field=s.getElementById("cp-hex");
+      const db=await import("/assets/project-example/color-database.js");
+      const slug=p.dataset.projectDetail, name=p.getAttribute("aria-label");
+      const mode=m=>s.querySelector(".cp-segment[data-mode="+m+"]").click();
+      const enter=value=>{field.focus();field.value=value;field.dispatchEvent(new Event("input",{bubbles:true}));field.blur();};
+      const save=()=>s.getElementById("cp-save").click();
+      const initial=getComputedStyle(p.querySelector(".project-detail-section-title")).color;
+      mode("subtitle");enter("123abc");save();
+      const subtitles=[...p.querySelectorAll(".project-detail-section-title")].every(e=>getComputedStyle(e).color==="rgb(18, 58, 188)");
+      mode("badge-bg");enter("#abcdef");const alpha=s.getElementById("cp-i-a");alpha.focus();alpha.value=".5";alpha.dispatchEvent(new Event("input"));alpha.blur();save();
+      const tone=s.getElementById("cp-badge").value,badge=p.querySelector(".project-detail-badge--"+tone);
+      const background=getComputedStyle(badge).backgroundColor;
+      mode("badge-text");enter("#112233");save();enter("#223344");save();
+      const badgeText=getComputedStyle(badge).color;
+      const records=db.readColors();
+      const reportButton=s.getElementById("cp-report");
+      let copied="";
+      Object.defineProperty(navigator.clipboard,"writeText",{configurable:true,value:async value=>{copied=value;}});
+      reportButton.click();
+      for(let i=0;i<100&&reportButton.disabled;i++)await new Promise(r=>setTimeout(r,100));
+      const status=s.getElementById("cp-status").textContent;
+      return {subtitles,initial,background,badgeText,records,copied,status,slug,name,tone};
+    })()`);
+    assert.equal(result.subtitles,true);
+    assert.equal(result.background,"rgba(171, 205, 239, 0.5)");
+    assert.equal(result.badgeText,"rgb(34, 51, 68)");
+    assert.equal(result.records.length,3);
+    assert.ok(result.copied.includes(result.name+" project-detail-section-title#color: #123ABC"),result.status);
+    assert.ok(result.copied.includes("project-detail-badge--"+result.tone+"#background-color: #ABCDEF80"),result.status);
+    assert.ok(result.copied.includes("project-detail-badge--"+result.tone+"#color: #223344"),result.status);
+    await cmd("Page.reload",{ignoreCache:true});
+    await until('document.getElementById("studio-project-color-picker")?.shadowRoot?.getElementById("cp-root").dataset.ready==="true"',"reloaded Studio color database");
+    assert.equal(await evalJS('getComputedStyle(document.querySelector(".project-detail-section-title")).color'),"rgb(18, 58, 188)");
+    await evalJS('localStorage.removeItem("dofinances.studio.project-colors.v1")');
+    console.log("PASS: saved subtitle and individual badge colors, alpha, overwrite, production diff, and reload persistence");
+
     await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('document.readyState==="complete"&&!!document.getElementById("studio-topbar-lab")',"Studio-only top bar laboratory");
     await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');

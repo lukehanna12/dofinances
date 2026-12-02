@@ -65,6 +65,7 @@ export function packageStudio(output){
       const picker="project-example/color-picker.js";
       mkdirSync(join(assets,"project-example"),{recursive:true});
       cpSync(join(src,picker),join(assets,picker));
+      cpSync(join(src,"project-example/color-database.js"),join(assets,"project-example/color-database.js"));
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/'+picker+'?v='+version(picker)+'"></script>\n</body>');
     }
     writeFileSync(join(dest,page+".html"),decorated);

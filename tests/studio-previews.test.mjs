@@ -484,6 +484,24 @@ test("Studio project example color picker is an independent, preview-only module
     for(const file of ["landing-page.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/project-example\/color-picker/);
     assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/project-example\/color-picker/);
     assert.doesNotMatch(source,/bootscript|github-readme-chrome-extension/);
-    assert.doesNotThrow(()=>new Function(source));
+    assert.doesNotThrow(()=>new Function(source.replace(/^import .*;\n/,"")));
+    assert.equal(readFileSync(join(dir,"assets/project-example/color-database.js"),"utf8"),readFileSync(new URL("../studio/previews/project-example/color-database.js",import.meta.url),"utf8"));
   }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test("Project color database replaces one property, preserves other projects and reports only differences",async()=>{
+  const {saveColor,readColors,propertyFor,recordKey,formatDifferences,colorHex,parsePalettes}=await import("../studio/previews/project-example/color-database.js");
+  const data=new Map(),storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
+  const record=(slug,name,property,hex)=>({slug,name,property,hex});
+  const a=record("a","A",propertyFor("badge-bg","app"),"#70a9ff17");
+  const b=record("a","A",propertyFor("badge-text","app"),"#ffffff");
+  const c=record("b","B",propertyFor("subtitle"),"#112233");
+  [a,b,c,{...b,hex:"#123456"}].forEach(r=>saveColor(r,storage));
+  const records=readColors(storage);assert.equal(records.length,3);
+  const baseline=new Map([[recordKey(a),"#70a9ff17"],[recordKey(b),"#ffffff"],[recordKey(c),"#ffffff"]]);
+  assert.equal(formatDifferences(records,baseline),"- A project-detail-badge--app#color: #123456\n- B project-detail-section-title#color: #112233");
+  assert.equal(colorHex([112,169,255],.09),"#70a9ff17");
+  assert.equal(colorHex([255,255,255],1),"#ffffff");
+  assert.throws(()=>formatDifferences(records,new Map()),/unavailable/);
+  assert.equal(parsePalettes(readFileSync(new URL("../sites/_apex/assets/public-projects-catalog.js",import.meta.url),"utf8")).size,16);
 });

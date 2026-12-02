@@ -477,6 +477,11 @@ async function serveAsset(request,env,folder,path,privatePage=false) {
     if(asset.status<200||asset.status>=300) return asset;
     const headers=new Headers(asset.headers);
     headers.set("X-Content-Type-Options","nosniff");
+    // Studio's read-only color diff can inspect only these two public sources.
+    if(folder==="_apex"&&!privatePage&&["/_apex/assets/public-projects-catalog.js","/_apex/assets/public-projects.css"].includes(file)){
+      headers.set("Access-Control-Allow-Origin","https://stu.dofinances.com");
+      headers.set("Cache-Control","no-cache");
+    }
     if(folder==="_apex"||folder==="_www")headers.set("Strict-Transport-Security","max-age=31536000");
     if(privatePage||file.endsWith(".html")) headers.set("Cache-Control","no-store");
     // Only the public SVG URLs carrying their exact CI-verified content
