@@ -28,6 +28,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run tests
         run: |
+          node --check scripts/verify-live-studio-previews.mjs
           node scripts/sync-project-icon-revisions.mjs --check
           npm run check
       - name: Verify continuous public glass release gate

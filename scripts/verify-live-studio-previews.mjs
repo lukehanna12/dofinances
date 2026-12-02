@@ -412,7 +412,7 @@ try{
     await pause(350);
     wideMouse=await expandedPoint();
   }
-  assert.ok(wideMouse,"Cursor target beyond former 150% reach; "+JSON.stringify(await evalJS('({gpu:document.body.dataset.gpuScene,tiles:[...document.querySelectorAll(".cta6-tile--icon")].map(t=>({slug:t.dataset.homeProjectIcon,opacity:getComputedStyle(t).opacity,alpha:getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha"),rect:t.getBoundingClientRect().toJSON()}))})'))));
+  assert.ok(wideMouse,"Cursor target beyond former 150% reach; "+JSON.stringify(await evalJS('({gpu:document.body.dataset.gpuScene,tiles:[...document.querySelectorAll(".cta6-tile--icon")].map(t=>({slug:t.dataset.homeProjectIcon,opacity:getComputedStyle(t).opacity,alpha:getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha"),rect:t.getBoundingClientRect().toJSON()}))})')));
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:wideMouse.x,y:wideMouse.y});
   await pause(160);
   assert.ok(await evalJS('Number(document.querySelector("[data-home-project-icon='+wideMouse.slug+']").style.getPropertyValue("--studio-icon-glow"))')>.1,"Cursor lights newly expanded margin");
