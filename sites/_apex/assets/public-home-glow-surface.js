@@ -17,6 +17,88 @@ const diskSamples=Object.freeze([[0,0,.25],...Array.from({length:6},(_,i)=>[ring
 const SVG_NS="http://www.w3.org/2000/svg";
 const surfaceStates=new WeakMap();
 const geometryCache=new Map();
+const remoteStates=new Map();
+const pendingInputs=new Map();
+let opticalWorker=null,workerFailed=false,workerBusy=false,flushQueued=false,nextSurfaceId=1;
+const batchIds=new Set();
+
+// Only two chronologically ordered inputs per tile can be queued while
+// a worker batch runs: preserve the strongest skipped exposure (including
+// a quick tap), then the latest input. Never accumulate an unbounded
+// pointer-event backlog. No approximation is made to the optical solve.
+export function mergeOpticalInput(previous,next){
+  if(!previous)return {peak:next,latest:next};
+  const strength=v=>Math.min(v.power,v.target);
+  return {peak:strength(next)>=strength(previous.peak)?next:previous.peak,latest:next};
+}
+export function canSkipOpticalSolve(values,peak,index,upper,fall){
+  for(let ch=0;ch<3;ch++)if(peak[index+ch]>0&&values[index+ch]-fall<upper)return false;
+  return true;
+}
+function flushRemoteInputs(){
+  flushQueued=false;
+  if(!opticalWorker||workerBusy||!pendingInputs.size)return;
+  const batch=[];
+  for(const [id,input] of pendingInputs){
+    const state=remoteStates.get(id);
+    if(!state?.ready)continue;
+    batch.push({id,peak:input.peak,latest:input.latest,size:state.desiredSize,radius:state.radius});
+    pendingInputs.delete(id);batchIds.add(id);
+  }
+  if(!batch.length)return;
+  workerBusy=true;opticalWorker.postMessage({kind:"batch",batch});
+}
+function queueFlush(){
+  if(!flushQueued&&!workerBusy){flushQueued=true;queueMicrotask(flushRemoteInputs);}
+}
+function requestHistory(state){
+  if(!state.remote||state.audit)return;
+  state.audit=true;
+  opticalWorker?.postMessage({kind:"audit",id:state.id});
+}
+function receiveOptical(event){
+  const m=event.data;
+  if(m.kind==="done"){workerBusy=false;batchIds.clear();queueFlush();return;}
+  const state=remoteStates.get(m.id);
+  if(!state)return;
+  if(m.kind==="error"){state.canvas.dataset.surfaceError=m.error;failWorker();return;}
+  if(m.kind==="ready"||m.kind==="frame"||m.kind==="audit"){
+    if(m.size!==state.size){
+      state.size=m.size;state.canvas.width=state.canvas.height=m.size;
+      state.values=null;state.peak=null;
+    }
+    state.bevelAudit=m.bevel;state.maximum=m.maximum;state.time=m.time;
+    if(m.peak)state.peak=m.peak;
+    if(m.values)state.values=m.values;
+    if(m.pixels)state.ctx.putImageData(new ImageData(m.pixels,m.size,m.size),0,0);
+    state.ready=true;state.tile.dataset.studioSurfaceReady="true";
+    state.stats=m.stats;
+    if(m.kind==="ready")queueFlush();
+  }
+}
+function failWorker(){
+  if(workerFailed)return;
+  workerFailed=true;opticalWorker?.terminate();opticalWorker=null;
+  workerBusy=false;batchIds.clear();pendingInputs.clear();
+  for(const state of remoteStates.values()){
+    state.remote=false;state.ready=false;state.maximum=0;state.saturated=false;
+    state.size=0;state.values=null;state.peak=null;state.time=0;
+    if(state.segments)state.resize();
+  }
+  remoteStates.clear();
+}
+function getOpticalWorker(){
+  if(workerFailed||typeof Worker==="undefined")return null;
+  if(!opticalWorker)try{
+    // Self-contained module: the content-hashed URL also versions the
+    // worker, with no additional asset, network dependency, or glass code.
+    opticalWorker=new Worker(import.meta.url,{type:"module",name:"studio-optical-emission"});
+    opticalWorker.onmessage=receiveOptical;
+    opticalWorker.onerror=failWorker;
+    opticalWorker.onmessageerror=failWorker;
+  }catch{workerFailed=true;return null;}
+  return opticalWorker;
+}
 
 export function advanceSurfaceEmission(previous,target,elapsedMs){
   return Math.max(clamp(target),clamp(previous)-Math.max(0,elapsedMs)/DECAY_MS,0);
@@ -219,7 +301,8 @@ function writeFrame(state){
     // in the history; RGBA encoding never changes the decay controller.
     data[j]=Math.round(255*r/a);data[j+1]=Math.round(255*g/a);data[j+2]=Math.round(255*b/a);data[j+3]=Math.round(255*a);
   }
-  ctx.putImageData(image,0,0);
+  state.dirty=true;
+  if(ctx)ctx.putImageData(image,0,0);
 }
 function resample(old,oldSize,newSize){
   const next=new Float32Array(newSize*newSize*3);
@@ -235,28 +318,63 @@ export function createSurfaceLight(tile,img,palette,field,convert){
   const ctx=canvas.getContext("2d",{alpha:true});
   if(!ctx)return null;
   tile.append(canvas);
-  const state={canvas,ctx,segments:null,colors:palette.map(c=>rgb(c,convert)),field,ready:false,time:0,maximum:0};
+  const worker=getOpticalWorker();
+  const state={canvas,ctx,tile,segments:null,colors:palette.map(c=>rgb(c,convert)),field,ready:false,time:0,maximum:0,remote:!!worker,id:nextSurfaceId++};
   surfaceStates.set(canvas,state);
+  if(worker)remoteStates.set(state.id,state);
+  const measure=()=>{
+    const width=Math.max(1,tile.offsetWidth);
+    state.desiredSize=Math.max(96,Math.min(256,Math.ceil(width*SPAN*Math.min(devicePixelRatio||1,3))));
+    state.radius=(parseFloat(getComputedStyle(tile).borderTopLeftRadius)||0)/width;
+  };
+  measure();
+  // Resize geometry only when actual layout dimensions change. Never
+  // force layout on every dark frame or rebuild an active afterglow.
+  const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
+  observer?.observe(tile);state.observer=observer;
   const resize=()=>{
-    const size=Math.max(96,Math.min(256,Math.ceil(tile.offsetWidth*SPAN*Math.min(devicePixelRatio||1,3))));
-    if(state.size&&state.maximum>0)return; // never resample an active afterglow
+    const size=state.desiredSize;
+    if(state.size&&state.maximum>0)return;
     if(!state.segments||size===state.size)return;
     const old=state.values,oldSize=state.size;
-    const geometry=buildSurface(size,state.segments,(parseFloat(getComputedStyle(tile).borderTopLeftRadius)||0)/Math.max(1,tile.offsetWidth),state.colors,state.field);
-    Object.assign(state,geometry);
+    Object.assign(state,buildSurface(size,state.segments,state.radius,state.colors,state.field));
     state.values=old?resample(old,oldSize,size):new Float32Array(size*size*3);
     canvas.width=canvas.height=size;state.image=ctx.createImageData(size,size);
     state.ready=true;tile.dataset.studioSurfaceReady="true";
   };
   state.resize=resize;
-  segmentsFor(new URL(img.getAttribute("src"),document.baseURI).href).then(segments=>{state.segments=segments;resize()}).catch(e=>{canvas.dataset.surfaceError=String(e);console.error("Studio optical geometry",img.getAttribute("src"),e);});
+  segmentsFor(new URL(img.getAttribute("src"),document.baseURI).href).then(segments=>{
+    state.segments=segments;
+    if(state.remote&&opticalWorker)opticalWorker.postMessage({kind:"init",id:state.id,segments,colors:state.colors,field,size:state.desiredSize,radius:state.radius});
+    else resize();
+  }).catch(e=>{canvas.dataset.surfaceError=String(e);console.error("Studio optical geometry",img.getAttribute("src"),e);});
   return state;
 }
-export function readSurfaceLight(canvas){
+export function disposeSurfaceLight(state){
+  if(!state)return;
+  state.observer?.disconnect();
+  remoteStates.delete(state.id);pendingInputs.delete(state.id);
+  if(state.remote)opticalWorker?.postMessage({kind:"dispose",id:state.id});
+  state.remote=false;
+}
+export function readSurfaceLight(canvas,{history=true}={}){
   const s=surfaceStates.get(canvas);
-  return s?.ready?{values:s.values,peak:s.peak,size:s.size,time:s.time,maximum:s.maximum,bevel:{...s.bevelAudit}}:null;
+  if(!s?.ready)return null;
+  if(history)requestHistory(s);
+  return {values:s.values,peak:s.peak,size:s.size,time:s.time,maximum:s.maximum,bevel:{...s.bevelAudit},
+    backend:s.remote?"worker":"main-thread-fallback",stats:s.stats??null};
 }
 export function updateSurfaceLight(state,power,target,focus,now){
+  if(!state)return false;
+  if(state.remote){
+    if(!target&&!state.maximum&&!pendingInputs.has(state.id)&&!batchIds.has(state.id))return false;
+    const next={power,target,focus:focus?{...focus}:null,now};
+    pendingInputs.set(state.id,mergeOpticalInput(pendingInputs.get(state.id),next));
+    queueFlush();return true;
+  }
+  return renderSurfaceLight(state,power,target,focus,now);
+}
+function renderSurfaceLight(state,power,target,focus,now){
   if(!state?.ready)return false;
   if(!state.maximum)state.resize();
   if(!state.maximum&&!target)return false;
@@ -274,7 +392,8 @@ export function updateSurfaceLight(state,power,target,focus,now){
   const depth=.24+.10*proximity;
   const diffuse=clamp(requested)**1.75;
   let max=0;
-  const {values,peak,points}=state;
+  const {values,peak,points}=state,fall=dt/DECAY_MS;
+  let solved=0,skipped=0;
   if(!requested){
     for(let i=0;i<values.length;i++){const v=Math.max(0,values[i]-dt/DECAY_MS);values[i]=v;if(v>max)max=v;}
   }else if(uniform>=1){
@@ -283,6 +402,15 @@ export function updateSurfaceLight(state,power,target,focus,now){
   }else{
     for(const p of points){
       const {k,x,y,nx,ny,nz}=p,idx=k*3;
+      // Every local goal is <= requested. While an existing channel's
+      // linear afterglow exceeds that upper bound, the expensive disk
+      // integral cannot possibly change the answer. This is exact, and
+      // especially important immediately after leaving full brightness.
+      if(canSkipOpticalSolve(values,peak,idx,requested,fall)){
+        for(let ch=0;ch<3;ch++){const i=idx+ch,v=Math.max(0,values[i]-fall);values[i]=v;if(v>max)max=v;}
+        skipped++;continue;
+      }
+      solved++;
       const lx=fx-x,ly=fy-y;
       const surface=diskSurfaceLighting(nx,ny,nz,p.tx,p.ty,p.tz,lx,ly,depth,p.height);
       const broad=.18+.82*surface.beam,tileBroad=.18+.82*surface.tileBeam;
@@ -303,5 +431,61 @@ export function updateSurfaceLight(state,power,target,focus,now){
       }
     }
   }
-  state.maximum=max;state.saturated=uniform===1;writeFrame(state);return max>0;
+  state.maximum=max;state.saturated=uniform===1;
+  state.stats={solved,skipped,points:points.length};
+  writeFrame(state);return max>0;
+}
+
+// The renderer runs unchanged in a dedicated worker. SVG extraction
+// remains DOM-side, but nearest-chord construction, quarter-circle
+// filtering, seven-sample shading, emission history and RGBA encoding
+// all execute off the animation thread. Only completed pixel buffers
+// cross to the canvas. Float history is copied solely on explicit
+// inspection, never for ordinary interaction.
+if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalScope){
+  const surfaces=new Map();
+  const send=(kind,state,pixels=false,includePeak=false)=>{
+    const message={kind,id:state.id,size:state.size,maximum:state.maximum,time:state.time,bevel:state.bevelAudit,stats:state.stats??null};
+    const transfers=[];
+    if(pixels){message.pixels=state.image.data.slice();transfers.push(message.pixels.buffer);}
+    if(state.audit){
+      message.values=state.values.slice();transfers.push(message.values.buffer);
+      if(includePeak){message.peak=state.peak.slice();transfers.push(message.peak.buffer);}
+    }
+    globalThis.postMessage(message,transfers);
+  };
+  const resize=(state,size,radius)=>{
+    if(state.size===size||state.maximum>0)return false;
+    Object.assign(state,buildSurface(size,state.segments,radius,state.colors,state.field));
+    state.values=new Float32Array(size*size*3);state.image={data:new Uint8ClampedArray(size*size*4)};
+    state.ready=true;state.saturated=false;state.dirty=true;return true;
+  };
+  globalThis.onmessage=event=>{
+    const m=event.data;
+    try{
+      if(m.kind==="init"){
+        const state={...m,kind:undefined,size:0,time:0,maximum:0,ready:false,resize:()=>{},audit:false,dirty:false};
+        resize(state,m.size,m.radius);surfaces.set(m.id,state);
+        send("ready",state);state.dirty=false;
+      }else if(m.kind==="audit"){
+        const state=surfaces.get(m.id);
+        if(state){state.audit=true;send("audit",state,false,true);}
+      }else if(m.kind==="dispose"){
+        surfaces.delete(m.id);
+      }else if(m.kind==="batch"){
+        for(const item of m.batch){
+          const state=surfaces.get(item.id);
+          if(!state)continue;
+          const resized=resize(state,item.size,item.radius);
+          const {peak,latest}=item;
+          state.dirty=false;
+          if(peak.now<latest.now&&peak.now>=state.time)renderSurfaceLight(state,peak.power,peak.target,peak.focus,peak.now);
+          if(latest.now>=state.time)renderSurfaceLight(state,latest.power,latest.target,latest.focus,latest.now);
+          if(state.dirty||resized)send("frame",state,true,resized);
+          else if(state.audit)send("frame",state,false,resized);
+        }
+        globalThis.postMessage({kind:"done"});
+      }
+    }catch(error){globalThis.postMessage({kind:"error",id:m.id??m.batch?.[0]?.id,error:String(error)});if(m.kind==="batch")globalThis.postMessage({kind:"done"});}
+  };
 }

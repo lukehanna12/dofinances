@@ -244,7 +244,9 @@ body.public-home[data-studio-preview="landing-page"] .studio-square-glow-reflect
    WebGPU glass and its backdrop remain untouched. */
 body.public-home[data-studio-preview="landing-page"] .cta6-tile--icon .studio-icon-glow,
 body.public-home[data-studio-preview="landing-page"] .cta6-tile--icon .studio-square-glow{
-  visibility:hidden
+  /* The legacy reference layers never contribute to Studio pixels.
+     Remove their layout/paint work, retaining computed optical metadata. */
+  display:none;visibility:hidden
 }
 body.public-home[data-studio-preview="landing-page"] .cta6-tile--icon .studio-surface-light{
   grid-area:1/1;position:relative;z-index:3;place-self:center;

@@ -1,5 +1,5 @@
 import {projectFromPublicHash,publicProjectHref} from "./public-projects-catalog.js";
-import {createSurfaceLight,updateSurfaceLight} from "./public-home-glow-surface.js";
+import {createSurfaceLight,updateSurfaceLight,disposeSurfaceLight} from "./public-home-glow-surface.js";
 export {readSurfaceLight,advanceSurfaceEmission,tubeSurfaceNormal,roundedTileSurface,surfaceLighting} from "./public-home-glow-surface.js";
 // Shared landing optical accent. The original glass silhouette remains owned
 // by WebGPU; this masked SVG accent rides the same animated DOM tile.
@@ -282,6 +282,7 @@ export function mountStudioIconGlow(root){
     }
   }
   function refresh(){
+    const before=entries;
     entries=[...root.querySelectorAll(".cta6-tile--icon")].map((tile,index)=>{
       const img=tile.querySelector("img.cta6-icon");if(!img)return null;
       let layer=tile.querySelector(".studio-icon-glow");
@@ -334,6 +335,7 @@ export function mountStudioIconGlow(root){
       const surface=linearDecay?(previous?.surface||createSurfaceLight(tile,img,[primary,secondary],ICON_GLOW_FIELDS[index%ICON_GLOW_FIELDS.length],glowLinearRGB)):null;
       return {tile,img,layer,glass,surface};
     }).filter(Boolean);
+    for(const old of before)if(!entries.some(e=>e.tile===old.tile))disposeSurfaceLight(old.surface);
     for(const tile of lightStates.keys())if(!entries.some(e=>e.tile===tile))lightStates.delete(tile);
     syncLinks();
   }
@@ -357,11 +359,12 @@ export function mountStudioIconGlow(root){
       if(alpha<.025)continue;
       const radius=parseFloat(style.borderTopLeftRadius)||0;
       const scaledRadius=radius*rect.width/Math.max(1,entry.tile.offsetWidth);
-      const ir=entry.img.getBoundingClientRect();
-      const power=iconGlowAt(x,y,rect,ir,scaledRadius);
-      // Overlapping reach: strongest source leads; the preceding one fades.
-      if(power>value){best=entry;value=power;iconRect=ir;tileRect=rect;tileRadius=scaledRadius;}
+      const power=iconGlowAt(x,y,rect,null,scaledRadius);
+      // The hit calculation is tile-only. Read the icon's geometry
+      // once for the winner, not for every overlapping interaction area.
+      if(power>value){best=entry;value=power;tileRect=rect;tileRadius=scaledRadius;}
     }
+    if(best)iconRect=best.img.getBoundingClientRect();
     if(active!==best){clear();active=best;}
     if(linearDecay){
       // Advance each independent source under the previously held target,
@@ -419,7 +422,7 @@ export function mountStudioIconGlow(root){
         if(state.power===0&&target===0&&!emitting)lightStates.delete(tile);
       }
     }
-    if(active){
+    if(active&&!linearDecay){
       delete active.layer.dataset.glowRelease;
       delete active.glass.dataset.glowRelease;
       // All radii are proportional to the icon geometry; the sharp face

@@ -337,3 +337,23 @@ test("Stroke edge is an inward quarter-circle tangent to a raised planar face",a
   assert.ok(Math.abs(raised.tileSpecular-flat.tileSpecular)<1e-12);
   assert.ok(Math.abs(raised.tileBeam-flat.tileBeam)<1e-12);
 });
+
+
+test("Optical work is coalesced and skips only provably irrelevant disk solves",async()=>{
+  const {mergeOpticalInput,canSkipOpticalSolve,advanceSurfaceEmission}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  let pending=null;
+  for(const [now,power,target] of [[1,.8,.8],[2,1,1],[3,.9,.3],[4,.7,0]])
+    pending=mergeOpticalInput(pending,{now,power,target});
+  assert.equal(pending.peak.now,2,"brief maximum survives queue pressure");
+  assert.equal(pending.latest.now,4,"latest release supersedes stale input");
+  assert.equal(Object.keys(pending).length,2);
+  const peak=[1,.8,.6],values=[.95,.91,.93],fall=.02,upper=.8;
+  assert.equal(canSkipOpticalSolve(values,peak,0,upper,fall),true);
+  for(let i=0;i<3;i++)for(const goal of [0,.2,.6,upper])
+    assert.equal(advanceSurfaceEmission(values[i],goal,fall*3000),values[i]-fall);
+  assert.equal(canSkipOpticalSolve([.95,.79,.93],peak,0,upper,fall),false);
+  assert.equal(canSkipOpticalSolve([.95,0,.93],[1,0,1],0,upper,fall),true);
+  const source=readFileSync(new URL("../sites/_apex/assets/public-home-glow-surface.js",import.meta.url),"utf8");
+  assert.match(source,/new Worker\(import\.meta\.url/);
+  assert.match(source,/if\(!opticalWorker\|\|workerBusy\|\|!pendingInputs\.size\)return/);
+});

@@ -99,10 +99,12 @@ try{
     throw error;
   }
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-surface-light")].every(c=>getComputedStyle(c).mixBlendMode==="screen"&&getComputedStyle(c).transitionDuration==="0s")'),"Visible emission is composited once without an additional easing layer");
-  const bevels=await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].map(c=>m.readSurfaceLight(c)?.bevel)})()`);
+  const bevels=await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].map(c=>m.readSurfaceLight(c,{history:false})?.bevel)})()`);
   assert.equal(bevels.length,16);
   assert.ok(bevels.every(b=>b?.model==="inward-quarter-circle"&&b.radius===b.faceHeight&&Math.abs(b.radius/b.strokeWidth-.375)<1e-12&&b.curvedSamples>0),"Every actual rendered icon uses the inward quarter-circle stroke profile");
   console.log("PASS: inward quarter-circle stroke geometry on all sixteen live optical fields");
+  assert.ok(await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].every(c=>m.readSurfaceLight(c,{history:false})?.backend==="worker")})()`),"All sixteen optical surfaces render outside the animation thread");
+  console.log("PASS: all sixteen Studio surfaces use the dedicated optical worker");
   await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
@@ -217,8 +219,12 @@ try{
       }return null;
     })()`);
     assert.ok(q,mode+" decay target");
+    // Request the real worker history before input, so every subsequently
+    // presented canvas frame can be audited atomically with its float data.
+    await until(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),c=document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light'),f=m.readSurfaceLight(c);return !!(f?.values&&f?.peak)})()`,mode+" worker history available");
     if(phone)await touch("touchStart",q.x,q.y);else await mouse("mouseMoved",q.x,q.y);
     await pause(220);
+    await until(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),c=document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light');return m.readSurfaceLight(c)?.maximum>=.95})()`,mode+" worker presents peak emission");
     assert.ok(await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),c=document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light'),f=m.readSurfaceLight(c);if(!f||f.maximum<.95)return false;const rgba=c.getContext("2d").getImageData(0,0,f.size,f.size).data;let count=0;for(let i=0;i<f.peak.length;i+=3){if(Math.max(f.peak[i],f.peak[i+1],f.peak[i+2])<.3)continue;const j=i/3*4;for(let k=0;k<3;k++){if(Math.abs(rgba[j+k]*rgba[j+3]/65025-f.peak[i+k]*f.values[i+k])>.012)return false;count++}}return count>10})()`),"Canvas encodes the audited emitted light field");
     await evalJS(`(async()=>{const t=document.querySelector('[data-home-project-icon="${q.slug}"]');const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),canvas=t.querySelector(".studio-surface-light");
       window.__decayTrace=[];window.__traceStop=false;window.__fieldAudit={frames:0,channels:0,maxExcess:0,initial:0,end:0,falling:0};let previous=null,previousTime=0;
