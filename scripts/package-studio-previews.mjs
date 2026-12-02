@@ -44,6 +44,10 @@ export function packageStudio(output){
     writeFileSync(join(filaments,filename),once(filament,'stroke="currentColor"','stroke="white"'));
   }
   for(const file of ["studio-preview.css","studio-preview.js"])cpSync(join(src,file),join(assets,file));
+  const surfaceModule=join(assets,"public-home-glow-surface.js");
+  const glowModule=join(assets,"public-home-icon-glow.js");
+  const surfaceVersion=createHash("sha256").update(readFileSync(surfaceModule)).digest("hex").slice(0,16);
+  writeFileSync(glowModule,readFileSync(glowModule,"utf8").replaceAll('"./public-home-glow-surface.js"','"./public-home-glow-surface.js?v='+surfaceVersion+'"'));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");
   routing=once(routing,'const routePath=()=>location.pathname.replace(/\\/+$/,"")||"/";','const routePath=()=>document.body.dataset.studioPreview==="project-example"?"/projects":"/";');
@@ -62,7 +66,7 @@ export function packageStudio(output){
     const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+(page==="project-example"?' data-public-route="leaving" data-direct-login="true"':'')+'>');
     const glowScript='<script type="module" src="/assets/public-home-icon-glow.js"></script>';
     const sharedVersion=file=>createHash("sha256").update(readFileSync(join(apex,"assets",file))).digest("hex").slice(0,16);
-    let preview=once(html,glowScript,page==="landing-page"?'<script type="module" src="/assets/public-home-icon-glow.js?v='+sharedVersion("public-home-icon-glow.js")+'"></script>':"");
+    let preview=once(html,glowScript,page==="landing-page"?'<script type="module" src="/assets/public-home-icon-glow.js?v='+createHash("sha256").update(readFileSync(glowModule)).digest("hex").slice(0,16)+'"></script>':"");
     preview=once(preview,'href="/assets/public-home-icon-glow.css"','href="/assets/public-home-icon-glow.css?v='+sharedVersion("public-home-icon-glow.css")+'"');
     writeFileSync(join(dest,page+".html"),decorate(preview));
   }

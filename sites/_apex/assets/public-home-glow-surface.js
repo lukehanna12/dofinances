@@ -7,6 +7,13 @@ const smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const PAD=.15,SPAN=1+2*PAD,ICON=.49,R=ICON/24,WIRE=R*.31;
 const DECAY_MS=3000;
+// A uniform disk, measured in full square-width units. A center sample
+// and six balanced ring samples integrate the disk, with weights and
+// second radial moment equal to those of a uniform continuous disk.
+export const AREA_LIGHT_DIAMETER=1;
+const DISK_RADIUS=AREA_LIGHT_DIAMETER/2;
+const ring=DISK_RADIUS*Math.sqrt(2/3);
+const diskSamples=Object.freeze([[0,0,.25],...Array.from({length:6},(_,i)=>[ring*Math.cos(i*Math.PI/3),ring*Math.sin(i*Math.PI/3),.125])]);
 const SVG_NS="http://www.w3.org/2000/svg";
 const surfaceStates=new WeakMap();
 const geometryCache=new Map();
@@ -44,6 +51,25 @@ export function surfaceLighting(nx,ny,nz,lx,ly,lz){
   const fresnel=.04+.96*(1-clamp(nz))**5;
   return {diffuse:.28+.72*incidence,specular:half**18*(.38+.62*fresnel)};
 }
+// One distributed source illuminates both the curved icon and square.
+// Integrate a smooth irradiance kernel over the disk; never use the
+// cursor as a single narrow point ray or clamp it to the icon bounds.
+export function diskSurfaceLighting(nx,ny,nz,tx,ty,tz,lx,ly,depth){
+  const z=Math.max(.20,depth),z2=z*z;
+  let energy=0,diffuse=0,specular=0,tileDiffuse=0,tileSpecular=0;
+  for(const [ox,oy,w] of diskSamples){
+    const x=lx+ox,y=ly+oy,n2=x*x+y*y+z2,n=Math.sqrt(n2),a=x/n,b=y/n,c=z/n;
+    const h=1/Math.sqrt(2+2*c),weight=w*(z2/n2)**2;
+    const incidence=clamp(nx*a+ny*b+nz*c),tileIncidence=clamp(tx*a+ty*b+tz*c);
+    const half=clamp((nx*a+ny*b+nz*(c+1))*h),tileHalf=clamp((tx*a+ty*b+tz*(c+1))*h);
+    energy+=weight;diffuse+=weight*(.28+.72*incidence);specular+=weight*half**18;
+    tileDiffuse+=weight*(.28+.72*tileIncidence);tileSpecular+=weight*tileHalf**18;
+  }
+  const norm=.25+.75*(z2/(z2+ring*ring))**2;
+  const fresnel=n=>.38+.62*(.04+.96*(1-clamp(n))**5);
+  return {beam:clamp(energy/norm),diffuse:diffuse/energy,specular:specular/energy*fresnel(nz),
+    tileDiffuse:tileDiffuse/energy,tileSpecular:tileSpecular/energy*fresnel(tz)};
+}
 const srgb=v=>v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055;
 function rgb(value,convert){
   const [l,c,h]=value.match(/[-+]?[0-9]*\.?[0-9]+/g).map(Number);
@@ -62,8 +88,8 @@ async function segmentsFor(src){
   if(!geometryCache.has(src))geometryCache.set(src,(async()=>{
     const response=await fetch(src);if(!response.ok)throw Error("Missing project icon geometry");
     const doc=new DOMParser().parseFromString(await response.text(),"image/svg+xml");
-    const svg=document.createElementNS(SVG_NS,"svg");svg.setAttribute("viewBox","0 0 24 24");
-    svg.setAttribute("aria-hidden","true");svg.style.cssText="position:fixed;left:-10000px;top:0;width:24px;height:24px;visibility:hidden;pointer-events:none";
+    const svg=document.createElementNS(SVG_NS,"svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","24");svg.setAttribute("height","24");
+    svg.setAttribute("aria-hidden","true");svg.style.cssText="position:fixed;left:-10000px;top:0;width:24px;height:24px;display:block;visibility:hidden;pointer-events:none";
     const elements=[];
     for(const source of doc.querySelectorAll("path,circle,rect,line,polyline,polygon,ellipse")){
       const e=document.createElementNS(SVG_NS,source.localName);
@@ -76,7 +102,9 @@ async function segmentsFor(src){
     try{
       const out=[];
       for(const e of elements){
-        const length=e.getTotalLength(),n=Math.max(1,Math.ceil(length/.18));
+        const length=e.getTotalLength();
+        if(!Number.isFinite(length)||length<=0)continue;
+        const n=Math.max(1,Math.ceil(length/.18));
         let a=e.getPointAtLength(0);
         for(let j=1;j<=n;j++){
           const b=e.getPointAtLength(length*j/n);
@@ -176,7 +204,7 @@ export function createSurfaceLight(tile,img,palette,field,convert){
     state.ready=true;tile.dataset.studioSurfaceReady="true";
   };
   state.resize=resize;
-  segmentsFor(new URL(img.getAttribute("src"),document.baseURI).href).then(segments=>{state.segments=segments;resize()}).catch(e=>{canvas.dataset.surfaceError=String(e);});
+  segmentsFor(new URL(img.getAttribute("src"),document.baseURI).href).then(segments=>{state.segments=segments;resize()}).catch(e=>{canvas.dataset.surfaceError=String(e);console.error("Studio optical geometry",img.getAttribute("src"),e);});
   return state;
 }
 export function readSurfaceLight(canvas){
@@ -190,14 +218,15 @@ export function updateSurfaceLight(state,power,target,focus,now){
   const dt=state.time?Math.max(0,now-state.time):0;
   state.time=now;
   const requested=clamp(Math.min(power,target));
+  // Neither a lower input target nor a change of direction replaces the
+  // visible history. All channels fall by at most elapsedMs / 3000.
   const uniform=smooth((requested-.82)/.18);
   // A fully saturated, stationary field does not need another pixel
   // upload. Still advance its clock so the next decay begins correctly.
   if(uniform===1&&state.saturated)return true;
   const proximity=focus?.proximity??0;
-  const fx=.255+ICON*(focus?.x??.5),fy=.255+ICON*(focus?.y??.5);
-  const tx=focus?.squareX??.5,ty=focus?.squareY??.5;
-  const sigma=.055+.16*proximity,depth=.075+.12*proximity;
+  const fx=focus?.sourceX??.5,fy=focus?.sourceY??.5;
+  const depth=.24+.10*proximity;
   const diffuse=clamp(requested)**1.75;
   let max=0;
   const {values,peak,points}=state;
@@ -210,18 +239,16 @@ export function updateSurfaceLight(state,power,target,focus,now){
     for(const p of points){
       const {k,x,y,nx,ny,nz}=p,idx=k*3;
       const lx=fx-x,ly=fy-y;
-      const beam=1/(1+((lx*lx+ly*ly)/(sigma*sigma))**2);
-      const surface=surfaceLighting(nx,ny,nz,lx,ly,depth);
-      const tileLight=surfaceLighting(p.tx,p.ty,p.tz,tx-x,ty-y,.17);
-      const broad=.18+.82*beam;
+      const surface=diskSurfaceLighting(nx,ny,nz,p.tx,p.ty,p.tz,lx,ly,depth);
+      const broad=.18+.82*surface.beam;
       // The centerline is an emitter, the curved body a secondary
       // scatterer. Surface normals influence the glass and white glints,
       // not the position or thickness of the actual vector wire.
       const wire=clamp(p.wire+.43*p.near);
       const w=clamp((.65*wire+.24*p.near)*broad+diffuse*(.55*p.tube*surface.specular+.22*p.tube*surface.diffuse+.07*p.halo)*broad);
       const c=clamp((.72*wire+.38*p.halo+.12*p.spill)*broad+diffuse*(.48*p.tube*surface.diffuse+.14*p.spill)*broad);
-      const ct=(.10*p.spread+.14*p.rim*tileLight.diffuse)*broad*requested;
-      const wt=(.036*p.spread+.13*p.rim*tileLight.specular)*broad*requested;
+      const ct=(.10*p.spread+.14*p.rim*surface.tileDiffuse)*broad*requested;
+      const wt=(.036*p.spread+.13*p.rim*surface.tileSpecular)*broad*requested;
       for(let ch=0;ch<3;ch++){
         const a=clamp(p.color[ch]*(c+ct)),b=clamp(w+wt);
         const local=peak[idx+ch]>0?clamp((1-(1-a)*(1-b))/peak[idx+ch]):0;

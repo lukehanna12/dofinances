@@ -109,6 +109,9 @@ export function glowFocusGeometry(x,y,tile,icon){
     y:.10+.80*clamp((y-icon.top)/Math.max(1,icon.height)),
     squareX:clamp((x-tile.left)/Math.max(1,tile.width)),
     squareY:clamp((y-tile.top)/Math.max(1,tile.height)),
+    // Disk center follows the actual input; diameter is a square width.
+    sourceX:(x-tile.left)/Math.max(1,tile.width),
+    sourceY:(y-tile.top)/Math.max(1,tile.width),
     proximity};
 }
 export function glowFocusOptics(focus,power){
@@ -376,10 +379,9 @@ export function mountStudioIconGlow(root){
         set(tile,"--studio-glow-target",target.toFixed(6));
         set(tile,"--studio-icon-glow",state.power.toFixed(6));
         set(tile,"--studio-glow-diffusion",glassDiffusion(state.power).toFixed(6));
-        // Follow the latest presented geometry for every illuminated
-        // icon, not just the current winner. After release, retain the
-        // last contact direction while its independent power decays.
-        if(hit&&!hit.closest(excluded)){
+        // Only the current emitter tracks the input. A departed square
+        // retains its last material-space light and direction during decay.
+        if(entry===best&&hit&&!hit.closest(excluded)){
           const rect=entry===best?tileRect:tile.getBoundingClientRect();
           const ir=entry===best?iconRect:entry.img.getBoundingClientRect();
           if(rect.width>0&&ir.width>0){

@@ -89,7 +89,12 @@ try{
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),16);
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow-white-core")].every(e=>getComputedStyle(e).backgroundImage.includes("rgb(255, 255, 255)"))'),"Neutral white emitting cores");
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),48);
-  await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===16',"All sixteen actual optical fields prepared");
+  try{
+    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===16',"All sixteen actual optical fields prepared");
+  }catch(error){
+    console.error("Optical readiness diagnostics:",await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].map(t=>({slug:t.dataset.homeProjectIcon,ready:t.dataset.studioSurfaceReady,canvas:!!t.querySelector(".studio-surface-light"),error:t.querySelector(".studio-surface-light")?.dataset.surfaceError,src:t.querySelector("img")?.src}))'));
+    throw error;
+  }
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-surface-light")].every(c=>getComputedStyle(c).mixBlendMode==="screen"&&getComputedStyle(c).transitionDuration==="0s")'),"Visible emission is composited once without an additional easing layer");
   await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');

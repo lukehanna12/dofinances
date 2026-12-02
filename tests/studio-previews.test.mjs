@@ -291,3 +291,18 @@ test("Final spatial emission has the same absolute decay even when the target re
   const corner=roundedTileSurface(.04,.04);assert.ok(corner.nx<0&&corner.ny<0);
   const flat=roundedTileSurface(.5,.5);assert.equal(flat.nz,1);
 });
+
+
+test("Studio distributed circular source spans one square and has a broad balanced field",async()=>{
+  const {AREA_LIGHT_DIAMETER,diskSurfaceLighting}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  assert.equal(AREA_LIGHT_DIAMETER,1);
+  const field=(x,y)=>diskSurfaceLighting(0,0,1,0,0,1,x,y,.30);
+  assert.ok(field(.25,0).beam>.60,"quarter-square remains strongly illuminated");
+  assert.ok(field(.5,0).beam>field(1,0).beam,"finite disk has a broad shoulder");
+  assert.ok(Math.abs(field(.3,0).beam-field(-.3,0).beam)<1e-9);
+  assert.ok(Math.abs(field(.3,0).beam-field(.15,.3*Math.sqrt(3)/2).beam)<1e-9,"60-degree symmetry");
+  const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
+  assert.equal(glowFocusGeometry(-20,50,tile,icon).sourceX,-.2);
+  assert.equal(glowFocusGeometry(120,50,tile,icon).sourceX,1.2);
+  assert.equal(glowFocusGeometry(50,50,tile,icon).sourceY,.5);
+});
