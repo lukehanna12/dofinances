@@ -720,7 +720,11 @@ async function initialize(){
   let continuous=null,pipelines;
   const requested=continuousRequested(location.search,nativeF16,device.limits,innerWidth,innerHeight);
   if(requested){
-    try{continuous=await loadContinuousGlass(device,base,vectorSources);pipelines=await createPublicPipelines(continuous);}
+    try{continuous=await loadContinuousGlass(device,base,vectorSources,name=>{
+      if(name==="See Projects"){if(studioClock)studioClock.key="";}
+      else{glyphMaskKey="";glyphMaskGeometryKey="";}
+      requestRender();
+    });pipelines=await createPublicPipelines(continuous);}
     catch(error){
       continuous?.dispose();continuous=null;
       audit.continuousStartupFallback=String(error);
@@ -1464,18 +1468,19 @@ async function initialize(){
     try{
       const width=clockInkWidth(naturalWidth,measureClockInkRight(text,style),dpr),height=Math.max(1,Math.ceil(naturalHeight*dpr));
       if(width>device.limits.maxTextureDimension2D||height>device.limits.maxTextureDimension2D)throw Error("Studio clock glyph extent");
-      const vector=continuous?.homeClock(text,style,width,height,dpr);
-      const raster=vector?rasterClockAlpha(text,style,width,height,dpr):rasterClockText(text,style,width,height,dpr);
+      const candidate=continuous?.homeClock(text,style,width,height,dpr),vector=candidate?.index?candidate:null;
+      const reuseCoverage=studioClock?.coverageKey===key&&studioClock.format===(vector?"r8unorm":"rgba16float");
+      const raster=reuseCoverage?{filled:studioClock.receipt.coverage}:vector?rasterClockAlpha(text,style,width,height,dpr):rasterClockText(text,style,width,height,dpr);
       if(!raster)throw Error("Studio clock glyph coverage unavailable");
       const format=vector?"r8unorm":"rgba16float",old=studioClock?.texture;
       const reuse=old&&studioClock.format===format&&(vector?old.width>=width&&old.height>=height:old.width===width&&old.height===height);
       const texture=reuse?old:device.createTexture({label:"Studio See Projects clock glyph input",size:[width,height],format,usage:glyphUsage});
-      device.queue.writeTexture({texture},vector?raster.alpha:raster.pixels,{bytesPerRow:width*(vector?1:8),rowsPerImage:height},[width,height]);
-      studioClock={owner,key,texture,format,width,height,vector};
-      studioClockUploads++;if(!vector)studioClockBuilds++;else studioClockBuilds=vector.geometryBuilds;
+      if(!reuseCoverage){device.queue.writeTexture({texture},vector?raster.alpha:raster.pixels,{bytesPerRow:width*(vector?1:8),rowsPerImage:height},[width,height]);studioClockUploads++;}
+      studioClock={owner,key,coverageKey:key,texture,format,width,height,vector};
+      if(!vector)studioClockBuilds++;else studioClockBuilds=vector.geometryBuilds;
       if(!reuse){rebindGlassGroups();old?.destroy();}
       owner.dataset.glassTextReady="";
-      studioClock.receipt={material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,referenceSize:vector?.referenceSize??null,referenceFallback:vector?.referenceFallback??false,geometryBuilds:studioClockBuilds,maskUploads:studioClockUploads,width,height,fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,coverage:raster.filled,prepMs:performance.now()-start,scale:1,glow:0};
+      studioClock.receipt={material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,referenceSize:vector?.referenceSize??null,referenceFallback:vector?.referenceFallback??false,geometryPending:!!candidate?.pending,geometryBuilds:studioClockBuilds,maskUploads:studioClockUploads,width,height,fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,coverage:raster.filled,prepMs:performance.now()-start,scale:1,glow:0};
       audit.studioProjectsClock={...studioClock.receipt};
     }catch(error){owner.removeAttribute("data-glass-text-ready");if(studioClock)studioClock.owner=null;audit.studioProjectsClock=null;console.warn("Studio See Projects clock:",String(error));}
   }
@@ -1517,7 +1522,7 @@ async function initialize(){
       // Registered clock headings use persistent continuous geometry.
       // The actual-size browser coverage texture is NOT an optical field.
       const homeVector=continuous?.homeClock(text,style,width,height,dpr,detailClock);
-      if(homeVector){
+      if(homeVector?.index){
         const raster=rasterClockAlpha(text,style,width,height,dpr);
         if(raster){
           const previous=glyphMaskTexture;
@@ -1550,7 +1555,7 @@ async function initialize(){
           return;
         }
       }
-      if(glyphVectorIndex&&glyphAlphaTexture&&glyphAlphaKey===geometrySignature&&continuous?.titleAvailable){
+      if(!homeVector?.pending&&glyphVectorIndex&&glyphAlphaTexture&&glyphAlphaKey===geometrySignature&&continuous?.titleAvailable){
         const next=continuous.titleField(text,style,width,height,dpr,glyphAlphaTexture,phase,glyphMaskTexture);
         if(next&&next.texture===glyphMaskTexture){glyphVectorPhase=phase;glyphMaskKey=signature;glyphMaskOwner=title;if(!title.hasAttribute("data-glass-text-ready"))title.dataset.glassTextReady="";return;}
       }
@@ -1566,7 +1571,7 @@ async function initialize(){
       const pixels=raster.pixels;
       device.queue.writeTexture({texture},pixels,{offset:0,bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});
       let vector=null;
-      if(continuous?.titleAvailable)vector=continuous.titleField(text,style,width,height,dpr,texture,phase,glyphVectorIndex?previous:null);
+      if(!homeVector?.pending&&continuous?.titleAvailable)vector=continuous.titleField(text,style,width,height,dpr,texture,phase,glyphVectorIndex?previous:null);
       glyphMaskTexture=vector?.texture||texture;glyphVectorIndex=vector?.index||0;glyphVectorPhase=phase;glyphHomeContinuous=false;
       glyphMaskKey=signature;glyphMaskGeometryKey=geometrySignature;glyphMaskDimensions=[width,height];glyphMaskOwner=title;
       audit.titleRasterBuilds=(audit.titleRasterBuilds||0)+1;

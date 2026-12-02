@@ -1,0 +1,7 @@
+# Clock resize performance follow-up
+
+The exact-size reconstruction introduced at 399ea04 created synchronous main-thread stalls during resizing. The first optimization preserves every alpha value, contour, and grid candidate: direct RGBA scan, numeric shared-edge keys, exact AABB-pruned convergence, invariant-hoisted grid generation and byte-bounded exact-size LRU.
+
+The second optimization uses the same contour preparation and pack algorithm in a dedicated module worker on the qualified Mac Chromium backend. A single active request and one latest queued request per word bound work and stale results are discarded. The worker has no GPU access; only the matching current key is installed by the render thread. The packed controls own the geometry; only compact placement metadata is retained on the main thread. Settled geometry and optics are unchanged. On transient frames while a previously unseen size is being prepared, the old 63px reference (with current-size browser alpha coverage) is used if available; otherwise the existing native-clock raster fallback is used. This is deliberately not a claim of lossless optical output on every intermediate resizing frame. A worker failure returns to the synchronous qualified path. The diagnostic query glass-clock-worker=off retains the synchronous path for comparison.
+
+No sampling-density reduction, font-size quantization, tolerance relaxation or optical coefficient changes are introduced. No native font data is shipped or persisted.

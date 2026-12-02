@@ -16,6 +16,7 @@ export function homeClockSupported(text,style,platform=globalThis.navigator?.pla
  const size=parseFloat(style.fontSize);
  return (detail?/^[A-Za-z0-9 ]+(?:\n[A-Za-z0-9 ]+)*$/.test(text)&&text.length<=32:CLOCK_WORDS.includes(text))&&platform.includes("Mac")&&defaults&&size>0&&style.direction==="ltr"&&style.fontWeight===(detail?"700":"550")&&style.fontStyle==="normal"&&style.fontFamily.includes("system-ui")&&Math.abs(parseFloat(style.letterSpacing)+.035*size)<.006;
 }
+function clockCanvas(){return typeof document!=="undefined"?document.createElement("canvas"):new OffscreenCanvas(1,1);}
 function configure(ctx,style){
  ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
  ctx.letterSpacing=style.letterSpacing;ctx.fontKerning=style.fontKerning||"auto";ctx.direction="ltr";ctx.textAlign="left";ctx.textBaseline="alphabetic";
@@ -28,7 +29,7 @@ function metrics(ctx,text,style,height,withGlyphs=true){
  }):[]};
 }
 function sample(text,style,height,scale,withGlyphs=true){
- const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true}),m=metrics(ctx,text,style,height,withGlyphs),pad=4;
+ const canvas=clockCanvas(),ctx=canvas.getContext("2d",{willReadFrequently:true}),m=metrics(ctx,text,style,height,withGlyphs),pad=4;
  canvas.width=Math.ceil((m.width+pad*2)*scale);canvas.height=Math.ceil((height+pad*2)*scale);
  if(canvas.width*canvas.height>10000000)throw Error("Clock reference budget");
  try{
@@ -89,7 +90,7 @@ function prepareCurrentClock(text,style,detail){
  const glyphs=lines.flatMap((line,lineIndex)=>{
   // Admit the same 10M-pixel temporary budget as the prior reference.
   // Adjust sampling only, never logical glyph size or optical coefficients.
-  const ctx=document.createElement("canvas").getContext("2d"),m=metrics(ctx,line,ref,height,false);
+  const ctx=clockCanvas().getContext("2d"),m=metrics(ctx,line,ref,height,false);
   const fineScale=Math.min(32,Math.floor(Math.sqrt(10000000/((m.width+9)*(height+9)))));
   if(fineScale<16)throw Error("Current clock contour budget");
   const coarse=sample(line,ref,height,fineScale/2,false),fine=sample(line,ref,height,fineScale,false);
@@ -173,7 +174,7 @@ export function clockGridCandidates(g,n=HOME_CLOCK_GRID){
  return cells;
 }
 export function homeClockPlacement(model,text,style,height,dpr){
- const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+ const canvas=clockCanvas(),ctx=canvas.getContext("2d");
  if(model.currentSize!==undefined){
   if(parseFloat(style.fontSize)!==model.currentSize)throw Error("Stale current-size clock geometry");
   const lines=model.detail?text.split("\n"):[text],h=height/dpr/lines.length;

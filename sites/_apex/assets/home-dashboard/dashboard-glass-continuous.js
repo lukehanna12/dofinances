@@ -1,7 +1,8 @@
 import {clockTextField} from "./dashboard-glass-text.js";
 import {readGlassSource} from "./dashboard-glass-startup.js";
 import {prepareTitleWord,portableTitleAlpha} from "./dashboard-glass-title-geometry.js";
-import {HOME_CLOCK_WGSL,HOME_CLOCK_GRID,HOME_CLOCK_REFERENCE_SIZE,clockGridCandidates,prepareHomeClock,prepareDetailClock,homeClockPlacement,homeClockSupported,clockReferenceSize} from "./dashboard-home-clock-vector.js";
+import {HOME_CLOCK_WGSL,HOME_CLOCK_REFERENCE_SIZE,homeClockPlacement,homeClockSupported,clockReferenceSize} from "./dashboard-home-clock-vector.js";
+import {prepareClockEntry} from "./dashboard-clock-geometry-pack.js";
 // Production selection preserves the prior WebGPU path for unsupported
 // devices and an explicit rollback URL. Research opt-in may exercise f32.
 export function continuousRequested(search=globalThis.location?.search??"",nativeF16=true,limits=null,width=0,height=0){
@@ -29,7 +30,7 @@ export function createCurveBoundsCache(){
   return box;
  };
 }
-export async function loadContinuousGlass(device,base,sources=preloadContinuousSources(base)){
+export async function loadContinuousGlass(device,base,sources=preloadContinuousSources(base),onClockReady=null){
  const [asset,code]=await sources;
  if(asset.schema!=="dofinances-vector-controls-v1"||Object.keys(asset.assets).length!==16)throw Error("Invalid continuous icon catalog");
  const entries=Object.entries(asset.assets),n=entries.length,bytes=Uint8Array.from(atob(asset.curves),c=>c.charCodeAt(0));
@@ -125,7 +126,62 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
  }
  // Each clock word owns a separate persistent range; navigation cannot
  // evict the other word or overwrite the legacy route-title geometry.
- const clockModels=new Map();let homeGeometryBuilds=0,homePlacementWrites=0;
+ const clockModels=new Map();let homeGeometryBuilds=0,homePlacementWrites=0,homeWorkerBuilds=0,homeWorkerDiscarded=0;
+ // At most one active build and one newest request per independent word.
+ // A result never writes GPU storage until the matching size is rendered.
+ let clockWorker=null,clockWorkerFailed=false,clockJob=null,clockSequence=0;
+ const clockQueue=new Map();
+ function remember(state,key,entry){
+  state.models.delete(key);state.models.set(key,entry);
+  let bytes=0;for(const v of state.models.values())bytes+=v.packed.byteLength;
+  while(state.models.size>16||bytes>4*1024*1024){
+   const victim=[...state.models].find(([k,v])=>k!==key&&(v.model.currentSize!==undefined||v.model.referenceFallback))?.[0]??[...state.models.keys()].find(k=>k!==key);
+   if(victim===undefined)break;
+   bytes-=state.models.get(victim).packed.byteLength;state.models.delete(victim);
+  }
+ }
+ function install(state,key,entry,slot){
+  if(state.installedKey!==key){
+   device.queue.writeBuffer(buffer,slot*48,entry.packed);
+   state.installedKey=key;state.placementKey="";
+   state.geometryBuilds++;homeGeometryBuilds++;
+  }
+  state.model=entry.model;
+ }
+ function failWorker(error){
+  console.warn("Clock geometry worker fallback:",String(error));
+  clockWorkerFailed=true;clockWorker?.terminate();clockWorker=null;clockJob=null;clockQueue.clear();
+  for(const [name,state] of clockModels)if(state.pending){state.key="";state.pending=false;onClockReady?.(name);}
+ }
+ function pumpClockWorker(){
+  if(!clockWorker||clockJob||!clockQueue.size)return;
+  const [name,job]=clockQueue.entries().next().value;clockQueue.delete(name);
+  clockJob=job;clockWorker.postMessage(job);
+ }
+ function queueClock(name,job){
+  if(clockWorkerFailed||!onClockReady||typeof Worker==="undefined"||typeof OffscreenCanvas==="undefined"||new URLSearchParams(location.search).get("glass-clock-worker")==="off")return false;
+  if(!clockWorker){
+   try{
+    clockWorker=new Worker(new URL("./dashboard-clock-geometry-worker.js",import.meta.url),{type:"module"});
+    clockWorker.onmessage=({data})=>{
+     const done=clockJob;clockJob=null;
+     if(!done||data.id!==done.id){failWorker("Unexpected clock geometry response");return;}
+     const state=clockModels.get(done.name);
+     if(data.error){failWorker(data.error);return;}
+     homeWorkerBuilds++;
+     if(state?.pending&&state.key===done.key){
+      remember(state,done.key,data.entry);
+      state.key="";state.pending=false;onClockReady(done.name);
+     }else homeWorkerDiscarded++;
+     pumpClockWorker();
+    };
+    clockWorker.onerror=event=>{event.preventDefault();failWorker(event.message||"worker error");};
+    clockWorker.onmessageerror=()=>failWorker("Clock worker response could not be decoded");
+   }catch(error){failWorker(error);return false;}
+  }
+  if(clockJob?.name===name&&clockJob.key===job.key){clockQueue.delete(name);return true;}
+  clockQueue.set(name,{...job,name,id:++clockSequence});pumpClockWorker();return true;
+ }
  function homeClock(text,style,width,height,dpr,detail=false){
   if(!homeReserve||!homeClockSupported(text,style,navigator.platform,detail))return null;
   const action=text==="See Projects";
@@ -133,62 +189,33 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   const slot=action?homeSlot+5*homeReserve:homeSlot+(detail?2*homeReserve:text==="Projects"?homeReserve:0);
   const stateKey=detail?"detail-title-slot":text;
   let state=clockModels.get(stateKey);
-  if(!state){state={model:null,key:"",placementKey:"",geometryBuilds:0,placementWrites:0,models:new Map()};clockModels.set(stateKey,state);}
+  if(!state){state={model:null,key:"",installedKey:"",placementKey:"",pending:false,geometryBuilds:0,placementWrites:0,models:new Map()};clockModels.set(stateKey,state);}
   const referenceSize=clockReferenceSize(style,text);
-  const key=JSON.stringify([text,style.fontFamily,style.fontStyle,style.fontWeight,style.fontKerning,referenceSize,referenceSize===HOME_CLOCK_REFERENCE_SIZE?null:style.letterSpacing,document.fonts?.status]);
+  const keyFor=size=>JSON.stringify([text,style.fontFamily,style.fontStyle,style.fontWeight,style.fontKerning,size,size===HOME_CLOCK_REFERENCE_SIZE?null:style.letterSpacing,document.fonts?.status]);
+  const key=keyFor(referenceSize);
   if(key!==state.key){
-   state.key=key;state.model=null;state.placementKey="";
+   state.key=key;state.model=null;state.pending=false;
    try{
     let entry=state.models.get(key);
-    if(entry){
-     state.models.delete(key);state.models.set(key,entry);
-     device.queue.writeBuffer(buffer,slot*48,entry.packed);
-     state.model=entry.model;state.geometryBuilds++;homeGeometryBuilds++;
-    }else{
-    const prepare=detail?prepareDetailClock:prepareHomeClock;
-    let model;
-    try{model=prepare(text,style,referenceSize);}
-    catch(error){
-     if(referenceSize===HOME_CLOCK_REFERENCE_SIZE)throw error;
-     // Do not claim an unqualified current-size contour as exact.
-     // Retain the previously deployed vector approximation if convergence fails.
-     console.warn("Current-size clock fallback:",String(error));
-     model={...prepare(text,style,HOME_CLOCK_REFERENCE_SIZE),referenceFallback:true};
-    }
-    const prior=rows.length;
-    try{
-     rows.length=slot;rows.push([0,0,0,0,slot+1,model.glyphs.length,0,0,0,0,0,0]);
-     for(const g of model.glyphs)rows.push(Array(12).fill(0));
-     for(const g of model.glyphs){
-      const start=rows.length;g.root=build(g.items.slice());
-      const indices=new Map();for(let i=start;i<rows.length;i++)indices.set(rows[i],i);
-      const cells=clockGridCandidates(g),pointers=[];
-      g.gridStart=rows.length;g.gridSize=HOME_CLOCK_GRID;
-      for(const cell of cells){
-       rows.push([pointers.length,cell.length,0,0,0,0,0,0,0,0,0,0]);
-       for(const i of cell){const row=indices.get(g.items[i]);if(row===undefined)throw Error("Missing clock curve index");pointers.push(row);}
-      }
-      g.pointerStart=rows.length;
-      for(let i=0;i<pointers.length;i+=12){const row=pointers.slice(i,i+12);while(row.length<12)row.push(0);rows.push(row);}
+    if(entry){clockQueue.delete(stateKey);remember(state,key,entry);install(state,key,entry,slot);}
+    else{
+     const job={key,text,style:{fontFamily:style.fontFamily,fontStyle:style.fontStyle,fontWeight:style.fontWeight,fontKerning:style.fontKerning,fontSize:style.fontSize,letterSpacing:style.letterSpacing},referenceSize,detail,slot,limit:homeReserve*(detail?3:1)*48};
+     // First large-size reference retains the established startup path.
+     // Every unseen small size is asynchronous, even on a mobile first load.
+     if((referenceSize!==HOME_CLOCK_REFERENCE_SIZE||state.models.size)&&queueClock(stateKey,job)){
+      state.pending=true;
+      // While the exact size is being prepared, retain the old large-size
+      // optical reference and independently rasterized current-size coverage.
+      // Never stretch a small-size union, which has different topology.
+      const masterKey=keyFor(HOME_CLOCK_REFERENCE_SIZE),master=state.models.get(masterKey);
+      if(master)install(state,masterKey,master,slot);
+     }else{
+      clockQueue.delete(stateKey);entry=prepareClockEntry(job);remember(state,key,entry);install(state,key,entry,slot);
      }
-     const packed=Float32Array.from(rows.slice(slot).flat());
-     if(packed.byteLength>homeReserve*(detail?3:1)*48)throw Error("Home clock geometry budget exceeded");
-     device.queue.writeBuffer(buffer,slot*48,packed);
-     state.model=model;state.geometryBuilds++;homeGeometryBuilds++;
-     // Keep more exact-size models for resize reversals, with a bounded
-     // per-word packed-byte budget and count cap. No size quantization.
-     state.models.set(key,{model,packed});
-     let bytes=0;for(const v of state.models.values())bytes+=v.packed.byteLength;
-     while(state.models.size>16||bytes>4*1024*1024){
-      const victim=[...state.models].find(([k,v])=>k!==key&&(v.model.currentSize!==undefined||v.model.referenceFallback))?.[0]??[...state.models.keys()].find(k=>k!==key);
-      if(victim===undefined)break;
-      bytes-=state.models.get(victim).packed.byteLength;state.models.delete(victim);
-     }
-    }finally{rows.length=prior;}
     }
    }catch(error){console.warn("Home clock vector geometry:",String(error));}
   }
-  if(!state.model)return null;
+  if(!state.model)return state.pending?{index:0,pending:true}:null;
   const placementKey=JSON.stringify([style.fontSize,style.letterSpacing,height,dpr]);
   if(placementKey!==state.placementKey){
    try{
@@ -197,7 +224,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
     state.placementKey=placementKey;state.placementWrites++;homePlacementWrites++;
    }catch(error){console.warn("Home clock placement:",String(error));return null;}
   }
-  return {index:slot+1,curves:state.model.segments,deviation:state.model.deviation,geometryBuilds:state.geometryBuilds,placementWrites:state.placementWrites,referenceSize:state.model.currentSize??HOME_CLOCK_REFERENCE_SIZE,referenceFallback:!!state.model.referenceFallback};
+  return {index:slot+1,curves:state.model.segments,deviation:state.model.deviation,geometryBuilds:state.geometryBuilds,placementWrites:state.placementWrites,referenceSize:state.model.currentSize??HOME_CLOCK_REFERENCE_SIZE,referenceFallback:state.pending||!!state.model.referenceFallback,pending:state.pending};
  }
  function cacheField(lanes,coverageView,channel="display",allowBuild=true){
   const slot=lanes[16]-1,w=lanes[17],h=lanes[18],side=channels.get(channel)?.side||128;
@@ -219,7 +246,7 @@ export async function loadContinuousGlass(device,base,sources=preloadContinuousS
   if(cacheBatch)cacheBatch.slots.add(cacheSlot);else{device.queue.submit([cmd.finish()]);cacheSubmissions++;}
   keys.set(cacheSlot,key);builds++;return true;
  }
- return {buffer,code:code+"\n@group(0) @binding(16) var continuousOutputField:texture_2d_array<f32>;\nfn continuousIconField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>{\n if(icon.coverageMeta.w<0.0&&icon.coverageMeta.x>0.0){\n  let q=(local-icon.coverageRect.xy)*icon.coverageRect.zw;let p=floor(q);\n  // Only consume a cached evaluation at the SAME framebuffer sample.\n  // Nonmatching phase, large output and changed geometry evaluate directly.\n  if(all(p>=vec2<f32>(0.0))&&all(p<icon.coverageMeta.yz)&&all(abs(q-p-vec2<f32>(0.5))<vec2<f32>(0.001))){\n   let v=textureLoad(continuousOutputField,vec2<i32>(p),i32(icon.coverageMeta.x)-1,0);\n   if(v.w==1.0){return v.xyz;}\n  }\n }\n return evaluateContinuousIconField(icon,local);\n}\n",get fieldView(){return fieldFor("display");},fieldFor,ensureField,cacheField,beginCache,endCache,titleField,homeClock,rasterTitle,titleMode,titleAvailable:Boolean(titleAsset),stats(){return {builds,hits,misses,movingBypasses,titleBuilds,titleGeometryBuilds,homeGeometryBuilds,homePlacementWrites,cacheSubmissions,parallelCache,bytes:[...channels.values()].reduce((n,c)=>n+c.side*c.side*capacity*16,0),sides:Object.fromEntries([...channels].map(([n,c])=>[n,c.side]))};},curveCount:asset.curveCount,bytes:data.byteLength,indexFor(img){const name=new URL(img.currentSrc||img.src,location.href).pathname.split("/").at(-1).replace(/\.svg$/,"");return index.get(name)||0;},dispose(){buffer.destroy();for(const c of channels.values())c.texture.destroy();channels.clear();titleUniform?.destroy();for(const u of uniforms.values())u.destroy();}};
+ return {buffer,code:code+"\n@group(0) @binding(16) var continuousOutputField:texture_2d_array<f32>;\nfn continuousIconField(icon:GlassSilhouette,local:vec2<f32>)->vec3<f32>{\n if(icon.coverageMeta.w<0.0&&icon.coverageMeta.x>0.0){\n  let q=(local-icon.coverageRect.xy)*icon.coverageRect.zw;let p=floor(q);\n  // Only consume a cached evaluation at the SAME framebuffer sample.\n  // Nonmatching phase, large output and changed geometry evaluate directly.\n  if(all(p>=vec2<f32>(0.0))&&all(p<icon.coverageMeta.yz)&&all(abs(q-p-vec2<f32>(0.5))<vec2<f32>(0.001))){\n   let v=textureLoad(continuousOutputField,vec2<i32>(p),i32(icon.coverageMeta.x)-1,0);\n   if(v.w==1.0){return v.xyz;}\n  }\n }\n return evaluateContinuousIconField(icon,local);\n}\n",get fieldView(){return fieldFor("display");},fieldFor,ensureField,cacheField,beginCache,endCache,titleField,homeClock,rasterTitle,titleMode,titleAvailable:Boolean(titleAsset),stats(){return {builds,hits,misses,movingBypasses,titleBuilds,titleGeometryBuilds,homeGeometryBuilds,homePlacementWrites,homeWorkerBuilds,homeWorkerDiscarded,cacheSubmissions,parallelCache,bytes:[...channels.values()].reduce((n,c)=>n+c.side*c.side*capacity*16,0),sides:Object.fromEntries([...channels].map(([n,c])=>[n,c.side]))};},curveCount:asset.curveCount,bytes:data.byteLength,indexFor(img){const name=new URL(img.currentSrc||img.src,location.href).pathname.split("/").at(-1).replace(/\.svg$/,"");return index.get(name)||0;},dispose(){clockWorker?.terminate();clockWorker=null;clockQueue.clear();clockJob=null;clockModels.clear();buffer.destroy();for(const c of channels.values())c.texture.destroy();channels.clear();titleUniform?.destroy();for(const u of uniforms.values())u.destroy();}};
  }catch(error){buffer.destroy();for(const c of channels.values())c.texture.destroy();titleUniform?.destroy();throw error;}
 }
 function once(s,a,b){if(!s.includes(a)||s.indexOf(a)!==s.lastIndexOf(a))throw Error("Continuous specialization mismatch: "+a.slice(0,100));return s.replace(a,b);}
