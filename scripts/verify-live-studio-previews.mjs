@@ -413,7 +413,7 @@ try{
   await pause(350);
   const initial=await evalJS('(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {width:r.width,height:r.height,outline:s.outlineWidth,color:s.outlineColor,open:b.getAttribute("aria-expanded"),links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()');
   assert.equal(initial.width,40);assert.equal(initial.height,40);assert.equal(initial.outline,"1px");assert.match(initial.color,/rgba\(0, 0, 0, 0\.2\)/);
-  assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Project Example","SVG Editor"]);
+  assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Project Example"]);
   await evalJS('document.querySelector(".cta6-bottom-action [data-public-target]").click();document.querySelector(".cta6-bottom-action a").click();document.querySelector(".public-github").click()');
   await pause(550);
   assert.equal(await evalJS("location.pathname"),"/landing-page");
@@ -445,13 +445,12 @@ try{
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await pause(350);
   assert.ok(await evalJS('document.getElementById("studio-preview-toggle").getBoundingClientRect().right<=innerWidth&&document.getElementById("studio-preview-toggle").getBoundingClientRect().left>=document.getElementById("studio-preview-sidebar").getBoundingClientRect().right'));
-    await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[2].click()');
-  await until('location.pathname.startsWith("/svg-editor")&&!!document.getElementById("studio-preview-toggle")&&document.readyState==="complete"',"public SVG editor");
-  assert.match(await evalJS("document.title"),/SVGOMG/);
+  await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[0].click()');
+  await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"',"return to landing preview");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
   await evalJS('document.getElementById("studio-preview-toggle").click()');
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
-  console.log("PASS: three public Studio pages, inactive preview routing, exact circle, drag/push, sticky sidebar, and mobile bounds");
+  console.log("PASS: two public Studio pages, inactive preview routing, exact circle, drag/push, sticky sidebar, and mobile bounds");
 
   }else{
   // The same optical assets are now public on the real homepage. Confirm

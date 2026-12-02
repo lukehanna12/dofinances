@@ -110,56 +110,12 @@ jobs:
     steps:
       - name: Checkout Pages route handler
         uses: actions/checkout@v6
-      - name: Package the three public Studio pages
+      - name: Package the two public Studio pages
         shell: bash
         run: |
           set -euo pipefail
           node scripts/package-studio-previews.mjs dist
-          # Keep the pinned SVGOMG browser-only editor, without owner access.
-          git clone --quiet https://github.com/jakearchibald/svgomg.git "$RUNNER_TEMP/svgomg"
-          git -C "$RUNNER_TEMP/svgomg" checkout --quiet f925656d40a507c512bf95ee14ad16445a4ad3ed
-          python3 - "$RUNNER_TEMP/svgomg" <<'PY'
-          from pathlib import Path
-          import sys
-          root=Path(sys.argv[1])
-          html=root/'src/index.html'
-          text=html.read_text()
-          analytics='    <script>\n      if ((!location.port'
-          preloader="      <script>\n        document.querySelector('.preloader')"
-          if text.count(analytics)!=1 or text.count(preloader)!=1:
-              raise SystemExit('SVGOMG upstream HTML shape changed')
-          for marker,replacement in [(analytics,'<script src="config.js" defer></script>'),(preloader,'')]:
-              begin=text.index(marker)
-              finish=text.index('</script>',begin)+len('</script>')
-              text=text[:begin]+replacement+text[finish:]
-          html.write_text(text)
-          gulp=root/'gulpfile.js'
-          build=gulp.read_text()
-          title="SVGOMG - SVGO's Missing GUI for minifying SVGs"
-          if build.count(title)!=1:
-              raise SystemExit('SVGOMG upstream tab title changed')
-          gulp.write_text(build.replace(title,title.replace(' - ',' | ')))
-          controller=root/'src/js/page/main-controller.js'
-          code=controller.read_text()
-          marker="if ('serviceWorker' in navigator) {"
-          if marker not in code: raise SystemExit('SVGOMG service-worker guard changed')
-          controller.write_text(code.replace(marker,"if (false) {"))
-          PY
-          npm ci --prefix "$RUNNER_TEMP/svgomg" --no-audit --no-fund
-          npm run build --prefix "$RUNNER_TEMP/svgomg"
-          mkdir -p dist/svg-editor
-          cp -R "$RUNNER_TEMP/svgomg/build/." dist/svg-editor/
-          rm -f dist/svg-editor/sw.js
-          printf '%s\\n' 'window.version="1.17.0";window.ga=function(){};' > dist/svg-editor/config.js
-          cp "$RUNNER_TEMP/svgomg/LICENSE.md" dist/svg-editor/LICENSE.md
-          test -s dist/svg-editor/index.html
-          grep -Fq "SVGOMG | SVGO" dist/svg-editor/index.html
-          test -s dist/svg-editor/js/svgo-worker.js
-          test -s dist/svg-editor/js/page.js
-          ! grep -q 'google-analytics.com' dist/svg-editor/index.html
-          test ! -e dist/svg-editor/sw.js
-          node scripts/package-studio-previews.mjs --editor dist
-          grep -Fq 'id="studio-preview-toggle"' dist/svg-editor/index.html
+          test ! -e dist/svg-editor
           test -s dist/landing-page.html
           test -s dist/project-example.html
           test ! -e dist/app
@@ -351,7 +307,7 @@ jobs:
           test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://dofinances.com/app/assets/dashboard-gpu-renderer.js)" = 302
           echo "Public mosaic assets and sign-in navigation verified; private workspace assets remain protected"
 
-      - name: Verify three Studio pages, retired paths and unchanged apex login
+      - name: Verify two Studio pages, retired paths and unchanged apex login
         shell: bash
         run: |
           set -euo pipefail
@@ -363,18 +319,16 @@ jobs:
             grep -Fq 'id="studio-preview-toggle"' "$body"
             grep -Fq '/assets/studio-preview.js' "$body"
             grep -Fq 'id="cta6-mosaic"' "$body"
+            ! grep -Fq 'href="/svg-editor/' "$body"
           done
-          for route in /app/ /gallery/ /gallery/assets/gallery.js /projects /jo-nah/ /unknown-studio-page; do
+          for route in /app/ /gallery/ /gallery/assets/gallery.js /projects /jo-nah/ /unknown-studio-page /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/config.js /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js /svg-editor/LICENSE.md; do
             code="$(curl --retry 3 --retry-delay 2 -sS --max-time 20 -w '%{http_code}' -o /dev/null "$origin$route?release=${GITHUB_SHA}")"
             echo "Retired Studio $route -> HTTP $code"
             test "$code" = 404
           done
-          for asset in /assets/studio-preview.js /assets/studio-preview.css /assets/public-projects-entry.js /assets/home-dashboard/dashboard-gpu-renderer.js /assets/project-art/bootscript-holsoe-still-life.v1.webp /svg-editor/js/page.js /svg-editor/js/svgo-worker.js; do
+          for asset in /assets/studio-preview.js /assets/studio-preview.css /assets/public-projects-entry.js /assets/home-dashboard/dashboard-gpu-renderer.js /assets/project-art/bootscript-holsoe-still-life.v1.webp; do
             curl --retry 3 --retry-delay 2 -fsSL --max-time 20 "$origin$asset" -o /dev/null
           done
-          curl --retry 3 --retry-delay 2 -fsSL --max-time 20 "$origin/svg-editor/" -o "$body"
-          grep -Fq 'id="studio-preview-toggle"' "$body"
-          grep -Fq 'SVGOMG' "$body"
           rm "$body"
           for url in https://dofinances.com/login https://dofinances.com/login/; do
             body="$(mktemp)"

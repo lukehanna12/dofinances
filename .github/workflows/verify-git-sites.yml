@@ -29,5 +29,7 @@ jobs:
           test "$(status 'https://stu.dofinances.com/')" = 302
           contains 'https://stu.dofinances.com/landing-page' 'data-studio-preview="landing-page"'
           contains 'https://stu.dofinances.com/project-example' 'data-studio-preview="project-example"'
-          contains 'https://stu.dofinances.com/svg-editor/' 'id="studio-preview-toggle"'
+          for path in /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js; do
+            test "$(status "https://stu.dofinances.com$path")" = 404
+          done
           echo 'Live Git-managed sites and deleted pages verified'

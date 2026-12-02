@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
+import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion,GLOW_DECAY_MS,advanceGlowStrength,glowFocusGeometry,glowFocusOptics,advanceGlowDisplay,GLOW_PEAK_SPREAD_MS} from "../sites/_apex/assets/public-home-icon-glow.js";
-import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
+import {packageStudio} from "../scripts/package-studio-previews.mjs";
 import {prepareLandingOptics,versionLandingOptics} from "../scripts/package-public-home-optics.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -20,7 +20,8 @@ test("Studio deploy contains only the requested previews and public assets",()=>
       assert.match(html,/public-home-icon-glow\.css\?v=[a-f0-9]{16}/);
       if(page==="landing-page")assert.match(html,/public-home-icon-glow\.js\?v=[a-f0-9]{16}/);
       assert.ok(html.includes('id="studio-preview-toggle"'));
-      assert.ok(html.includes('href="/svg-editor/"'));
+      assert.ok(!html.includes('href="/svg-editor/'));
+      assert.ok(!html.includes('SVG Editor'));
     }
     assert.deepEqual(readdirSync(join(dir,"assets/project-icons")).sort(),readdirSync(new URL("../sites/_apex/assets/project-icons/",import.meta.url)).sort());
     const filaments=readdirSync(join(dir,"assets/project-filaments")).sort();
@@ -36,17 +37,8 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.ok(entry.includes('const project=projectFromPublicHash("#bootscript")'));
     assert.ok(entry.includes('const showGallery=()=>{}'));
     assert.deepEqual(JSON.parse(readFileSync(join(dir,"_routes.json"),"utf8")).include,["/login","/login/"]);
-    mkdirSync(join(dir,"svg-editor"));
-    writeFileSync(join(dir,"svg-editor/index.html"),'<html><head><title>SVGOMG</title></head><body>Editor</body></html>');
-    decorateEditor(dir);
-    assert.ok(readFileSync(join(dir,"svg-editor/index.html"),"utf8").includes('id="studio-preview-toggle"'));
-    // Gulp's minifier omits optional HTML tags in the actual editor build.
-    writeFileSync(join(dir,"svg-editor/index.html"),'<!doctype html><title>SVGOMG</title><main>Editor</main>');
-    decorateEditor(dir);
-    const minified=readFileSync(join(dir,"svg-editor/index.html"),"utf8");
-    assert.match(minified,/^<!doctype html><link rel="stylesheet"/);
-    assert.ok(minified.includes('id="studio-preview-toggle"'));
-    assert.ok(minified.includes('<script src="/assets/studio-preview.js"></script>'));
+    assert.ok(!existsSync(join(dir,"svg-editor")));
+    assert.ok(!readFileSync(join(dir,"404.html"),"utf8").includes('href="/svg-editor/"));
     assert.ok(!existsSync(join(dir,"app")));
     assert.ok(!existsSync(join(dir,"gallery")));
   }finally{rmSync(dir,{recursive:true,force:true})}

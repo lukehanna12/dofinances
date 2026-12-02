@@ -16,16 +16,7 @@ function once(value,from,to){
 function decorate(html){
   const head='<link rel="stylesheet" href="/assets/studio-preview.css?v='+version("studio-preview.css")+'">\n<meta name="robots" content="noindex, nofollow">\n';
   const body=overlay()+'\n<script src="/assets/studio-preview.js"></script>\n';
-  // SVGOMG's HTML minifier may omit optional head/body end tags. Insert
-  // metadata in the existing or implied head and the overlay in the body.
-  if(/<\/head\s*>/i.test(html))html=html.replace(/<\/head\s*>/i,head+"</head>");
-  else if(/<head(?:\s[^>]*)?>/i.test(html))html=html.replace(/<head(?:\s[^>]*)?>/i,tag=>tag+head);
-  else if(/<html(?:\s[^>]*)?>/i.test(html))html=html.replace(/<html(?:\s[^>]*)?>/i,tag=>tag+head);
-  else if(/<!doctype[^>]*>/i.test(html))html=html.replace(/<!doctype[^>]*>/i,tag=>tag+head);
-  else html=head+html;
-  if(/<\/body\s*>/i.test(html))return html.replace(/<\/body\s*>/i,body+"</body>");
-  if(/<\/html\s*>/i.test(html))return html.replace(/<\/html\s*>/i,body+"</html>");
-  return html+"\n"+body;
+  return once(once(html,"</head>",head+"</head>"),"</body>",body+"</body>");
 }
 export function packageStudio(output){
   const dest=resolve(output);
@@ -65,11 +56,6 @@ export function packageStudio(output){
   for(const forbidden of ["app","gallery","svg-editor","assets/public-login-manifest.json"])if(existsSync(join(dest,forbidden)))throw Error("Unexpected Studio artifact: "+forbidden);
   return dest;
 }
-export function decorateEditor(output){
-  const path=join(resolve(output),"svg-editor/index.html");
-  writeFileSync(path,decorate(readFileSync(path,"utf8")));
-}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  if(process.argv[2]==="--editor")decorateEditor(process.argv[3]||join(repo,"dist"));
-  else console.log("Studio previews packaged at "+packageStudio(process.argv[2]||join(repo,"dist")));
+  console.log("Studio previews packaged at "+packageStudio(process.argv[2]||join(repo,"dist")));
 }
