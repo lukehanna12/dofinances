@@ -89,7 +89,7 @@ try{
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),16);
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow-white-core")].every(e=>getComputedStyle(e).backgroundImage.includes("rgb(255, 255, 255)"))'),"Neutral white emitting cores");
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),48);
-  assert.ok(await evalJS('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()'),"All sixteen vector filament masks are served");
+  await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All sixteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
   assert.ok(fields.every(f=>(f.match(/radial-gradient/g)||[]).length===2&&!f.includes("linear-gradient")),"Two curved gradient lobes per icon");
@@ -123,12 +123,13 @@ try{
   assert.ok(await evalJS('Number(document.querySelector("[data-home-project-icon='+wideMouse.slug+']").style.getPropertyValue("--studio-icon-glow"))')>.1,"Cursor lights newly expanded margin");
   const glowTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect();if(r.left>250&&r.right<1000&&r.top>120&&r.bottom<450&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7)return {slug:t.dataset.homeProjectIcon,x:r.x+r.width/2,y:r.y+5,outerY:r.y-r.height*.12,coreY:r.y+r.height*.23,cornerX:r.x+r.width*.205,cornerY:r.y+r.height*.205,cx:i.x+i.width/2,cy:i.y+i.height/2}}return null})()');
   assert.ok(glowTarget,"Visible glow target");
-  const intensity=()=>evalJS('Number(document.querySelector("[data-home-project-icon='+glowTarget.slug+']").style.getPropertyValue("--studio-icon-glow"))');
+  const intensity=()=>evalJS('Number(document.querySelector("[data-home-project-icon='+glowTarget.slug+']").style.getPropertyValue("--studio-glow-target"))');
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.x,y:glowTarget.outerY});
   await pause(160);
   assert.ok(await intensity()>0,"Glow responds in expanded margin outside original tile");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.x,y:glowTarget.y});
   await pause(160);
+  await pause(3000);
   const edgeGlow=await intensity();
   const distant=await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return {icon:Number(getComputedStyle(t.querySelector(".studio-icon-glow")).opacity),square:Number(getComputedStyle(t.querySelector(".studio-square-glow")).opacity),blend:getComputedStyle(t.querySelector(".studio-icon-glow")).mixBlendMode}})()');
   assert.ok(distant.icon>0&&distant.square<distant.icon&&distant.blend==="screen","Distant light is localized rather than a square tint");
@@ -150,7 +151,7 @@ try{
   await pause(650);
   const targets=await evalJS('(()=>{const out=[];for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),cx=i.x+i.width/2,cy=i.y+i.height/2,edgeY=r.top+Math.min(5,r.height*.08);if(r.left>=0&&r.right<=innerWidth&&r.top>50&&r.bottom<innerHeight-100&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.35&&[cy,edgeY].every(y=>document.elementFromPoint(cx,y)?.closest(".dashboard-home")&&!document.elementFromPoint(cx,y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,.cta6-bottom-action")))out.push({slug:t.dataset.homeProjectIcon,cx,cy,edgeY,coreY:r.y+r.height*.23,cornerX:r.x+r.width*.205,cornerY:r.y+r.height*.205})}return out})()');
   assert.ok(targets.length,"Visible mobile icon");
-  const t=targets[0],power=slug=>evalJS('Number(document.querySelector("[data-home-project-icon='+slug+']").style.getPropertyValue("--studio-icon-glow"))');
+  const t=targets[0],power=slug=>evalJS('Number(document.querySelector("[data-home-project-icon='+slug+']").style.getPropertyValue("--studio-glow-target"))');
   const wideTouch=await expandedPoint();
   assert.ok(wideTouch,"Touch target beyond former 150% reach");
   await touch("touchStart",wideTouch.x,wideTouch.y);
@@ -178,12 +179,60 @@ try{
   await touch("touchMove",t.cx,t.cy);await pause(180);
   assert.ok(await power(t.slug)>.85,"Touch center glow");
   if(targets.length>1){const other=targets[1];await touch("touchMove",other.cx,other.cy);await pause(180);assert.equal(await power(t.slug),0);assert.ok(await power(other.slug)>.85,"Touch drag follows finger");}
-  // Enable the fade before release; reduced motion deliberately suppresses it.
   await cmd("Emulation.setEmulatedMedia",{features:[]});
   await touch("touchEnd",0,0);await pause(100);
-  assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow[data-glow-release]")].some(g=>getComputedStyle(g).transitionDuration==="1.5s")'),"Long release transition is applied");
-  await pause(1500);
+  assert.ok(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].some(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0&&Number(t.style.getPropertyValue("--studio-glow-target"))===0)'),"Released glow continues its linear descent");
+  await pause(3100);
   assert.equal(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].filter(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0).length'),0,"Touch release clears glow");
+  await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
+  await cmd("Emulation.setEmulatedMedia",{features:[]});
+  await pause(350);
+  await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await pause(500);
+  const checkDecay=async(mode,duration)=>{
+    const phone=mode==="touch";
+    await cmd("Emulation.setDeviceMetricsOverride",{width:phone?390:1280,height:phone?844:940,deviceScaleFactor:phone?3:1,mobile:phone});
+    await cmd("Emulation.setTouchEmulationEnabled",{enabled:phone,maxTouchPoints:2});
+    await pause(500);
+    const q=await evalJS(`(()=>{
+      for(const t of document.querySelectorAll(".cta6-tile--icon")){
+        const r=t.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,low=r.y+r.height*.08;
+        if(r.left<0||r.right>innerWidth||r.top<60||r.bottom>innerHeight-100||Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)<.7)continue;
+        if([y,low].every(v=>document.elementFromPoint(x,v)?.closest(".dashboard-home")&&!document.elementFromPoint(x,v)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,.cta6-bottom-action")))return {slug:t.dataset.homeProjectIcon,x,y,low};
+      }return null;
+    })()`);
+    assert.ok(q,mode+" decay target");
+    if(phone)await touch("touchStart",q.x,q.y);else await mouse("mouseMoved",q.x,q.y);
+    await pause(160);
+    await evalJS(`(()=>{const t=document.querySelector('[data-home-project-icon="${q.slug}"]');window.__decayTrace=[];window.__traceStop=false;
+      const sample=()=>{const s=t.style;window.__decayTrace.push([performance.now(),Number(s.getPropertyValue("--studio-icon-glow")),Number(s.getPropertyValue("--studio-glow-target"))]);if(!window.__traceStop)requestAnimationFrame(sample)};requestAnimationFrame(sample)})()`);
+    const steps=duration<200?4:36;
+    for(let j=1;j<=steps;j++){
+      const y=q.y+(q.low-q.y)*j/steps;
+      if(phone)await touch("touchMove",q.x,y);else await mouse("mouseMoved",q.x,y);
+      await pause(duration/steps);
+    }
+    await pause(1700);
+    if(phone)await touch("touchEnd",0,0);else await mouse("mouseMoved",5,5);
+    await pause(3100);
+    const trace=await evalJS("window.__traceStop=true;window.__decayTrace");
+    assert.ok(trace.length>15&&trace[0][1]>.95&&trace.at(-1)[1]===0,mode+" full trace");
+    let moving=0,decaying=0;
+    for(let i=1;i<trace.length;i++){
+      const [a,p,f]=trace[i-1],[b,n,g]=trace[i],dt=b-a;
+      if(dt<=0)continue;
+      // Frame sampling may be offset from the animation callback by one
+      // refresh. Tolerance is in intensity, not a relaxed decay duration.
+      assert.ok(p-n<=dt/3000+.022,mode+" decrease exceeds constant rate");
+      if(g!==f)moving++;
+      if(n<p&&n>Math.max(f,g)+.025){assert.ok(Math.abs((p-n)-dt/3000)<.022,mode+" free descent not linear");decaying++;}
+    }
+    assert.ok(moving>0&&decaying>5,mode+" exercises movement and free decay");
+    console.log("PASS: "+mode+" "+duration+"ms swipe, "+trace.length+" frames, "+decaying+" free-decay intervals");
+  };
+  await checkDecay("mouse",100);await checkDecay("mouse",1800);
+  await checkDecay("touch",100);await checkDecay("touch",1800);
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[]});

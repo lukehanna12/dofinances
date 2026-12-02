@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion} from "../sites/_apex/assets/public-home-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength,glassDiffusion,GLOW_DECAY_MS,advanceGlowStrength} from "../sites/_apex/assets/public-home-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -201,4 +201,28 @@ test("Studio thin vector emitter precedes the full glass illumination and vanish
   const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
   assert.match(css,/mask:var\(--studio-filament-mask\)/);
   assert.match(css,/opacity:calc\(1 - var\(--studio-glow-diffusion,0\)\)/);
+});
+
+test("Studio glow decreases at one absolute rate for all endpoints, durations and input cadences",()=>{
+  assert.equal(GLOW_DECAY_MS,3000);
+  for(const [start,end] of [[1,0],[.8,.2],[.5,0],[.25,.15],[.1,0]]){
+    const duration=(start-end)*GLOW_DECAY_MS;
+    for(const interval of [4,16.667,55,119]){
+      let value=start,t=0;
+      while(t<duration){const dt=Math.min(interval,duration-t);value=advanceGlowStrength(value,end,dt);t+=dt;assert.ok(Math.abs(value-Math.max(end,start-t/3000))<1e-9);}
+      assert.ok(Math.abs(value-end)<1e-9);
+    }
+  }
+  for(const [label,interval,travel] of [["fast touch",8,120],["slow touch",33,1800],["fast mouse",4,80],["slow mouse",17,2400]]){
+    let value=1,target=1,time=0;
+    for(let elapsed=interval;elapsed<=travel+3100;elapsed+=interval){
+      const nextTarget=Math.max(0,1-elapsed/travel);
+      const next=Math.max(nextTarget,advanceGlowStrength(value,target,elapsed-time));
+      assert.ok(next>=value-(elapsed-time)/3000-1e-9,label);
+      if(next>target+1e-8&&nextTarget<next)assert.ok(Math.abs((value-next)/(elapsed-time)-1/3000)<1e-9,label);
+      value=next;target=nextTarget;time=elapsed;
+    }
+    assert.equal(value,0,label);
+  }
+  assert.equal(advanceGlowStrength(.2,.8,10),.8);
 });

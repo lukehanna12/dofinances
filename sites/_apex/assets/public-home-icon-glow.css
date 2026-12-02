@@ -210,3 +210,8 @@ body.public-home .public-home-project-link{
   -webkit-user-select:none;
   user-select:none;
 }
+
+/* Studio uses one elapsed-time intensity controller; do not compound its
+   linear decay with the production homepage's release-only CSS easing. */
+body.public-home[data-studio-preview="landing-page"] .studio-icon-glow,
+body.public-home[data-studio-preview="landing-page"] .studio-square-glow{transition:none}

@@ -17,6 +17,13 @@ export const ICON_GLOW_HUES=Object.freeze([
 export const ICON_GLOW_LIGHTNESS=.82;
 export const ICON_GLOW_REACH=2.25;
 export const ICON_GLOW_CORE=.60;
+export const GLOW_DECAY_MS=3000;
+// A held input is a floor, never an easing curve. The elapsed-time
+// descent has one absolute slope, independent of endpoints or frame rate.
+export function advanceGlowStrength(strength,target,elapsedMs){
+  return Math.max(Math.max(0,Math.min(1,target)),
+    Math.max(0,Math.min(1,strength))-Math.max(0,elapsedMs)/GLOW_DECAY_MS);
+}
 // The narrow embedded source is visible first. The broad glass emission
 // approaches the approved optical stack continuously and exactly at peak.
 export function glassDiffusion(power){return Math.pow(Math.max(0,Math.min(1,power)),2.6);}
@@ -125,6 +132,8 @@ export function mountStudioIconGlow(root){
   const preview=document.body.dataset.studioPreview;
   if(!root||!document.body.classList.contains("public-home")||(preview&&preview!=="landing-page"))return;
   const navigable=!preview;
+  const linearDecay=preview==="landing-page";
+  const lightStates=new Map();
   // Touch-first browsers can lift an href into a native link preview.
   // That snapshot omits the separately composited viewport glass canvas.
   // Keep a semantic, keyboard-operable link, but route touch-first
@@ -214,6 +223,7 @@ export function mountStudioIconGlow(root){
   }
   const set=(tile,name,value)=>{if(tile.style.getPropertyValue(name)!==value)tile.style.setProperty(name,value);};
   function clear(){
+    if(linearDecay){active=null;return;}
     if(active){
       active.layer.dataset.glowRelease="";
       active.glass.dataset.glowRelease="";
@@ -271,6 +281,7 @@ export function mountStudioIconGlow(root){
       ensureProjectLink(tile);
       return {tile,img,layer,glass};
     }).filter(Boolean);
+    for(const tile of lightStates.keys())if(!entries.some(e=>e.tile===tile))lightStates.delete(tile);
     syncLinks();
   }
   // Module runs after the shared mosaic may have populated; observe only
@@ -279,14 +290,12 @@ export function mountStudioIconGlow(root){
   const observer=new MutationObserver(refresh);observer.observe(root,{childList:true});
   function tick(){
     frame=0;
-    if(!pointer||document.hidden||!home()){clear();return;}
-    const {x,y}=pointer;
-    const hit=document.elementFromPoint(x,y);
-    if(!hit||hit.closest(excluded)){
-      clear();frame=requestAnimationFrame(tick);return;
-    }
+    const now=performance.now();
+    const available=pointer&&!document.hidden&&home();
+    const {x,y}=available?pointer:{x:0,y:0};
+    const hit=available?document.elementFromPoint(x,y):null;
     let best=null,value=0,iconRect=null,tileRect=null,tileRadius=0;
-    for(const entry of entries){
+    if(hit&&!hit.closest(excluded))for(const entry of entries){
       const rect=entry.tile.getBoundingClientRect();
       const region=glowInteractionRect(rect);
       if(x<=region.left||x>=region.right||y<=region.top||y>=region.bottom)continue;
@@ -301,6 +310,33 @@ export function mountStudioIconGlow(root){
       if(power>value){best=entry;value=power;iconRect=ir;tileRect=rect;tileRadius=scaledRadius;}
     }
     if(active!==best){clear();active=best;}
+    if(linearDecay){
+      // Advance each independent source under the previously held target,
+      // then accept the new target. A new lower target starts a descent
+      // now, rather than retroactively charging time before input changed.
+      for(const entry of entries){
+        const tile=entry.tile;
+        const target=entry===best?value:0;
+        let state=lightStates.get(tile);
+        if(!state&&target===0)continue;
+        if(!state){state={power:0,target:0,time:now};lightStates.set(tile,state);}
+        state.power=advanceGlowStrength(state.power,state.target,now-state.time);
+        state.time=now;state.target=target;
+        state.power=Math.max(state.power,target);
+        set(tile,"--studio-glow-target",target.toFixed(6));
+        set(tile,"--studio-icon-glow",state.power.toFixed(6));
+        set(tile,"--studio-glow-diffusion",glassDiffusion(state.power).toFixed(6));
+        // Recover the original inner optical tier from displayed power,
+        // so diffusion and highlight strength do not jump on departure.
+        let lo=0,hi=.65;
+        for(let i=0;i<18;i++){
+          const d=(lo+hi)/2;
+          if(.57+.27*smooth(d/.10)+.16*smooth(d/.65)<state.power)lo=d;else hi=d;
+        }
+        set(tile,"--studio-glow-inner",(state.power<=.57?0:smooth((lo+hi)/.40)).toFixed(6));
+        if(state.power===0&&target===0)lightStates.delete(tile);
+      }
+    }
     if(active){
       delete active.layer.dataset.glowRelease;
       delete active.glass.dataset.glowRelease;
@@ -308,11 +344,10 @@ export function mountStudioIconGlow(root){
       // remains on the exact SVG outline, not a blurred duplicate.
       const localX=clamp((x-iconRect.left)/iconRect.width),localY=clamp((y-iconRect.top)/iconRect.height);
       const inner=glowCoreStrength(x,y,tileRect,tileRadius);
-      set(active.tile,"--studio-icon-glow",value.toFixed(4));
-      // Freeze the diffusion ratio during the existing 1.5s release so
-      // the layers fade together rather than snapping to a different shape.
-      if(preview==="landing-page")set(active.tile,"--studio-glow-diffusion",glassDiffusion(value).toFixed(4));
-      set(active.tile,"--studio-glow-inner",inner.toFixed(4));
+      if(!linearDecay){
+        set(active.tile,"--studio-icon-glow",value.toFixed(4));
+        set(active.tile,"--studio-glow-inner",inner.toFixed(4));
+      }
       set(active.tile,"--studio-glow-x",(localX*100).toFixed(1)+"%");
       set(active.tile,"--studio-glow-y",(localY*100).toFixed(1)+"%");
       set(active.tile,"--studio-glow-unit",Math.max(.25,active.img.offsetWidth/40).toFixed(3)+"px");
@@ -321,14 +356,15 @@ export function mountStudioIconGlow(root){
     }
     // The squares move even under a stationary cursor. Continue sampling
     // presented transforms while the pointer is on the page.
-    frame=requestAnimationFrame(tick);
+    if((available&&pointer)||(linearDecay&&lightStates.size))frame=requestAnimationFrame(tick);
   }
   function sample(event){
     pointer={x:event.clientX,y:event.clientY};
     if(!frame)frame=requestAnimationFrame(tick);
   }
   function leave(){
-    pointer=null;touchId=null;if(frame)cancelAnimationFrame(frame);frame=0;clear();
+    pointer=null;touchId=null;if(frame)cancelAnimationFrame(frame);frame=0;
+    if(linearDecay)tick();else clear();
   }
   function down(event){
     if(!home())return;
@@ -347,8 +383,8 @@ export function mountStudioIconGlow(root){
     pointer={x:event.clientX,y:event.clientY};
     if(frame)cancelAnimationFrame(frame);
     tick();
-    // Commit the illuminated opacity before a rapid release starts its
-    // CSS transition. This gives a quick tap the same visible afterglow.
+    // Commit the illuminated opacity before a rapid release. This gives
+    // a quick tap the same visible afterglow as a sustained contact.
     if(active){getComputedStyle(active.layer).opacity;getComputedStyle(active.glass).opacity;}
   }
   function move(event){
