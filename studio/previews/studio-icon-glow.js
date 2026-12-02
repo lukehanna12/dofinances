@@ -216,7 +216,16 @@ export function mountStudioIconGlow(root){
     if(event.pointerType!=="touch")return;
     if(!event.isPrimary){leave();return;}
     if(event.target?.closest?.(excluded)||!event.target?.closest?.(".dashboard-home"))return;
-    touchId=event.pointerId;sample(event);
+    touchId=event.pointerId;
+    // A short tap can start and end before the next animation frame,
+    // especially while the glass renderer is busy on a phone. Resolve
+    // its actual position now, including the expanded rounded margin.
+    pointer={x:event.clientX,y:event.clientY};
+    if(frame)cancelAnimationFrame(frame);
+    tick();
+    // Commit the illuminated opacity before a rapid release starts its
+    // CSS transition. This gives a quick tap the same visible afterglow.
+    if(active){getComputedStyle(active.layer).opacity;getComputedStyle(active.glass).opacity;}
   }
   function move(event){
     if(event.pointerType==="touch"){if(touchId!==event.pointerId)return;}

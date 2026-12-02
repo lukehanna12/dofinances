@@ -106,6 +106,17 @@ try{
   assert.ok(targets.length,"Visible mobile icon");
   const t=targets[0],power=slug=>evalJS('Number(document.querySelector("[data-home-project-icon='+slug+']").style.getPropertyValue("--studio-icon-glow"))');
   const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
+  // Start a contact in the expanded region, not merely drag there from
+  // the original square. Choose unoccluded points where this icon has
+  // the strongest interaction, accounting for overlaps with other tiles.
+  const margin=await evalJS('(async()=>{const module=await import(document.querySelector(\'script[src*="studio-icon-glow"]\').src);const rows=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),s=getComputedStyle(t);return {slug:t.dataset.homeProjectIcon,r,i,radius:(parseFloat(s.borderTopLeftRadius)||0)*r.width/Math.max(1,t.offsetWidth),alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)}}).filter(q=>q.alpha>.025);const q=rows.find(q=>q.slug==='+JSON.stringify(t.slug)+');const r=q.r,cx=r.x+r.width/2,cy=r.y+r.height/2;return [[cx,r.top-r.height*.12],[cx,r.bottom+r.height*.12],[r.left-r.width*.12,cy],[r.right+r.width*.12,cy]].map(([x,y])=>({x,y})).filter(({x,y})=>{const hit=document.elementFromPoint(x,y);if(!hit?.closest(".dashboard-home")||hit.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel"))return false;const ranked=rows.map(v=>({slug:v.slug,power:module.iconGlowAt(x,y,v.r,v.i,v.radius)})).sort((a,b)=>b.power-a.power);return ranked[0]?.slug===q.slug&&ranked[0].power>.1})})()');
+  assert.ok(margin.length,"Unoccluded expanded touch margin");
+  for(const point of margin){
+    await touch("touchStart",point.x,point.y);
+    assert.ok(await power(t.slug)>.1,"Touch begins outside the physical tile, without waiting for a frame");
+    await touch("touchEnd",0,0);await pause(120);
+    assert.equal(await power(t.slug),0,"Touch release clears expanded interaction");
+  }
   await touch("touchStart",t.cx,t.edgeY);await pause(180);
   const touchEdge=await power(t.slug);
   assert.ok(touchEdge>0&&touchEdge<.65,"Touch edge glow");

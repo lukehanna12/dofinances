@@ -109,3 +109,17 @@ test("square receives a clipped optical accent and synchronized afterglow",()=>{
   assert.ok(js.includes("delete active.glass.dataset.glowRelease"));
   assert.match(css,/border-radius:inherit;\s*overflow:hidden;pointer-events:none/);
 });
+
+test("touch begins sampling synchronously, including the enlarged region and fast taps",()=>{
+  const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");
+  const down=js.slice(js.indexOf("  function down(event)"),js.indexOf("  function move(event)"));
+  assert.ok(down.includes("pointer={x:event.clientX,y:event.clientY}"));
+  assert.ok(down.includes("if(frame)cancelAnimationFrame(frame)"));
+  assert.ok(down.includes("tick();"));
+  assert.ok(down.includes("getComputedStyle(active.layer).opacity"));
+  assert.ok(down.includes("getComputedStyle(active.glass).opacity"));
+  const tile={left:0,top:0,width:100,height:100},icon={left:25.5,top:25.5,width:49,height:49};
+  for(const [x,y] of [[50,-12],[50,112],[-12,50],[112,50]]){
+    assert.ok(iconGlowAt(x,y,tile,icon,17)>.1);
+  }
+});
