@@ -1,21 +1,21 @@
 /* Studio landing only. Preserve the shared bar's exact physical boundary,
  * control semantics, responsive menu and GPU viewport. Every study is
  * ordinary CSS paint: no new blur, images, shaders or animation loops. */
-body[data-studio-preview="landing-page"][data-studio-topbar]:not([data-studio-topbar="original"]) #global-menu{
+body[data-studio-preview="landing-page"][data-studio-topbar]:not(:is([data-studio-topbar="original"],[data-studio-topbar="rule"])) #global-menu{
   background:#0a0b0c;color:#eee;border-bottom:1px solid #292b2e;
   font-family:var(--public-heading-family,system-ui,sans-serif);
 }
-body[data-studio-preview="landing-page"][data-studio-topbar]:not([data-studio-topbar="original"]) #global-menu .global-menu-control{
+body[data-studio-preview="landing-page"][data-studio-topbar]:not(:is([data-studio-topbar="original"],[data-studio-topbar="rule"])) #global-menu .global-menu-control{
   color:#e0e1e4;font-size:12px;font-weight:500;letter-spacing:-.012em;
   transition:color 125ms,background-color 125ms,border-color 125ms;
 }
-body[data-studio-preview="landing-page"][data-studio-topbar]:not([data-studio-topbar="original"]) #global-menu .global-menu-control:hover{
+body[data-studio-preview="landing-page"][data-studio-topbar]:not(:is([data-studio-topbar="original"],[data-studio-topbar="rule"])) #global-menu .global-menu-control:hover{
   color:white;
 }
-body[data-studio-preview="landing-page"][data-studio-topbar]:not([data-studio-topbar="original"]) #global-menu .global-menu-control:focus-visible{
+body[data-studio-preview="landing-page"][data-studio-topbar]:not(:is([data-studio-topbar="original"],[data-studio-topbar="rule"])) #global-menu .global-menu-control:focus-visible{
   outline:2px solid #d8e9e2;outline-offset:2px;
 }
-body[data-studio-preview="landing-page"][data-studio-topbar]:not([data-studio-topbar="original"]) #public-menu-panel:not([hidden]){
+body[data-studio-preview="landing-page"][data-studio-topbar]:not(:is([data-studio-topbar="original"],[data-studio-topbar="rule"])) #public-menu-panel:not([hidden]){
   background:#131516;border-color:#424649;backdrop-filter:none;-webkit-backdrop-filter:none;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu{
@@ -190,6 +190,7 @@ body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu
   font-family:var(--ui-font-sans,system-ui,-apple-system,sans-serif);
   font-size:12px;font-weight:700;letter-spacing:normal;line-height:1.2;text-transform:uppercase;
   border:0;border-radius:4px;background:transparent;box-shadow:none;
+  transition:background-color 125ms ease;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-inner .global-menu-control{
   height:36px;min-height:36px;margin:0 5px;
@@ -220,7 +221,7 @@ body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu
   width:36px;padding:7px;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #public-menu-panel:not([hidden]){
-  background:#9b9b9b;border-color:#c8c8c8;
+  background:#9b9b9b;border-color:#c8c8c8;backdrop-filter:none;-webkit-backdrop-filter:none;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #public-menu-panel .global-menu-control:hover{
   color:#353535;background:#b2b2b2;
@@ -236,4 +237,8 @@ body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #public-menu
 #studio-topbar-lab .studio-topbar-swatch[data-style="rule"] b{
   height:10px;border-radius:0;border-right:1px solid #c8c8c8;
   background:linear-gradient(#353535,#353535) left center / 70% 2px no-repeat;
+}
+
+@media(prefers-reduced-motion:reduce){
+  body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-control{transition:none}
 }
