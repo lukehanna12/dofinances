@@ -553,7 +553,7 @@ jobs:
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if xvfb-run -a -s "-screen 0 1600x1200x24" env DOFINANCES_SMOKE_TARGET=home DOFINANCES_SMOKE_HEADFUL=1 node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            if xvfb-run -a -s "-screen 0 1600x1200x24" env DOFINANCES_SMOKE_HEADFUL=1 DOFINANCES_SMOKE_TARGET=home node scripts/verify-live-studio-previews.mjs; then exit 0; fi
             sleep 2
           done
           exit 1
