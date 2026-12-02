@@ -11,6 +11,24 @@ const UNITS={
  custom_directive_ceiling_bytes:[MIB,"MiB",0.0625]
 };
 const BITS=["read","write","script","add","delete"];
+const POWER_ERRORS={
+ clamshell_admin_authorization_required:"Clamshell control requires one-time administrator authorization on the Mac. Run tools/authorize-clamshell.sh from the Colosseum checkout in Terminal, then refresh.",
+ clamshell_state_unavailable:"macOS did not return a readable lid or sleep-prevention state.",
+ clamshell_unsupported_platform:"Clamshell control is not supported on this device.",
+ clamshell_state_conflict_refresh:"The actual sleep setting changed. Refresh and try again.",
+ clamshell_command_timeout_state_unknown:"The power command timed out. Its result is unknown; refresh before retrying.",
+ clamshell_verification_unavailable_state_unknown:"The command returned, but the resulting sleep state could not be verified. Refresh before retrying.",
+ clamshell_verification_mismatch:"macOS did not report the requested sleep setting. The change could not be confirmed.",
+ clamshell_command_failed:"macOS rejected the power command.",
+ local_gateway_battery_cutoff:"The battery cutoff is active. New local client calls are blocked.",
+ battery_telemetry_unavailable:"Battery telemetry is unavailable. The enabled cutoff fails closed.",
+ local_gateway_unreachable:"The Mac gateway is unreachable. If you just changed sleep prevention, the device may have gone to sleep; the final state is unknown.",
+ local_gateway_unavailable:"The local gateway is unavailable."
+};
+export const powerErrorMessage=code=>{
+ const value=String(code||"");const key=value.split(":")[0];
+ return POWER_ERRORS[key]?(POWER_ERRORS[key]+(value.includes(":")?" "+value.slice(value.indexOf(":")+1).trim():"")):value;
+};
 export function initColosseumPermissions(){
  const root=document.getElementById("pm-root");
  if(!root||root.dataset.ready==="true")return;
@@ -66,7 +84,7 @@ export function initColosseumPermissions(){
    if(!(response.headers.get("content-type")||"").includes("application/json"))
     throw Error("Cloudflare owner verification is required. Connect Colosseum from Settings, then return here.");
    const body=await response.json();
-   if(!response.ok||body.ok!==true)throw Error(body.error||"Permission operation failed (HTTP "+response.status+").");
+   if(!response.ok||body.ok!==true)throw Error(powerErrorMessage(body.error)||"Permission operation failed (HTTP "+response.status+").");
    return body;
   }finally{clearTimeout(timer);}
  }
@@ -88,6 +106,7 @@ export function initColosseumPermissions(){
   }catch(error){
    if(seq===loadSeq){
     show(error.message,true);
+    if(state){state={...state,policyCurrent:false};render();}
     if(!state)$("pm-cards").innerHTML='<p class="pm-empty">Unable to load permission rules. Refresh to try again.</p>';
    }
   }
@@ -131,6 +150,7 @@ export function initColosseumPermissions(){
   $("pm-pin-settings").hidden=!local;
   $("pm-exec").hidden=!local;
   $("pm-lifecycle").hidden=!local||!state.lifecycle;
+  renderDevice();
   const term=$("pm-filter").value.trim().toLowerCase();
   const visible=rows.filter(row=>(String(rowValues(row)[2]||"")+" "+String(rowValues(row)[1]||"")).toLowerCase().includes(term));
   $("pm-cards").innerHTML=visible.map(ruleRow).join("")||
@@ -163,6 +183,33 @@ export function initColosseumPermissions(){
    }).join("");
   }
  }
+ function renderDevice(){
+  const d=state?.device,section=$("pm-device"),fields=$("pm-device-fields");
+  section.hidden=state?.source!=="local";
+  if(section.hidden)return;
+  if(!d){$("pm-device-power-status").textContent="Device power controls are not available on this gateway version.";fields.innerHTML="";return;}
+  const status=[d.battery_percent===null?"Battery unavailable":"Battery "+d.battery_percent+"%",
+   d.power_source==="ac"?"AC power":d.power_source==="battery"?"Battery power":"Power source unavailable",
+   d.lid_closed===null?"Lid state unavailable":d.lid_closed?"Lid closed":"Lid open",
+   d.gateway_blocked?"Local client calls blocked":"Local client calls allowed"];
+  const error=d.clamshell_unavailable_reason?powerErrorMessage(d.clamshell_unavailable_reason):"";
+  $("pm-device-power-status").textContent=status.join(" | ")+(error?" | "+error:"");
+  const disabled=(!canEdit()||!!pending)?" disabled":"";
+  const toggle=(key,label,value,extraDisabled="")=>'<div class="pm-device-row"><label id="pm-device-label-'+key+'">'+label+'</label><button type="button" class="pm-device-switch" role="switch" aria-labelledby="pm-device-label-'+key+'" aria-checked="'+(value===true)+'" data-device-key="'+key+'" data-device-value="'+(value!==true)+'"'+(disabled||extraDisabled)+'><span></span></button></div>';
+  fields.innerHTML=toggle("clamshell_enabled","Clamshell control",d.clamshell_enabled,d.clamshell_available!==true||d.clamshell_enabled===null?" disabled":"")+
+    toggle("battery_cutoff_enabled","Local gateway battery cutoff",d.battery_cutoff_enabled)+
+    '<div class="pm-device-row"><label for="pm-device-cutoff">Minimum battery percentage</label><div class="pm-device-number"><input id="pm-device-cutoff" type="number" min="1" max="100" step="1" value="'+esc(d.battery_cutoff_percent)+'"'+disabled+'><span class="pm-small">%</span><button type="button" class="pm-btn" data-device-save'+disabled+'>Save</button></div></div>';
+ }
+ $("pm-device-fields").addEventListener("click",event=>{
+  if(!canEdit()||pending)return;
+  const toggle=event.target.closest("[data-device-key]");
+  if(toggle){void prepare({kind:"device",key:toggle.dataset.deviceKey,value:toggle.dataset.deviceValue==="true"});return;}
+  if(event.target.closest("[data-device-save]")){
+   const input=$("pm-device-cutoff"),value=Number(input.value);
+   if(!input.reportValidity()||!input.value.trim()||!Number.isInteger(value)){show("Enter a whole battery percentage from 1 to 100.",true);return;}
+   void prepare({kind:"device",key:"battery_cutoff_percent",value});
+  }
+ });
  function closeRule(){
   if($("pm-rule-dialog").open)$("pm-rule-dialog").close();
   editingRow=null;
@@ -210,7 +257,7 @@ export function initColosseumPermissions(){
    $("pm-confirm").showModal();
    if(reply.requiresPin)void showDeviceConfirm(reply.token);
   }catch(error){
-   show(error.message,true);closeRule();await load().catch(()=>{});
+   closeRule();await load().catch(()=>{});show(error.message,true);
   }finally{working=false;render();}
  }
  let timer=null;
@@ -258,7 +305,7 @@ export function initColosseumPermissions(){
  $("pm-confirm-pin").addEventListener("input",event=>{$("pm-confirm-apply").disabled=!/^[0-9]{4}$/.test(event.target.value)});
  async function cancel(){
   $("pm-confirm").close();
-  const old=pending;pending=null;
+  const old=pending;pending=null;render();
   if(old)try{await request("cancel",{token:old.token});}catch{}
  }
  $("pm-confirm-cancel").addEventListener("click",()=>void cancel());
@@ -276,7 +323,7 @@ export function initColosseumPermissions(){
   try{
    const reply=await request("confirm",{token:pending.token,pin});
    pending=null;state=reply.state;$("pm-confirm").close();closeRule();render();
-   show("The local gateway applied the confirmed policy revision.");
+   show("The local gateway applied the confirmed change.");notify(reply.message||"Change confirmed.");
   }catch(error){$("pm-confirm-error").textContent=error.message;}
   finally{working=false;render();}
  }

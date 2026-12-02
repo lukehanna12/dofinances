@@ -791,6 +791,13 @@
                   </details>
                 </section>
               </div>
+              <section id="pm-device" class="pm-lifecycle" hidden>
+                <details class="pm-policy-details" open><summary>Device power controls <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+                  <p id="pm-device-power-status" class="pm-quiet" role="status" aria-live="polite"></p>
+                  <div id="pm-device-fields"></div>
+                  <p class="pm-quiet">The battery cutoff blocks new local client calls at or below the selected percentage. Permissions and health diagnostics remain available while the Mac is online.</p>
+                </details>
+              </section>
               <div id="pm-pin-settings" class="pm-pin-line" hidden>
                 <div><strong>Hazard protection</strong><span id="pm-pin-status" class="pm-small"></span></div>
                 <button type="button" id="pm-pin-edit" class="pm-btn">Manage PIN</button>
