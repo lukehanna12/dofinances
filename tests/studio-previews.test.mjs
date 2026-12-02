@@ -352,7 +352,7 @@ test("Optical work is coalesced and skips only provably irrelevant disk solves",
   assert.equal(canSkipOpticalSolve([.95,0,.93],[1,0,1],0,upper,fall),true);
   const source=readFileSync(new URL("../sites/_apex/assets/public-home-glow-surface.js",import.meta.url),"utf8");
   assert.match(source,/new Worker\(import\.meta\.url/);
-  assert.match(source,/if\(!opticalWorker\|\|workerBusy\|\|!pendingInputs\.size\)return/);
+  assert.match(source,/if\(!opticalWorker\|\|workerBusy\|\|initInFlight!==null\)return/);
 });
 
 
@@ -632,4 +632,17 @@ test("Home orchestration omits only identically transparent draw instances and d
  assert.match(gpu,/drawHomeRuns\(underlay,homeRuns\)/);
  assert.match(gpu,/drawHomeRuns\(pass,homeRuns\)/);
  assert.match(gpu,/if\(native!==true&&layoutKey\(\)===lastLayoutKey\)return/);
+});
+
+
+test("Cold optical meshes yield between jobs and actual input promotes its emitter",async()=>{
+ const {chooseOpticalInit}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+ const inits=new Map([[1,{}],[2,{}],[3,{}]]);
+ assert.equal(chooseOpticalInit(inits,new Map()),null);
+ assert.equal(chooseOpticalInit(inits,new Map([[4,{}],[3,{peak:{target:1},latest:{target:0}}]])),3);
+ assert.equal(chooseOpticalInit(inits,new Map([[2,{}],[1,{}]])),2);
+ const source=readFileSync(new URL("../sites/_apex/assets/public-home-glow-surface.js",import.meta.url),"utf8");
+ assert.match(source,/if\(!batch.length\)\{scheduleIdleInit\(\);return;\}/);
+ assert.match(source,/if\(m.kind==="ready"&&initInFlight===m.id\)initInFlight=null/);
+ assert.match(source,/pendingInits.delete\(state.id\)/);
 });

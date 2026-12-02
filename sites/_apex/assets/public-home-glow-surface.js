@@ -28,6 +28,7 @@ const surfaceStates=new WeakMap();
 const geometryCache=new Map();
 const remoteStates=new Map();
 const pendingInputs=new Map();
+const pendingInits=new Map();
 // One observer for the landing mosaic. Its delivery already follows layout;
 // dark emitters need only their border-box width, not a computed-style read.
 const surfaceByTile=new WeakMap();
@@ -64,6 +65,7 @@ function setSurfaceVisible(canvas,visible){
 }
 let opticalWorker=null,workerFailed=false,workerBusy=false,flushQueued=false,nextSurfaceId=1;
 const batchIds=new Set();
+let initInFlight=null,idleInitQueued=false;
 
 // Only two chronologically ordered inputs per tile can be queued while
 // a worker batch runs: preserve the strongest skipped exposure (including
@@ -78,9 +80,43 @@ export function canSkipOpticalSolve(values,peak,index,upper,fall){
   for(let ch=0;ch<3;ch++)if(peak[index+ch]>0&&values[index+ch]-fall<upper)return false;
   return true;
 }
+// Do not fill the worker's FIFO with all sixteen expensive cold meshes.
+ // An actual pointer/touch input (including a completed short tap) can
+ // promote its geometry ahead of untouched background emitters.
+export function chooseOpticalInit(inits,inputs){
+  for(const id of inputs.keys())if(inits.has(id))return id;
+  return null;
+}
+function startOpticalInit(id){
+  const state=pendingInits.get(id);
+  if(!opticalWorker||workerBusy||initInFlight!==null||!state)return;
+  pendingInits.delete(id);
+  measureSurfaceRadius(state);
+  initInFlight=id;
+  opticalWorker.postMessage({kind:"init",id,segments:state.segments,colors:state.colors,field:state.field,size:state.desiredSize,radius:state.radius});
+}
+function scheduleIdleInit(){
+  if(idleInitQueued||!pendingInits.size)return;
+  idleInitQueued=true;
+  const run=()=>{
+    idleInitQueued=false;
+    if(!opticalWorker||workerBusy||initInFlight!==null)return;
+    const requested=chooseOpticalInit(pendingInits,pendingInputs);
+    if(requested!==null){startOpticalInit(requested);return;}
+    if([...pendingInputs.keys()].some(id=>remoteStates.get(id)?.ready)){queueFlush();return;}
+    const next=pendingInits.keys().next();
+    if(!next.done)startOpticalInit(next.value);
+  };
+  // Yield after each mesh to actual input and browser layout/presentation.
+  // A bounded timeout preserves eventual readiness even on a busy page.
+  if(typeof requestIdleCallback==="function")requestIdleCallback(run,{timeout:160});
+  else setTimeout(run,16);
+}
 function flushRemoteInputs(){
   flushQueued=false;
-  if(!opticalWorker||workerBusy||!pendingInputs.size)return;
+  if(!opticalWorker||workerBusy||initInFlight!==null)return;
+  const requested=chooseOpticalInit(pendingInits,pendingInputs);
+  if(requested!==null){startOpticalInit(requested);return;}
   const batch=[];
   for(const [id,input] of pendingInputs){
     const state=remoteStates.get(id);
@@ -88,11 +124,11 @@ function flushRemoteInputs(){
     batch.push({id,peak:input.peak,latest:input.latest,size:state.desiredSize,radius:state.radius});
     pendingInputs.delete(id);batchIds.add(id);
   }
-  if(!batch.length)return;
+  if(!batch.length){scheduleIdleInit();return;}
   workerBusy=true;opticalWorker.postMessage({kind:"batch",batch});
 }
 function queueFlush(){
-  if(!flushQueued&&!workerBusy){flushQueued=true;queueMicrotask(flushRemoteInputs);}
+  if(!flushQueued&&!workerBusy&&initInFlight===null){flushQueued=true;queueMicrotask(flushRemoteInputs);}
 }
 function requestHistory(state){
   if(!state.remote||state.audit)return;
@@ -107,8 +143,9 @@ function noteEmissionFrame(canvas){
 function receiveOptical(event){
   const m=event.data;
   if(m.kind==="done"){workerBusy=false;batchIds.clear();queueFlush();return;}
+  if(m.kind==="ready"&&initInFlight===m.id)initInFlight=null;
   const state=remoteStates.get(m.id);
-  if(!state)return;
+  if(!state){if(m.kind==="ready")queueFlush();return;}
   if(m.kind==="error"){state.canvas.dataset.surfaceError=m.error;failWorker();return;}
   if(m.kind==="ready"||m.kind==="frame"||m.kind==="audit"){
     if(m.size!==state.size){
@@ -128,7 +165,7 @@ function receiveOptical(event){
     }
     state.meshAudit=m.mesh;state.perimeterStrength=m.perimeterStrength;
     if(m.rendered)state.rendered=m.rendered;
-    state.ready=true;state.tile.dataset.studioSurfaceReady="true";
+    state.ready=true;if(state.tile.dataset.studioSurfaceReady!=="true")state.tile.dataset.studioSurfaceReady="true";
     state.stats=m.stats;
     if(m.kind==="ready")queueFlush();
   }
@@ -136,7 +173,7 @@ function receiveOptical(event){
 function failWorker(){
   if(workerFailed)return;
   workerFailed=true;opticalWorker?.terminate();opticalWorker=null;
-  workerBusy=false;batchIds.clear();pendingInputs.clear();
+  workerBusy=false;initInFlight=null;batchIds.clear();pendingInputs.clear();pendingInits.clear();
   for(const state of remoteStates.values()){
     state.remote=false;state.ready=false;state.maximum=0;state.saturated=false;
     state.size=0;state.vertices=null;state.values=null;state.peak=null;state.time=0;
@@ -546,8 +583,7 @@ export function createSurfaceLight(tile,img,palette,field,convert){
   state.resize=resize;
   segmentsFor(new URL(img.getAttribute("src"),document.baseURI).href).then(segments=>{
     state.segments=segments;
-    measureSurfaceRadius(state);
-    if(state.remote&&opticalWorker)opticalWorker.postMessage({kind:"init",id:state.id,segments,colors:state.colors,field,size:state.desiredSize,radius:state.radius});
+    if(state.remote&&opticalWorker){pendingInits.set(state.id,state);queueFlush();}
     else resize();
   }).catch(e=>{canvas.dataset.surfaceError=String(e);console.error("Studio optical geometry",img.getAttribute("src"),e);});
   return state;
@@ -556,7 +592,7 @@ export function disposeSurfaceLight(state){
   if(!state)return;
   surfaceResizeObserver?.unobserve(state.tile);
   surfaceByTile.delete(state.tile);
-  remoteStates.delete(state.id);pendingInputs.delete(state.id);
+  remoteStates.delete(state.id);pendingInputs.delete(state.id);pendingInits.delete(state.id);
   if(state.remote)opticalWorker?.postMessage({kind:"dispose",id:state.id});
   state.remote=false;
 }
