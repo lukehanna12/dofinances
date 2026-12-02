@@ -38,7 +38,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.ok(entry.includes('const showGallery=()=>{}'));
     assert.deepEqual(JSON.parse(readFileSync(join(dir,"_routes.json"),"utf8")).include,["/login","/login/"]);
     assert.ok(!existsSync(join(dir,"svg-editor")));
-    assert.ok(!readFileSync(join(dir,"404.html"),"utf8").includes('href="/svg-editor/"));
+    assert.ok(!readFileSync(join(dir,"404.html"),"utf8").includes('href="/svg-editor/'));
     assert.ok(!existsSync(join(dir,"app")));
     assert.ok(!existsSync(join(dir,"gallery")));
   }finally{rmSync(dir,{recursive:true,force:true})}
