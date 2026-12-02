@@ -354,9 +354,12 @@ try{
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
       await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
       const touchRest=await settleClock(390,844,after.frame);
+      assert.ok(await evalJS('matchMedia("(hover:none) and (pointer:coarse)").matches'),"Touch emulation active");
+      assert.ok(await evalJS('document.elementFromPoint('+touchRest.x+','+touchRest.y+')?.closest("[data-studio-projects-clock]")!==null'),"Touch hit targets clock");
       await touch("touchStart",touchRest.x,touchRest.y);
-      await until('window.__dashboardWebGPU?.studioProjectsClock?.glow>1.7',"clock touch press");
+      await until('document.querySelector("[data-studio-projects-clock]").hasAttribute("data-studio-clock-touch-pressed")&&window.__dashboardWebGPU?.studioProjectsClock?.glow>1.7&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-.97)<.001',"clock touch press");
       await touch("touchMove",touchRest.x,Math.max(100,touchRest.y-140));
+      await until('!document.querySelector("[data-studio-projects-clock]").hasAttribute("data-studio-clock-touch-pressed")',"drag clears pressed glyph");
       await touch("touchEnd",touchRest.x,touchRest.y);
       await until('window.__dashboardWebGPU?.studioProjectsClock?.glow===0',"clock touch drag release");
       const touchAfter=await settleClock(390,844,touchRest.frame);assert.equal(touchAfter.maskUploads,touchRest.maskUploads);assert.equal(touchAfter.geometryBuilds,touchRest.geometryBuilds);assert.ok((touchAfter.inFlight||0)<=1);

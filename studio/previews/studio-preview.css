@@ -67,7 +67,8 @@ body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"
 body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]:is(:hover,:focus-visible){--studio-clock-glow:1}
 body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]:active{--studio-clock-glow:1.8}
 @media(hover:none) and (pointer:coarse){
-  body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]:hover:not(:active):not(:focus-visible){--studio-clock-glow:0}
+  body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]:not([data-studio-clock-touch-pressed]):not(:focus-visible){--studio-clock-glow:0;transform:none}
+  body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"][data-studio-clock-touch-pressed]{--studio-clock-glow:1.8;transform:scale(.97)}
 }
 body.public-home[data-studio-preview="landing-page"][data-gpu-scene="ready"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-glass-text-ready][data-public-target="/projects"]{
   color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;

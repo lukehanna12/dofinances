@@ -757,3 +757,12 @@ test("Studio See Projects uses a separate natural-size clock glyph on landing on
     assert.match(gpu,/studioClock\.width\*scale/);
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test("Studio clock touch press is explicit and cancellation does not depend on synthetic hover",()=>{
+  const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../studio/previews/studio-preview.js",import.meta.url),"utf8");
+  assert.match(css,/\[data-studio-clock-touch-pressed\]\{--studio-clock-glow:1\.8;transform:scale\(\.97\)/);
+  assert.match(js,/finger=e\.pointerId;pressed\(true\)/);
+  assert.match(js,/\["pointerup","pointercancel","lostpointercapture"\]/);
+  assert.match(js,/finger=null;pressed\(false\)/);
+});

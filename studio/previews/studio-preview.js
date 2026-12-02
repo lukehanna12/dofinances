@@ -58,6 +58,30 @@
   });
   window.addEventListener("resize",()=>{place();persist()},{passive:true});
   window.addEventListener("pageshow",event=>{if(event.persisted){try{const s=JSON.parse(sessionStorage.getItem(key)||"{}");open=s.open===true;if(Number.isFinite(s.x)&&Number.isFinite(s.y))position={x:s.x,y:s.y}}catch{}render()}});
+  // Touch browsers can defer :active until a tap is recognized. The clock
+  // needs immediate optical feedback and cancellation on a drag, using
+  // the existing renderer's pointer frame scheduling (no independent loop).
+  const clock=document.querySelector("[data-studio-projects-clock]");
+  if(clock){
+    let finger=null;
+    const pressed=value=>{
+      if(clock.hasAttribute("data-studio-clock-touch-pressed")!==value)
+        clock.toggleAttribute("data-studio-clock-touch-pressed",value);
+    };
+    clock.addEventListener("pointerdown",e=>{
+      if(e.pointerType!=="touch"||!e.isPrimary||finger!==null)return;
+      finger=e.pointerId;pressed(true);
+    },{passive:true});
+    window.addEventListener("pointermove",e=>{
+      if(e.pointerId!==finger)return;
+      const r=clock.getBoundingClientRect();
+      pressed(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
+    },{passive:true,capture:true});
+    const finish=e=>{if(e.pointerId!==finger)return;finger=null;pressed(false);};
+    for(const type of ["pointerup","pointercancel","lostpointercapture"])
+      window.addEventListener(type,finish,{passive:true,capture:true});
+    window.addEventListener("blur",()=>{finger=null;pressed(false);});
+  }
   // Keep original pointer/click effects: prevent only navigation default
   // actions. The copied public router also refuses every route push.
   if(document.body.dataset.studioPreview==="landing-page"||document.body.dataset.studioPreview==="project-example"){
