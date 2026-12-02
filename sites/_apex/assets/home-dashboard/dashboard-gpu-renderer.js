@@ -1364,7 +1364,9 @@ async function initialize(){
     }
     mip.end();
   }
-  const fullCloseUnderlay=new URLSearchParams(location.search).get("glass-close-underlay")==="full"||new URLSearchParams(location.search).has("glass-source-proof");
+  const sourceDiagnostics=new URLSearchParams(location.search);
+  const fullStudioUnderlay=sourceDiagnostics.has("glass-source-proof")||sourceDiagnostics.get("studio-logo-clip")==="off";
+  const fullCloseUnderlay=sourceDiagnostics.get("glass-close-underlay")==="full"||sourceDiagnostics.has("glass-source-proof");
   function projectCloseClip(panes){
     if(!continuous||fullCloseUnderlay||!fixedProjectRoot()||!audit.projectGlass||routeActiveLayers.length!==1||authUniform[19]!==0||
       sourceWidth!==physicalWidth||sourceHeight!==physicalAuthHeight)return null;
@@ -2060,6 +2062,7 @@ async function initialize(){
       trackResumeRequested=false;
     }
     let fading=0;
+    const proxyOnly=document.body.classList.contains("public-home")&&document.body.dataset.gpuScene==="ready";
     for(let i=0;i<trackTiles.length;i++){
       const pos=trackPosition(trackRows[i],phase,trackColumns[i]);
       const dy=pos.deltaRows*pitchCSS;
@@ -2088,7 +2091,7 @@ async function initialize(){
       // The GPU owns all visible plain squares and their hit geometry.
       // Empty DOM geometry proxies have no foreground to animate. Keep
       // their layout boxes, and continue the identical GPU lanes above.
-      if(!trackIcons[i]&&document.body.classList.contains("public-home")&&root.dataset.gpuStatus==="ready"){
+      if(!trackIcons[i]&&proxyOnly){
         if(combinedOpacity<.9999)fading++;
         continue;
       }
@@ -2200,10 +2203,8 @@ async function initialize(){
     const brandP=(tileCount+brandSlot)*TILE_FLOATS,brandM=(tileCount+brandSlot)*MATERIAL_FLOATS;
     const brandR=(tileCount+brandSlot)*REGION_FLOATS;
     const studioClip=studioBrand&&!homeCompositeActive&&continuous&&glyphHomeContinuous&&
-      !routeActiveLayers.length&&compositeScene&&uniform[11]===0&&tileData[brandP+5]===-8&&
-      materialData[brandM]===3&&materialData[brandM+1]===-60&&materialData[brandM+2]===6&&materialData[brandM+3]===2&&regionData[brandR+2]===0&&
-      !new URLSearchParams(location.search).has("glass-source-proof")&&
-      new URLSearchParams(location.search).get("studio-logo-clip")!=="off"?
+      !routeActiveLayers.length&&compositeScene&&uniform[7]===0&&uniform[11]===0&&uniform[19]===0&&tileData[brandP+5]===-8&&
+      materialData[brandM]===3&&materialData[brandM+1]===-60&&materialData[brandM+2]===6&&materialData[brandM+3]===2&&regionData[brandR+6]===0&&!fullStudioUnderlay?
       studioLogoUnderlayClip({rect:Array.from(tileData.subarray(brandP,brandP+4)),dismiss:tileData[brandP+19],dpr,
         viewport:[physicalWidth,physicalHeight],source:[compositeScene.width,compositeScene.height]}):null;
     if(liveComposite&&compositeScene&&homeCapsuleGroup){
