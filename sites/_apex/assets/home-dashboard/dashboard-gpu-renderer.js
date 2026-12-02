@@ -362,7 +362,11 @@ function requestRender(){
     }catch(e){void fallback(e);return;}
     if(gated&&!stopped){
       audit.homeGpuFramesInFlight=1;
-      homeFrameGate.submit(engine.device.queue.onSubmittedWorkDone().then(()=>{audit.homeGpuFramesInFlight=0;}),fallback);
+      const submittedAt=performance.now();
+      homeFrameGate.submit(engine.device.queue.onSubmittedWorkDone().then(()=>{
+        audit.homeGpuFramesInFlight=0;
+        audit.homeGpuCompletionMs=performance.now()-submittedAt;
+      }),fallback);
     }
     if(!stopped&&(animating||trackRunning||
       (!authUsesCompositor()&&performance.now()<authScrollRefreshUntil)||
@@ -2131,6 +2135,23 @@ async function initialize(){
       fadedTiles:fading
     };
   }
+  // The fragment's final alpha is identically zero when motion.z is zero
+  // or dissolution is complete. Preserve original instance indices,
+  // ordering, exact shader, backdrop and blend for every contributing draw.
+  function homeVisibleRuns(first,count){
+    const runs=[];
+    let start=-1;
+    for(let i=first;i<first+count;i++){
+      const p=i*TILE_FLOATS,visible=!(tileData[p+18]<=0||tileData[p+19]>=1);
+      if(visible&&start<0)start=i;
+      if(!visible&&start>=0){runs.push([start,i-start]);start=-1;}
+    }
+    if(start>=0)runs.push([start,first+count-start]);
+    return runs;
+  }
+  function drawHomeRuns(pass,runs){
+    for(const [first,count] of runs)pass.draw(6,count,0,first);
+  }
   function render(){
     if(mosaicLayoutDirty&&!mosaicCanDefer())rebuild();
     // Also sample reduced-motion preference on every active frame. Some
@@ -2179,6 +2200,8 @@ async function initialize(){
       }
       device.queue.writeBuffer(tileBuffer,0,tileData);
     }
+    const homeRuns=mosaicLayoutDirty?[]:homeVisibleRuns(0,tileCount);
+    const homeDrawCount=homeRuns.reduce((n,r)=>n+r[1],0);
     const encoder=device.createCommandEncoder({label:"Glass only frame"});
     renderProjectRegionCapture(encoder);
     // No CSS/DOM capture: directly re-render the CURRENT GPU square tiles
@@ -2190,7 +2213,11 @@ async function initialize(){
     const homeCompositeActive=Boolean(audit.homeCtaGlass?.count)&&
       audit.homeCtaGlass.capsules.some(c=>c.opacity>.002&&c.tint>.002);
     const brandSlot=audit.homeCtaGlass?.brandSlot??-1;
-    const studioBrand=Boolean(studioEmission&&audit.homeCtaGlass?.brandGlyphGlass&&brandSlot>=0&&tileCount&&!mosaicLayoutDirty);
+    const brandIndex=tileCount+brandSlot,brandVisible=brandSlot>=0&&
+      audit.homeCtaGlass?.brandGlyphGlass&&homeVisibleRuns(brandIndex,1).length>0;
+    const studioBrand=Boolean(studioEmission&&brandVisible&&tileCount&&!mosaicLayoutDirty);
+    audit.homeDrawCull={submitted:homeDrawCount,transparent:tileCount-homeDrawCount,
+      brandVisible:Boolean(brandVisible)};
     const emission=studioEmission?.sync(trackTiles,sceneTop,physicalWidth/dpr,physicalHeight/dpr);
     const liveComposite=homeCompositeActive||studioBrand;
     // Only the simultaneous lit-emission + tinted-CTA case needs a
@@ -2222,7 +2249,7 @@ async function initialize(){
       if(tileCount&&!mosaicLayoutDirty){
         underlay.setPipeline(compositeGlassPipeline);
         underlay.setBindGroup(0,compositeGlassGroup);
-        underlay.draw(6,tileCount);
+        drawHomeRuns(underlay,homeRuns);
       }
       // If a CTA also samples this attachment, preserve its original
       // square-only backdrop. Add emission only after the CTA draw.
@@ -2242,7 +2269,7 @@ async function initialize(){
     pass.draw(3);
     if(tileCount&&!mosaicLayoutDirty){
       pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);
-      pass.draw(6,tileCount);
+      drawHomeRuns(pass,homeRuns);
       studioEmission?.draw(pass,"display");
       pass.setPipeline(glassPipeline);
       // The three scaled capsules are separate instances of the same
@@ -2251,8 +2278,8 @@ async function initialize(){
         // Square refraction still reads the original scene; only the three
         // capsules sample the GPU frame including live moving squares.
         pass.setBindGroup(0,homeCompositeActive?homeCapsuleGroup:glassGroup);
-        pass.draw(6,audit.homeCtaGlass.count,0,tileCount);
-        if(audit.homeCtaGlass.brandGlyphGlass&&audit.homeCtaGlass.brandSlot>=0&&!studioBrand){
+        drawHomeRuns(pass,homeVisibleRuns(tileCount,audit.homeCtaGlass.count));
+        if(brandVisible&&!studioBrand){
           // Production keeps its original wallpaper-only clock source.
           pass.setBindGroup(0,glassGroup);
           pass.draw(6,1,0,tileCount+audit.homeCtaGlass.brandSlot);
@@ -2701,13 +2728,16 @@ async function initialize(){
   let lastLayoutKey=layoutKey();
   audit.resizePresentation="continuous-webgpu";
   audit.resizePending=false;
-  const onSize=()=>{
+  // A native window/DPR notification must not force synchronous layout.
+  // Read live geometry once in the scheduled resize frame. ResizeObserver
+  // delivery already follows layout, and can retain the exact no-op check.
+  const onSize=(native=false)=>{
     if(stopped||!homeActive())return;
     if(audit.resizePending){
       audit.coalescedResizeNotifications=(audit.coalescedResizeNotifications||0)+1;
       return;
     }
-    if(layoutKey()===lastLayoutKey)return;
+    if(native!==true&&layoutKey()===lastLayoutKey)return;
     audit.resizeEvents=(audit.resizeEvents||0)+1;
     audit.resizePending=true;
     requestRender();
@@ -2770,12 +2800,12 @@ async function initialize(){
       }finally{b.destroy();}
     }}:{})
   });
-  window.addEventListener("resize",onSize,{passive:true});
+  window.addEventListener("resize",()=>onSize(true),{passive:true});
   // Resolution changes (screen moves or browser zoom) can leave CSS layout
   // dimensions unchanged. Re-arm the exact-resolution media query on events.
   let resolutionQuery=null;
   const watchResolution=()=>{resolutionQuery?.removeEventListener("change",resolutionChanged);resolutionQuery=matchMedia("(resolution: "+(devicePixelRatio||1)+"dppx)");resolutionQuery.addEventListener("change",resolutionChanged);};
-  const resolutionChanged=()=>{watchResolution();onSize();};
+  const resolutionChanged=()=>{watchResolution();onSize(true);};
   watchResolution();
   const resizeObserver=new ResizeObserver(onSize);
   resizeObserver.observe(root);

@@ -445,7 +445,7 @@ test("Studio logo lower layer reuses authored emission and leaves the production
   assert.ok(gpu.includes('studioEmission?.draw(pass,"display")'));
   assert.ok(gpu.includes('studioEmission.draw(underlay,"underlay")'));
   assert.ok(gpu.includes('brand.setPipeline(glassPipeline);brand.setBindGroup(0,homeCapsuleGroup)'));
-  assert.ok(gpu.includes('brandSlot>=0&&!studioBrand'));
+  assert.ok(gpu.includes('brandVisible&&!studioBrand'));
   assert.ok(gpu.includes('studioLogoSampling(document.body)?await createStudioLogoEmission'));
   assert.match(read("../sites/_apex/assets/public-home-icon-glow.css"),/\[data-studio-preview="landing-page"\]\[data-gpu-scene="ready"\] \.studio-surface-light\[data-studio-gpu-emission\]\{visibility:hidden\}/);
 });
@@ -622,4 +622,14 @@ test("Studio wordmark dependency clip contains every sampled source texel and mi
   }
   assert.ok(studioLogoUnderlayClip({rect:[600,500,1200,200],dismiss:0,dpr:2,viewport:[2400,1600],source:[2400,1600]}));
   assert.equal(studioLogoUnderlayClip({rect:[0,0,500,500],dismiss:0,dpr:2,viewport:[500,500],source:[500,500]}),null);
+});
+
+
+test("Home orchestration omits only identically transparent draw instances and defers native resize layout",()=>{
+ const gpu=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
+ assert.match(gpu,/visible=!\(tileData\[p\+18\]<=0\|\|tileData\[p\+19\]>=1\)/);
+ assert.match(gpu,/pass\.draw\(6,count,0,first\)/);
+ assert.match(gpu,/drawHomeRuns\(underlay,homeRuns\)/);
+ assert.match(gpu,/drawHomeRuns\(pass,homeRuns\)/);
+ assert.match(gpu,/if\(native!==true&&layoutKey\(\)===lastLayoutKey\)return/);
 });
