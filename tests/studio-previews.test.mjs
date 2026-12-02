@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength} from "../studio/previews/studio-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength} from "../sites/_apex/assets/public-home-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -15,7 +15,9 @@ test("Studio deploy contains only the requested previews and public assets",()=>
       assert.ok(html.includes('data-studio-preview="'+page+'"'));
       assert.ok(html.includes('id="cta6-mosaic"'));
       assert.ok(html.includes('href="/favicon.svg"'));
-      assert.equal(html.includes('/assets/studio-icon-glow.js'),page==="landing-page");
+      assert.equal(html.includes('/assets/public-home-icon-glow.js'),page==="landing-page");
+      assert.match(html,/public-home-icon-glow\.css\?v=[a-f0-9]{16}/);
+      if(page==="landing-page")assert.match(html,/public-home-icon-glow\.js\?v=[a-f0-9]{16}/);
       assert.ok(html.includes('id="studio-preview-toggle"'));
       assert.ok(html.includes('href="/svg-editor/"'));
     }
@@ -49,8 +51,8 @@ test("Studio glow uses the rounded interaction perimeter and central rounded gla
     const delta=Math.min(Math.abs(a-b),360-Math.abs(a-b));
     assert.ok(delta>=58&&delta<=95,"wider neighboring palette");
   }
-  const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
-  const optics=css.slice(css.indexOf("/* Studio landing only:"));
+  const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
+  const optics=css.slice(css.indexOf("/* Shared landing optical accent:"));
   assert.doesNotMatch(optics,/drop-shadow\(|linear-gradient\(/);
   assert.equal(new Set(ICON_GLOW_FIELDS.map(f=>f.join(","))).size,16);
   const gradients=ICON_GLOW_FIELDS.map((_,i)=>iconGlowGradient(i));
@@ -96,7 +98,7 @@ test("Studio glow uses the rounded interaction perimeter and central rounded gla
   assert.equal(iconGlowAt(100,100,scale(tile),scale(icon),34),iconGlowAt(50,50,tile,icon,17));
 });
 
-test("Studio touch input preserves pinch zoom and releases illumination",()=>{const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");assert.ok(js.includes('window.addEventListener("pointerdown",down'));assert.ok(js.includes('window.addEventListener("pointerup",end'));assert.ok(js.includes('if(!event.isPrimary){leave();return;}'));assert.match(css,/touch-action:pinch-zoom/);assert.match(css,/\[data-glow-release\]/);});
+test("Studio touch input preserves pinch zoom and releases illumination",()=>{const js=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");assert.ok(js.includes('window.addEventListener("pointerdown",down'));assert.ok(js.includes('window.addEventListener("pointerup",end'));assert.ok(js.includes('if(!event.isPrimary){leave();return;}'));assert.match(css,/touch-action:pinch-zoom/);assert.match(css,/\[data-glow-release\]/);});
 
 test("every glow endpoint is equally light in OKLCH and inside sRGB",()=>{
   for(const color of ICON_GLOW_PALETTES.flat()){
@@ -109,16 +111,16 @@ test("every glow endpoint is equally light in OKLCH and inside sRGB",()=>{
   }
 });
 test("desktop and touch share the 1500ms fade with immediate re-entry",()=>{
-  const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");
-  const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
   assert.ok(js.includes('active.layer.dataset.glowRelease=""'));
   assert.ok(js.includes("delete active.layer.dataset.glowRelease"));
   assert.match(css,/transition:opacity 1500ms/);
 });
 
 test("square receives a clipped optical accent and synchronized afterglow",()=>{
-  const css=readFileSync(new URL("../studio/previews/studio-preview.css",import.meta.url),"utf8");
-  const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
   for(const kind of ["transmission","scatter","reflection"])assert.ok(css.includes("studio-square-glow-"+kind));
   assert.ok(js.includes('active.glass.dataset.glowRelease=""'));
   assert.ok(js.includes("delete active.glass.dataset.glowRelease"));
@@ -126,7 +128,7 @@ test("square receives a clipped optical accent and synchronized afterglow",()=>{
 });
 
 test("touch begins sampling synchronously, including the enlarged region and fast taps",()=>{
-  const js=readFileSync(new URL("../studio/previews/studio-icon-glow.js",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
   const down=js.slice(js.indexOf("  function down(event)"),js.indexOf("  function move(event)"));
   assert.ok(down.includes("pointer={x:event.clientX,y:event.clientY}"));
   assert.ok(down.includes("if(frame)cancelAnimationFrame(frame)"));
@@ -137,4 +139,18 @@ test("touch begins sampling synchronously, including the enlarged region and fas
   for(const [x,y] of [[50,-40],[50,140],[-40,50],[140,50]]){
     assert.ok(iconGlowAt(x,y,tile,icon,17)>.1);
   }
+});
+
+test("the live shell and Studio share glow assets, but only the live home has project links",()=>{
+  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+  const shell=read("../sites/_apex/index.html"),glow=read("../sites/_apex/assets/public-home-icon-glow.js");
+  const router=read("../sites/_apex/assets/public-home-transition.js"),detail=read("../sites/_apex/assets/public-projects-entry.js");
+  assert.ok(shell.includes('/assets/public-home-icon-glow.js'));
+  assert.ok(shell.includes('/assets/public-home-icon-glow.css'));
+  assert.ok(glow.includes("const navigable=!preview"));
+  assert.ok(glow.includes("glowCoreDistance(x,y,rect,radius)<=0"));
+  assert.ok(glow.includes("link.href=publicProjectHref(project)"));
+  assert.ok(glow.includes("gesture.cancelled=true"));
+  assert.ok(router.includes("dofinancesProjectFromHome:true"));
+  assert.ok(detail.includes("if(backToHome){onBack();return;}"));
 });

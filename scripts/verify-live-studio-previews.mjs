@@ -69,7 +69,8 @@ try{
   await until('document.body.dataset.studioPreview==="landing-page"&&!!document.getElementById("studio-preview-toggle")',"landing preview");
   await until('document.readyState==="complete"',"landing page readiness");
   await until('document.querySelectorAll(".cta6-tile--icon img").length===16&&[...document.querySelectorAll(".cta6-tile--icon img")].every(img=>img.complete&&img.naturalWidth>0)',"all 16 home mosaic icons");
-  await until('document.querySelectorAll(".studio-icon-glow").length===16',"Studio-only glow accents");
+  await until('document.querySelectorAll(".studio-icon-glow").length===16',"Shared glow accents");
+  assert.equal(await evalJS('document.querySelectorAll("[data-home-project-link]").length'),0,"Studio remains a non-routing preview");
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color"))).size'),16);
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color")+"|"+t.style.getPropertyValue("--studio-icon-color-secondary"))).size'),16);
   assert.equal(await evalJS('[...document.querySelectorAll(".studio-icon-glow")].filter(g=>g.querySelector(".studio-icon-glow-spill")&&g.querySelector(".studio-icon-glow-rim")&&g.querySelector(".studio-icon-glow-shape")&&g.querySelector(".studio-icon-glow-specular")).length'),16);
@@ -84,7 +85,7 @@ try{
   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   await pause(850);
   const expandedPoint=()=>evalJS(`(async()=>{
-    const m=await import(document.querySelector('script[src*="studio-icon-glow"]').src);
+    const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);
     const rows=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{
       const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),s=getComputedStyle(t);
       return {slug:t.dataset.homeProjectIcon,r,i,radius:(parseFloat(s.borderTopLeftRadius)||0)*r.width/Math.max(1,t.offsetWidth),alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)};
@@ -143,7 +144,7 @@ try{
   // Start a contact in the expanded region, not merely drag there from
   // the original square. Choose unoccluded points where this icon has
   // the strongest interaction, accounting for overlaps with other tiles.
-  const margin=await evalJS('(async()=>{const module=await import(document.querySelector(\'script[src*="studio-icon-glow"]\').src);const rows=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),s=getComputedStyle(t);return {slug:t.dataset.homeProjectIcon,r,i,radius:(parseFloat(s.borderTopLeftRadius)||0)*r.width/Math.max(1,t.offsetWidth),alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)}}).filter(q=>q.alpha>.025);const q=rows.find(q=>q.slug==='+JSON.stringify(t.slug)+');const r=q.r,cx=r.x+r.width/2,cy=r.y+r.height/2;return [[cx,r.top-r.height*.12],[cx,r.bottom+r.height*.12],[r.left-r.width*.12,cy],[r.right+r.width*.12,cy]].map(([x,y])=>({x,y})).filter(({x,y})=>{const hit=document.elementFromPoint(x,y);if(!hit?.closest(".dashboard-home")||hit.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel"))return false;const ranked=rows.map(v=>({slug:v.slug,power:module.iconGlowAt(x,y,v.r,v.i,v.radius)})).sort((a,b)=>b.power-a.power);return ranked[0]?.slug===q.slug&&ranked[0].power>.1})})()');
+  const margin=await evalJS('(async()=>{const module=await import(document.querySelector(\'script[src*="public-home-icon-glow"]\').src);const rows=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),s=getComputedStyle(t);return {slug:t.dataset.homeProjectIcon,r,i,radius:(parseFloat(s.borderTopLeftRadius)||0)*r.width/Math.max(1,t.offsetWidth),alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)}}).filter(q=>q.alpha>.025);const q=rows.find(q=>q.slug==='+JSON.stringify(t.slug)+');const r=q.r,cx=r.x+r.width/2,cy=r.y+r.height/2;return [[cx,r.top-r.height*.12],[cx,r.bottom+r.height*.12],[r.left-r.width*.12,cy],[r.right+r.width*.12,cy]].map(([x,y])=>({x,y})).filter(({x,y})=>{const hit=document.elementFromPoint(x,y);if(!hit?.closest(".dashboard-home")||hit.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel"))return false;const ranked=rows.map(v=>({slug:v.slug,power:module.iconGlowAt(x,y,v.r,v.i,v.radius)})).sort((a,b)=>b.power-a.power);return ranked[0]?.slug===q.slug&&ranked[0].power>.1})})()');
   assert.ok(margin.length,"Unoccluded expanded touch margin");
   for(const point of margin){
     await touch("touchStart",point.x,point.y);

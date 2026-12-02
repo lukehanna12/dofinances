@@ -274,7 +274,7 @@ function mountProjectGallery(host,{onBack,onExitComplete,onProject}){
 /* One persistent /projects route, with a gallery and hash-addressable details.
  * Internal catalog slugs never change, so artwork and optical
  * vectors continue to use their original single source of truth. */
-function mountProjectDetail(host,project,{onBack,onExitComplete}){
+function mountProjectDetail(host,project,{onBack,onExitComplete,backToHome=false}){
   const root=el("section","public-projects-root public-project-detail has-project-expansion");
   root.setAttribute("aria-label",project.name);
   root.dataset.projectDetail=project.slug;
@@ -289,8 +289,8 @@ function mountProjectDetail(host,project,{onBack,onExitComplete}){
   back.dataset.publicProjectGlass="back";
   back.dataset.projectDetailBack="";
   back.dataset.glassBackdropLayer="1";
-  back.setAttribute("aria-label","Back to Projects");
-  back.title="Back to Projects";
+  back.setAttribute("aria-label",backToHome?"Back to homepage":"Back to Projects");
+  back.title=back.getAttribute("aria-label");
   back.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
   head.append(back);
   const index=sortProjectShowcase(PROJECT_SHOWCASE).indexOf(project);
@@ -360,12 +360,14 @@ export function mountProjects(host,{onBack,onExitComplete}){
     mounted?.unmount();
     selected=project;
     if(scroll)scroll.scrollTop=0;
+    const backToHome=Boolean(history.state?.dofinancesProjectFromHome);
     const showGallery=()=>{
+      if(backToHome){onBack();return;}
       if(history.state?.dofinancesProjectDetail){history.back();return;}
       history.replaceState(history.state,"",location.pathname+location.search);
       syncLocation();
     };
-    mounted=project?mountProjectDetail(host,project,{onBack:showGallery,onExitComplete}):
+    mounted=project?mountProjectDetail(host,project,{onBack:showGallery,onExitComplete,backToHome}):
       mountProjectGallery(host,{onBack,onExitComplete,onProject:next=>{
         history.pushState({...history.state,dofinancesProjectDetail:true},"",publicProjectHref(next));
         syncLocation();

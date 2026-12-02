@@ -101,7 +101,7 @@ async function loadModule(path){
   pending.catch(()=>moduleCache.delete(path));
   return pending;
 }
-async function openRoute(path,{push=false,direct=false}={}){
+async function openRoute(path,{push=false,direct=false,detailHash=""}={}){
   if(!registry.has(path)||busy||current)return;
   busy=true;state="entering";
   const token=++revision;
@@ -112,7 +112,7 @@ async function openRoute(path,{push=false,direct=false}={}){
     const [mount]=await Promise.all([loaded,settle]);
     if(token!==revision)return;
     if(push){
-      history.pushState({dofinancesPublic:true},"",path);
+      history.pushState({dofinancesPublic:true,...(detailHash?{dofinancesProjectFromHome:true}:{})},"",path+detailHash);
       fromHome=true;
     }else{
       fromHome=!!history.state?.dofinancesPublic;
@@ -131,7 +131,7 @@ async function openRoute(path,{push=false,direct=false}={}){
     await settle;
     if(token!==revision)return;
     console.error("The public route did not load",path,error);
-    if(push)history.pushState({dofinancesPublic:true},"",path);
+    if(push)history.pushState({dofinancesPublic:true,...(detailHash?{dofinancesProjectFromHome:true}:{})},"",path+detailHash);
     outlet.hidden=false;
     const note=document.createElement("p");
     note.className="public-route-error";note.setAttribute("role","alert");
@@ -182,6 +182,14 @@ for(const trigger of document.querySelectorAll('[data-public-target="/projects"]
     void openRoute("/projects",{push:true});
   });
 }
+// Only the live landing page dispatches this event. The hash is committed
+// with the existing home-to-route history entry, never via a second gallery entry.
+addEventListener("dofinances:home-project",event=>{
+  if(body.dataset.studioPreview||routePath()!=="/"||busy||current||state!=="home")return;
+  const href=event.detail?.href;
+  if(typeof href!=="string"||!/^\/projects#[a-z0-9-]+$/.test(href))return;
+  void openRoute("/projects",{push:true,detailHash:href.slice("/projects".length)});
+});
 addEventListener("popstate",()=>{
   const path=routePath();
   if(registry.has(path)){

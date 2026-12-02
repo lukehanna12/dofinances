@@ -1,4 +1,5 @@
-// Studio-only optical accent. The original glass silhouette remains owned
+import {projectFromPublicHash,publicProjectHref} from "./public-projects-catalog.js";
+// Shared landing optical accent. The original glass silhouette remains owned
 // by WebGPU; this masked SVG accent rides the same animated DOM tile.
 // Broad neighboring / extended-analogous hues, deliberately separated
 // by 58–95 degrees. Each tile has its own asymmetric, curved light field.
@@ -118,9 +119,65 @@ export function iconGlowAt(x,y,tile,_icon,radius){
   return clamp(edge*(.12+.45*proximity+boost));
 }
 export function mountStudioIconGlow(root){
-  if(!root||document.body.dataset.studioPreview!=="landing-page")return;
-  let entries=[],pointer=null,frame=0,active=null,touchId=null;
-  const excluded="#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a,input,select,textarea";
+  const preview=document.body.dataset.studioPreview;
+  if(!root||!document.body.classList.contains("public-home")||(preview&&preview!=="landing-page"))return;
+  const navigable=!preview;
+  let entries=[],pointer=null,frame=0,active=null,touchId=null,gesture=null;
+  const excluded="#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a:not([data-home-project-link]),input,select,textarea";
+  const home=()=>preview==="landing-page"||(!document.body.dataset.publicRoute?.includes("leaving")&&
+    (location.pathname.replace(/\/+$/,"")||"/")==="/"&&document.getElementById("public-route-content")?.hidden);
+  function coreHit(tile,x,y){
+    const rect=tile.getBoundingClientRect(),s=getComputedStyle(tile);
+    const alpha=Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1);
+    const radius=(parseFloat(s.borderTopLeftRadius)||0)*rect.width/Math.max(1,tile.offsetWidth);
+    return alpha>=.025&&glowCoreDistance(x,y,rect,radius)<=0;
+  }
+  function activateLink(link,event){
+    // Native modifier clicks retain their ordinary new-tab behavior.
+    if(!home()){event.preventDefault();return;}
+    if(event.detail!==0){
+      const accepted=gesture?.link===link&&gesture.released&&!gesture.cancelled&&
+        coreHit(link.parentElement,event.clientX,event.clientY);
+      gesture=null;
+      if(!accepted){event.preventDefault();return;}
+    }
+    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    dispatchEvent(new CustomEvent("dofinances:home-project",{detail:{href:link.getAttribute("href")}}));
+  }
+  function ensureProjectLink(tile){
+    if(!navigable)return;
+    const project=projectFromPublicHash(tile.dataset.homeProjectIcon);
+    if(!project)return;
+    let link=tile.querySelector("[data-home-project-link]");
+    if(!link){
+      link=document.createElement("a");
+      link.className="public-home-project-link";link.dataset.homeProjectLink="";
+      link.href=publicProjectHref(project);
+      link.setAttribute("aria-label","Open "+project.name+" project");
+      link.draggable=false;
+      link.addEventListener("click",event=>activateLink(link,event));
+      // Middle clicks stay native; the anchor itself is rounded and clipped.
+      link.addEventListener("dragstart",event=>event.preventDefault());
+      tile.append(link);
+    }
+    link.tabIndex=home()?0:-1;
+    link.inert=!home();
+    // A one-pixel border surrounds the tile's absolute containing block.
+    // Correct the percentage inset for the actual border-box dimensions.
+    const s=getComputedStyle(tile),radius=parseFloat(s.borderTopLeftRadius)||0;
+    const top=parseFloat(s.borderTopWidth)||0,right=parseFloat(s.borderRightWidth)||0,
+      bottom=parseFloat(s.borderBottomWidth)||0,left=parseFloat(s.borderLeftWidth)||0;
+    const inset=(near,far)=>"calc(20% + "+(.20*(near+far)-near)+"px)";
+    link.style.inset=[inset(top,bottom),inset(right,left),inset(bottom,top),inset(left,right)].join(" ");
+    link.style.borderRadius=(radius*ICON_GLOW_CORE)+"px";
+  }
+  function syncLinks(){
+    if(!navigable)return;
+    for(const link of root.querySelectorAll("[data-home-project-link]")){
+      link.inert=!home();link.tabIndex=home()?0:-1;
+    }
+  }
   const set=(tile,name,value)=>{if(tile.style.getPropertyValue(name)!==value)tile.style.setProperty(name,value);};
   function clear(){
     if(active){
@@ -164,6 +221,7 @@ export function mountStudioIconGlow(root){
       set(tile,"--studio-icon-color",primary);
       set(tile,"--studio-icon-color-secondary",secondary);
       set(tile,"--studio-glow-gradient",iconGlowGradient(index%ICON_GLOW_FIELDS.length));
+      ensureProjectLink(tile);
       return {tile,img,layer,glass};
     }).filter(Boolean);
   }
@@ -173,7 +231,7 @@ export function mountStudioIconGlow(root){
   const observer=new MutationObserver(refresh);observer.observe(root,{childList:true});
   function tick(){
     frame=0;
-    if(!pointer||document.hidden){clear();return;}
+    if(!pointer||document.hidden||!home()){clear();return;}
     const {x,y}=pointer;
     const hit=document.elementFromPoint(x,y);
     if(!hit||hit.closest(excluded)){
@@ -222,6 +280,12 @@ export function mountStudioIconGlow(root){
     pointer=null;touchId=null;if(frame)cancelAnimationFrame(frame);frame=0;clear();
   }
   function down(event){
+    if(!home())return;
+    if(navigable){
+      const link=event.target?.closest?.("[data-home-project-link]");
+      gesture=event.isPrimary&&event.button===0&&link&&coreHit(link.parentElement,event.clientX,event.clientY)?
+        {link,id:event.pointerId,x:event.clientX,y:event.clientY,released:false,cancelled:false}:null;
+    }
     if(event.pointerType!=="touch")return;
     if(!event.isPrimary){leave();return;}
     if(event.target?.closest?.(excluded)||!event.target?.closest?.(".dashboard-home"))return;
@@ -237,17 +301,32 @@ export function mountStudioIconGlow(root){
     if(active){getComputedStyle(active.layer).opacity;getComputedStyle(active.glass).opacity;}
   }
   function move(event){
+    if(gesture&&event.pointerId===gesture.id&&Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>8)
+      gesture.cancelled=true;
     if(event.pointerType==="touch"){if(touchId!==event.pointerId)return;}
     else if(touchId!==null)return;
     sample(event);
   }
-  function end(event){if(event.pointerType==="touch"&&event.pointerId===touchId)leave();}
+  function end(event){
+    if(gesture&&event.pointerId===gesture.id){
+      gesture.released=true;
+      const hit=document.elementFromPoint(event.clientX,event.clientY);
+      if(event.type==="pointercancel"||hit?.closest("[data-home-project-link]")!==gesture.link||
+        !coreHit(gesture.link.parentElement,event.clientX,event.clientY)||
+        Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>8)gesture.cancelled=true;
+    }
+    if(event.pointerType==="touch"&&event.pointerId===touchId)leave();
+  }
   window.addEventListener("pointerdown",down,{passive:true});
   window.addEventListener("pointermove",move,{passive:true});
   window.addEventListener("pointerup",end,{passive:true});
-  window.addEventListener("pointercancel",event=>{if(event.pointerType==="touch")end(event);else leave();},{passive:true});
+  window.addEventListener("pointercancel",event=>{end(event);if(event.pointerType!=="touch")leave();},{passive:true});
   window.addEventListener("pointerout",event=>{if(event.pointerType!=="touch"&&!event.relatedTarget&&touchId===null)leave();},{passive:true});
   window.addEventListener("blur",()=>leave());
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)leave();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){gesture=null;leave();}});
+  window.addEventListener("dofinances:home-dismiss",()=>{gesture=null;leave();syncLinks();});
+  window.addEventListener("dofinances:home-restore",()=>{syncLinks();});
+  window.addEventListener("popstate",()=>{syncLinks();});
+  window.addEventListener("resize",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);},{passive:true});
 }
-if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landing-page")mountStudioIconGlow(document.getElementById("cta6-mosaic"));
+if(typeof document!=="undefined")mountStudioIconGlow(document.getElementById("cta6-mosaic"));
