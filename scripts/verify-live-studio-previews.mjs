@@ -408,4 +408,6 @@ try{
   catch(error){console.warn("Browser profile cleanup could not finish: "+String(error.message));}
 }
 
-if(process.env.DOFINANCES_SMOKE_TARGET!=="home")execFileSync(process.execPath,[process.argv[1]],{env:{...process.env,DOFINANCES_SMOKE_TARGET:"home"},stdio:"inherit"});
+// Explicit CI targets are independently required on fresh runners. A local
+// invocation without a target still exercises both sites.
+if(!process.env.DOFINANCES_SMOKE_TARGET)execFileSync(process.execPath,[process.argv[1]],{env:{...process.env,DOFINANCES_SMOKE_TARGET:"home"},stdio:"inherit"});

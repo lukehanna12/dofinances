@@ -522,7 +522,7 @@ jobs:
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            if DOFINANCES_SMOKE_TARGET=studio node scripts/verify-live-studio-previews.mjs; then exit 0; fi
             sleep 2
           done
           exit 1
@@ -535,3 +535,25 @@ jobs:
             code="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://latexcel.dofinances.com$path?retired=${GITHUB_SHA}")"
             test "$code" = 404
           done
+
+  smoke-home-browser:
+    name: Confirm live apex WebGPU and navigation
+    needs: [deploy, deploy-host-router]
+    if: >-
+      ${{ github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout UI validation script
+        uses: actions/checkout@v6
+      - name: Verify live apex WebGPU and project navigation in a fresh runner
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if DOFINANCES_SMOKE_TARGET=home node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            sleep 2
+          done
+          exit 1
