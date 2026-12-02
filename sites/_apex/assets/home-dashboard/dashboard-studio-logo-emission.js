@@ -6,7 +6,7 @@
 // Both public landing shells own the same mosaic and optical emitters.
 // Keep all other Studio previews and authenticated shells isolated.
 export const studioLogoSampling=body=>body?.dataset.studioPreview==="landing-page"||
-  (body?.classList?.contains("public-home")&&!body?.hasAttribute("data-studio-preview"));
+  Boolean(body?.classList?.contains("public-home")&&!body?.hasAttribute("data-studio-preview"));
 export function emissionPlacement(rect,sceneTop,width,height,opacity){
   if(!(width>0&&height>0&&rect.width>0&&rect.height>0&&opacity>0))return null;
   const x=rect.left/width,y=(rect.top-sceneTop)/height,w=rect.width/width,h=rect.height/height;
