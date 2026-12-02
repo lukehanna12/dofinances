@@ -147,7 +147,8 @@ try{
     await until('document.readyState==="complete"&&!!document.getElementById("studio-topbar-lab")&&document.querySelector("#studio-topbar-lab input[value=rule]")?.checked&&document.body.dataset.studioTopbar==="rule"',"Latest Rule study on canonical landing page");
     await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="true"',"open Studio control panel");
-    const styles=["original","orbit","ledger","mosaic","ribbon","split","rule"];
+    const styles=["original","ledger","mosaic","ribbon","rule"];
+    assert.deepEqual(await evalJS('[...document.querySelectorAll("#studio-topbar-lab input[name=studio-topbar]")].map(e=>e.value)'),["rule","original","ledger","mosaic","ribbon"]);
     const selectVisible=async style=>{
       const point=await evalJS(`(()=>{const choice=document.querySelector('#studio-topbar-lab input[value="'+${JSON.stringify(style)}+'"]').closest("label");choice.scrollIntoView({block:"nearest"});const r=choice.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
       await until(`document.elementFromPoint(${point.x},${point.y})?.closest("label")?.querySelector("input")?.value===${JSON.stringify(style)}`,"Visible clickable "+style);

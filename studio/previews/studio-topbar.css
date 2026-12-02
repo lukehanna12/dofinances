@@ -18,24 +18,6 @@ body[data-studio-preview="landing-page"][data-studio-topbar]:not(:is([data-studi
 body[data-studio-preview="landing-page"][data-studio-topbar]:not(:is([data-studio-topbar="original"],[data-studio-topbar="rule"])) #public-menu-panel:not([hidden]){
   background:#131516;border-color:#424649;backdrop-filter:none;-webkit-backdrop-filter:none;
 }
-body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu{
-  background:#08090a;border-bottom-color:#161719;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu .global-menu-inner{
-  padding-inline:clamp(10px,2vw,28px);gap:12px;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu :is(.public-github,.global-menu-icon){
-  width:32px;height:32px;border-radius:50%;border:1px solid #45484b;background:#1b1d20;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu .global-menu-actions{gap:6px}
-body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu .global-menu-links{
-  flex:0 1 auto;max-width:none;gap:4px;padding:2px 5px;background:#1b1d20;
-  border:1px solid #45484b;border-radius:100px;box-shadow:inset 0 1px 0 #35383b;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu .global-menu-links .global-menu-control{
-  min-height:26px;padding:3px clamp(9px,1.5vw,22px);border-radius:100px;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu .global-menu-control:hover{background:#303336}
 body[data-studio-preview="landing-page"][data-studio-topbar="ledger"] #global-menu{
   background:#111110;border-bottom-color:#75736c;
 }
@@ -95,32 +77,8 @@ body[data-studio-preview="landing-page"][data-studio-topbar="ribbon"] #global-me
   background:#262a2d;box-shadow:inset 0 -2px #e2e6e5;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="ribbon"] #global-menu .global-menu-control:focus-visible{outline-offset:-3px}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu{
-  background:#090a0a;border-bottom-color:#202323;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-inner{gap:8px;padding-inline:clamp(8px,2vw,28px)}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-links{
-  max-width:none;justify-content:stretch;gap:0;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-inner .global-menu-control{
-  background:#171a19;border:1px solid #3b403e;min-height:30px;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-links .global-menu-control{padding-inline:clamp(8px,1.4vw,24px)}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-links .global-menu-control:nth-child(odd){border-radius:5px 0 0 5px}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-links .global-menu-control:nth-child(even){border-radius:0 5px 5px 0;border-left:0}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-links .global-menu-control:nth-child(2){margin-right:auto}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu :is(.public-github,.global-menu-icon){border-radius:5px}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-actions{gap:5px}
-body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-inner .global-menu-control:hover{background:#27342e}
 @media(max-width:748px){
   body[data-studio-preview="landing-page"][data-studio-topbar] #global-menu .global-menu-links{display:none}
-  body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu .global-menu-actions{
-    gap:2px;border:1px solid #45484b;padding:2px;border-radius:100px;background:#1b1d20;
-  }
-  body[data-studio-preview="landing-page"][data-studio-topbar="orbit"] #global-menu .global-menu-actions .global-menu-icon{width:28px;height:28px;border:0}
-  body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-actions{gap:0}
-  body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-actions .global-menu-icon:first-child{border-radius:5px 0 0 5px}
-  body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-menu .global-menu-actions .global-menu-icon:last-child{border-radius:0 5px 5px 0;border-left:0}
 }
 /* The existing draggable Studio sidebar houses the experiment controls. */
 #studio-topbar-lab{
@@ -149,7 +107,6 @@ body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-men
 #studio-topbar-lab .studio-topbar-swatch i{width:9px;height:9px;flex:none;border-radius:50%;background:#c9ccce}
 #studio-topbar-lab .studio-topbar-swatch b{height:2px;background:#b6b9ba;flex:1;border-radius:1px}
 #studio-topbar-lab .studio-topbar-swatch[data-style="original"]{background:#676b71}
-#studio-topbar-lab .studio-topbar-swatch[data-style="orbit"] b{height:9px;border:1px solid #666;background:#262b2c;border-radius:9px}
 #studio-topbar-lab .studio-topbar-swatch[data-style="ledger"]{border-bottom:1px solid #aba89f;justify-content:start}
 #studio-topbar-lab .studio-topbar-swatch[data-style="ledger"] b{max-width:14px;background:#dedbd1}
 #studio-topbar-lab .studio-topbar-swatch[data-style="ledger"] i:last-child{margin-left:auto}
@@ -157,10 +114,6 @@ body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-men
 #studio-topbar-lab .studio-topbar-swatch[data-style="ribbon"]{gap:0;padding:0;background:#282b2c}
 #studio-topbar-lab .studio-topbar-swatch[data-style="ribbon"] b{height:100%;border-left:1px solid #757a7d;background:transparent;border-radius:0}
 #studio-topbar-lab .studio-topbar-swatch[data-style="ribbon"] i{margin-inline:5px;border-radius:2px}
-#studio-topbar-lab .studio-topbar-swatch[data-style="split"]{gap:0}
-#studio-topbar-lab .studio-topbar-swatch[data-style="split"] b{height:10px;max-width:17px;border:1px solid #646d67;background:#29322c;border-radius:2px}
-#studio-topbar-lab .studio-topbar-swatch[data-style="split"] b:nth-child(3){margin-right:auto}
-#studio-topbar-lab .studio-topbar-swatch[data-style="split"] i{margin-inline:3px}
 #studio-topbar-full-preview{
   display:block;width:100%;margin-top:12px;padding:8px 6px;border:1px solid #555;
   border-radius:8px;background:#1b1d1c;color:white;font:600 12px/1.4 system-ui;cursor:pointer;

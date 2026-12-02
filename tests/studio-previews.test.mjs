@@ -456,12 +456,13 @@ test("Both public landing logos sample authored emission without enabling other 
 
 test("Studio top bar study is local to landing, lightweight and independently selectable",async()=>{
   const {TOPBAR_STYLES}=await import("../studio/previews/studio-topbar.js");
-  assert.deepEqual(TOPBAR_STYLES,["original","orbit","ledger","mosaic","ribbon","split","rule"]);
+  assert.deepEqual(TOPBAR_STYLES,["original","ledger","mosaic","ribbon","rule"]);
   const dir=mkdtempSync(join(tmpdir(),"studio-topbar-"));
   try{
     packageStudio(dir);
     const home=readFileSync(join(dir,"landing-page.html"),"utf8");
     for(const style of TOPBAR_STYLES)assert.ok(home.includes('value="'+style+'"'));
+    assert.deepEqual([...home.matchAll(/name="studio-topbar" value="([^"]+)"/g)].map(m=>m[1]),["rule","original","ledger","mosaic","ribbon"]);
     assert.match(home,/id="studio-topbar-lab"/);
     assert.match(home,/data-studio-topbar="rule"/);
     assert.match(home,/value="rule" checked/);

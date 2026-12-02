@@ -1,6 +1,6 @@
 /* A single page-local state change; no replacement DOM, render loop, or
  * navigation rewiring. Keep the existing 44px optical viewport boundary. */
-export const TOPBAR_STYLES=Object.freeze(["original","orbit","ledger","mosaic","ribbon","split","rule"]);
+export const TOPBAR_STYLES=Object.freeze(["original","ledger","mosaic","ribbon","rule"]);
 const key="dofinances.studio.landing.topbar.v2";
 // Pack in original order, skipping labels that cannot fit without clipping.
 // Reserve the hamburger only when at least one actual label overflows.
