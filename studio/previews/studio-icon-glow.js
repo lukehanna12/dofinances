@@ -15,6 +15,7 @@ export const ICON_GLOW_HUES=Object.freeze([
 // gamut, avoiding display-dependent clipping (especially blue/yellow).
 export const ICON_GLOW_LIGHTNESS=.82;
 export const ICON_GLOW_REACH=2.25;
+export const ICON_GLOW_CORE=.60;
 export function glowLinearRGB(lightness,chroma,hue){
   const angle=hue*Math.PI/180,a=chroma*Math.cos(angle),b=chroma*Math.sin(angle);
   const l=(lightness+.3963377774*a+.2158037573*b)**3;
@@ -83,28 +84,36 @@ export function roundedSquareDistance(x,y,r,radius){
   const qx=Math.abs(x-r.left-hw)-hw+cr,qy=Math.abs(y-r.top-hh)-hh+cr;
   return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-cr;
 }
-export function glowInteractionRect(tile){
-  const width=tile.width*ICON_GLOW_REACH,height=tile.height*ICON_GLOW_REACH;
+function scaledGlowRect(tile,scale){
+  const width=tile.width*scale,height=tile.height*scale;
   return {left:tile.left-(width-tile.width)/2,top:tile.top-(height-tile.height)/2,width,height,
     right:tile.left+(tile.width+width)/2,bottom:tile.top+(tile.height+height)/2};
 }
-export function iconGlowAt(x,y,tile,icon,radius){
-  if(!(tile.width>0&&tile.height>0&&icon.width>0&&icon.height>0))return 0;
-  const region=glowInteractionRect(tile);
+export function glowInteractionRect(tile){return scaledGlowRect(tile,ICON_GLOW_REACH);}
+export function glowCoreRect(tile){return scaledGlowRect(tile,ICON_GLOW_CORE);}
+export function glowCoreDistance(x,y,tile,radius){
+  return roundedSquareDistance(x,y,glowCoreRect(tile),radius*ICON_GLOW_CORE);
+}
+export function glowCoreStrength(x,y,tile,radius){
+  const half=Math.min(tile.width,tile.height)*ICON_GLOW_CORE/2;
+  return half>0?smooth(-glowCoreDistance(x,y,tile,radius)/(half*.20)):0;
+}
+// Retain the icon argument for callers, but derive the interaction
+// exclusively from the actual glass tile, not the SVG's layout rectangle.
+export function iconGlowAt(x,y,tile,_icon,radius){
+  if(!(tile.width>0&&tile.height>0))return 0;
+  const region=glowInteractionRect(tile),core=glowCoreRect(tile);
   const distance=roundedSquareDistance(x,y,region,radius*ICON_GLOW_REACH);
   if(distance>=0)return 0;
-  const dx=Math.abs(x-icon.left-icon.width/2),dy=Math.abs(y-icon.top-icon.height/2);
-  const halfX=icon.width/2,halfY=icon.height/2;
-  const outside=Math.max(dx-halfX,dy-halfY,0);
-  const rim=Math.max(1,Math.min((region.width-icon.width)/2,(region.height-icon.height)/2));
-  const proximity=1-smooth(outside/rim);
-  const inside=Math.min(halfX-dx,halfY-dy);
-  // A continuous, steep shoulder inside the bounding box avoids a
-  // discontinuous flash at its edge while still giving it a bright core.
-  const boost=.27*smooth(inside/(Math.min(halfX,halfY)*.20))+
-    .16*smooth(inside/(Math.min(halfX,halfY)*.65));
-  // The 225% interaction contour does not change the visible geometry.
-  // The original 49% icon rectangle retains its distinct bright core.
+  const coreDistance=glowCoreDistance(x,y,tile,radius);
+  const half=Math.min(core.width,core.height)/2;
+  const rim=Math.max(1,Math.min((region.width-core.width)/2,(region.height-core.height)/2));
+  const proximity=1-smooth(Math.max(coreDistance,0)/rim);
+  // The bright shoulder starts at the true rounded 60% contour.
+  // It reaches the strong tier after just 3% of the full tile width,
+  // avoiding a hard flash when the finger or cursor crosses the edge.
+  const boost=.27*smooth(-coreDistance/(half*.10))+
+    .16*smooth(-coreDistance/(half*.65));
   const edge=smooth(-distance/Math.max(1,rim*.34));
   return clamp(edge*(.12+.45*proximity+boost));
 }
@@ -170,7 +179,7 @@ export function mountStudioIconGlow(root){
     if(!hit||hit.closest(excluded)){
       clear();frame=requestAnimationFrame(tick);return;
     }
-    let best=null,value=0,iconRect=null,tileRect=null;
+    let best=null,value=0,iconRect=null,tileRect=null,tileRadius=0;
     for(const entry of entries){
       const rect=entry.tile.getBoundingClientRect();
       const region=glowInteractionRect(rect);
@@ -183,7 +192,7 @@ export function mountStudioIconGlow(root){
       const ir=entry.img.getBoundingClientRect();
       const power=iconGlowAt(x,y,rect,ir,scaledRadius);
       // Overlapping reach: strongest source leads; the preceding one fades.
-      if(power>value){best=entry;value=power;iconRect=ir;tileRect=rect;}
+      if(power>value){best=entry;value=power;iconRect=ir;tileRect=rect;tileRadius=scaledRadius;}
     }
     if(active!==best){clear();active=best;}
     if(active){
@@ -192,9 +201,9 @@ export function mountStudioIconGlow(root){
       // All radii are proportional to the icon geometry; the sharp face
       // remains on the exact SVG outline, not a blurred duplicate.
       const localX=clamp((x-iconRect.left)/iconRect.width),localY=clamp((y-iconRect.top)/iconRect.height);
-      const inner=Math.min(localX,1-localX,localY,1-localY);
+      const inner=glowCoreStrength(x,y,tileRect,tileRadius);
       set(active.tile,"--studio-icon-glow",value.toFixed(4));
-      set(active.tile,"--studio-glow-inner",smooth(inner/.30).toFixed(4));
+      set(active.tile,"--studio-glow-inner",inner.toFixed(4));
       set(active.tile,"--studio-glow-x",(localX*100).toFixed(1)+"%");
       set(active.tile,"--studio-glow-y",(localY*100).toFixed(1)+"%");
       set(active.tile,"--studio-glow-unit",Math.max(.25,active.img.offsetWidth/40).toFixed(3)+"px");

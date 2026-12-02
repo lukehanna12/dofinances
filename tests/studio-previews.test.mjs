@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,existsSync,rmSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect} from "../studio/previews/studio-icon-glow.js";
+import {ICON_GLOW_COLORS,ICON_GLOW_PALETTES,ICON_GLOW_HUES,ICON_GLOW_FIELDS,ICON_GLOW_LIGHTNESS,glowLinearRGB,iconGlowGradient,roundedSquareDistance,iconGlowAt,ICON_GLOW_REACH,glowInteractionRect,ICON_GLOW_CORE,glowCoreRect,glowCoreDistance,glowCoreStrength} from "../studio/previews/studio-icon-glow.js";
 import {packageStudio,decorateEditor} from "../scripts/package-studio-previews.mjs";
 test("Studio deploy contains only the requested previews and public assets",()=>{
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
@@ -42,7 +42,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
 
-test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle",()=>{
+test("Studio glow uses the rounded interaction perimeter and central rounded glass core",()=>{
   assert.equal(new Set(ICON_GLOW_COLORS).size,16);
   assert.equal(new Set(ICON_GLOW_PALETTES.map(pair=>pair.join("|"))).size,16);
   for(const [a,b] of ICON_GLOW_HUES){
@@ -77,7 +77,20 @@ test("Studio glow uses the rounded tile perimeter and exact inner icon rectangle
   assert.equal(iconGlowAt(163,50,tile,icon,17),0);
   assert.ok(iconGlowAt(2,50,tile,icon,17)>0);
   assert.ok(iconGlowAt(20,50,tile,icon,17)>iconGlowAt(2,50,tile,icon,17));
-  assert.ok(iconGlowAt(26,50,tile,icon,17)>iconGlowAt(25,50,tile,icon,17));
+  assert.equal(ICON_GLOW_CORE,.60);
+  assert.deepEqual(glowCoreRect(tile),{left:20,top:20,width:60,height:60,right:80,bottom:80});
+  assert.equal(glowCoreDistance(20,50,tile,17),0);
+  assert.ok(glowCoreDistance(20.5,20.5,tile,17)>0,"rounded corner excludes rectangular corner");
+  assert.equal(glowCoreStrength(20.5,20.5,tile,17),0);
+  assert.equal(glowCoreStrength(19.9,50,tile,17),0);
+  for(const [x,y] of [[23,50],[77,50],[50,23],[50,77]]){
+    assert.ok(iconGlowAt(x,y,tile,icon,17)>.84,"bright core outside old icon bounding box");
+    assert.ok(glowCoreStrength(x,y,tile,17)>.49);
+    assert.equal(iconGlowAt(x,y,tile,icon,17),iconGlowAt(x,y,tile,{left:49,top:49,width:2,height:2},17),"independent of SVG size");
+  }
+  assert.ok(iconGlowAt(19,50,tile,icon,17)<.57);
+  assert.ok(iconGlowAt(20.5,20.5,tile,icon,17)<.57);
+  assert.ok(iconGlowAt(23,50,tile,icon,17)>iconGlowAt(19,50,tile,icon,17)+.25);
   assert.ok(iconGlowAt(50,50,tile,icon,17)>.98);
   const scale=r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v*2]));
   assert.equal(iconGlowAt(100,100,scale(tile),scale(icon),34),iconGlowAt(50,50,tile,icon,17));
