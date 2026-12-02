@@ -432,10 +432,14 @@ test("Production and Studio use one material-space emitter and one content-versi
 });
 
 
-test("Studio logo lower layer reuses authored emission and leaves the production clock source unchanged",async()=>{
+test("Both public landing logos sample authored emission without enabling other Studio previews",async()=>{
   const {studioLogoSampling,emissionPlacement,screenEmissionBlend}=await import("../sites/_apex/assets/home-dashboard/dashboard-studio-logo-emission.js");
   assert.equal(studioLogoSampling({dataset:{studioPreview:"landing-page"}}),true);
   assert.equal(studioLogoSampling({dataset:{}}),false);
+  const publicBody=preview=>({dataset:preview?{studioPreview:preview}:{},classList:{contains:name=>name==="public-home"},hasAttribute:name=>name==="data-studio-preview"&&!!preview});
+  assert.equal(studioLogoSampling(publicBody()),true);
+  assert.equal(studioLogoSampling(publicBody("landing-page")),true);
+  assert.equal(studioLogoSampling(publicBody("project-example")),false);
   assert.equal(studioLogoSampling({dataset:{studioPreview:"project-example"}}),false);
   assert.deepEqual(emissionPlacement({left:25,top:64,width:130,height:130},44,500,400,.5),[.05,.05,.26,.325,.5,0,0,0]);
   assert.equal(emissionPlacement({left:600,top:64,width:130,height:130},44,500,400,1),null);
@@ -447,7 +451,7 @@ test("Studio logo lower layer reuses authored emission and leaves the production
   assert.ok(gpu.includes('brand.setPipeline(glassPipeline);brand.setBindGroup(0,homeCapsuleGroup)'));
   assert.ok(gpu.includes('brandVisible&&!studioBrand'));
   assert.ok(gpu.includes('studioLogoSampling(document.body)?await createStudioLogoEmission'));
-  assert.match(read("../sites/_apex/assets/public-home-icon-glow.css"),/\[data-studio-preview="landing-page"\]\[data-gpu-scene="ready"\] \.studio-surface-light\[data-studio-gpu-emission\]\{visibility:hidden\}/);
+  assert.match(read("../sites/_apex/assets/public-home-icon-glow.css"),/body\.public-home:is\(:not\(\[data-studio-preview\]\),\[data-studio-preview="landing-page"\]\)\[data-gpu-scene="ready"\] \.studio-surface-light\[data-studio-gpu-emission\]\{visibility:hidden\}/);
 });
 
 test("Studio top bar study is local to landing, lightweight and independently selectable",async()=>{

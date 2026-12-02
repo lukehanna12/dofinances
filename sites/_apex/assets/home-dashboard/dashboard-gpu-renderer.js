@@ -2280,7 +2280,7 @@ async function initialize(){
         pass.setBindGroup(0,homeCompositeActive?homeCapsuleGroup:glassGroup);
         drawHomeRuns(pass,homeVisibleRuns(tileCount,audit.homeCtaGlass.count));
         if(brandVisible&&!studioBrand){
-          // Production keeps its original wallpaper-only clock source.
+          // Preserve the original wallpaper-only source when no live lower attachment is available.
           pass.setBindGroup(0,glassGroup);
           pass.draw(6,1,0,tileCount+audit.homeCtaGlass.brandSlot);
         }

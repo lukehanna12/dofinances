@@ -557,7 +557,7 @@ jobs:
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if DOFINANCES_SMOKE_TARGET=studio-logo node scripts/verify-live-studio-previews.mjs; then exit 0; fi
+            if DOFINANCES_SMOKE_TARGET=studio-logo node scripts/verify-live-studio-previews.mjs && DOFINANCES_SMOKE_TARGET=apex-logo node scripts/verify-live-studio-previews.mjs; then exit 0; fi
             sleep 2
           done
           exit 1

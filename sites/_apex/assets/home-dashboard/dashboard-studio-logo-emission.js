@@ -1,9 +1,12 @@
-/* Studio-only authored emission attachment. The worker's actual presented
+/* Shared public landing-page authored emission attachment. The worker's actual presented
  * canvas is an owned source, not a screenshot of DOM or browser glass.
  * Upload only changed sources; both draw destinations share one texture
  * and the same normalized placement / screen blend.
  */
-export const studioLogoSampling=body=>body?.dataset.studioPreview==="landing-page";
+// Both public landing shells own the same mosaic and optical emitters.
+// Keep all other Studio previews and authenticated shells isolated.
+export const studioLogoSampling=body=>body?.dataset.studioPreview==="landing-page"||
+  (body?.classList?.contains("public-home")&&!body?.hasAttribute("data-studio-preview"));
 export function emissionPlacement(rect,sceneTop,width,height,opacity){
   if(!(width>0&&height>0&&rect.width>0&&rect.height>0&&opacity>0))return null;
   const x=rect.left/width,y=(rect.top-sceneTop)/height,w=rect.width/width,h=rect.height/height;

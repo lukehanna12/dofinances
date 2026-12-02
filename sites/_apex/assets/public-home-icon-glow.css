@@ -260,7 +260,7 @@ body.public-home:is(:not([data-studio-preview]),[data-studio-preview="landing-pa
    Restore the original screen-blended geometry on the first lit frame. */
 body.public-home:is(:not([data-studio-preview]),[data-studio-preview="landing-page"]) .cta6-tile--icon .studio-surface-light:not([data-surface-lit]){display:none}
 
-/* Studio GPU owns the same authored emission below the refracting logo.
+/* The public landing GPU owns the same authored emission below the refracting logo.
    Visibility preserves the source canvas's geometry and pixels. The DOM
    fallback is still visible if the real swapchain is unavailable. */
-body.public-home[data-studio-preview="landing-page"][data-gpu-scene="ready"] .studio-surface-light[data-studio-gpu-emission]{visibility:hidden}
+body.public-home:is(:not([data-studio-preview]),[data-studio-preview="landing-page"])[data-gpu-scene="ready"] .studio-surface-light[data-studio-gpu-emission]{visibility:hidden}

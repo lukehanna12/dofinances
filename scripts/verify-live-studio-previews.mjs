@@ -230,12 +230,13 @@ try{
     await until('document.readyState==="complete"&&!!document.getElementById("global-menu")',"production original navigation");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.body.dataset.studioTopbar||!!document.querySelector("link[href*=studio-topbar]")'),false);
     console.log("PASS: all seven Studio top bars, Rule typography, fixed dividers and interactive faces, desktop/mobile bounds, mobile menu, saved selection and production isolation");
-  }else if(process.env.DOFINANCES_SMOKE_TARGET==="studio-logo"){
+  }else if(["studio-logo","apex-logo"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Real WebGPU render passes into an owned offscreen attachment, not
     // an emulated ready state. The Linux CI swapchain is not reliable.
-    const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
+    const apex=process.env.DOFINANCES_SMOKE_TARGET==="apex-logo";
+    const origin=apex?(process.env.PUBLIC_HOME_ORIGIN||"https://dofinances.com"):(process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com");
     await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
-    await cmd("Page.navigate",{url:origin+"/landing-page?webgpu-offscreen-ci=1&glass-source-proof=1&release="+(process.env.GITHUB_SHA||Date.now())});
+    await cmd("Page.navigate",{url:origin+(apex?"/":"/landing-page")+"?webgpu-offscreen-ci=1&glass-source-proof=1&release="+(process.env.GITHUB_SHA||Date.now())});
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.studioLogoBackdrop?.icons===16&&window.__dashboardGpuControls?.sourceRegionDigest',"actual GPU logo lower attachment");
     await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true]").length===16',"mounted optical worker");
     const point=await evalJS(`(()=>{
@@ -244,7 +245,7 @@ try{
         const r=t.getBoundingClientRect(),s=getComputedStyle(t),x=r.left+r.width/2,y=r.top+r.height/2;
         return {slug:t.dataset.homeProjectIcon,x,y,w:r.width,h:r.height,alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1),
           score:Math.hypot(x-Math.max(brand.left,Math.min(x,brand.right)),y-Math.max(brand.top,Math.min(y,brand.bottom)))};
-      }).filter(q=>q.alpha>.1&&q.x>30&&q.y>65&&q.x<innerWidth-30&&q.y<innerHeight-65&&document.elementFromPoint(q.x,q.y)?.closest(".dashboard-home")&&!document.elementFromPoint(q.x,q.y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action"));
+      }).filter(q=>q.alpha>.1&&q.x>30&&q.y>65&&q.x<innerWidth-30&&q.y<innerHeight-65&&document.elementFromPoint(q.x,q.y)?.closest(".dashboard-home")&&(!document.elementFromPoint(q.x,q.y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action")||document.elementFromPoint(q.x,q.y)?.closest("[data-home-project-link]")));
       return candidates.sort((a,b)=>a.score-b.score)[0]||null;
     })()`);
     assert.ok(point,"Visible square near the logo");
@@ -268,7 +269,7 @@ try{
     await until('window.__dashboardWebGPU?.studioLogoBackdrop?.activeEmission===0',"live glow cleared after decay");
     const cleared=await read("studio-logo");
     assert.ok(cleared.values.every((v,i)=>Math.abs(v-dark.values[i])<.003),"Logo lower attachment returns to unilluminated mosaic");
-    console.log("PASS: real offscreen GPU Studio logo backdrop with squares, icons, live screen-blended emission and clean decay "+JSON.stringify({audit,maxGain,point}));
+    console.log("PASS: real offscreen GPU "+(apex?"apex":"Studio")+" logo backdrop with squares, icons, live screen-blended emission and clean decay "+JSON.stringify({audit,maxGain,point}));
   }else if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Independent live production optical check. The CI software GPU
     // may fail the unrelated native glass swapchain. Do not spoof
