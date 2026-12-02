@@ -110,3 +110,77 @@ body.public-home:has(> #public-route-content:not([hidden])) .public-home-project
 body.public-home:not([data-gpu-scene="ready"]) #cta6-mosaic[data-glass-startup="pending"] .public-home-project-link{
   pointer-events:none;visibility:hidden
 }
+
+
+/* Studio lighting study: separate a neutral luminous source from its
+   chromatic bloom. Screen compositing adds light rather than replacing
+   the rendered glass with colored pigment. The original two nonlinear
+   fields are retained as the chromatic penumbra. */
+body[data-studio-preview="landing-page"] .studio-icon-glow{mix-blend-mode:screen}
+body[data-studio-preview="landing-page"] .studio-icon-glow-spill{
+  filter:blur(calc(6.8 * var(--studio-glow-unit,1px)));
+  opacity:calc(.68 + .24 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-rim{
+  filter:blur(calc(2.15 * var(--studio-glow-unit,1px)));
+  opacity:calc(.72 + .20 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-shape{
+  opacity:calc(.24 + .20 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-white-bloom{
+  background:#fff;
+  filter:blur(calc(.95 * var(--studio-glow-unit,1px)));
+  opacity:calc(.48 + .30 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-white-core{
+  /* A white emitting contour even at low power, with a concentrated
+     neutral peak and a graduated shoulder. Exact SVG mask throughout. */
+  background:radial-gradient(ellipse 90% 85% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
+    #fff 0%,#fff 24%,rgba(255,255,255,.87) 49%,rgba(255,255,255,.52) 82%,rgba(255,255,255,.35) 100%);
+  opacity:calc(.82 + .18 * var(--studio-glow-inner,0));
+  mix-blend-mode:screen;
+}
+body[data-studio-preview="landing-page"] .studio-icon-glow-specular{
+  background:radial-gradient(ellipse 44% 39% at var(--studio-glow-x,50%) var(--studio-glow-y,50%),
+    #fff 0%,rgba(255,255,255,.96) 25%,rgba(255,255,255,.30) 62%,transparent 100%);
+  opacity:calc(.24 + .66 * var(--studio-glow-inner,0));
+  mix-blend-mode:screen;
+}
+body[data-studio-preview="landing-page"] .studio-square-glow{
+  /* Low-power illumination should read as a local source, not a broad
+     tile tint. Squaring the incident power strongly attenuates spill. */
+  mix-blend-mode:screen;
+  opacity:calc(var(--studio-icon-glow,0) * var(--studio-icon-glow,0) * var(--public-icon-spatial-alpha,1));
+}
+body[data-studio-preview="landing-page"] .studio-square-glow-transmission{
+  opacity:calc(.055 + .11 * var(--studio-glow-inner,0));
+  mask-image:radial-gradient(ellipse 48% 48% at 50% 50%,#000 0%,#0009 28%,#0003 55%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse 48% 48% at 50% 50%,#000 0%,#0009 28%,#0003 55%,transparent 100%);
+}
+body[data-studio-preview="landing-page"] .studio-square-glow-scatter{
+  background:
+    radial-gradient(ellipse 36% 34% at 50% 50%,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 36%,transparent 100%),
+    radial-gradient(ellipse 48% 43% at var(--studio-square-light-x,50%) var(--studio-square-light-y,50%),
+      color-mix(in srgb,var(--studio-icon-color,#fff) 32%,transparent) 0%,transparent 100%),
+    radial-gradient(ellipse 53% 42% at 50% 50%,
+      color-mix(in srgb,var(--studio-icon-color-secondary,#fff) 21%,transparent) 0%,transparent 100%);
+  opacity:calc(.22 + .20 * var(--studio-glow-inner,0));
+}
+body[data-studio-preview="landing-page"] .studio-square-glow-reflection{
+  box-shadow:
+    inset 0 calc(.75 * var(--studio-glow-unit,1px)) calc(1.6 * var(--studio-glow-unit,1px)) rgba(255,255,255,.80),
+    inset 0 calc(-.8 * var(--studio-glow-unit,1px)) calc(3.4 * var(--studio-glow-unit,1px)) var(--studio-icon-color-secondary,#fff),
+    inset 0 0 calc(7 * var(--studio-glow-unit,1px)) color-mix(in srgb,var(--studio-icon-color,#fff) 20%,transparent);
+  opacity:calc(.14 + .29 * var(--studio-glow-inner,0));
+}
+/* The real site's transparent shortcut cannot be faithfully lifted out
+   of its WebGPU scene by iOS. Keep press lighting in the original scene.
+   Do not affect unrelated anchors, sidebar links or project page links. */
+body.public-home .cta6-tile--icon,
+body.public-home .cta6-tile--icon img.cta6-icon,
+body.public-home .public-home-project-link{
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}

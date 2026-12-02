@@ -69,6 +69,9 @@ try{
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Network.enable");
   await cmd("Network.setCacheDisabled",{cacheDisabled:true});
+  const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
+  const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
+  if(process.env.DOFINANCES_SMOKE_TARGET!=="home"){
   const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
   await cmd("Page.navigate",{url:origin+"/landing-page?release="+(process.env.GITHUB_SHA||Date.now())});
   await until('document.body.dataset.studioPreview==="landing-page"&&!!document.getElementById("studio-preview-toggle")',"landing preview");
@@ -82,6 +85,9 @@ try{
   await until('(()=>{const f=[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage);return f.length===16&&new Set(f).size===16&&f.every(v=>(v.match(/radial-gradient/g)||[]).length===2&&!v.includes("linear-gradient"))})()',"all sixteen applied curved gradients");
   assert.ok(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].every(t=>["--studio-icon-color","--studio-icon-color-secondary"].every(k=>t.style.getPropertyValue(k).trim().startsWith("oklch(0.82 ")))'),"Equal perceptual lightness for all 32 endpoints");
   assert.equal(await evalJS('document.querySelectorAll(".studio-square-glow").length'),16,"Glass-square illumination layers");
+  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-core").length'),16);
+  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),16);
+  assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow-white-core")].every(e=>getComputedStyle(e).backgroundImage.includes("rgb(255, 255, 255)"))'),"Neutral white emitting cores");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
   assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
   assert.ok(fields.every(f=>(f.match(/radial-gradient/g)||[]).length===2&&!f.includes("linear-gradient")),"Two curved gradient lobes per icon");
@@ -122,6 +128,8 @@ try{
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.x,y:glowTarget.y});
   await pause(160);
   const edgeGlow=await intensity();
+  const distant=await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return {icon:Number(getComputedStyle(t.querySelector(".studio-icon-glow")).opacity),square:Number(getComputedStyle(t.querySelector(".studio-square-glow")).opacity),blend:getComputedStyle(t.querySelector(".studio-icon-glow")).mixBlendMode}})()');
+  assert.ok(distant.icon>0&&distant.square<distant.icon&&distant.blend==="screen","Distant light is localized rather than a square tint");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cornerX,y:glowTarget.cornerY});await pause(160);
   assert.ok(await intensity()<.59,"Rounded core excludes its rectangular corner");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.coreY});await pause(160);
@@ -139,7 +147,6 @@ try{
   const targets=await evalJS('(()=>{const out=[];for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),cx=i.x+i.width/2,cy=i.y+i.height/2,edgeY=r.top+Math.min(5,r.height*.08);if(r.left>=0&&r.right<=innerWidth&&r.top>50&&r.bottom<innerHeight-100&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.35&&[cy,edgeY].every(y=>document.elementFromPoint(cx,y)?.closest(".dashboard-home")&&!document.elementFromPoint(cx,y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,.cta6-bottom-action")))out.push({slug:t.dataset.homeProjectIcon,cx,cy,edgeY,coreY:r.y+r.height*.23,cornerX:r.x+r.width*.205,cornerY:r.y+r.height*.205})}return out})()');
   assert.ok(targets.length,"Visible mobile icon");
   const t=targets[0],power=slug=>evalJS('Number(document.querySelector("[data-home-project-icon='+slug+']").style.getPropertyValue("--studio-icon-glow"))');
-  const touch=(type,x,y)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const wideTouch=await expandedPoint();
   assert.ok(wideTouch,"Touch target beyond former 150% reach");
   await touch("touchStart",wideTouch.x,wideTouch.y);
@@ -186,7 +193,6 @@ try{
   assert.equal(await evalJS('document.getElementById("public-route-content").hidden'),true);
   // Drag near the sidebar's closed footprint; a drag itself must not open it.
   const point=await evalJS('(()=>{const r=document.getElementById("studio-preview-toggle").getBoundingClientRect();return {x:r.x+20,y:r.y+20}})()');
-  const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
   await mouse("mouseMoved",point.x,point.y);
   await mouse("mousePressed",point.x,point.y,"left",1);
   await mouse("mouseMoved",70,150,"left",1);
@@ -220,6 +226,7 @@ try{
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
   console.log("PASS: three public Studio pages, inactive preview routing, exact circle, drag/push, sticky sidebar, and mobile bounds");
 
+  }else{
   // The same optical assets are now public on the real homepage. Confirm
   // all canonical destinations, actual rounded hit geometry, and origin-aware
   // history behavior in the deployed application, not only the preview.
@@ -258,7 +265,7 @@ try{
       const cx=r.x+r.width/2,cy=r.y+r.height/2,coreY=r.y+r.height*.23,outerY=r.y+r.height*.19,
         cornerX=r.x+r.width*.205,cornerY=r.y+r.height*.205;
       if(document.elementFromPoint(cx,cy)!==link||document.elementFromPoint(cx,coreY)!==link)continue;
-      return {slug:t.dataset.homeProjectIcon,href:link.getAttribute("href"),cx,cy,coreY,outerY,cornerX,cornerY};
+      return {slug:t.dataset.homeProjectIcon,href:link.dataset.projectHref,cx,cy,coreY,outerY,cornerX,cornerY};
     }
     return null;
   })()`);
@@ -292,6 +299,10 @@ try{
   await pause(650);
   const phone=await chooseLink();
   assert.ok(phone,"Visible phone project link");
+  assert.ok(await evalJS('[...document.querySelectorAll("[data-home-project-link]")].every(l=>!l.hasAttribute("href")&&l.getAttribute("role")==="link"&&l.dataset.projectHref.startsWith("/projects#"))'),"Touch-first shortcuts cannot be lifted into native link previews");
+  await touch("touchStart",phone.cx,phone.cy);await pause(700);
+  await touch("touchEnd",0,0);await pause(200);
+  assert.equal(await evalJS("location.pathname"),"/","Holding a touch keeps illumination in the scene, rather than navigating");
   await touch("touchStart",phone.cx,phone.cy);
   await touch("touchMove",phone.cx,phone.cy+20);
   await touch("touchEnd",0,0);await pause(180);
@@ -310,6 +321,7 @@ try{
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/projects"&&!location.hash&&document.querySelectorAll(".project-showcase-grid .project-showcase-card").length===16',"Direct project back still opens gallery");
   console.log("PASS: sixteen live project links, exact rounded core, desktop and touch navigation, drag exclusion, homepage return, browser history and gallery fallback");
+  }
 }finally{
   try{socket?.close();}catch{}
   try{chrome.kill("SIGTERM");}catch{}
@@ -321,3 +333,5 @@ try{
   try{rmSync(profile,{recursive:true,force:true,maxRetries:8,retryDelay:120});}
   catch(error){console.warn("Browser profile cleanup could not finish: "+String(error.message));}
 }
+
+if(process.env.DOFINANCES_SMOKE_TARGET!=="home")execFileSync(process.execPath,[process.argv[1]],{env:{...process.env,DOFINANCES_SMOKE_TARGET:"home"},stdio:"inherit"});

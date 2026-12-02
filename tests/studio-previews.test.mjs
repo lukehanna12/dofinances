@@ -162,3 +162,24 @@ test("Home project links are exposed to accessibility only when the glass is ava
   assert.ok(glow.includes('dofinances:glass-startup'));
   assert.ok(glow.includes('root.dataset.glassStartup!=="unavailable"'));
 });
+
+test("Studio optical source has white core and bloom, screen light, and weaker distant glass scatter",()=>{
+  const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
+  assert.ok(js.includes('preview==="landing-page"?["shape","white-bloom","white-core","specular"]'));
+  const study=css.slice(css.indexOf("/* Studio lighting study:"));
+  assert.match(study,/studio-icon-glow-white-core\{[\s\S]*?#fff 0%,#fff 24%/);
+  assert.match(study,/studio-icon-glow-white-bloom\{\s*background:#fff/);
+  assert.match(study,/mix-blend-mode:screen/);
+  assert.match(study,/opacity:calc\(var\(--studio-icon-glow,0\) \* var\(--studio-icon-glow,0\)/);
+});
+test("touch-first project shortcuts avoid detached native link snapshots while preserving routing",()=>{
+  const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.js",import.meta.url),"utf8");
+  assert.ok(js.includes('window.matchMedia("(hover: none) and (pointer: coarse)")'));
+  assert.ok(js.includes('link.removeAttribute("href");link.setAttribute("role","link")'));
+  assert.ok(js.includes('detail:{href:link.dataset.projectHref}'));
+  assert.ok(js.includes('link.href=link.dataset.projectHref'));
+  assert.ok(js.includes('performance.now()-gesture.started>=500'));
+  assert.match(css,/-webkit-touch-callout:none/);
+});

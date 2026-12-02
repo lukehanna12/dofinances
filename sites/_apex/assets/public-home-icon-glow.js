@@ -122,6 +122,11 @@ export function mountStudioIconGlow(root){
   const preview=document.body.dataset.studioPreview;
   if(!root||!document.body.classList.contains("public-home")||(preview&&preview!=="landing-page"))return;
   const navigable=!preview;
+  // Touch-first browsers can lift an href into a native link preview.
+  // That snapshot omits the separately composited viewport glass canvas.
+  // Keep a semantic, keyboard-operable link, but route touch-first
+  // shortcuts in-page without an href that WebKit can detach.
+  const touchOnly=window.matchMedia("(hover: none) and (pointer: coarse)");
   let entries=[],pointer=null,frame=0,active=null,touchId=null,gesture=null;
   const excluded="#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a:not([data-home-project-link]),input,select,textarea";
   const home=()=>preview==="landing-page"||(!document.body.dataset.publicRoute?.includes("leaving")&&
@@ -144,7 +149,7 @@ export function mountStudioIconGlow(root){
     }
     if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
     event.preventDefault();
-    dispatchEvent(new CustomEvent("dofinances:home-project",{detail:{href:link.getAttribute("href")}}));
+    dispatchEvent(new CustomEvent("dofinances:home-project",{detail:{href:link.dataset.projectHref}}));
   }
   function ensureProjectLink(tile){
     if(!navigable)return;
@@ -154,13 +159,29 @@ export function mountStudioIconGlow(root){
     if(!link){
       link=document.createElement("a");
       link.className="public-home-project-link";link.dataset.homeProjectLink="";
+      link.dataset.projectHref=publicProjectHref(project);
       link.href=publicProjectHref(project);
       link.setAttribute("aria-label","Open "+project.name+" project");
       link.draggable=false;
       link.addEventListener("click",event=>activateLink(link,event));
       // Middle clicks stay native; the anchor itself is rounded and clipped.
       link.addEventListener("dragstart",event=>event.preventDefault());
+      link.addEventListener("keydown",event=>{
+        if(!link.hasAttribute("href")&&event.key==="Enter"){
+          event.preventDefault();link.click();
+        }
+      });
+      link.addEventListener("contextmenu",event=>{
+        if(touchOnly.matches||event.pointerType==="touch"||gesture?.pointerType==="touch"){
+          event.preventDefault();if(gesture)gesture.cancelled=true;
+        }
+      });
       tile.append(link);
+    }
+    if(touchOnly.matches){
+      link.removeAttribute("href");link.setAttribute("role","link");
+    }else{
+      link.href=link.dataset.projectHref;link.removeAttribute("role");
     }
     link.tabIndex=linksAvailable()?0:-1;
     link.inert=!linksAvailable();
@@ -221,7 +242,7 @@ export function mountStudioIconGlow(root){
           const shape=document.createElement("span");shape.className="studio-icon-glow-mask";
           halo.append(shape);layer.append(halo);
         }
-        for(const kind of ["shape","specular"]){
+        for(const kind of preview==="landing-page"?["shape","white-bloom","white-core","specular"]:["shape","specular"]){
           const face=document.createElement("span");face.className="studio-icon-glow-mask studio-icon-glow-"+kind;
           layer.append(face);
         }
@@ -295,7 +316,7 @@ export function mountStudioIconGlow(root){
     if(navigable){
       const link=event.target?.closest?.("[data-home-project-link]");
       gesture=event.isPrimary&&event.button===0&&link&&coreHit(link.parentElement,event.clientX,event.clientY)?
-        {link,id:event.pointerId,x:event.clientX,y:event.clientY,released:false,cancelled:false}:null;
+        {link,id:event.pointerId,pointerType:event.pointerType,started:performance.now(),x:event.clientX,y:event.clientY,released:false,cancelled:false}:null;
     }
     if(event.pointerType!=="touch")return;
     if(!event.isPrimary){leave();return;}
@@ -322,7 +343,8 @@ export function mountStudioIconGlow(root){
     if(gesture&&event.pointerId===gesture.id){
       gesture.released=true;
       const hit=document.elementFromPoint(event.clientX,event.clientY);
-      if(event.type==="pointercancel"||hit?.closest("[data-home-project-link]")!==gesture.link||
+      if(event.type==="pointercancel"||(gesture.pointerType==="touch"&&performance.now()-gesture.started>=500)||
+        hit?.closest("[data-home-project-link]")!==gesture.link||
         !coreHit(gesture.link.parentElement,event.clientX,event.clientY)||
         Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>8)gesture.cancelled=true;
     }
@@ -340,5 +362,6 @@ export function mountStudioIconGlow(root){
   window.addEventListener("dofinances:glass-startup",()=>{syncLinks();});
   window.addEventListener("popstate",()=>{syncLinks();});
   window.addEventListener("resize",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);},{passive:true});
+  touchOnly.addEventListener("change",()=>{if(navigable)for(const {tile} of entries)ensureProjectLink(tile);});
 }
 if(typeof document!=="undefined")mountStudioIconGlow(document.getElementById("cta6-mosaic"));
