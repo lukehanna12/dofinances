@@ -13,10 +13,10 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"terminal-scalars",name:"Terminal Scalars",kind:"Terminal utility",repository:null,status:"review"},
  {slug:"unicode-plus",name:"Unicode Plus",kind:"Unicode utility",repository:"lukehanna12/unicode-plus",status:"review"},
  {slug:"liquid-plexiglass-26",name:"Liquid Plexiglass 26",kind:"Material research",repository:null,status:"review"},
- {slug:"3d-liquid-glass-26-swift-package",name:"COE",kind:"Swift package",repository:null,status:"coming-soon"},
+ {slug:"3d-liquid-glass-26-swift-package",name:"COE",kind:"Swift package",repository:null,status:"in-progress"},
  {slug:"thin-airbrush",name:"Thin Airbrush",kind:"Creative MCP",repository:null,status:"review"},
  {slug:"protocol-monitor-pruner",name:"Protocol Monitor Pruner",kind:"Chrome extension and CLI",repository:"lukehanna12/protocol-monitor-pruner",status:"review"},
- {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null},
+ {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null,status:"in-progress"},
  {slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"},
  {slug:"hidden-functions",name:"Hidden Functions",kind:"Project",repository:null,status:"coming-soon"},
  {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"review"}
