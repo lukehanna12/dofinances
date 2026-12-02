@@ -55,6 +55,52 @@ export function utilitySearchIndex(utility){
   utility.type,...parseTags(utility.languages_json),...parseTags(utility.ecosystems_json),...parseTags(utility.subjects_json)]
    .filter(Boolean).join(" ").normalize("NFKC").toLowerCase();
 }
+const FILE_TYPE_NAMES=Object.freeze({md:"Markdown",markdown:"Markdown",mdx:"MDX",js:"JavaScript",mjs:"JavaScript",cjs:"JavaScript",jsx:"JSX",ts:"TypeScript",mts:"TypeScript",cts:"TypeScript",tsx:"TSX",json:"JSON",jsonc:"JSON with comments",css:"CSS",scss:"SCSS",html:"HTML",htm:"HTML",xml:"XML",svg:"SVG",py:"Python",rs:"Rust",swift:"Swift",go:"Go",c:"C",h:"C header",cpp:"C++",cc:"C++",hpp:"C++ header",java:"Java",kt:"Kotlin",sh:"Shell",bash:"Shell",zsh:"Shell",yaml:"YAML",yml:"YAML",toml:"TOML",txt:"Plain text",pdf:"PDF",png:"PNG",jpg:"JPEG",jpeg:"JPEG",webp:"WebP",gif:"GIF",ico:"ICO",woff:"WOFF",woff2:"WOFF2",ttf:"TrueType font",otf:"OpenType font",zip:"ZIP",gz:"Gzip",wasm:"WebAssembly",sql:"SQL",csv:"CSV",lock:"Lockfile",makefile:"Makefile",dockerfile:"Dockerfile",license:"License",readme:"README",changelog:"Changelog"});
+const FILE_PALETTE=["#eb534e","#f09748","#f8d849","#68ce67","#808080","#939393","#6aaee6","#af92d9","#4ac4b6","#e38ea5","#b6a274","#779dcd","#c67bb1","#5fb49a","#a7ad5a","#cf7f64"];
+const fileTypeColor=i=>FILE_PALETTE[i]||"hsl("+((i-FILE_PALETTE.length)*137.508+22)%360+" 68% 64%)";
+const FILE_BOUNDS=[0,1,1024,4096,16384,65536,262144,1048576,4194304,16777216];
+export function formatUtilityBytes(value,mode="binary"){
+ if(typeof value!=="number"||!Number.isFinite(value)||value<0)return "-";
+ const base=mode==="decimal"?1000:1024,units=mode==="decimal"?["B","KB","MB","GB"]:["B","KiB","MiB","GiB"];
+ let index=0;while(index<3&&value>=base**(index+1))index++;
+ return (value/base**index).toLocaleString("en-US",{maximumFractionDigits:index?2:2})+" "+units[index];
+}
+export function utilityFileTypes(types){
+ const totals=new Map();
+ for(const {extension,count} of types||[]){
+  const ext=String(extension||"").toLowerCase();
+  const name=Object.hasOwn(FILE_TYPE_NAMES,ext)?FILE_TYPE_NAMES[ext]:ext?"."+ext:"No extension";
+  totals.set(name,(totals.get(name)||0)+Number(count));
+ }
+ return [...totals].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+}
+export function utilityFileStatsMarkup(stats,mode="binary",assetCount=null){
+ const fmt=n=>formatUtilityBytes(n,mode),int=n=>Number(n).toLocaleString("en-US");
+ if(!stats)return '<section class="ut-file-stats"><h3>File statistics</h3><p class="ut-stats-empty">Complete file statistics are unavailable.</p></section>';
+ const count=stats.count,total=stats.total_bytes,bins=stats.bins;
+ if(!Number.isSafeInteger(count)||count<0||!Number.isFinite(total)||total<0||!Array.isArray(bins)||bins.length!==10||
+  bins.some(n=>!Number.isSafeInteger(n)||n<0)||bins.reduce((a,b)=>a+b,0)!==count||
+  (assetCount!==null&&count!==Number(assetCount)))return '<section class="ut-file-stats"><h3>File statistics</h3><p class="ut-stats-empty">Complete file statistics are unavailable.</p></section>';
+ const types=utilityFileTypes(stats.types);
+ if(types.some(t=>!Number.isSafeInteger(t.count)||t.count<=0)||types.reduce((n,t)=>n+t.count,0)!==count)return '<section class="ut-file-stats"><h3>File statistics</h3><p class="ut-stats-empty">Complete file statistics are unavailable.</p></section>';
+ const toggle='<div class="ut-stats-units" role="group" aria-label="File size units">'+
+  [["binary","KiB / MiB / GiB"],["decimal","KB / MB / GB"]].map(([value,label])=>'<button type="button" data-ut-unit="'+value+'" aria-pressed="'+String(mode===value)+'">'+label+'</button>').join("")+'</div>';
+ const summary='<div class="ut-stats-head"><h3>File statistics</h3>'+toggle+'</div><div class="ut-stats-summary"><div><span>Number of files</span><strong>'+int(count)+'</strong></div><div><span>Total size</span><strong title="'+int(total)+' B">'+esc(fmt(total))+'</strong></div></div>';
+ if(!count)return '<section class="ut-file-stats">'+summary+'<p class="ut-stats-empty">No linked files in this catalog manifest. Unlisted provider files are not measured.</p></section>';
+ const max=Math.max(...bins,1);
+ const columns=bins.map((n,i)=>{
+  const label=i===0?"0 B":i===9?fmt(FILE_BOUNDS[i])+"+":fmt(FILE_BOUNDS[i])+" to <"+fmt(FILE_BOUNDS[i+1]);
+  const short=i===0?"0 B":i===9?fmt(FILE_BOUNDS[i])+"+":"<"+fmt(FILE_BOUNDS[i+1]);
+  return '<div class="ut-stats-column" role="img" aria-label="'+esc(label+": "+int(n)+" files")+'" title="'+esc(label+": "+int(n)+" files")+'"><div class="ut-stats-slot"><span class="ut-stats-bar" style="--ut-bar-height:'+(100*n/max)+'%"></span><span class="ut-stats-bar-value" style="--ut-bar-height:'+(100*n/max)+'%">'+int(n)+'</span></div><span class="ut-stats-bin">'+esc(short)+'</span></div>';
+ }).join("");
+ const readings=[["Mean",stats.mean_bytes],["Median",stats.median_bytes],["High",stats.high_bytes],["Low",stats.low_bytes]].map(([name,n])=>'<div><span>'+name+'</span><strong>'+esc(fmt(n))+'</strong></div>').join("");
+ let cumulative=0;
+ const slices=types.map((type,i)=>{const start=cumulative; cumulative+=type.count/count*100;return fileTypeColor(i)+" "+start+"% "+(i===types.length-1?100:cumulative)+"%";});
+ const key=types.map((type,i)=>'<div class="ut-stats-key"><span class="ut-stats-dot" style="--ut-type-color:'+fileTypeColor(i)+'" aria-hidden="true"></span><span>'+esc(type.name)+'</span><strong>'+int(type.count)+' <small>('+ (100*type.count/count).toLocaleString("en-US",{maximumFractionDigits:1})+'%)</small></strong></div>').join("");
+ return '<section class="ut-file-stats">'+summary+
+  '<div class="ut-stats-chart"><h4>File size distribution</h4><p class="ut-stats-caption">Files per size range</p><div class="ut-stats-scroll"><div class="ut-stats-plot">'+columns+'</div></div><div class="ut-stats-readings">'+readings+'</div></div>'+
+  '<div class="ut-stats-chart"><h4>File types</h4><p class="ut-stats-caption">Proportion by number of files</p><div class="ut-stats-pie-layout"><div class="ut-stats-pie" role="img" aria-label="File type distribution; counts and percentages in the key" style="background:conic-gradient('+slices.join(",")+')"></div><div class="ut-stats-legend" aria-label="File type key">'+key+'</div></div></div><p class="ut-stats-caption">Based on all linked catalog files, not downloaded assets or unlisted local provider files.</p></section>';
+}
 const b64bytes=bytes=>{
  let result="";
  for(let i=0;i<bytes.length;i+=8192)result+=String.fromCharCode(...bytes.subarray(i,i+8192));
@@ -85,7 +131,7 @@ export function initColosseumUtilities(){
   sort:"name_asc",query:"",include:{},exclude:{},collectionChoices:null,collectionChoicePending:false,pageSize:25,total:null,updatedAt:null,selectionMode:false,
   selection:new Set(),selectionTransitioning:false,editMode:false,editTransitioning:false,
    renamingUid:null,renameInitial:"",renameDrafts:new Map(),editorMode:"add",editorItem:null,planned:null,pendingDelete:null,
-  fileOffset:0};
+  fileOffset:0,fileUnits:"binary"};
  const selectedUtility=()=>s.utilities.find(x=>x.uid===s.activeUid)||null;
  const report=(message,error=false)=>{elements.status.textContent=message||"";elements.status.dataset.error=error?"true":"false";};
  const actionError=error=>{
@@ -426,6 +472,7 @@ export function initColosseumUtilities(){
    (url?'<p><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a></p>':
       '<p>'+esc(plain(utility.reference))+'</p>')+
    '<p>'+esc(plain(utility.dependencies))+'</p></section>'+
+   utilityFileStatsMarkup(s.detail.file_statistics,s.fileUnits,s.detail.asset_count??null)+
    '<section class="ut-card-section"><h3>Static assets - '+Number(s.detail.asset_count||0)+'</h3>'+
    (files||'<p>No linked static assets.</p>')+
    (s.detail.files_has_more?'<button type="button" class="ut-small-button" data-ut-more-files>Load more assets</button>':"")+
@@ -752,7 +799,7 @@ export function initColosseumUtilities(){
    const offset=s.detail.files_next_offset;
    const response=await api({action:"get",uid:s.activeUid,files_limit:30,files_offset:offset});
    if(s.activeUid!==response.utility?.uid||!response.found)return;
-   s.detail={...response,files:[...(s.detail.files||[]),...(response.files||[])]};
+   s.detail={...response,file_statistics:response.file_statistics??(response.asset_count===s.detail.asset_count?s.detail.file_statistics:null),files:[...(s.detail.files||[]),...(response.files||[])]};
    s.detailCache.set(s.activeUid,s.detail);renderDetail();
   }catch(error){actionError(error);}
  }
@@ -776,6 +823,15 @@ export function initColosseumUtilities(){
   finally{busy(false);}
  }
  elements.list.addEventListener("click",event=>{
+  const units=event.target.closest("[data-ut-unit]");
+  if(units&&["binary","decimal"].includes(units.dataset.utUnit)){
+   s.fileUnits=units.dataset.utUnit;
+   const host=units.closest(".ut-file-stats");
+   const markup=utilityFileStatsMarkup(s.detail?.file_statistics,s.fileUnits,s.detail?.asset_count??null);
+   root.querySelectorAll(".ut-file-stats").forEach(el=>{el.outerHTML=markup;});
+   (host?.isConnected?host:event.currentTarget).querySelector('[data-ut-unit="'+s.fileUnits+'"]')?.focus({preventScroll:true});
+   return;
+  }
   const pick=event.target.closest("[data-ut-pick]");
   if(pick){toggleRowPick(pick.dataset.utPick);return;}
   const pencil=event.target.closest("[data-ut-start-rename]");
@@ -797,6 +853,15 @@ export function initColosseumUtilities(){
    elements.inspector.replaceChildren();
  });
  elements.inspector.addEventListener("click",event=>{
+  const units=event.target.closest("[data-ut-unit]");
+  if(units&&["binary","decimal"].includes(units.dataset.utUnit)){
+   s.fileUnits=units.dataset.utUnit;
+   const host=units.closest(".ut-file-stats");
+   const markup=utilityFileStatsMarkup(s.detail?.file_statistics,s.fileUnits,s.detail?.asset_count??null);
+   root.querySelectorAll(".ut-file-stats").forEach(el=>{el.outerHTML=markup;});
+   (host?.isConnected?host:event.currentTarget).querySelector('[data-ut-unit="'+s.fileUnits+'"]')?.focus({preventScroll:true});
+   return;
+  }
   const edit=event.target.closest("[data-ut-edit]");
   if(edit){const utility=s.utilities.find(x=>x.uid===edit.dataset.utEdit);if(utility)openEditor("edit",s.detail?.utility?.uid===utility.uid?s.detail.utility:utility);return;}
   const remove=event.target.closest("[data-ut-remove]");

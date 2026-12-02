@@ -326,3 +326,18 @@ test("Edit utility description: required, 250-character limit, one-paragraph inp
  assert.match(css,/#ut-root \.ut-annotation-form #ut-annotation-description/);
  assert.match(css,/max-height:calc\(100dvh - 32px\)/);
 });
+
+test("File statistics show the entire manifest and support binary and decimal units",async()=>{
+ const {formatUtilityBytes,utilityFileTypes,utilityFileStatsMarkup}=await import("../sites/_apex/app/assets/utilities.js");
+ assert.equal(formatUtilityBytes(1024),"1 KiB");assert.equal(formatUtilityBytes(1024,"decimal"),"1.02 KB");
+ assert.equal(formatUtilityBytes(1024**3),"1 GiB");assert.equal(formatUtilityBytes(1e9,"decimal"),"1 GB");
+ assert.equal(formatUtilityBytes(5,"decimal"),"5 B");
+ assert.deepEqual(utilityFileTypes([{extension:"md",count:2},{extension:"markdown",count:1},{extension:"js",count:1}]),[{name:"Markdown",count:3},{name:"JavaScript",count:1}]);
+ const s={count:4,total_bytes:4096,mean_bytes:1024,median_bytes:512,low_bytes:0,high_bytes:3072,bins:[1,2,1,0,0,0,0,0,0,0],types:[{extension:"md",count:3},{extension:"js",count:1}]};
+ const markup=utilityFileStatsMarkup(s,"binary",4);
+ for(const term of ["Number of files","Total size","4 KiB","Mean","Median","High","Low","Markdown","JavaScript","75%","conic-gradient","data-ut-unit"])assert.ok(markup.includes(term),term);
+ assert.match(utilityFileStatsMarkup(s,"decimal",4),/4.1 KB/);
+ assert.match(utilityFileStatsMarkup(s,"binary",5),/unavailable/);
+ assert.match(utilityFileStatsMarkup({count:0,total_bytes:0,bins:Array(10).fill(0),types:[]},"binary",0),/No linked files/);
+ assert.match(utilityFileStatsMarkup(null),/unavailable/);
+});
