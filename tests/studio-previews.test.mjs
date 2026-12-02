@@ -448,13 +448,14 @@ test("Studio logo lower layer reuses authored emission and leaves the production
 
 test("Studio top bar study is local to landing, lightweight and independently selectable",async()=>{
   const {TOPBAR_STYLES}=await import("../studio/previews/studio-topbar.js");
-  assert.deepEqual(TOPBAR_STYLES,["original","orbit","ledger","mosaic","ribbon","split"]);
+  assert.deepEqual(TOPBAR_STYLES,["original","orbit","ledger","mosaic","ribbon","split","rule"]);
   const dir=mkdtempSync(join(tmpdir(),"studio-topbar-"));
   try{
     packageStudio(dir);
     const home=readFileSync(join(dir,"landing-page.html"),"utf8");
     for(const style of TOPBAR_STYLES)assert.ok(home.includes('value="'+style+'"'));
     assert.match(home,/id="studio-topbar-lab"/);
+    assert.equal((home.match(/class="studio-rule-text"/g)||[]).length,8);
     assert.match(home,/studio-topbar\.css\?v=[a-f0-9]{16}/);
     assert.match(home,/studio-topbar\.js\?v=[a-f0-9]{16}/);
     for(const file of ["project-example.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/studio-topbar/);

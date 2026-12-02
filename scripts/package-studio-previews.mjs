@@ -48,6 +48,9 @@ export function packageStudio(output){
     const preview=versionLandingOptics(html,optics,page==="landing-page");
     let decorated=decorate(preview);
     if(page==="landing-page"){
+      // The glyph-only wrapper keeps the interactive rectangle unchanged.
+      // All other studies inherit the original inline text layout.
+      decorated=decorated.replace(/(<button class="global-menu-control"[^>]*>)([^<]+)(<\/button>)/g,'$1<span class="studio-rule-text">$2</span>$3');
       decorated=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-topbar="original"');
       decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar.css?v='+version("studio-topbar.css")+'">\n</head>');
       decorated=once(decorated,"  </nav>\n</aside>", "  </nav>\n"+readFileSync(join(src,"topbar-panel.html"),"utf8")+"\n</aside>");

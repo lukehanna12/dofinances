@@ -170,3 +170,70 @@ body[data-studio-preview="landing-page"][data-studio-topbar="split"] #global-men
 @media(prefers-reduced-motion:reduce){
   body[data-studio-preview="landing-page"][data-studio-topbar] #global-menu .global-menu-control{transition:none}
 }
+
+/* Neutral grey, typographic navigation. The 1px separators remain fixed
+ * while the taller, unpainted hit regions acquire a face only on interaction.
+ * Scale just the text, never the button, divider, or icon geometry. */
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu{
+  background:#9b9b9b;color:#353535;border-bottom:1px solid #858585;
+  font-family:var(--ui-font-sans,system-ui,-apple-system,sans-serif);
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-inner{
+  gap:0;padding-inline:clamp(8px,2.2vw,34px);
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-links{
+  flex:1 1 auto;max-width:none;gap:0;height:100%;justify-content:center;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-actions{gap:0}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-control{
+  position:relative;box-sizing:border-box;color:#353535;
+  font-family:var(--ui-font-sans,system-ui,-apple-system,sans-serif);
+  font-size:12px;font-weight:700;letter-spacing:normal;line-height:1.2;text-transform:uppercase;
+  border:0;border-radius:4px;background:transparent;box-shadow:none;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-inner .global-menu-control{
+  height:36px;min-height:36px;margin:0 5px;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-links .global-menu-control{
+  padding-inline:clamp(9px,1.65vw,26px);
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-control .studio-rule-text{
+  display:inline-block;transform:scaleY(1.1);transform-origin:center;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-inner .global-menu-control::after{
+  content:"";position:absolute;width:1px;height:22px;top:50%;right:-6px;
+  background:#c8c8c8;transform:translateY(-50%);pointer-events:none;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-actions .global-menu-control:last-child::after{
+  display:none;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-control:hover{
+  color:#353535;background:#b2b2b2;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-control:is(:active,[aria-expanded="true"]){
+  color:#353535;background:#888;box-shadow:inset 0 1px 2px #777;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-control:focus-visible{
+  outline:2px solid #353535;outline-offset:-2px;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu :is(.public-github,.global-menu-icon){
+  width:36px;padding:7px;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #public-menu-panel:not([hidden]){
+  background:#9b9b9b;border-color:#c8c8c8;
+}
+body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #public-menu-panel .global-menu-control:hover{
+  color:#353535;background:#b2b2b2;
+}
+@media(min-width:749px){
+  body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-actions .global-menu-icon[aria-label="Search"]::after{display:none}
+}
+@media(max-width:748px){
+  body[data-studio-preview="landing-page"][data-studio-topbar="rule"] #global-menu .global-menu-inner .public-github::after{display:none}
+}
+#studio-topbar-lab .studio-topbar-swatch[data-style="rule"]{background:#9b9b9b;gap:4px}
+#studio-topbar-lab .studio-topbar-swatch[data-style="rule"] i{background:#353535}
+#studio-topbar-lab .studio-topbar-swatch[data-style="rule"] b{
+  height:10px;border-radius:0;border-right:1px solid #c8c8c8;
+  background:linear-gradient(#353535,#353535) left center / 70% 2px no-repeat;
+}

@@ -1,6 +1,6 @@
 /* A single page-local state change; no replacement DOM, render loop, or
  * navigation rewiring. Keep the existing 44px optical viewport boundary. */
-export const TOPBAR_STYLES=Object.freeze(["original","orbit","ledger","mosaic","ribbon","split"]);
+export const TOPBAR_STYLES=Object.freeze(["original","orbit","ledger","mosaic","ribbon","split","rule"]);
 const key="dofinances.studio.landing.topbar.v1";
 if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landing-page"){
   const lab=document.getElementById("studio-topbar-lab");

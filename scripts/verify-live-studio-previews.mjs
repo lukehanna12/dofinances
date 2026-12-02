@@ -80,7 +80,7 @@ try{
     await until('document.readyState==="complete"&&!!document.getElementById("studio-topbar-lab")',"Studio-only top bar laboratory");
     await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="true"',"open Studio control panel");
-    const styles=["original","orbit","ledger","mosaic","ribbon","split"];
+    const styles=["original","orbit","ledger","mosaic","ribbon","split","rule"];
     const measure=`(()=>{const bar=document.getElementById("global-menu"),r=bar.getBoundingClientRect(),links=[...bar.querySelectorAll(".global-menu-inner .global-menu-control")].filter(e=>getComputedStyle(e).display!=="none"&&e.getBoundingClientRect().width>0);
       return {style:document.body.dataset.studioTopbar,height:r.height,top:r.top,width:r.width,viewport:innerWidth,bottom:r.bottom,controls:links.map(e=>{const q=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:q.x,y:q.y,w:q.width,h:q.height,radius:s.borderRadius,bg:s.backgroundColor,border:s.borderLeftWidth}}),background:getComputedStyle(bar).backgroundColor,menu:getComputedStyle(document.getElementById("public-menu-toggle")).display};})()`;
     const signatures=new Set();
@@ -104,17 +104,34 @@ try{
       }
     }
     assert.equal(signatures.size,styles.length,"Each top bar has distinct geometry and paint");
+    await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+    await evalJS('document.querySelector(\'#studio-topbar-lab input[value="rule"]\').click()');
+    await evalJS('document.getElementById("studio-topbar-full-preview").click()');
+    await pause(400);
+    await mouse("mouseMoved",640,400);
+    const ruleRead=`(()=>{const e=document.querySelector("#global-menu .global-menu-links button"),r=e.getBoundingClientRect(),s=getComputedStyle(e),d=getComputedStyle(e,"::after"),t=getComputedStyle(e.querySelector(".studio-rule-text"));return {x:r.x+r.width/2,y:r.y+r.height/2,h:r.height,bg:s.backgroundColor,color:s.color,weight:s.fontWeight,caps:s.textTransform,scale:new DOMMatrix(t.transform).d,divider:d.height,dividerWidth:d.width,dividerColor:d.backgroundColor,bar:getComputedStyle(document.getElementById("global-menu")).backgroundColor}})()`;
+    const rule=await evalJS(ruleRead);
+    assert.equal(rule.bar,"rgb(155, 155, 155)");assert.equal(rule.color,"rgb(53, 53, 53)");
+    assert.equal(rule.weight,"700");assert.equal(rule.caps,"uppercase");assert.ok(Math.abs(rule.scale-1.1)<.00001);
+    assert.equal(rule.divider,"22px");assert.equal(rule.dividerWidth,"1px");assert.equal(rule.dividerColor,"rgb(200, 200, 200)");
+    assert.equal(rule.h,36);assert.equal(rule.bg,"rgba(0, 0, 0, 0)");
+    await mouse("mouseMoved",rule.x,rule.y);await pause(160);
+    assert.equal((await evalJS(ruleRead)).bg,"rgb(178, 178, 178)");
+    await mouse("mousePressed",rule.x,rule.y,"left",1);await pause(160);
+    assert.equal((await evalJS(ruleRead)).bg,"rgb(136, 136, 136)");
+    await mouse("mouseReleased",rule.x,rule.y,"left",0);await mouse("mouseMoved",640,400);
+    await evalJS('document.getElementById("studio-preview-toggle").click()');
     await evalJS('document.getElementById("studio-topbar-full-preview").click()');
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
     await cmd("Page.reload",{ignoreCache:true});
-    await until('document.body.dataset.studioTopbar==="split"&&document.readyState==="complete"',"saved style on reload");
+    await until('document.body.dataset.studioTopbar==="rule"&&document.readyState==="complete"',"saved style on reload");
     await cmd("Page.navigate",{url:origin+"/project-example?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('document.body.dataset.studioPreview==="project-example"&&document.readyState==="complete"',"retained project example");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.body.dataset.studioTopbar||!!document.querySelector("link[href*=studio-topbar]")'),false);
     await cmd("Page.navigate",{url:"https://dofinances.com/?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('document.readyState==="complete"&&!!document.getElementById("global-menu")',"production original navigation");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.body.dataset.studioTopbar||!!document.querySelector("link[href*=studio-topbar]")'),false);
-    console.log("PASS: all six Studio top bars, desktop/mobile bounds, mobile menu, saved selection and production isolation");
+    console.log("PASS: all seven Studio top bars, Rule typography, fixed dividers and interactive faces, desktop/mobile bounds, mobile menu, saved selection and production isolation");
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="studio-logo"){
     // Real WebGPU render passes into an owned offscreen attachment, not
     // an emulated ready state. The Linux CI swapchain is not reliable.
