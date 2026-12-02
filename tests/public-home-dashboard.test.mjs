@@ -56,7 +56,7 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(renderer,/HOME_CTA_SELECTOR="\.cta6-bottom-action > \[data-home-cta-glass\]"/);
   assert.match(renderer,/tile\.hasAttribute\("data-home-cta-glass"\)\|\|/);
   assert.match(renderer,/makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\)\)/);
-  assert.match(renderer,/pass\.draw\(6,audit\.homeCtaGlass\.count,0,tileCount\)/);
+  assert.match(renderer,/drawHomeRuns\(pass,homeVisibleRuns\(tileCount,audit\.homeCtaGlass\.count\)\)/);
   assert.match(renderer,/tintModel:"shared-square-film",tintFilmStrength:0\.25,/);
   assert.match(renderer,/pressLightGain:GLASS_INTERACTION\.pressLight,/);
   assert.match(renderer,/let pointerPressFramePending=false;/);
@@ -65,7 +65,7 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(renderer,/if\(homeRelease\)pointerPressFramePending=true;/);
   assert.match(renderer,/backdrop:"GPU-composited-moving-squares"/);
   assert.match(renderer,/compositeGlassPipeline=device\.createRenderPipelineAsync\(/);
-  assert.match(renderer,/underlay\.draw\(6,tileCount\)/);
+  assert.match(renderer,/drawHomeRuns\(underlay,homeRuns\)/);
   assert.match(renderer,/mipComposite\(encoder,compositeScene,compositeMips\)/);
  assert.match(renderer,/function mipComposite\(encoder,texture,groups\)\{[\s\S]*?mip\.setBindGroup\(0,groups\[level-1\]\)/);
   assert.match(renderer,/homeCompositeActive\?homeCapsuleGroup:glassGroup/);

@@ -13,7 +13,7 @@ test("SVG coverage culls only wholly invisible quads including optical underlay 
  assert.equal(visible([810,0,100,100],800,600,0,600,1),false);
 });
 test("public resize coalesces notifications on the existing RAF and keeps a complete GPU submission",()=>{
- const handler=renderer.slice(renderer.indexOf("const onSize=()=>{"),renderer.indexOf("function flushResize()"));
+ const handler=renderer.slice(renderer.indexOf("const onSize=(native=false)=>{"),renderer.indexOf("function flushResize()"));
  assert.match(handler,/if\(audit.resizePending\)/);
  assert.match(handler,/requestRender\(\)/);
  assert.doesNotMatch(handler,/engine\.(?:render|rebuild)\(/);
