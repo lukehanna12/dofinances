@@ -32,7 +32,7 @@ body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-me
   color:#2E2E2E;background:transparent;border:0;border-radius:0;
   min-height:30px;padding:5px 8px;transition:color 125ms ease;
 }
-body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-links .global-menu-control{margin:0 5px;padding-block:5px;min-height:30px;height:min(42px,calc(22px + 10px))}
+body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-links .global-menu-control{margin:0 5px;flex:none;padding-block:5px;min-height:30px;height:min(42px,calc(22px + 10px))}
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .studio-custom-text{
   display:inline-block;flex:none;transform:scale(1.06,1.1);transform-origin:center;
 }

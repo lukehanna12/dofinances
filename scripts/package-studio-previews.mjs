@@ -31,6 +31,10 @@ export function packageStudio(output){
   for(const file of readdirSync(join(apex,"assets")))if(!/^public-home-desert\./.test(file)&&(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file)))copy("assets/"+file);
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   for(const [file,edit] of [["public-home-glow-surface.js",studioGlowSurface],["public-home-icon-glow.js",studioIconGlow]]){const path=join(assets,file);writeFileSync(path,edit(readFileSync(path,"utf8")));}
+  const fadePath=join(assets,"home-dashboard/dashboard-public-icon-fade.js");
+  let fade=readFileSync(fadePath,"utf8");
+  fade=once(fade,'    const key=JSON.stringify([next,grid.clientHeight]);','    if(studioClock&&centered&&matchMedia("(max-width:760px),(pointer:coarse) and (max-height:600px)").matches){next[1]+=.60*(950/11);}\n    const key=JSON.stringify([next,grid.clientHeight]);');
+  writeFileSync(fadePath,fade);
   const optics=prepareLandingOptics(assets);
   for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical

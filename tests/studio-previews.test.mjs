@@ -800,3 +800,26 @@ test("Studio-only navigation and directional perimeter histories preserve indepe
   assert.equal(Math.max(...state.rimHistory),0);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test("Studio landing enlarges glyphs, core, and matches its neighboring lattice",async()=>{
+ const dir=mkdtempSync(join(tmpdir(),"studio-geometry-"));
+ try{
+  packageStudio(dir);
+  const css=readFileSync(join(dir,"assets/studio-preview.css"),"utf8");
+  assert.match(css,/--studio-sign-width:calc\(\(var\(--public-home-cta-width\) - var\(--studio-utility-gap\)\) \* \.4\)/);
+  assert.match(css,/width:90%;height:90%/);
+  assert.match(css,/width:calc\(70% \+ 1\.4px\);height:calc\(70% \+ 1\.4px\)/);
+  const html=readFileSync(join(dir,"landing-page.html"),"utf8");
+  assert.match(html,/data-studio-utility="downloads"[^]*?stroke-width="1.8"[^]*?M14 21H4/);
+  const glow=await import(new URL("file://"+join(dir,"assets/public-home-icon-glow.js")));
+  const tile={left:0,top:0,width:950/11,height:950/11};
+  const reach=glow.glowInteractionRect(tile),core=glow.glowCoreRect(tile);
+  assert.ok(Math.abs(core.width/tile.width-.8)<1e-12);
+  assert.ok(Math.abs(reach.right-tile.width-13-tile.width*.25)<1e-12);
+  assert.ok(glow.iconGlowAt(tile.width+13+tile.width*.24,tile.height/2,tile,null,17)>0);
+  assert.equal(glow.iconGlowAt(tile.width+13+tile.width*.26,tile.height/2,tile,null,17),0);
+  const surface=readFileSync(join(dir,"assets/public-home-glow-surface.js"),"utf8");
+  assert.match(surface,/ICON=\.70,R=ICON\/24/);
+  assert.match(readFileSync(join(dir,"assets/home-dashboard/dashboard-public-icon-fade.js"),"utf8"),/next\[1\]\+=\.60\*\(950\/11\)/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

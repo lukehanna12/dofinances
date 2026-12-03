@@ -11,7 +11,7 @@ export function landingControls(html){
  .replace(/<button class="global-menu-control" type="button" data-public-target="\/projects">Projects<\/button>/g,'<button class="global-menu-control" type="button" data-studio-nav="about">About</button>')
  .replace(/<button class="global-menu-control" type="button">FAQs<\/button>/g,'<button class="global-menu-control" type="button" data-public-target="/projects">Work</button>')
  .replace(/<button class="global-menu-control" type="button">Settings<\/button>/g,'<button class="global-menu-control" type="button" data-studio-nav="contact">Contact</button>');
- html=replace(html,'<button class="cta6-action" type="button" data-home-cta-glass>About</button>',''+button("Downloads",'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>')+'\n              '+button("Settings",'<circle cx="12" cy="12" r="3"/><path d="M12 2h2l.7 3 2.1 1.2 2.9-.9 2 3.4-2.1 2.1v2.4l2.1 2.1-2 3.4-2.9-.9-2.1 1.2-.7 3h-4l-.7-3-2.1-1.2-2.9.9-2-3.4 2.1-2.1v-2.4L2.3 8.7l2-3.4 2.9.9L9.3 5l.7-3Z"/>'));
+ html=replace(html,'<button class="cta6-action" type="button" data-home-cta-glass>About</button>',''+button("Downloads",'<path d="M14 21H4C2.89543 21 2 20.1046 2 19V5C2 3.89543 2.89543 3 4 3H20C21.1046 3 22 3.89543 22 5V14M2 7H22M19.5 16V22M17 19.5l2.5 2.5 2.5-2.5"/><path d="M5 5.01l.01-.01111M8 5.01l.01-.01111M11 5.01l.01-.01111" stroke-width="1.5"/>')+'\n              '+button("Settings",'<circle cx="12" cy="12" r="3"/><path d="M12 2h2l.7 3 2.1 1.2 2.9-.9 2 3.4-2.1 2.1v2.4l2.1 2.1-2 3.4-2.9-.9-2.1 1.2-.7 3h-4l-.7-3-2.1-1.2-2.9.9-2-3.4 2.1-2.1v-2.4L2.3 8.7l2-3.4 2.9.9L9.3 5l.7-3Z"/>'));
  // Put the independent clock action first, then the centered row.
  html=html.replace(/(<button class="cta6-action studio-utility-square"[^]*?<\/button>)\s*(<button class="cta6-action studio-utility-square"[^]*?<\/button>)\s*(<button class="cta6-action"[^>]*data-studio-projects-clock[^>]*>See Projects<\/button>)\s*(<a class="cta6-action" data-home-cta-glass href="\/login">Sign in<\/a>)/,"$3\n              $1\n              $4\n              $2");
  html=replace(html,'data-public-target="/projects">See Projects</button>','data-public-target="/projects">Projects</button>');
@@ -19,6 +19,10 @@ export function landingControls(html){
  return html.replace(/(<button class="cta6-action studio-utility-square"[^>]*data-studio-utility="settings"[^]*?<\/button>)/,'$1\n              '+extra("signin","Sign in")+'\n              '+extra("downloads","Downloads")+'\n              '+extra("settings","Settings"));
 }
 export function studioGlowSurface(source){
+ // Rebuild actual material-space wire/filament geometry, not just its CSS mask.
+ source=replace(source,'ICON=.49,R=ICON/24','ICON=.70,R=ICON/24');
+ source=source.replaceAll('.255','((1-ICON)/2)');
+
  // Preserve the original rapid onset, but keep the actual final rim
  // contribution in its own continuous material-coordinate history.
  source=replace(source,'export const PERIMETER_FADE_MS=90;','export const PERIMETER_FADE_MS=3000;\nexport const PERIMETER_RISE_MS=90;');
@@ -85,6 +89,11 @@ export function sampleOpticalPresentation(state,size,audit=false){`);
  return source;
 }
 export function studioIconGlow(source){
+ // The fixed 1080px lattice has 86.36px squares and 13px gutters.
+ // The side-normal reach terminates one quarter of the way into its neighbor.
+ source=replace(source,'export const ICON_GLOW_REACH=2.25;','export const ICON_GLOW_REACH=1.5+2*13/(950/11);');
+ source=replace(source,'export const ICON_GLOW_CORE=.60;','export const ICON_GLOW_CORE=.80;');
+
  source=replace(source,'let entries=[],pointer=null,frame=0,active=null,touchId=null,gesture=null;','let entries=[],pointer=null,frame=0,active=null,touchId=null,gesture=null,pressedId=null,pressedTile=null,iconActive=null;');
  source=replace(source,'if(best)iconRect=best.img.getBoundingClientRect();',`if(best)iconRect=best.img.getBoundingClientRect();
     const core=Boolean(best&&glowCoreDistance(x,y,tileRect,tileRadius)<=0);

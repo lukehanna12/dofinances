@@ -576,7 +576,7 @@ try{
       // Sample the actual newly reachable annulus, not four points at
       // one arbitrary distance. Every candidate lies strictly outside
       // the old 150% rectangular reach, and inside the current reach.
-      for(const distance of [.77,.82,.87,.92,.97,1.02,1.07])for(const along of [0,-.15,.15,-.30,.30,-.45,.45,-.60,.60]){
+      for(const distance of [.755,.77,.79,.81,.83,.85,.87])for(const along of [0,-.15,.15,-.30,.30,-.45,.45,-.60,.60]){
         for(const [x,y] of [[cx+along*r.width,cy-distance*r.height],[cx+along*r.width,cy+distance*r.height],[cx-distance*r.width,cy+along*r.height],[cx+distance*r.width,cy+along*r.height]]){
           const hit=document.elementFromPoint(x,y);
           if(!hit?.closest(".dashboard-home")||hit.closest("button,a:not([data-home-project-link]),#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,input,select,textarea"))continue;
@@ -602,7 +602,7 @@ try{
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:wideMouse.x,y:wideMouse.y});
   await pause(160);
   assert.ok(await evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+wideMouse.slug+'"]')+').style.getPropertyValue("--studio-icon-glow"))')>.1,"Cursor lights newly expanded margin");
-  const glowTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect();if(r.left>250&&r.right<1000&&r.top>120&&r.bottom<450&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7)return {slug:t.dataset.homeProjectIcon,x:r.x+r.width/2,y:r.y+5,outerY:r.y-r.height*.12,coreY:r.y+r.height*.23,cornerX:r.x+r.width*.205,cornerY:r.y+r.height*.205,cx:i.x+i.width/2,cy:i.y+i.height/2}}return null})()');
+  const glowTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect();if(r.left>250&&r.right<1000&&r.top>120&&r.bottom<450&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7)return {slug:t.dataset.homeProjectIcon,x:r.x+r.width/2,y:r.y+5,outerY:r.y-r.height*.12,coreY:r.y+r.height*.15,cornerX:r.x+r.width*.105,cornerY:r.y+r.height*.105,cx:i.x+i.width/2,cy:i.y+i.height/2}}return null})()');
   assert.ok(glowTarget,"Visible glow target");
   const intensity=()=>evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"]')+').style.getPropertyValue("--studio-glow-target"))');
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.x,y:glowTarget.outerY});
@@ -618,7 +618,7 @@ try{
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cornerX,y:glowTarget.cornerY});await pause(160);
   assert.ok(await intensity()<.59,"Rounded core excludes its rectangular corner");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.coreY});await pause(160);
-  assert.ok(await intensity()>.83,"Bright rounded glass core extends beyond the old icon bounds");
+  assert.ok(await intensity()>.83,"Bright rounded glass core uses the enlarged interaction region");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.cy});
   await pause(160);
   assert.ok(edgeGlow>0&&edgeGlow<.6&&await intensity()>.85,"Glow must brighten inside the rounded glass core");
@@ -630,7 +630,7 @@ try{
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
   await pause(650);
-  const targets=await evalJS('(()=>{const out=[];for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),cx=i.x+i.width/2,cy=i.y+i.height/2,edgeY=r.top+Math.min(5,r.height*.08);if(r.left>=0&&r.right<=innerWidth&&r.top>50&&r.bottom<innerHeight-100&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.35&&[cy,edgeY].every(y=>document.elementFromPoint(cx,y)?.closest(".dashboard-home")&&!document.elementFromPoint(cx,y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,.cta6-bottom-action")))out.push({slug:t.dataset.homeProjectIcon,cx,cy,edgeY,coreY:r.y+r.height*.23,cornerX:r.x+r.width*.205,cornerY:r.y+r.height*.205})}return out})()');
+  const targets=await evalJS('(()=>{const out=[];for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),cx=i.x+i.width/2,cy=i.y+i.height/2,edgeY=r.top+Math.min(5,r.height*.08);if(r.left>=0&&r.right<=innerWidth&&r.top>50&&r.bottom<innerHeight-100&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.35&&[cy,edgeY].every(y=>document.elementFromPoint(cx,y)?.closest(".dashboard-home")&&!document.elementFromPoint(cx,y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,.cta6-bottom-action")))out.push({slug:t.dataset.homeProjectIcon,cx,cy,edgeY,coreY:r.y+r.height*.15,cornerX:r.x+r.width*.105,cornerY:r.y+r.height*.105})}return out})()');
   assert.ok(targets.length,"Visible mobile icon");
   const t=targets[0],power=slug=>evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+slug+'"]')+').style.getPropertyValue("--studio-glow-target"))');
   const wideTouch=await expandedPoint();

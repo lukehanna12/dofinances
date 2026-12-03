@@ -117,17 +117,17 @@ body.public-home[data-studio-preview="landing-page"] .cta6-bottom-action>a[href=
 }
 body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action>.studio-utility-square{
   width:var(--studio-utility-size);height:var(--studio-utility-size);
-  min-width:0;min-height:0;aspect-ratio:1;padding:0;display:grid;place-items:center;
+  min-width:0;min-height:0;aspect-ratio:1;padding:0;padding-inline:0!important;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);place-items:center;
   grid-row:3;border-radius:12px;justify-self:center;
 }
 body.public-home[data-studio-preview="landing-page"] .studio-utility-square[data-studio-utility="downloads"]{grid-column:1}
 body.public-home[data-studio-preview="landing-page"] .studio-utility-square[data-studio-utility="settings"]{grid-column:2}
-body.public-home[data-studio-preview="landing-page"] .studio-utility-square svg{width:45%;height:45%;display:block;pointer-events:none}
+body.public-home[data-studio-preview="landing-page"] .studio-utility-square svg{width:90%;height:90%;display:block;pointer-events:none}
 @media(max-width:760px){
   body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action{--studio-utility-gap:9px}
 }
 body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"] .dashboard-home .cta6-bottom-action{
-  --studio-sign-width:calc((var(--public-home-cta-width) - var(--studio-utility-gap)) / 2);
+  --studio-sign-width:calc((var(--public-home-cta-width) - var(--studio-utility-gap)) * .4);
   --studio-utility-size:58.5px;
   width:calc(var(--studio-sign-width) + 2 * (var(--studio-utility-size) + var(--studio-utility-gap)));
   grid-template-columns:var(--studio-utility-size) var(--studio-sign-width) var(--studio-utility-size);
@@ -140,7 +140,7 @@ body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"
 }
 @media(max-width:1125px),(any-pointer:coarse),(min-width:2560px){
   body.public-home[data-studio-preview="landing-page"]:not([data-home-layout]) .dashboard-home .cta6-bottom-action{
-    --studio-sign-width:calc((var(--public-home-cta-width) - var(--studio-utility-gap)) / 2);
+    --studio-sign-width:calc((var(--public-home-cta-width) - var(--studio-utility-gap)) * .4);
     --studio-utility-size:58.5px;
     width:calc(var(--studio-sign-width) + 2 * (var(--studio-utility-size) + var(--studio-utility-gap)));
     grid-template-columns:var(--studio-utility-size) var(--studio-sign-width) var(--studio-utility-size);
@@ -177,3 +177,6 @@ body.public-home[data-studio-preview="landing-page"][data-home-layout="corner"] 
 body.public-home[data-studio-preview="landing-page"][data-gpu-scene="ready"] .studio-corner-clock[data-glass-text-ready]{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}
 body[data-studio-preview="landing-page"] :is([data-studio-projects-clock],[data-studio-extra-clock],#dashboard-title)[data-mosaic-state]{transition:none!important}
 body.public-home[data-studio-preview="landing-page"][data-home-layout="corner"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]{transform-origin:right center}
+
+/* Size both the rendered icon and its reference layer in the glass border box. */
+body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-tile--icon :is(img.cta6-icon,.studio-icon-glow){width:calc(70% + 1.4px);height:calc(70% + 1.4px)}
