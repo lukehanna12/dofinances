@@ -500,7 +500,14 @@ export function mountStudioIconGlow(root){
     if(gesture&&event.pointerId===gesture.id&&Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>8)
       gesture.cancelled=true;
     if(event.pointerType==="touch"){if(touchId!==event.pointerId)return;}
-    else if(touchId!==null)return;
+    else {
+      if(touchId!==null)return;
+      // A compatibility mouse event following a released touch must not
+      // acquire a new optical target. Real fine pointers on hybrid devices
+      // retain their existing behavior.
+      if(event.pointerType==="mouse"&&(event.sourceCapabilities?.firesTouchEvents||
+        (isTouchFirst()&&!finePointer.matches)))return;
+    }
     // Route-owned pointer movement must not start the Home RAF loop.
     if(!home())return;
     sample(event);

@@ -603,8 +603,15 @@ try{
   if(targets.length>1){const other=targets[1];await touch("touchMove",other.cx,other.cy);await pause(180);assert.equal(await power(t.slug),0);assert.ok(await power(other.slug)>.85,"Touch drag follows finger");}
   await touch("touchEnd",0,0);await pause(100);
   assert.ok(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].some(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0&&Number(t.style.getPropertyValue("--studio-glow-target"))===0)'),"Released glow continues its linear descent");
+  // The deadline is elapsed wall time, not a count of refreshes. A
+  // software GPU can delay the presentation callback past the timer.
+  // Observe the first completed animation frame after the same deadline;
+  // the independent worker-rate tests below still verify the exact slope.
+  assert.equal(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].filter(t=>Number(t.style.getPropertyValue("--studio-glow-target"))>0).length'),0,"Touch release clears every target");
   await pause(3100);
-  assert.equal(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].filter(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0).length'),0,"Touch release clears glow");
+  await evalJS('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+  const lingering=await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].filter(t=>Number(t.style.getPropertyValue("--studio-icon-glow"))>0||Number(t.style.getPropertyValue("--studio-glow-target"))>0).map(t=>({slug:t.dataset.homeProjectIcon,power:Number(t.style.getPropertyValue("--studio-icon-glow")),target:Number(t.style.getPropertyValue("--studio-glow-target"))}))');
+  assert.deepEqual(lingering,[],"Touch release clears glow on the first available rendered frame");
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await pause(500);
