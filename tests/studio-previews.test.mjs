@@ -454,19 +454,18 @@ test("Both public landing logos sample authored emission without enabling other 
   assert.match(read("../sites/_apex/assets/public-home-icon-glow.css"),/body\.public-home:is\(:not\(\[data-studio-preview\]\),\[data-studio-preview="landing-page"\]\)\[data-gpu-scene="ready"\] \.studio-surface-light\[data-studio-gpu-emission\]\{visibility:hidden\}/);
 });
 
-test("Studio top bar study is local to landing, lightweight and independently selectable",async()=>{
+test("Studio top bar study is local to landing, lightweight and Custom-only",async()=>{
   const {TOPBAR_STYLES}=await import("../studio/previews/studio-topbar.js");
-  assert.deepEqual(TOPBAR_STYLES,["custom","original"]);
+  assert.deepEqual(TOPBAR_STYLES,["custom"]);
   const dir=mkdtempSync(join(tmpdir(),"studio-topbar-"));
   try{
     packageStudio(dir);
     const home=readFileSync(join(dir,"landing-page.html"),"utf8");
-    for(const style of TOPBAR_STYLES)assert.ok(home.includes('value="'+style+'"'));
-    assert.deepEqual([...home.matchAll(/name="studio-topbar" value="([^"]+)"/g)].map(m=>m[1]),["custom","original"]);
-    assert.match(home,/id="studio-topbar-lab"/);
+    assert.doesNotMatch(home,/name="studio-topbar"|id="studio-topbar-lab"/);
     assert.match(home,/data-studio-topbar="custom"/);
-    assert.match(home,/value="custom" checked/);
-    assert.ok(home.indexOf('value="custom" checked')<home.indexOf('value="original"'));
+    assert.match(home,/mosaic-lab\.js\?v=[a-f0-9]{16}/);
+    assert.match(home,/mosaic-lab\.css\?v=[a-f0-9]{16}/);
+    assert.doesNotMatch(readFileSync(join(dir,"project-example.html"),"utf8"),/mosaic-lab/);
     assert.match(readFileSync(join(dir,"_headers"),"utf8"),/\/landing-page\n  Cache-Control: no-store/);
     assert.equal((home.match(/class="studio-custom-text"/g)||[]).length,8);
     assert.match(home,/studio-topbar\.css\?v=[a-f0-9]{16}/);

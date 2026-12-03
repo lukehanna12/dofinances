@@ -1,7 +1,7 @@
 /* A single page-local state change; no replacement DOM, render loop, or
  * navigation rewiring. Keep the existing 44px optical viewport boundary. */
-export const TOPBAR_STYLES=Object.freeze(["custom","original"]);
-const key="dofinances.studio.landing.topbar.v2";
+export const TOPBAR_STYLES=Object.freeze(["custom"]);
+
 // Pack in original order, skipping labels that cannot fit without clipping.
 // Reserve the hamburger only when at least one actual label overflows.
 export function fitCustomLabels(widths,withoutMenu,withMenu){
@@ -13,7 +13,7 @@ function createCustomLayout(){
   const bar=document.getElementById("global-menu"),inner=bar.querySelector(".global-menu-inner"),
     links=document.getElementById("global-menu-links"),panel=document.getElementById("public-menu-panel"),
     menu=document.getElementById("public-menu-toggle");
-  const labels=[...links.querySelectorAll("button")],originalPanel=[...panel.children];
+  const labels=[...links.querySelectorAll("button")];
   let active=false,lastWidth=-1;
   const close=()=>{panel.hidden=true;menu.setAttribute("aria-expanded","false");menu.setAttribute("aria-label","Open navigation menu")};
   function layout(force=false){
@@ -44,17 +44,12 @@ function createCustomLayout(){
   function enable(){
     active=true;panel.replaceChildren();close();layout(true);
   }
-  function disable(){
-    if(!active)return;
-    active=false;close();links.append(...labels);panel.replaceChildren(...originalPanel);
-    delete bar.dataset.customOverflow;
-  }
   // Width changes only, not animation frames; font readiness may change
   // intrinsic label widths on first load.
   const observer=new ResizeObserver(()=>layout());
   observer.observe(inner);
   document.fonts?.ready.then(()=>layout(true));
-  return {enable,disable};
+  return {enable};
 }
 
 /* Custom's calibrated viewport curves. Monotone cubic Hermite interpolation
@@ -116,43 +111,12 @@ function createCustomStudy(){
       inner.insertBefore(mountain,github);github.id="studio-custom-github";
       position.append(github);resize();document.body.append(position);
       window.addEventListener("resize",resize,{passive:true});
-    },
-    disable(){
-      if(!active)return;active=false;
-      window.removeEventListener("resize",resize);
-      inner.insertBefore(github,mountain);mountain.remove();github.removeAttribute("id");position.remove();
     }
   };
 }
 
 if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landing-page"){
-  const lab=document.getElementById("studio-topbar-lab");
-  if(lab){
-    const choices=[...lab.querySelectorAll('input[name="studio-topbar"]')];
-    const customLayout=createCustomLayout();
-    const customStudy=createCustomStudy();
-    const select=value=>{
-      const style=TOPBAR_STYLES.includes(value)?value:"custom";
-      customLayout.disable();customStudy.disable();
-      document.body.dataset.studioTopbar=style;
-      if(style==="custom")customStudy.enable();
-      if(style==="custom")customLayout.enable();
-      for(const choice of choices)choice.checked=choice.value===style;
-      try{sessionStorage.setItem(key,style)}catch{}
-    };
-    // Retire obsolete saved control values; they must never override the design.
-    try{localStorage.removeItem("dofinances.studio.landing.custom.v1")}catch{}
-    let stored="custom";
-    try{stored=sessionStorage.getItem(key)||stored}catch{}
-    select(stored);
-    lab.addEventListener("change",event=>{
-      if(choices.includes(event.target))select(event.target.value);
-    });
-    document.getElementById("studio-topbar-full-preview")?.addEventListener("click",()=>{
-      const toggle=document.getElementById("studio-preview-toggle");
-      if(toggle?.getAttribute("aria-expanded")==="true")toggle.click();
-      toggle?.focus({preventScroll:true});
-    });
-    window.addEventListener("pageshow",event=>{if(event.persisted){try{select(sessionStorage.getItem(key)||"custom")}catch{}}});
-  }
+  document.body.dataset.studioTopbar="custom";
+  createCustomStudy().enable();createCustomLayout().enable();
+  try{localStorage.removeItem("dofinances.studio.landing.custom.v1");sessionStorage.removeItem("dofinances.studio.landing.topbar.v2")}catch{}
 }

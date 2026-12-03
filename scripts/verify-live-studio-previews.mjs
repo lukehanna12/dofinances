@@ -144,51 +144,24 @@ try{
 
     // Do not bypass the real canonical URL or reuse the older saved style.
     await cmd("Page.navigate",{url:origin+"/landing-page"});
-    await until('document.readyState==="complete"&&!!document.getElementById("studio-topbar-lab")&&document.querySelector("#studio-topbar-lab input[value=custom]")?.checked&&document.body.dataset.studioTopbar==="custom"',"Default Custom study on canonical landing page");
+    await until('document.readyState==="complete"&&!!document.getElementById("studio-mosaic-lab")&&document.body.dataset.studioTopbar==="custom"',"Custom-only landing and Mosaic lab");
+    assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")'),false);
     await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="true"',"open Studio control panel");
-    const styles=["original","custom"];
-    assert.deepEqual(await evalJS('[...document.querySelectorAll("#studio-topbar-lab input[name=studio-topbar]")].map(e=>e.value)'),["custom","original"]);
-    const selectVisible=async style=>{
-      await until('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="true"&&Math.abs(document.getElementById("studio-preview-sidebar").getBoundingClientRect().left)<.5',"Studio sidebar fully open");
-      const point=await evalJS(`(()=>{const choice=document.querySelector('#studio-topbar-lab input[value="'+${JSON.stringify(style)}+'"]').closest("label");choice.scrollIntoView({block:"nearest"});const r=choice.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
-      await until(`document.elementFromPoint(${point.x},${point.y})?.closest("label")?.querySelector("input")?.value===${JSON.stringify(style)}`,"Visible clickable "+style);
-      await mouse("mouseMoved",point.x,point.y);await mouse("mousePressed",point.x,point.y,"left",1);await mouse("mouseReleased",point.x,point.y,"left",0);
-      await until('document.body.dataset.studioTopbar==='+JSON.stringify(style),"selected top bar "+style);
-    };
-    // Custom must be the first visible choice, including on a compact viewport.
-    await until('(()=>{const l=document.querySelector("#studio-topbar-lab input[value=custom]").closest("label"),r=l.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("label")===l})()',"Custom immediately visible");
-    const measure=`(()=>{const bar=document.getElementById("global-menu"),r=bar.getBoundingClientRect(),links=[...bar.querySelectorAll(".global-menu-inner .global-menu-control")].filter(e=>getComputedStyle(e).display!=="none"&&e.getBoundingClientRect().width>0);
-      return {style:document.body.dataset.studioTopbar,height:r.height,top:r.top,width:r.width,viewport:innerWidth,bottom:r.bottom,controls:links.map(e=>{const q=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:q.x,y:q.y,w:q.width,h:q.height,radius:s.borderRadius,bg:s.backgroundColor,border:s.borderLeftWidth}}),background:getComputedStyle(bar).backgroundColor,menu:getComputedStyle(document.getElementById("public-menu-toggle")).display};})()`;
-    const signatures=new Set();
-    for(const width of [1280,390]){
-      await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
-      await pause(200);
-      for(const style of styles){
-        await selectVisible(style);
-        const q=await evalJS(measure);
-        assert.equal(q.height,44);assert.equal(q.top,0);assert.equal(q.width,q.viewport);
-        assert.ok(q.controls.every(c=>c.x>=-.1&&c.x+c.w<=q.width+.1&&c.y>=-.1&&c.y+c.h<=44.1),"Unclipped controls "+style+" "+JSON.stringify(q));
-        if(style==="original")assert.equal(q.controls.length,width<749?3:6);
-        if(width===1280)signatures.add(JSON.stringify([q.background,q.controls]));
-        else{
-          if(q.menu==="none")continue;
-          await evalJS('document.getElementById("public-menu-toggle").click()');
-          await until('!document.getElementById("public-menu-panel").hidden',"mobile menu "+style);
-          await evalJS('document.getElementById("public-menu-panel").querySelector("button").click()');
-          assert.equal(await evalJS('document.getElementById("public-menu-panel").hidden'),true);
-        }
-      }
-    }
-    assert.equal(signatures.size,styles.length,"Each top bar has distinct geometry and paint");
+    await until('document.querySelectorAll("#studio-mosaic-lab details").length===29',"29 editable shader functions");
+    assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .mosaic-reset-all").textContent'),"Full reset");
+    // Actual WebGPU compute curves and independent typography controls.
+    await until('document.getElementById("studio-mosaic-lab").dataset.ready==="true"',"Mosaic graph shader");
+    await until('document.querySelector("#studio-mosaic-lab details[open] canvas").width===720',"Mosaic graph drawn");
+    assert.ok(await evalJS('document.querySelectorAll("#studio-mosaic-lab details select option").length>=54'));
+    await evalJS(`(()=>{const row=[...document.querySelectorAll("#studio-mosaic-lab .mosaic-field")].find(r=>r.textContent.startsWith("Scale /"));const i=row.querySelector("input");i.value="82.5";i.dispatchEvent(new Event("change"));})()`);
+    assert.equal(await evalJS('getComputedStyle(document.querySelector("[data-studio-projects-clock]")).fontSize'),"82.5px");
+    await evalJS(`(()=>{const row=[...document.querySelectorAll("#studio-mosaic-lab .mosaic-field")].find(r=>r.textContent.startsWith("Scale /"));row.querySelector("button").click();})()`);
+    assert.notEqual(await evalJS('getComputedStyle(document.querySelector("[data-studio-projects-clock]")).fontSize'),"82.5px");
+
+    await evalJS('document.getElementById("studio-preview-toggle").click()');
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
-    await selectVisible("original");
-    const iconGeometry='(()=>[...document.querySelectorAll("#global-menu .global-menu-inner > .global-menu-control,#global-menu .global-menu-actions .global-menu-control")].filter(e=>getComputedStyle(e).display!=="none").map(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e),svg=e.querySelector("svg").getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,radius:s.borderRadius,svgW:svg.width,svgH:svg.height};}))()';
-    const originalIcons=await evalJS(iconGeometry);
-    await selectVisible("custom");
-    await evalJS('document.getElementById("studio-topbar-full-preview").click()');
     await pause(400);
-    assert.deepEqual(await evalJS(iconGeometry),originalIcons,"Custom icon bounds and placement exactly match Original");
     const customRead=`(()=>{const bar=document.getElementById("global-menu"),labels=[...document.querySelectorAll("#global-menu-links button")],g=document.getElementById("studio-custom-github"),p=document.getElementById("studio-custom-github-position"),r=p.getBoundingClientRect(),hit=g.getBoundingClientRect(),svg=g.querySelector("svg"),logo=svg.getBoundingClientRect(),e=labels[0]||document.querySelector("#public-menu-panel button"),t=e.querySelector(".studio-custom-text"),m=new DOMMatrix(getComputedStyle(t).transform),s=getComputedStyle(e),ps=getComputedStyle(p),a=getComputedStyle(g,"::after");return {mountain:!!bar.querySelector(".studio-custom-mountain svg"),githubOutside:!bar.contains(g),href:g.href,top:r.top-44,right:innerWidth-r.right,scale:new DOMMatrix(ps.transform).a,opacity:Number(ps.opacity),logoW:logo.width,buttonW:hit.width,radius:getComputedStyle(g).borderRadius,filter:Number(a.opacity),filterColor:a.backgroundColor,interactionScale:new DOMMatrix(getComputedStyle(svg).transform).a,logoHit:hit.toJSON(),ringX:hit.right-.5,ringY:hit.y+hit.height/2,ring:document.elementFromPoint(hit.right-.5,hit.y+hit.height/2)?.closest("#studio-custom-github")===g,corner:document.elementFromPoint(hit.x+.2,hit.y+.2)?.closest("#studio-custom-github")===g,size:s.fontSize,color:s.color,bg:s.backgroundColor,stretchX:m.a,stretchY:m.d,dividers:labels.map(x=>getComputedStyle(x,"::after").content),iconDividers:[...bar.querySelectorAll(".global-menu-inner > .global-menu-control,.global-menu-actions .global-menu-control")].map(x=>getComputedStyle(x,"::after").content),hit:e.getBoundingClientRect().toJSON(),panel:!!document.getElementById("studio-custom-controls")}})()`;
     const initial=await evalJS(customRead);
     const borders=await evalJS('(()=>{const s=getComputedStyle(document.getElementById("global-menu"));return [s.borderTopWidth,s.borderTopStyle,s.borderTopColor,s.borderBottomWidth,s.borderBottomStyle,s.borderBottomColor,!!document.getElementById("public-desert-button")];})()');
@@ -231,18 +204,12 @@ try{
     await until('document.body.dataset.studioTopbar==="custom"&&!!document.getElementById("studio-custom-github")&&document.readyState==="complete"',"Custom persists");
     assert.equal((await evalJS(customRead)).size,"22px");assert.equal((await evalJS(customRead)).panel,false);
     assert.equal(await evalJS('localStorage.getItem("dofinances.studio.landing.custom.v1")'),null);
-    await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
-    await selectVisible("original");
-    assert.equal(await evalJS('!document.getElementById("studio-custom-controls")&&!document.getElementById("studio-custom-github-position")&&!document.getElementById("studio-custom-github")'),true);
-    console.log("PASS: Custom fixed typography, all calibration points, circular ring hover/press and panel removal");
-    await cmd("Page.reload",{ignoreCache:true});
-    await until('document.body.dataset.studioTopbar==="original"&&document.readyState==="complete"',"Original persists");
-    for(const retired of ["rule","mosaic","ribbon","split","orbit"]){
+    for(const retired of ["original","rule","mosaic","ribbon","split","orbit"]){
       await evalJS('sessionStorage.setItem("dofinances.studio.landing.topbar.v2",'+JSON.stringify(retired)+')');
       await cmd("Page.reload",{ignoreCache:true});
-      await until('document.body.dataset.studioTopbar==="custom"&&document.querySelector("input[name=studio-topbar][value=custom]")?.checked&&document.readyState==="complete"',"Removed saved style falls back to Custom");
+      await until('document.body.dataset.studioTopbar==="custom"&&!document.getElementById("studio-topbar-lab")&&document.readyState==="complete"',"Retired selection ignored");
     }
-    await evalJS('document.getElementById("studio-topbar-full-preview").click()');
+    await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="true")t.click()})()');
     const overflowRead=`(()=>{const bar=document.getElementById("global-menu"),links=document.getElementById("global-menu-links"),panel=document.getElementById("public-menu-panel");
       const read=node=>[...node.querySelectorAll("button")].map(e=>e.textContent.trim());
       const r=links.getBoundingClientRect();
@@ -267,7 +234,7 @@ try{
     assert.equal(counts[0],4);assert.ok(counts.at(-1)<4);assert.ok(new Set(counts).size>=2);
     console.log("PASS: Custom adaptive overflow widths and visible counts "+JSON.stringify(counts));
     await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
-    await evalJS('document.getElementById("studio-topbar-full-preview").click()');
+    await evalJS('document.getElementById("studio-preview-toggle").click()');
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
     await cmd("Page.reload",{ignoreCache:true});
     await until('document.body.dataset.studioTopbar==="custom"&&document.readyState==="complete"',"saved style on reload");
@@ -277,7 +244,7 @@ try{
     await cmd("Page.navigate",{url:"https://dofinances.com/?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('document.readyState==="complete"&&!!document.getElementById("global-menu")',"production original navigation");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.body.dataset.studioTopbar||!!document.querySelector("link[href*=studio-topbar]")'),false);
-    console.log("PASS: only Custom and Original Studio top bars, calibrated typography, fixed dividers and interactions, desktop/mobile bounds, mobile menu, saved selection and production isolation");
+    console.log("PASS: Custom-only Studio top bar, calibrated typography, fixed dividers and interactions, desktop/mobile bounds, mobile menu, saved selection and production isolation");
   }else if(["studio-logo","apex-logo"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Real WebGPU render passes into an owned offscreen attachment, not
     // an emulated ready state. The Linux CI swapchain is not reliable.

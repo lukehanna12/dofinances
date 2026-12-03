@@ -4,39 +4,6 @@
 @media(max-width:748px){
   body[data-studio-preview="landing-page"][data-studio-topbar] #global-menu .global-menu-links{display:none}
 }
-/* The existing draggable Studio sidebar houses the experiment controls. */
-#studio-topbar-lab{
-  margin:0 12px 24px;padding:19px 4px 0;border-top:1px solid #303030;
-  font:400 12px/1.45 system-ui,-apple-system,sans-serif;color:#c7c7c7;
-}
-#studio-topbar-lab .studio-topbar-eyebrow{font-size:9px;letter-spacing:.14em;font-weight:650;color:#9b9b9b}
-#studio-topbar-lab h2{margin:6px 0;font-size:21px;letter-spacing:-.04em;line-height:1.2;font-weight:600;color:#fff}
-#studio-topbar-lab p{margin:6px 0 14px}
-#studio-topbar-lab fieldset{border:0;padding:0;margin:0;display:grid;gap:7px;min-width:0}
-#studio-topbar-lab legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#studio-topbar-lab .studio-topbar-option{display:block;position:relative;cursor:pointer}
-#studio-topbar-lab .studio-topbar-option input{position:absolute;width:1px;height:1px;opacity:0}
-#studio-topbar-lab .studio-topbar-choice{
-  display:grid;gap:4px;position:relative;padding:9px;border:1px solid #333;border-radius:8px;background:#111;
-}
-#studio-topbar-lab .studio-topbar-option input:checked + .studio-topbar-choice{border-color:#a8bfb2;background:#18231d}
-#studio-topbar-lab .studio-topbar-option input:focus-visible + .studio-topbar-choice{outline:2px solid #fff;outline-offset:2px}
-#studio-topbar-lab .studio-topbar-option:hover .studio-topbar-choice{border-color:#8b918e}
-#studio-topbar-lab .studio-topbar-choice strong{font-size:12px;font-weight:650;color:#fff}
-#studio-topbar-lab .studio-topbar-choice small{font-size:10px;line-height:1.35;color:#c3c3c3}
-#studio-topbar-lab .studio-topbar-swatch{
-  display:flex;align-items:center;justify-content:space-between;height:19px;
-  padding:3px 4px;gap:3px;background:#080909;border:1px solid #303435;border-radius:4px;box-sizing:border-box;
-}
-#studio-topbar-lab .studio-topbar-swatch i{width:9px;height:9px;flex:none;border-radius:50%;background:#c9ccce}
-#studio-topbar-lab .studio-topbar-swatch b{height:2px;background:#b6b9ba;flex:1;border-radius:1px}
-#studio-topbar-lab .studio-topbar-swatch[data-style="original"]{background:#676b71}
-#studio-topbar-full-preview{
-  display:block;width:100%;margin-top:12px;padding:8px 6px;border:1px solid #555;
-  border-radius:8px;background:#1b1d1c;color:white;font:600 12px/1.4 system-ui;cursor:pointer;
-}
-#studio-topbar-full-preview:hover{background:#2a302c}
-#studio-topbar-lab .studio-topbar-note{font-size:10px;color:#a6a6a6;margin:8px 0 0}
 @media(prefers-reduced-motion:reduce){
   body[data-studio-preview="landing-page"][data-studio-topbar] #global-menu .global-menu-control{transition:none}
 }
@@ -129,10 +96,6 @@ body[data-studio-topbar="custom"] #studio-custom-github:active::after{opacity:1}
 body[data-studio-topbar="custom"] #studio-custom-github:active svg,
 body[data-studio-topbar="custom"] #studio-custom-github:active::after{transform:scale(.96);transition-duration:90ms}
 
-#studio-topbar-lab .studio-topbar-swatch[data-style="custom"]{background:#676b71;gap:4px}
-#studio-topbar-lab .studio-topbar-swatch[data-style="custom"] i{background:#e6e6eb;border-radius:2px}
-#studio-topbar-lab .studio-topbar-swatch[data-style="custom"] b{height:10px;border-right:1px solid #c8c8c8;border-radius:0;background:linear-gradient(#202020,#202020) left center / 70% 2px no-repeat}
-#studio-topbar-lab .studio-topbar-swatch[data-style="custom"] b:last-of-type{border-right:0}
 @media(prefers-reduced-motion:reduce){
   body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-control,
   body[data-studio-topbar="custom"] #studio-custom-github svg,

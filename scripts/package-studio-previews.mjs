@@ -4,6 +4,7 @@ import {cpSync,mkdirSync,readFileSync,writeFileSync,rmSync,readdirSync,existsSyn
 import {resolve,join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
+import {prepareMosaicShader} from "../studio/previews/mosaic-shader-tools.js";
 import {prepareLandingOptics,versionLandingOptics} from "./package-public-home-optics.mjs";
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const apex=join(repo,"sites/_apex"),src=join(repo,"studio/previews");
@@ -28,7 +29,36 @@ export function packageStudio(output){
   for(const file of readdirSync(join(apex,"assets")))if(!/^public-home-desert\./.test(file)&&(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file)))copy("assets/"+file);
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css"])cpSync(join(src,file),join(assets,file));
+  // Only the landing screen loads the editable material. The shared canonical
+  // shader and LP26 are untouched; project-example keeps the original source.
+  const dash=join(assets,"home-dashboard");
+  const shader=join(dash,"dashboard-gpu-glass.wgsl");
+  writeFileSync(join(dash,"studio-mosaic-glass.wgsl"),prepareMosaicShader(readFileSync(shader,"utf8")));
+  const renderer=join(dash,"dashboard-gpu-renderer.js");
+  let gpu=readFileSync(renderer,"utf8");
+  gpu='import {applyMosaicEdits,readMosaicEdits} from "../mosaic-shader-tools.js";\n'+gpu;
+  gpu=once(gpu,'    "dashboard-gpu-glass.wgsl"','    document.body.dataset.studioPreview==="landing-page"?"studio-mosaic-glass.wgsl":"dashboard-gpu-glass.wgsl"');
+  gpu=once(gpu,'(candidate?specializeContinuousGlass(sources[2],candidate.code):sources[2])','(candidate?specializeContinuousGlass(shaderText,candidate.code):shaderText)');
+  gpu=once(gpu,'  mark("compile-wgsl");','  mark("compile-wgsl");\n  const shaderText=document.body.dataset.studioPreview==="landing-page"?applyMosaicEdits(sources[2],readMosaicEdits()):sources[2];');
+  gpu=once(gpu,'  window.addEventListener("dofinances:glass-dropdown-change",requestRender);','  window.addEventListener("dofinances:studio-mosaic-change",requestRender);\n  window.addEventListener("dofinances:glass-dropdown-change",requestRender);');
+  gpu=once(gpu,'      if(node.hasAttribute("data-studio-projects-clock")){\n        const gain=', '      if(node.hasAttribute("data-studio-projects-clock")||node.id==="dashboard-title"&&node.hasAttribute("data-mosaic-interaction")){\n        const gain=');
+  gpu=once(gpu,'        if(audit.studioProjectsClock){\n          audit.studioProjectsClock.glow=gain;', '        if(node.hasAttribute("data-studio-projects-clock")&&audit.studioProjectsClock){\n          audit.studioProjectsClock.glow=gain;');
+  gpu=once(gpu,'  if(node?.hasAttribute("data-studio-projects-clock")){', '  if(node?.hasAttribute("data-studio-projects-clock")||node?.id==="dashboard-title"&&node.hasAttribute("data-mosaic-interaction")){');
+  gpu=once(gpu,'const naturalWidth=title.dataset.publicProjectGlass==="title"?parseFloat(style.width):rect.width;', 'const naturalWidth=title.dataset.publicProjectGlass==="title"||title.id==="dashboard-title"&&title.hasAttribute("data-mosaic-interaction")?parseFloat(style.width):rect.width;');
+  gpu=once(gpu,'const naturalHeight=title.dataset.publicProjectGlass==="title"?parseFloat(style.height):rect.height;', 'const naturalHeight=title.dataset.publicProjectGlass==="title"||title.id==="dashboard-title"&&title.hasAttribute("data-mosaic-interaction")?parseFloat(style.height):rect.height;');
+  gpu=once(gpu,'        tileData[p+2]=glyphMaskDimensions[0];\n        tileData[p+3]=glyphMaskDimensions[1];','        const scale=node.id==="dashboard-title"&&node.hasAttribute("data-mosaic-interaction")?projectHeadingScale(node):1;\n        tileData[p+2]=glyphMaskDimensions[0]*scale;\n        tileData[p+3]=glyphMaskDimensions[1]*scale;');
+  gpu=once(gpu,'    if(!(naturalWidth>0&&naturalHeight>0))return;','    if(!(naturalWidth>0&&naturalHeight>0)||!text.trim()){owner.removeAttribute("data-glass-text-ready");if(studioClock)studioClock.owner=null;audit.studioProjectsClock=null;return;}');
+  gpu=once(gpu,'    const homeBrand=title.id==="dashboard-title";','    const homeBrand=title.id==="dashboard-title";\n    if(!text.trim()){title.removeAttribute("data-glass-text-ready");return;}');
+  // Independent stroke emboldening needs a new glyph mask, not CSS paint over the GPU.
+  gpu=gpu.replaceAll('style.fontKerning,document.fonts?.status','style.fontKerning,style.getPropertyValue("--studio-embolden"),document.fonts?.status');
+  gpu=once(gpu,'const candidate=continuous?.homeClock(text,style,width,height,dpr)','const candidate=style.getPropertyValue("--studio-embolden")==="1"?null:continuous?.homeClock(text,style,width,height,dpr)');
+  gpu=once(gpu,'const homeVector=continuous?.homeClock(text,style,width,height,dpr,detailClock);','const homeVector=style.getPropertyValue("--studio-embolden")==="1"?null:continuous?.homeClock(text,style,width,height,dpr,detailClock);');
+  writeFileSync(renderer,gpu);
+  const textPath=join(dash,"dashboard-glass-text.js");
+  let text=readFileSync(textPath,"utf8");
+  text=once(text,'   ctx.fillText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);','   if(style.getPropertyValue?.("--studio-embolden")==="1"){ctx.strokeStyle="#fff";ctx.lineJoin="round";ctx.lineWidth=parseFloat(style.fontSize)*.035;ctx.strokeText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);}\n   ctx.fillText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);');
+  writeFileSync(textPath,text);
   // Permit the landing-only overflow menu at any width. Other studies and
   // the original compact menu retain their existing breakpoint.
   const menuPath=join(assets,"public-home-menu.js");
@@ -66,7 +96,8 @@ export function packageStudio(output){
       decorated=decorated.replace(/(<button class="global-menu-control"[^>]*>)([^<]+)(<\/button>)/g,'$1<span class="studio-custom-text">$2</span>$3');
       decorated=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-topbar="custom"');
       decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar.css?v='+version("studio-topbar.css")+'">\n</head>');
-      decorated=once(decorated,"  </nav>\n</aside>", "  </nav>\n"+readFileSync(join(src,"topbar-panel.html"),"utf8")+"\n</aside>");
+      decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>');
+      decorated=once(decorated,"</body>",'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar.js?v='+version("studio-topbar.js")+'"></script>\n</body>');
     }
     if(page==="project-example"){
@@ -80,7 +111,7 @@ export function packageStudio(output){
     }
     writeFileSync(join(dest,page+".html"),decorated);
   }
-  writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n");
+  writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n/landing-screen /landing-page 302\n");
   writeFileSync(join(dest,"index.html"),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/landing-page"><title>Studio | DoFinances</title></head><body><a href="/landing-page">Landing Page</a></body></html>');
   writeFileSync(join(dest,"404.html"),decorate('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not found | Studio</title></head><body style="background:#111;color:white;font:16px system-ui;padding:32px"><h1>Not found</h1><p>This Studio page has been removed.</p></body></html>'));
   writeFileSync(join(dest,"_headers"),"/landing-page\n  Cache-Control: no-store, max-age=0, must-revalidate\n/landing-page.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-cache\n");
