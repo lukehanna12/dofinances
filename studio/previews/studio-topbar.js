@@ -29,15 +29,9 @@ function createCustomLayout(){
     // the actual flex row, once per resize. No persistent measurement clone.
     links.append(...labels);panel.replaceChildren();
     bar.dataset.customOverflow="none";
-    if(document.body.dataset.studioTopbar==="custom"){
-      // Measure every intrinsic glyph width before any inline style write.
-      // The width variable changes the outer margin, not the glyph width.
-      const glyphs=labels.map(el=>el.querySelector(".studio-custom-text"));
-      const widths=glyphs.map(glyph=>glyph.offsetWidth+"px");
-      glyphs.forEach((glyph,i)=>{
-        if(glyph.style.getPropertyValue("--studio-glyph-width")!==widths[i])
-          glyph.style.setProperty("--studio-glyph-width",widths[i]);
-      });
+    if(document.body.dataset.studioTopbar==="custom")for(const el of labels){
+      const glyph=el.querySelector(".studio-custom-text");
+      glyph.style.setProperty("--studio-glyph-width",glyph.offsetWidth+"px");
     }
     const widths=labels.map(el=>{const q=el.getBoundingClientRect(),s=getComputedStyle(el);return Math.ceil((q.width+parseFloat(s.marginLeft)+parseFloat(s.marginRight))*64)/64});
     const without=links.getBoundingClientRect().width;
@@ -74,9 +68,7 @@ function createCustomLayout(){
   for(const label of labels)observer.observe(label);
   document.fonts?.ready.then(()=>layout(true));
   document.fonts?.addEventListener("loadingdone",()=>layout(true));
-  // A native resize can duplicate the observer/visualViewport event or
-  // change only height. Keep the exact geometry guard; fonts still force.
-  window.addEventListener("resize",()=>layout(),{passive:true});
+  window.addEventListener("resize",()=>layout(true),{passive:true});
   window.visualViewport?.addEventListener("resize",()=>layout(),{passive:true});
   return {enable};
 }
