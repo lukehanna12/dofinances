@@ -37,10 +37,10 @@ export function packageStudio(output){
   writeFileSync(join(dash,"studio-mosaic-glass.wgsl"),prepareMosaicShader(readFileSync(shader,"utf8")));
   const renderer=join(dash,"dashboard-gpu-renderer.js");
   let gpu=readFileSync(renderer,"utf8");
-  gpu='import {applyMosaicEdits,readMosaicEdits} from "../mosaic-shader-tools.js";\n'+gpu;
+  gpu='import {applyMosaicEdits,readMosaicEdits,applyMosaicMaterial,readMosaicMaterial} from "../mosaic-shader-tools.js";\n'+gpu;
   gpu=once(gpu,'    "dashboard-gpu-glass.wgsl"','    document.body.dataset.studioPreview==="landing-page"?"studio-mosaic-glass.wgsl":"dashboard-gpu-glass.wgsl"');
   gpu=once(gpu,'(candidate?specializeContinuousGlass(sources[2],candidate.code):sources[2])','(candidate?specializeContinuousGlass(shaderText,candidate.code):shaderText)');
-  gpu=once(gpu,'  mark("compile-wgsl");','  mark("compile-wgsl");\n  const shaderText=document.body.dataset.studioPreview==="landing-page"?applyMosaicEdits(sources[2],readMosaicEdits()):sources[2];');
+  gpu=once(gpu,'  mark("compile-wgsl");','  mark("compile-wgsl");\n  const shaderText=document.body.dataset.studioPreview==="landing-page"?applyMosaicMaterial(applyMosaicEdits(sources[2],readMosaicEdits()),readMosaicMaterial()):sources[2];');
   gpu=once(gpu,'  window.addEventListener("dofinances:glass-dropdown-change",requestRender);','  window.addEventListener("dofinances:studio-mosaic-change",requestRender);\n  window.addEventListener("dofinances:glass-dropdown-change",requestRender);');
   gpu=once(gpu,'      if(node.hasAttribute("data-studio-projects-clock")){\n        const gain=', '      if(node.hasAttribute("data-studio-projects-clock")||node.id==="dashboard-title"&&node.hasAttribute("data-mosaic-interaction")){\n        const gain=');
   gpu=once(gpu,'        if(audit.studioProjectsClock){\n          audit.studioProjectsClock.glow=gain;', '        if(node.hasAttribute("data-studio-projects-clock")&&audit.studioProjectsClock){\n          audit.studioProjectsClock.glow=gain;');

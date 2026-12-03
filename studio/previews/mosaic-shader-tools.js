@@ -31,11 +31,14 @@ fn studioGain(gain:f32,rho:f32,h:f32,edgeScale:vec3<f32>)->vec3<f32>{
 fn studioAlpha(alpha:f32,white:f32)->f32{return clamp(alpha,0.0,1.0)*(1.0-white);}
 fn studioBlur(lod:f32)->f32{return lod;}
 fn studioExposure(c:vec3<f32>)->vec3<f32>{return c;}
+fn studioRefraction(d:f32,amount:f32,invHeight:f32)->f32{return refractionEnvelope(d,amount,invHeight);}
 `;
 function replaceOnce(s,a,b){if(s.split(a).length!==2)throw Error("Studio shader contract changed: "+a);return s.replace(a,b);}
 export function prepareMosaicShader(raw){
  let s=raw;
  const pairs=[
+ ["let inner=refractionEnvelope(d,profile.optics.y,1.0/profile.optics.z);","let inner=studioRefraction(d,profile.optics.y,1.0/profile.optics.z);"],
+ ["let bleed=refractionEnvelope(d,64.0,0.125);","let bleed=studioRefraction(d,64.0,0.125);"],
  ["let white=smoothstep(.85,1.0,min(t.r,min(t.g,t.b)));","let white=studioWhite(t);"],
  ["let rho=clamp(1.0-value+.22*value*(1.0-tl),0.0,1.0);","let rho=studioDensity(value,tl);"],
  ["let pos=clamp((size-10.0)/86.0,0.0,1.0)*4.0;","let pos=studioScale(size);"],
@@ -64,3 +67,48 @@ export function applyMosaicEdits(source,edits){
  return source;
 }
 export function readMosaicEdits(){try{return JSON.parse(localStorage.getItem(SHADER_KEY)||"{}")||{};}catch{return {};}}
+
+// Practical controls are independent of advanced function edits. Each wrapper
+// preserves the underlying function and composes with it in the renderer.
+export const MATERIAL_KEY="dofinances.studio.mosaic.material.v1";
+export const MATERIAL_DEFAULTS=Object.freeze({intensity:1,thickness:1,falloff:1,tintStrength:1,colorPreservation:1,refractionStrength:1,refractionDepth:1,blur:0,exposure:1});
+export const MATERIAL_CURVES=Object.freeze(["edge","brightness","busyness","darkness","scale"]);
+export function readMosaicMaterial(){try{return JSON.parse(localStorage.getItem(MATERIAL_KEY)||"{}")||{};}catch{return {};}}
+const number=(v,d,min,max)=>typeof v==="number"&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):d;
+export function materialCurve(state,key){const a=state[key];return Array.from({length:5},(_,i)=>number(Array.isArray(a)?a[i]:undefined,1,0,2));}
+const f=v=>Number(v).toFixed(6);
+export function applyMosaicMaterial(source,state={}){
+ const v=(key,min,max)=>number(state[key],MATERIAL_DEFAULTS[key],min,max);
+ const curve=key=>materialCurve(state,key);
+ const changed=key=>curve(key).some(x=>x!==1);
+ const makeCurve=key=>{
+  const a=curve(key),name="studioControl_"+key;
+  source+= "\nfn "+name+"(x:f32)->f32{let p=clamp(x,0.0,1.0)*4.0;let i=min(u32(floor(p)),3u);let values=array<f32,5>("+a.map(f).join(",")+");return mix(values[i],values[i+1u],p-f32(i));}\n";
+  return name;
+ };
+ function wrap(name,signature,ret,body){
+  const [start]=functionRange(source,name);
+  const original=name+"_advanced";
+  source=source.slice(0,start)+source.slice(start).replace(new RegExp("^fn\\s+"+name+"\\s*\\("),"fn "+original+"(");
+  source+="\nfn "+name+"("+signature+")->"+ret+"{"+body(original)+"}\n";
+ }
+ const intensity=v("intensity",0,2),width=v("thickness",.05,4),fall=v("falloff",.1,4);
+ if(intensity!==1||width!==1||fall!==1||changed("edge")){
+  const multiplier=changed("edge")?makeCurve("edge")+"(clamp(distance/(.75*"+f(width)+"),0.0,1.0))":"1.0";
+  wrap("clockHighlightLobe","distance:f32,aa:f32,normal:vec2<f32>,direction:vec2<f32>","f32",n=>"return clamp("+f(intensity)+"*pow(max(0.0,"+n+"(distance/"+f(width)+",aa/"+f(width)+",normal,direction)),"+f(fall)+")*"+multiplier+",0.0,1.0);");
+ }
+ if(["brightness","busyness","darkness"].some(changed)){
+  const factor=[["brightness","exposure"],["busyness","mixed"],["darkness","darkness"]].filter(([k])=>changed(k)).map(([k,x])=>makeCurve(k)+"("+x+")").join("*");
+  wrap("studioRetention","darkness:f32,exposure:f32,mixed:f32","f32",n=>"return clamp("+n+"(darkness,exposure,mixed)*"+factor+",0.0,1.0);");
+ }
+ if(changed("scale")){
+  const fn=makeCurve("scale");
+  wrap("studioScale","size:f32","f32",n=>"return clamp("+n+"(size)*"+fn+"(clamp((size-10.0)/86.0,0.0,1.0)),0.0,4.0);");
+ }
+ if(v("tintStrength",0,2)!==1)wrap("studioAlpha","alpha:f32,white:f32","f32",n=>"return clamp("+n+"(alpha,white)*"+f(v("tintStrength",0,2))+",0.0,1.0);");
+ if(v("colorPreservation",0,2)!==1)wrap("studioEdgeScale","t:vec3<f32>,value:f32,retention:f32","vec3<f32>",n=>"return max(vec3<f32>(0.0),mix(vec3<f32>(retention),"+n+"(t,value,retention),"+f(v("colorPreservation",0,2))+"));");
+ if(v("refractionStrength",0,3)!==1||v("refractionDepth",.05,4)!==1)wrap("studioRefraction","d:f32,amount:f32,invHeight:f32","f32",n=>"return "+n+"(d,amount*"+f(v("refractionStrength",0,3))+",invHeight/"+f(v("refractionDepth",.05,4))+");");
+ if(v("blur",-8,8)!==0)wrap("studioBlur","lod:f32","f32",n=>"return max(0.0,"+n+"(lod)+"+f(v("blur",-8,8))+");");
+ if(v("exposure",0,4)!==1)wrap("studioExposure","c:vec3<f32>","vec3<f32>",n=>"return "+n+"(c)*"+f(v("exposure",0,4))+";");
+ return source;
+}

@@ -149,6 +149,10 @@ try{
     await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="true"',"open Studio control panel");
     await until('document.querySelectorAll("#studio-mosaic-lab details").length===29',"29 editable shader functions");
+    assert.equal(await evalJS('document.querySelectorAll("#studio-mosaic-lab .mosaic-drawer").length'),8);
+    assert.equal(await evalJS('document.querySelectorAll("#studio-mosaic-lab .mosaic-section-reset").length'),8);
+    assert.equal(await evalJS('document.querySelectorAll("#studio-mosaic-lab .mosaic-drag-curve").length'),5);
+    await evalJS('document.querySelector("[data-section=advanced] .mosaic-drawer-toggle").click()');
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .mosaic-reset-all").textContent'),"Full reset");
     // Actual WebGPU compute curves and independent typography controls.
     try{await until('document.getElementById("studio-mosaic-lab").dataset.ready==="true"',"Mosaic graph shader");}catch(e){throw Error(e.message+": "+await evalJS('document.querySelector("#studio-mosaic-lab > p").textContent'));}

@@ -4,7 +4,7 @@
   const key="dofinances.studio.navigation.v1",size=40,edge=2,gap=8;
   let saved={};
   try{saved=JSON.parse(sessionStorage.getItem(key)||"{}")||{}}catch{}
-  let open=saved.open===true,position={x:Number.isFinite(saved.x)?saved.x:14,y:Number.isFinite(saved.y)?saved.y:Math.max(62,innerHeight-64)},drag=null,suppressClick=false;
+  let open=saved.open===true||new URLSearchParams(location.search).has("mosaic-popout"),position={x:Number.isFinite(saved.x)?saved.x:14,y:Number.isFinite(saved.y)?saved.y:Math.max(62,innerHeight-64)},drag=null,suppressClick=false;
   const persist=()=>{try{sessionStorage.setItem(key,JSON.stringify({open,...position}))}catch{}};
   const current=location.pathname.replace(/\/+$/,"")||"/";
   for(const link of sidebar.querySelectorAll("a")){
@@ -106,6 +106,10 @@
       try{localStorage.setItem(storageKey,JSON.stringify(states))}catch{}
     }
     target.addEventListener("change",paint);
+    window.addEventListener("storage",e=>{
+      if(e.key!==storageKey&&e.key!==null)return;
+      try{const saved=JSON.parse(e.newValue||"{}");for(const name of Object.keys(states)){const x=saved[name];states[name]=x&&/^#[0-9a-f]{6}$/i.test(x.hex)&&Number.isFinite(x.alpha)?{hex:x.hex,alpha:unit(x.alpha),enabled:x.enabled===true}:defaults();apply(name);}paint();panel.dispatchEvent(new Event("change"));}catch{}
+    });
     color.addEventListener("input",()=>commit({hex:color.value,enabled:true}));
     hex.addEventListener("change",()=>{
       const v=hex.value.trim();

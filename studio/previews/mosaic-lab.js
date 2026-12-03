@@ -1,4 +1,4 @@
-import {SHADER_KEY,EDITABLE_NAMES,functionBody,applyMosaicEdits,readMosaicEdits} from "./mosaic-shader-tools.js";
+import {SHADER_KEY,EDITABLE_NAMES,functionBody,applyMosaicEdits,readMosaicEdits,MATERIAL_KEY,MATERIAL_DEFAULTS,materialCurve,readMosaicMaterial,applyMosaicMaterial} from "./mosaic-shader-tools.js";
 const PAGE="landing-page", UI_KEY="dofinances.studio.mosaic.ui.v1", TINT_KEY="dofinances.studio.clock-tint.v2";
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
 const FONTS=["Default","system-ui","-apple-system","Helvetica Neue","Arial","Avenir Next","SF Pro Display","SF Pro Text","Georgia","Times New Roman","Menlo","Monaco","Courier New","serif","sans-serif","monospace"];
@@ -175,29 +175,117 @@ async function mount(){
  let edits=readMosaicEdits(),base=null,device=null,revision=0,active=false;
  const pipelines=new Map();
  const originalText=Object.fromEntries(Object.entries(owners).map(([k,v])=>[k,v.textContent]));
- const panel=el("section",{id:"studio-mosaic-lab"}),heading=el("h2",{textContent:"Mosaic rendering lab"}),status=el("p",{role:"status",textContent:"Loading shader controls…"});
- const fullReset=el("button",{type:"button",textContent:"Full reset",className:"mosaic-reset-all"}),close=el("button",{type:"button",textContent:"Close sidebar"});
- close.onclick=()=>document.getElementById("studio-preview-toggle").click();
- fullReset.onclick=()=>{for(const key of [SHADER_KEY,UI_KEY,TINT_KEY,"dofinances.studio.clock-tint.v1"])localStorage.removeItem(key);location.reload();};
- panel.append(heading,el("div",{className:"mosaic-actions"},fullReset,close),status);sidebar.append(panel);
+ const panel=el("section",{id:"studio-mosaic-lab"}),heading=el("h2",{textContent:"Mosaic"}),status=el("p",{role:"status",textContent:"Loading controls…"});
+ const popped=new URLSearchParams(location.search).has("mosaic-popout"),layoutKey="dofinances.studio.mosaic.drawers.v2";
+ let drawerState={typography:true,edge:true},material=readMosaicMaterial();
+ try{drawerState=JSON.parse(sessionStorage.getItem(layoutKey)||"null")??drawerState;}catch{}
+ if(popped)document.body.dataset.mosaicPopout="true";
+ const fullReset=el("button",{type:"button",textContent:"Full reset",className:"mosaic-reset-all"}),close=el("button",{type:"button",textContent:popped?"Close window":"Close"}),pop=el("button",{type:"button",textContent:"Pop out",title:"Open controls in a separate window"});
+ close.onclick=()=>popped?window.close():document.getElementById("studio-preview-toggle").click();
+ pop.onclick=()=>{const url=new URL(location.href);url.searchParams.set("mosaic-popout","1");url.searchParams.set("mosaic-target",target.value);const win=window.open(url,"dofinances-mosaic-controls","popup,width=510,height=860,resizable=yes,scrollbars=yes");if(win){win.focus();if(sidebar.dataset.open==="true")close.click();}else status.textContent="Allow pop-ups to open the control window.";};
+ fullReset.onclick=()=>{for(const key of [SHADER_KEY,UI_KEY,MATERIAL_KEY,TINT_KEY,"dofinances.studio.clock-tint.v1"])localStorage.removeItem(key);reload();};
+ const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-heading"},heading,el("span",{textContent:"Material controls"})),el("div",{className:"mosaic-actions"},fullReset,...(popped?[]:[pop]),close));
+ const targetLabel=target.closest("label");
+ const savedTarget=new URLSearchParams(location.search).get("mosaic-target")||sessionStorage.getItem(layoutKey+".target");if(savedTarget&&owners[savedTarget]){target.value=savedTarget;target.dispatchEvent(new Event("change"));}
+ target.addEventListener("change",()=>{sessionStorage.setItem(layoutKey+".target",target.value);if(popped){const u=new URL(location.href);u.searchParams.set("mosaic-target",target.value);history.replaceState(null,"",u);}});targetLabel.classList.add("mosaic-target");
+ panel.append(toolbar,targetLabel,el("small",{className:"mosaic-scope",textContent:"Typography, tint color and interaction follow the target. Optical material controls affect both clock texts."}),status);sidebar.append(panel);
  function persist(){localStorage.setItem(UI_KEY,JSON.stringify(settings));}
+ let host=panel;
+ const sections={};
+ function drawer(key,title,subtitle,reset){
+  const body=el("div",{className:"mosaic-drawer-body"}),clip=el("div",{className:"mosaic-drawer-clip"},body),track=el("div",{className:"mosaic-drawer-track"},clip);
+  const toggle=el("button",{type:"button",className:"mosaic-drawer-toggle"},el("span",{className:"mosaic-drawer-label"},el("strong",{textContent:title}),el("small",{textContent:subtitle})),el("span",{className:"mosaic-chevron",ariaHidden:"true",textContent:"⌄"}));
+  const resetButton=el("button",{type:"button",className:"mosaic-section-reset",textContent:"Reset",ariaLabel:"Reset "+title});
+  const root=el("section",{className:"mosaic-drawer"},el("div",{className:"mosaic-drawer-head"},toggle,resetButton),track);root.dataset.section=key;track.id="mosaic-drawer-"+key;toggle.setAttribute("aria-controls",track.id);
+  const setOpen=open=>{root.classList.toggle("is-open",open);toggle.setAttribute("aria-expanded",String(open));clip.inert=!open;drawerState[key]=open;sessionStorage.setItem(layoutKey,JSON.stringify(drawerState));if(open&&key==="advanced"&&panel.dataset.mounted==="true")queueMicrotask(()=>{initialize();refresh();});};
+  toggle.onclick=()=>setOpen(!root.classList.contains("is-open"));resetButton.onclick=reset;panel.append(root);sections[key]={root,body,setOpen};setOpen(!!drawerState[key]);host=body;return body;
+ }
+ function clearFields(keys){const state=settings[target.value]??{};for(const key of keys)delete state[key];persist();apply(target.value);paintFields();}
+ const saveMaterial=async next=>{
+  if(active||panel.dataset.mounted!=="true")return;
+  active=true;panel.setAttribute("aria-busy","true");status.textContent="Applying material…";
+  try{await initialize();if(!device)throw Error("WebGPU unavailable");await validateRender(edits,next);localStorage.setItem(MATERIAL_KEY,JSON.stringify(next));if(popped){material=next;finishPopoutEdit();}else reload();}
+  catch(e){active=false;panel.removeAttribute("aria-busy");status.textContent="Material not applied: "+e.message;material=readMosaicMaterial();paintMaterial();}
+ };
+ function resetMaterial(keys){const next={...material};for(const key of keys)delete next[key];saveMaterial(next);}
+ function finishPopoutEdit(){active=false;panel.removeAttribute("aria-busy");status.textContent="Applied | Preview synchronized";pipelines.clear();paintMaterial();refresh();}
+ function reload(){sessionStorage.setItem(layoutKey+".scroll",String(sidebar.scrollTop));location.reload();}
+ const materialPainters=[];
+ function paintMaterial(){for(const paint of materialPainters)paint();}
+ function parameter(label,key,min,max,step,description){
+  const value=()=>material[key]??MATERIAL_DEFAULTS[key];
+  const range=el("input",{type:"range",min:String(min),max:String(max),step:String(step),value:String(value()),ariaLabel:label});
+  const input=el("input",{type:"number",min:String(min),max:String(max),step:String(step),value:String(value()),ariaLabel:label+" value"});
+  const reset=el("button",{type:"button",textContent:"Reset"});
+  const commit=n=>{if(!Number.isFinite(n))return;material={...material,[key]:Math.max(min,Math.min(max,n))};paintMaterial();saveMaterial(material);};
+  range.oninput=()=>{input.value=range.value;material={...material,[key]:Number(range.value)};for(const paint of curvePainters)paint();};
+  range.onchange=()=>commit(Number(range.value));input.onchange=()=>commit(Number(input.value));reset.onclick=()=>resetMaterial([key]);
+  const paint=()=>{range.value=input.value=String(value());};materialPainters.push(paint);
+  host.append(el("div",{className:"mosaic-param"},el("div",{className:"mosaic-param-head"},el("label",{textContent:label},input),reset),range,el("small",{textContent:description})));
+ }
+ const curvePainters=[];
+ function curveControl(key,title,xlabel,description){
+  const canvas=el("canvas",{className:"mosaic-drag-curve",ariaLabel:title+" curve; use the five numeric controls below for keyboard editing"});
+  const inputs=[],out=el("output",{className:"mosaic-curve-value"}),reset=el("button",{type:"button",textContent:"Reset"});
+  const controls=el("div",{className:"mosaic-knot-inputs"});
+  const W=720,H=240,L=52,R=20,T=20,B=40,gw=W-L-R,gh=H-T-B;
+  const points=()=>materialCurve(material,key);
+  function paint(){
+   const a=points();canvas.width=W;canvas.height=H;const c=canvas.getContext("2d");c.font="19px system-ui";c.fillStyle="#8f939b";c.strokeStyle="#35383e";c.lineWidth=1;
+   for(let j=0;j<5;j++){const x=L+gw*j/4,y=T+gh*j/4;c.beginPath();c.moveTo(x,T);c.lineTo(x,T+gh);c.moveTo(L,y);c.lineTo(L+gw,y);c.stroke();c.fillText(String(2-j*.5),0,y+6);}
+   c.textAlign="center";c.fillText(xlabel,L+gw/2,H-7);
+   c.strokeStyle="#62666d";c.setLineDash([7,6]);c.beginPath();c.moveTo(L,T+gh/2);c.lineTo(L+gw,T+gh/2);c.stroke();c.setLineDash([]);
+   c.strokeStyle="#a8c6ff";c.lineWidth=4;c.beginPath();a.forEach((v,i)=>{const x=L+gw*i/4,y=T+gh*(1-v/2);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+   a.forEach((v,i)=>{const x=L+gw*i/4,y=T+gh*(1-v/2);c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fillStyle="#d7e5ff";c.fill();c.strokeStyle="#15233d";c.lineWidth=2;c.stroke();if(document.activeElement!==inputs[i])inputs[i].value=v.toFixed(2);});
+  }
+  function change(i,v){const a=points();a[i]=Math.round(Math.max(0,Math.min(2,v))*100)/100;material={...material,[key]:a};out.textContent="Point "+(i+1)+": "+a[i].toFixed(2)+"×";paint();}
+  let drag=null;
+  function position(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height];}
+  canvas.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const [x,y]=position(e);drag={id:e.pointerId,index:Math.max(0,Math.min(4,Math.round((x-L)/gw*4)))};canvas.setPointerCapture(e.pointerId);change(drag.index,2*(1-(y-T)/gh));};
+  canvas.onpointermove=e=>{if(drag?.id===e.pointerId)change(drag.index,2*(1-(position(e)[1]-T)/gh));};
+  canvas.onpointerup=e=>{if(drag?.id!==e.pointerId)return;drag=null;saveMaterial(material);};
+  canvas.onpointercancel=()=>{drag=null;material=readMosaicMaterial();paintMaterial();};
+  for(let i=0;i<5;i++){const input=el("input",{type:"number",min:"0",max:"2",step:".01",ariaLabel:title+" point "+(i+1)});inputs.push(input);input.onchange=()=>{if(!Number.isFinite(Number(input.value)))return;change(i,Number(input.value));saveMaterial(material);};controls.append(el("label",{},String(i*25)+"%",input));}
+  reset.onclick=()=>resetMaterial([key]);curvePainters.push(paint);materialPainters.push(paint);host.append(el("div",{className:"mosaic-curve-card"},el("div",{className:"mosaic-param-head"},el("strong",{textContent:title}),reset),el("small",{textContent:description}),canvas,controls,out));paint();
+ }
  const fields=[];
  function setting(label,key,type,options){
   const input=type==="select"?el("select"):el("input",{type:type==="number"?"text":type});
   if(type==="number"){input.inputMode="decimal";input.placeholder="Default";}if(type==="select")for(const v of options)input.add(el("option",{value:v,textContent:v}));
   const reset=el("button",{type:"button",textContent:"Reset"});
-  const row=el("div",{className:"mosaic-field"},el("label",{},label,input),reset);panel.append(row);
+  const row=el("div",{className:"mosaic-field"},el("label",{},label,input),reset);host.append(row);
   fields.push({key,input,type});
   function commit(){let state=settings[target.value]??(settings[target.value]={});if(type==="number"){const n=Number(input.value);if(!input.value.trim()||!Number.isFinite(n)||(key==="size"||key.endsWith("Scale"))&&n<=0){input.setCustomValidity("Enter a finite positive number");input.reportValidity();return;}state[key]=n;}else state[key]=type==="checkbox"?input.checked:input.value;input.setCustomValidity("");persist();apply(target.value);}
   input.addEventListener(type==="text"?"input":"change",commit);
   reset.onclick=()=>{delete (settings[target.value]??{})[key];persist();apply(target.value);paintFields();};
  }
- panel.append(el("h3",{textContent:"Typography and interaction"}));
+ drawer("typography","Typography","Text, size, font and weight",()=>clearFields(["text","size","font","weight","bold"]));
  setting("Text","text","text");
  setting("Scale / logical font size (px)","size","number");
  setting("Font family","font","select",FONTS);
  setting("Font weight","weight","select",["Default",...Array.from({length:10},(_,i)=>String(i===9?950:(i+1)*100))]);
  setting("Embolden glyph contour","bold","checkbox");
+ drawer("tint","Tint","Color, opacity and pigment",()=>{tint.querySelector("[data-clock-reset]").click();resetMaterial(["tintStrength","colorPreservation"]);});
+ host.append(tint);tint.querySelector("h2").remove();
+ parameter("Tint strength","tintStrength",0,2,.01,"Multiplier on the effective tint alpha.");
+ parameter("Edge color preservation","colorPreservation",0,2,.01,"Amount of the native spectral edge dye retained.");
+ drawer("edge","Edge highlights","Intensity, thickness and falloff",()=>resetMaterial(["intensity","thickness","falloff","edge"]));
+ parameter("Intensity","intensity",0,2,.01,"Multiply the directional highlight mask.");
+ parameter("Thickness","thickness",.05,4,.01,"Scale the native highlight band width.");
+ parameter("Falloff exponent","falloff",.1,4,.01,"Higher values concentrate the highlight into its brightest core.");
+ curveControl("edge","Edge profile","Inward distance / band width","Multiply highlight intensity at five positions across the band.");
+ drawer("adaptive","Adaptive behavior","Brightness, busyness, tint and scale",()=>resetMaterial(["brightness","busyness","darkness","scale"]));
+ curveControl("brightness","Backdrop brightness","Dark → bright","Multiply native edge retention by optical base luminance.");
+ curveControl("busyness","Backdrop busyness","Flat → mixed","Multiply edge retention by the native mixed-backdrop weight.");
+ curveControl("darkness","Tint darkness","Light → dark","Multiply edge retention by the derived tint darkness.");
+ curveControl("scale","Scale adaptation","10 → 96 logical px","Multiply the native recipe calibration coordinate (clamped to its valid range).");
+ drawer("refraction","Refraction","Displacement strength and depth",()=>resetMaterial(["refractionStrength","refractionDepth"]));
+ parameter("Displacement strength","refractionStrength",0,3,.01,"Scale the sampled backdrop displacement.");
+ parameter("Refraction depth","refractionDepth",.05,4,.01,"Scale the optical envelope depth.");
+ drawer("backdrop","Backdrop","Blur and exposure",()=>resetMaterial(["blur","exposure"]));
+ parameter("Blur offset","blur",-8,8,.1,"Offset the sampled mip level; zero leaves native blur untouched.");
+ parameter("Exposure","exposure",0,4,.01,"Multiply sampled backdrop RGB; one leaves exposure unchanged.");
+ drawer("interaction","Interaction","Hover and click",()=>clearFields(["hover","hoverScale","hoverGain","press","pressScale","pressGain"]));
  setting("Enable hover effect","hover","checkbox");
  setting("Hover scale multiplier","hoverScale","number");
  setting("Hover optical gain (0–1.8)","hoverGain","number");
@@ -219,24 +307,13 @@ async function mount(){
  }
  target.addEventListener("change",()=>{paintFields();refresh();});
  for(const name of Object.keys(owners))apply(name);paintFields();
- panel.append(el("h3",{textContent:"Optical background"}),el("p",{textContent:"Optional changes are applied to the glass's sampled backdrop, not to the rest of the landing page."}));
- function optical(name,label,def,min,max,body){
-  const input=el("input",{type:"number",value:String(settings[name]??def),min:String(min),max:String(max),step:".1"});
-  const enabled=el("input",{type:"checkbox",checked:!!settings[name+"Enabled"]}),reset=el("button",{type:"button",textContent:"Reset"});
-  const applyButton=el("button",{type:"button",textContent:"Apply"});
-  panel.append(el("div",{className:"mosaic-field"},el("label",{},label,enabled,input),reset,applyButton));
-  const fn=name==="blur"?"studioBlur":"studioExposure";
-  applyButton.onclick=()=>{const v=Number(input.value);if(!Number.isFinite(v)||v<min||v>max){input.reportValidity();return;}const next={...edits};if(enabled.checked)next[fn]=body(v);else delete next[fn];validateAndSave(next,()=>{settings[name]=v;settings[name+"Enabled"]=enabled.checked;persist();});};
-  reset.onclick=()=>{const next={...edits};delete next[fn];validateAndSave(next,()=>{delete settings[name];delete settings[name+"Enabled"];persist();});};
- }
- optical("blur","Override mip LOD offset",0,-8,8,v=>"return max(0.0,lod+("+v.toFixed(4)+"));");
- optical("exposure","Darken / lighten (RGB factor)",1,0,4,v=>"return c*"+v.toFixed(4)+";");
- panel.append(el("h3",{textContent:"Graph context"}),el("p",{textContent:"The curves are GPU-evaluated slices, with other operands fixed. Tint comes from the selected text's tint controls."}));
+ drawer("advanced","Advanced shader functions","29 function editors and 54 GPU relationship views",()=>validateAndSave({},()=>{delete settings.blur;delete settings.blurEnabled;delete settings.exposure;delete settings.exposureEnabled;persist();}));
+ host.append(el("p",{textContent:"These are actual GPU-evaluated relationship slices. Use the practical controls above for direct curve editing. Advanced function changes compose with the material controls."}));
  const context={};
  for(const [key,label,value,min,max,step] of [["base","Base luminance",.45,0,1,.01],["spread","Backdrop variation",.08,0,.5,.005],["size","Calibration size",53,1,200,1],["highlight","Highlight mask",.7,0,1,.01],["gain","Interaction gain",1,0,1.8,.01]]){
-  const input=el("input",{type:"number",value:String(value),min:String(min),max:String(max),step:String(step)});context[key]=input;input.onchange=refresh;panel.append(el("label",{className:"mosaic-context"},label,input));
+  const input=el("input",{type:"number",value:String(value),min:String(min),max:String(max),step:String(step)});context[key]=input;input.onchange=refresh;host.append(el("label",{className:"mosaic-context"},label,input));
  }
- const graphs=el("div",{className:"mosaic-graphs"});panel.append(el("h3",{textContent:"Rendering relationships"}),el("p",{textContent:"Expand a function to see its editable WGSL body and a graph of its actual output. Apply recompiles and reloads the local preview; reset restores only that function."}),graphs);
+ const graphs=el("div",{className:"mosaic-graphs"});host.append(el("h3",{textContent:"Rendering relationships"}),el("p",{textContent:"Expand a function to see its editable WGSL body and a graph of its actual output. Apply recompiles and reloads the local preview; reset restores only that function."}),graphs);
  base=await fetch("/assets/home-dashboard/studio-mosaic-glass.wgsl",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Shader source unavailable");return r.text();});
  const entries=[];
  for(const name of EDITABLE_NAMES){
@@ -245,7 +322,7 @@ async function mount(){
   const apply=el("button",{type:"button",textContent:"Apply function"}),reset=el("button",{type:"button",textContent:"Reset"}),legend=el("div",{className:"mosaic-legend"}),feedback=el("output",{className:"mosaic-feedback"});
   const axis=el("select",{className:"mosaic-axis"});axis.setAttribute("aria-label","Independent graph variable");
   for(const i of indices)axis.add(el("option",{value:String(i),textContent:specs[i][2]}));
-  const entry={index:indices[0],canvas,detail};
+  const entry={name,index:indices[0],canvas,detail,textarea};
   function paintLegend(){legend.replaceChildren(...specs[entry.index][5].map((l,i)=>{const chip=el("span",{textContent:l});chip.style.color=COLORS[i];return chip;}));}
   axis.onchange=()=>{entry.index=Number(axis.value);paintLegend();refresh();};paintLegend();
   detail.append(el("summary",{textContent:spec[1]}),axis,canvas,legend,el("code",{textContent:name}),textarea,el("div",{className:"mosaic-actions"},apply,reset),feedback);
@@ -256,8 +333,8 @@ async function mount(){
  }
  // Keep the current tint panel and graph context in sync without polling.
  tint.addEventListener("input",()=>queueMicrotask(refresh));tint.addEventListener("change",()=>queueMicrotask(refresh));tint.addEventListener("click",()=>queueMicrotask(refresh));
- let f16=false,initializing=false;
- const shaderText=next=>(f16?"enable f16;\n":"")+applyMosaicEdits(base,next).replaceAll("__ORACLE_HALF_BODY__",f16?"return vec3<f32>(vec3<f16>(v));":"return v;");
+ let f16=false,initializing=null;
+ const shaderText=(next,mat=material)=>(f16?"enable f16;\n":"")+applyMosaicMaterial(applyMosaicEdits(base,next),mat).replaceAll("__ORACLE_HALF_BODY__",f16?"return vec3<f32>(vec3<f16>(v));":"return v;");
  async function checkedModule(code,label){
   const module=device.createShaderModule({code,label});
   const info=await module.getCompilationInfo(),errors=info.messages.filter(m=>m.type==="error");
@@ -286,16 +363,16 @@ async function mount(){
   }
   return pipelines.get(i);
  }
- async function validateRender(next){
-  const module=await checkedModule(shaderText(next),"Studio Mosaic editable render shader");
+ async function validateRender(next,mat=material){
+  const module=await checkedModule(shaderText(next,mat),"Studio Mosaic editable render shader");
   await device.createRenderPipelineAsync({layout:"auto",vertex:{module,entryPoint:"vsGlass"},fragment:{module,entryPoint:"fsGlass",targets:[{format:"rgba16float"}]},primitive:{topology:"triangle-list"}});
  }
  async function validateAndSave(next,after=()=>{},feedback=status){
   if(active)return;if(!device){status.textContent="WebGPU is required to validate edits.";return;}active=true;feedback.textContent=status.textContent="Validating edited shader…";
-  try{await validateRender(next);await compileGraph(3,next);localStorage.setItem(SHADER_KEY,JSON.stringify(next));after();location.reload();}catch(e){feedback.textContent=status.textContent="Shader rejected: "+e.message;active=false;}
+  try{await validateRender(next);await compileGraph(3,next);localStorage.setItem(SHADER_KEY,JSON.stringify(next));after();if(popped){edits=next;for(const entry of entries)entry.textarea.value=edits[entry.name]??functionBody(base,entry.name);finishPopoutEdit();feedback.textContent="Applied";}else reload();}catch(e){feedback.textContent=status.textContent="Shader rejected: "+e.message;active=false;}
  }
  async function refresh(){
-  if(!device||sidebar.dataset.open!=="true"||!entries.some(e=>e.detail.open))return;
+  if(!device||sidebar.dataset.open!=="true"||!sections.advanced.root.classList.contains("is-open")||!entries.some(e=>e.detail.open))return;
   const rev=++revision;
   const tintHex=tint.querySelector("[data-clock-color]").value, rgb=[1,3,5].map(i=>parseInt(tintHex.slice(i,i+2),16)/255);
   const v=k=>Number(context[k].value);
@@ -317,16 +394,23 @@ async function mount(){
   }
  }
  async function initialize(){
-  if(sidebar.dataset.open!=="true")return;if(device){refresh();return;}if(initializing)return;initializing=true;
-  try{
+  if(sidebar.dataset.open!=="true")return;if(device){if(sections.advanced.root.classList.contains("is-open")&&!entries.some(e=>e.detail.open))entries[3].detail.open=true;refresh();return;}if(initializing)return initializing;
+  initializing=(async()=>{try{
    const adapter=await navigator.gpu?.requestAdapter({powerPreference:"high-performance"});
    if(!adapter){status.textContent="WebGPU unavailable. Typography controls remain available; shader edits require WebGPU.";return;}
    f16=adapter.features.has("shader-f16");device=await adapter.requestDevice({requiredFeatures:f16?["shader-f16"]:[]});
-   device.lost.then(info=>{status.textContent="Graph GPU device lost: "+info.message;panel.dataset.ready="false";device=null;pipelines.clear();initializing=false;});
-   await graphPipeline(3);status.textContent="Ready | Studio-only material";panel.dataset.ready="true";entries[3].detail.open=true;refresh();
-  }catch(e){status.textContent="Shader graph initialization failed: "+e.message;}
+   device.lost.then(info=>{status.textContent="Graph GPU device lost: "+info.message;panel.dataset.ready="false";device=null;pipelines.clear();initializing=null;});
+   status.textContent="Ready | Studio-only material";panel.dataset.ready="true";if(sections.advanced.root.classList.contains("is-open")){entries[3].detail.open=true;refresh();}
+  }catch(e){status.textContent="Shader graph initialization failed: "+e.message;}finally{initializing=null;}})();return initializing;
  }
- status.textContent="Open sidebar to initialize the GPU graphs.";
+ panel.dataset.mounted="true";
+ const scroll=Number(sessionStorage.getItem(layoutKey+".scroll"));if(scroll>0)requestAnimationFrame(()=>{sidebar.scrollTop=scroll;});sessionStorage.removeItem(layoutKey+".scroll");
+ window.addEventListener("storage",e=>{
+  if(e.key===MATERIAL_KEY||e.key===SHADER_KEY||e.key===null){if(popped&&e.key!==null){material=readMosaicMaterial();edits=readMosaicEdits();for(const entry of entries)entry.textarea.value=edits[entry.name]??functionBody(base,entry.name);finishPopoutEdit();}else reload();return;}
+  if(e.key===UI_KEY){try{settings=JSON.parse(e.newValue||"{}")||{};}catch{settings={};}for(const name of Object.keys(owners))apply(name);paintFields();}
+ });
+ status.textContent="Open sidebar to initialize WebGPU.";
+
  new MutationObserver(initialize).observe(sidebar,{attributes:true,attributeFilter:["data-open"]});initialize();
 }
 
