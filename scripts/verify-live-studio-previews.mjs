@@ -143,7 +143,7 @@ try{
 
 
     // Do not bypass the real canonical URL or reuse the older saved style.
-    await cmd("Page.navigate",{url:origin+"/landing-page"});
+    await cmd("Page.navigate",{url:origin+"/landing-page"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
     await until('document.readyState==="complete"&&!!document.getElementById("studio-mosaic-lab")&&document.body.dataset.studioTopbar==="custom"',"Custom-only landing and Mosaic lab");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")'),false);
     await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
@@ -151,7 +151,7 @@ try{
     await until('document.querySelectorAll("#studio-mosaic-lab details").length===29',"29 editable shader functions");
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .mosaic-reset-all").textContent'),"Full reset");
     // Actual WebGPU compute curves and independent typography controls.
-    await until('document.getElementById("studio-mosaic-lab").dataset.ready==="true"',"Mosaic graph shader");
+    try{await until('document.getElementById("studio-mosaic-lab").dataset.ready==="true"',"Mosaic graph shader");}catch(e){throw Error(e.message+": "+await evalJS('document.querySelector("#studio-mosaic-lab > p").textContent'));}
     await until('document.querySelector("#studio-mosaic-lab details[open] canvas").width===720',"Mosaic graph drawn");
     assert.ok(await evalJS('document.querySelectorAll("#studio-mosaic-lab details select option").length>=54'));
     await evalJS(`(()=>{const row=[...document.querySelectorAll("#studio-mosaic-lab .mosaic-field")].find(r=>r.textContent.startsWith("Scale /"));const i=row.querySelector("input");i.value="82.5";i.dispatchEvent(new Event("change"));})()`);

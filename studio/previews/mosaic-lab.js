@@ -172,7 +172,8 @@ async function mount(){
  const sidebar=document.getElementById("studio-preview-sidebar"),tint=document.getElementById("studio-clock-tint");if(!sidebar||!tint)return;
  const target=tint.querySelector("[data-clock-target]"), owners={action:document.querySelector("[data-studio-projects-clock]"),brand:document.getElementById("dashboard-title")};
  let settings={};try{settings=JSON.parse(localStorage.getItem(UI_KEY)||"{}")||{};}catch{}
- let edits=readMosaicEdits(),base=null,device=null,pipeline=null,revision=0,active=false;
+ let edits=readMosaicEdits(),base=null,device=null,revision=0,active=false;
+ const pipelines=new Map();
  const originalText=Object.fromEntries(Object.entries(owners).map(([k,v])=>[k,v.textContent]));
  const panel=el("section",{id:"studio-mosaic-lab"}),heading=el("h2",{textContent:"Mosaic rendering lab"}),status=el("p",{role:"status",textContent:"Loading shader controls…"});
  const fullReset=el("button",{type:"button",textContent:"Full reset",className:"mosaic-reset-all"}),close=el("button",{type:"button",textContent:"Close sidebar"});
@@ -256,33 +257,64 @@ async function mount(){
  // Keep the current tint panel and graph context in sync without polling.
  tint.addEventListener("input",()=>queueMicrotask(refresh));tint.addEventListener("change",()=>queueMicrotask(refresh));tint.addEventListener("click",()=>queueMicrotask(refresh));
  let f16=false,initializing=false;
- const compile=async next=>{
-  const code=(f16?"enable f16;\n":"")+applyMosaicEdits(base,next).replaceAll("__ORACLE_HALF_BODY__",f16?"return vec3<f32>(vec3<f16>(v));":"return v;")+graphWGSL;
-  const module=device.createShaderModule({code,label:"Studio Mosaic editable shader"});
-  const info=await module.getCompilationInfo(),errors=info.messages.filter(m=>m.type==="error");if(errors.length)throw Error(errors.map(m=>m.lineNum+": "+m.message).join("\n"));
-  // Validate the actual render shader as well as the compute plot entry.
-  await device.createRenderPipelineAsync({layout:"auto",vertex:{module,entryPoint:"vsGlass"},fragment:{module,entryPoint:"fsGlass",targets:[{format:"rgba16float"}]},primitive:{topology:"triangle-list"}});
+ const shaderText=next=>(f16?"enable f16;\n":"")+applyMosaicEdits(base,next).replaceAll("__ORACLE_HALF_BODY__",f16?"return vec3<f32>(vec3<f16>(v));":"return v;");
+ async function checkedModule(code,label){
+  const module=device.createShaderModule({code,label});
+  const info=await module.getCompilationInfo(),errors=info.messages.filter(m=>m.type==="error");
+  if(errors.length)throw Error(errors.map(m=>m.lineNum+": "+m.message).join("\n"));
+  return module;
+ }
+ // Specialize each slice before compilation: one graph's dependency
+ // closure, not a 54-way shader with every recipe branch replicated.
+ function graphSlice(i){
+  const start=graphWGSL.indexOf(" switch mode{"),end=graphWGSL.indexOf(" let out=index*17u;",start);
+  const line=graphWGSL.slice(start,end).split("\n").find(l=>l.startsWith(" case "+i+"u:"));
+  if(!line)throw Error("Missing graph slice "+i);
+  return (graphWGSL.slice(0,start)+line.slice(line.indexOf("{")+1,-1)+"\n"+graphWGSL.slice(end))
+   .replace("let index=id.x;", "if(id.x>="+N+"u){return;}let index=id.x+"+(i*N)+"u;")
+   .replace("let out=index*17u;","let out=(index%"+N+"u)*17u;")
+   .replace("if((mode>=25u&&mode<=27u)||(mode>=41u&&mode<=46u))", (i>=25&&i<=27||i>=41&&i<=46)?"if(true)":"if(false)");
+ }
+ async function compileGraph(i,next=edits){
+  const module=await checkedModule(shaderText(next)+graphSlice(i),"Mosaic graph "+specs[i][0]+" / "+specs[i][2]);
   return device.createComputePipelineAsync({layout:"auto",compute:{module,entryPoint:"studioGraph"}});
- };
+ }
+ function graphPipeline(i){
+  if(!pipelines.has(i)){
+   const pending=compileGraph(i).catch(e=>{pipelines.delete(i);throw e;});
+   pipelines.set(i,pending);
+  }
+  return pipelines.get(i);
+ }
+ async function validateRender(next){
+  const module=await checkedModule(shaderText(next),"Studio Mosaic editable render shader");
+  await device.createRenderPipelineAsync({layout:"auto",vertex:{module,entryPoint:"vsGlass"},fragment:{module,entryPoint:"fsGlass",targets:[{format:"rgba16float"}]},primitive:{topology:"triangle-list"}});
+ }
  async function validateAndSave(next,after=()=>{},feedback=status){
   if(active)return;if(!device){status.textContent="WebGPU is required to validate edits.";return;}active=true;feedback.textContent=status.textContent="Validating edited shader…";
-  try{await compile(next);localStorage.setItem(SHADER_KEY,JSON.stringify(next));after();location.reload();}catch(e){feedback.textContent=status.textContent="Shader rejected: "+e.message;active=false;}
+  try{await validateRender(next);await compileGraph(3,next);localStorage.setItem(SHADER_KEY,JSON.stringify(next));after();location.reload();}catch(e){feedback.textContent=status.textContent="Shader rejected: "+e.message;active=false;}
  }
  async function refresh(){
-  if(!device||!pipeline||sidebar.dataset.open!=="true"||!entries.some(e=>e.detail.open))return;
+  if(!device||sidebar.dataset.open!=="true"||!entries.some(e=>e.detail.open))return;
   const rev=++revision;
   const tintHex=tint.querySelector("[data-clock-color]").value, rgb=[1,3,5].map(i=>parseInt(tintHex.slice(i,i+2),16)/255);
   const v=k=>Number(context[k].value);
   const input=new Float32Array([...specs.flatMap(s=>[s[3],s[4]]),...rgb,v("base"),v("spread"),v("size"),v("highlight"),v("gain"),Number(tint.querySelector("[data-clock-alpha]").value)]);
-  const bytes=specs.length*N*STRIDE*4, buffers=[];
-  try{
-   const make=(size,usage)=>{const b=device.createBuffer({size,usage});buffers.push(b);return b;};
-   const a=make(input.byteLength,GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST),b=make(bytes,GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC),r=make(bytes,GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ);
-   device.queue.writeBuffer(a,0,input);const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:31,resource:{buffer:a}},{binding:32,resource:{buffer:b}}]});
-   const cmd=device.createCommandEncoder(),pass=cmd.beginComputePass();pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(specs.length*N/64));pass.end();cmd.copyBufferToBuffer(b,0,r,0,bytes);device.queue.submit([cmd.finish()]);await r.mapAsync(GPUMapMode.READ);
-   if(rev!==revision)return;const result=new Float32Array(r.getMappedRange());
-   entries.forEach(({index:i,canvas,detail})=>{const spec=specs[i];if(detail.open)plot(canvas,spec,Array.from({length:N},(_,j)=>Array.from(result.subarray((i*N+j)*STRIDE,(i*N+j)*STRIDE+spec[5].length))));});
-  }catch(e){status.textContent="Graph error: "+e.message;}finally{buffers.forEach(b=>b.destroy());}
+  const bytes=N*STRIDE*4;
+  for(const entry of entries.filter(e=>e.detail.open)){
+   const i=entry.index,buffers=[];
+   try{
+    const pipeline=await graphPipeline(i);if(rev!==revision)return;
+    const make=(size,usage)=>{const b=device.createBuffer({size,usage});buffers.push(b);return b;};
+    const a=make(input.byteLength,GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST),b=make(bytes,GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC),r=make(bytes,GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ);
+    device.queue.writeBuffer(a,0,input);const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:31,resource:{buffer:a}},{binding:32,resource:{buffer:b}}]});
+    const cmd=device.createCommandEncoder(),pass=cmd.beginComputePass();pass.setPipeline(pipeline);pass.setBindGroup(0,bind);
+    // Dispatch only the selected graph's 81 samples.
+    pass.dispatchWorkgroups(Math.ceil(N/64));pass.end();cmd.copyBufferToBuffer(b,0,r,0,bytes);device.queue.submit([cmd.finish()]);await r.mapAsync(GPUMapMode.READ);
+    if(rev!==revision)return;const result=new Float32Array(r.getMappedRange()),spec=specs[i];
+    plot(entry.canvas,spec,Array.from({length:N},(_,j)=>Array.from(result.subarray(j*STRIDE,j*STRIDE+spec[5].length))));
+   }catch(e){status.textContent="Graph error: "+e.message;}finally{buffers.forEach(b=>b.destroy());}
+  }
  }
  async function initialize(){
   if(sidebar.dataset.open!=="true")return;if(device){refresh();return;}if(initializing)return;initializing=true;
@@ -290,7 +322,8 @@ async function mount(){
    const adapter=await navigator.gpu?.requestAdapter({powerPreference:"high-performance"});
    if(!adapter){status.textContent="WebGPU unavailable. Typography controls remain available; shader edits require WebGPU.";return;}
    f16=adapter.features.has("shader-f16");device=await adapter.requestDevice({requiredFeatures:f16?["shader-f16"]:[]});
-   pipeline=await compile(edits);status.textContent="Ready | Studio-only material";panel.dataset.ready="true";entries[3].detail.open=true;refresh();
+   device.lost.then(info=>{status.textContent="Graph GPU device lost: "+info.message;panel.dataset.ready="false";device=null;pipelines.clear();initializing=false;});
+   await graphPipeline(3);status.textContent="Ready | Studio-only material";panel.dataset.ready="true";entries[3].detail.open=true;refresh();
   }catch(e){status.textContent="Shader graph initialization failed: "+e.message;}
  }
  status.textContent="Open sidebar to initialize the GPU graphs.";
