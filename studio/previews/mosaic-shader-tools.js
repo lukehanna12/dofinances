@@ -64,7 +64,9 @@ export function prepareMosaicShader(raw){
 fn studioScreenGlyphField(position:vec2<f32>,local:vec2<f32>,tileIndex:u32,scale:f32)->vec4<f32>{
  let title=silhouettes[tileIndex];
  let p=vec2<i32>(floor(position-title.coverageRect.xy));
- let dims=vec2<i32>(textureDimensions(titleGlyphAlpha,0));
+ // Only the uploaded destination sample rectangle is valid. Padding is
+ // allocation capacity, never glyph data; retain exact former bounds.
+ let dims=min(vec2<i32>(textureDimensions(titleGlyphAlpha,0)),vec2<i32>(title.coverageMeta.yz));
  if(any(p<vec2<i32>(0))||any(p>=dims)){return vec4<f32>(1000.0,0.0,0.0,0.0);}
  let g=textureLoad(titleGlyphAlpha,p,0);
  return vec4<f32>(g.x/scale,g.yzw);

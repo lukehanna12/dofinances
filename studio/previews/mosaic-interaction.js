@@ -15,21 +15,24 @@ function display(record,value){
  css(node,"font-size",f.size==null?null:f.size+"px");css(node,"font-family",f.font==="Default"?null:f.font);
  css(node,"font-weight",f.weight==="Default"?null:f.weight);css(node,"--studio-embolden",f.bold?"1":null);
  css(node,"transform","scale("+Math.max(.000001,Number(f.scale)||1)+")");css(node,"--studio-clock-glow",clamp(Number(f.gain)||0,0,1.8));
- node.dataset.mosaicState=record.mode;node.dataset.mosaicInteraction="";
+ if(node.dataset.mosaicState!==record.mode)node.dataset.mosaicState=record.mode;
+ if(!node.hasAttribute("data-mosaic-interaction"))node.dataset.mosaicInteraction="";
  const rgba=value.rgba||interpolateState(value,value,1).rgba;
- if(rgba[3]>0)node.dataset.clockTint=rgba.join(" ");else delete node.dataset.clockTint;
+ if(rgba[3]>0){const tint=rgba.join(" ");if(node.dataset.clockTint!==tint)node.dataset.clockTint=tint;}
+ else if(node.hasAttribute("data-clock-tint"))delete node.dataset.clockTint;
  node.__studioMosaic=value;
 }
 function tick(now){
- frame=0;let moving=false,changed=false;
+ frame=0;let moving=false,changed=false,urgent=false;
  for(const r of records.values()){
   if(!r.transition)continue;
   const {from,to,at,ms}=r.transition,t=ms?clamp((now-at)/ms,0,1):1;
+  if(r.transition.first){urgent=true;r.transition.first=false;}
   r.value=interpolateState(from,to,ease(t));display(r,r.value);changed=true;
   if(t>=1){r.transition=null;if(r.mode==="click"&&r.clickPulse){r.clickPulse=false;choose(r,r.hover?"hover":"rest",duration(r.name,"click","end"));}}
   if(r.transition)moving=true;
  }
- if(changed)window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));
+ if(changed)window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent}}));
  if(moving&&!frame)frame=requestAnimationFrame(tick);
 }
 function choose(r,mode,explicitDuration){
@@ -38,8 +41,8 @@ function choose(r,mode,explicitDuration){
  const from=r.value||stateFor(r.name,"rest"),to=stateFor(r.name,mode);
  if(mode==="hold"&&r.touch&&!Object.hasOwn(config[r.name]?.hold?.fields||{},"scale"))to.fields.scale=stateFor(r.name,"rest").fields.scale*(defaults.legacy[r.name]?.press===false?1:defaults.legacy[r.name]?.pressScale??.97);
  const ms=explicitDuration??(mode==="rest"?duration(r.name,r.mode,"end"):duration(r.name,mode,"start"));
- r.mode=mode;r.transition={from,to,at:performance.now(),ms};
- if(ms===0&&!r.clickPulse){r.transition=null;r.value=to;display(r,to);window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));return;}
+ r.mode=mode;r.transition={from,to,at:performance.now(),ms,first:true};
+ if(ms===0&&!r.clickPulse){r.transition=null;r.value=to;display(r,to);window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));return;}
  if(!frame)frame=requestAnimationFrame(tick);
 }
 function cancel(r){r.pointer=null;r.clickPulse=false;choose(r,r.hover?"hover":"rest",duration(r.name,"hold","end"));}

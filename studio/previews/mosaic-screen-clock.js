@@ -77,6 +77,16 @@ export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,d
   return {pixels:vector?alpha:screenClockField(alpha,width,height,dpr),filled};
  }finally{canvas.width=canvas.height=0;}
 }
+// Keep small interactive clocks' allocations across exact sample-size
+// changes. The shader uses the current logical sample rectangle, never the
+// padded allocation. Limit retained memory after an extreme lab size change.
+export function studioClockTextureExtent(width,height,format,previous,limit,reusable){
+ if(!reusable)return [width,height];
+ const old=previous?.format===format?previous.texture:null;
+ if(old&&old.width>=width&&old.height>=height&&old.width*old.height<=4*width*height)return [old.width,old.height];
+ const grow=n=>Math.min(limit,Math.ceil(n/64)*64);
+ return [grow(width),grow(height)];
+}
 export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,physicalWidth,physicalHeight,continuous}){
  const style=getComputedStyle(owner),rect=owner.getBoundingClientRect(),text=owner.textContent;
  const naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);
@@ -97,11 +107,14 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
  // A translation by whole output pixels changes only placement, not samples.
  if(previous?.key===key){previous.owner=owner;previous.region=region;previous.receipt.visibleRegion=[...region.offset,region.width,region.height];return previous;}
  const start=performance.now(),raster=rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,!!vector);
- const texture=previous?.format===format&&previous.texture.width===region.width&&previous.texture.height===region.height?previous.texture:device.createTexture({label:"Studio current-pixel glyph samples",size:[region.width,region.height],format,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+ const reusable=owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock");
+ const [allocWidth,allocHeight]=studioClockTextureExtent(region.width,region.height,format,previous,device.limits.maxTextureDimension2D,reusable);
+ const reuse=previous?.format===format&&previous.texture.width===allocWidth&&previous.texture.height===allocHeight;
+ const texture=reuse?previous.texture:device.createTexture({label:"Studio current-pixel glyph samples",size:[allocWidth,allocHeight],format,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
  device.queue.writeTexture({texture},raster.pixels,{bytesPerRow:region.width*(vector?1:16),rowsPerImage:region.height},[region.width,region.height]);
  return {owner,key,logicalKey,ink,texture,format,vector,region,width:layoutWidth,height:layoutHeight,receipt:{
   material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,referenceSize:vector?.referenceSize??null,referenceFallback:!!candidate?.referenceFallback,geometryPending:!!candidate?.pending,geometryBuilds:previous?.logicalKey===logicalKey?previous.receipt.geometryBuilds:(previous?.receipt.geometryBuilds??0)+1,maskUploads:(previous?.receipt.maskUploads??0)+1,
-  width:region.width,height:region.height,fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,sampleDensity:region.density,coverage:raster.filled,prepMs:performance.now()-start,scale,glow:0,
+  width:region.width,height:region.height,textureWidth:allocWidth,textureHeight:allocHeight,textureAllocations:(previous?.receipt.textureAllocations??0)+(reuse?0:1),fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,sampleDensity:region.density,coverage:raster.filled,prepMs:performance.now()-start,scale,glow:0,
   coverageMode:"destination-pixel",edgeCoverage:(owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock"))&&vector?"analytic-vector":"browser-destination",highlightFootprint:(owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock"))?"local-normal":"legacy-derivative",distanceMode:vector?"continuous-vector":"destination-f32",visibleRegion:[...region.offset,region.width,region.height],projectedContourError:Number.isFinite(projectedError)?projectedError:null
  }};
 }

@@ -88,3 +88,26 @@ test("All Mosaic targets expose independent inherited interaction states and GPU
  assert.match(shader,/studioValues\[34\]==10\.0\)\{return c\*\.5;\}/);
  assert.notEqual(shaderSignature(cfg),shaderSignature({}));
 });
+
+test("Studio destination texture capacity is independent of the exact uploaded glyph extent",async()=>{
+ const dir=mkdtempSync(join(tmpdir(),"studio-clock-capacity-"));
+ try{
+  packageStudio(dir);
+  const {studioClockTextureExtent}=await import(new URL("file://"+join(dir,"assets/mosaic-screen-clock.js")));
+  const limit=4096,format="rgba32float",old={format,texture:{width:320,height:128}};
+  assert.deepEqual(studioClockTextureExtent(291,91,format,null,limit,true),[320,128]);
+  assert.deepEqual(studioClockTextureExtent(305,96,format,old,limit,true),[320,128]);
+  assert.deepEqual(studioClockTextureExtent(289,89,format,old,limit,true),[320,128]);
+  assert.deepEqual(studioClockTextureExtent(321,96,format,old,limit,true),[384,128]);
+  assert.deepEqual(studioClockTextureExtent(40,30,format,old,limit,true),[64,64]);
+  assert.deepEqual(studioClockTextureExtent(305,96,format,old,limit,false),[305,96]);
+  assert.deepEqual(studioClockTextureExtent(1000,100,format,null,1000,true),[1000,128]);
+  const shader=readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8");
+  assert.match(shader,/min\(vec2<i32>\(textureDimensions\(titleGlyphAlpha,0\)\),vec2<i32>\(title.coverageMeta.yz\)\)/);
+  const {liveMosaicShader}=await import("../studio/previews/mosaic-states.js");
+  const fragment=liveMosaicShader(shader,{},{}).split("fn fsGlass(")[1];
+  assert.ok(fragment.indexOf("{discard;}")<fragment.indexOf("studioReadState(in.tileIndex)"));
+  const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
+  assert.match(renderer,/event.detail\?\.urgent\)pointerPressFramePending=true/);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

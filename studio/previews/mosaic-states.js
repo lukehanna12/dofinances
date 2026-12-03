@@ -78,7 +78,10 @@ fn studioReadState(slot:u32){
  studioStateActive=studioValues[39]==1.0;
 }
 `;
- s=s.replace("  let glassTitle=tile.properties.y == -8.0 && clockText;","  let glassTitle=tile.properties.y == -8.0 && clockText;\n  if(glassTitle&&silhouettes[in.tileIndex].params.y>=2.0){studioReadState(in.tileIndex);}");
+ // The original glyph field, antialiasing and discard do not depend on
+ // Mosaic material lanes. Read the 40 lanes only for surviving fragments,
+ // after derivative evaluation; vertex backdrop analysis is unchanged.
+ s=s.replace("  // The inactive Clear region has a straight upper refraction edge but retains","  if(glassTitle&&silhouettes[in.tileIndex].params.y>=2.0){studioReadState(in.tileIndex);}\n  // The inactive Clear region has a straight upper refraction edge but retains");
  s=s.replace("out.clockTintBackdropWeights=clockTintBackdrop(tile,regions[instance]);","if(silhouettes[instance].params.y>=2.0){studioReadState(instance);}out.clockTintBackdropWeights=clockTintBackdrop(tile,regions[instance]);");
  function wrap(name,signature,ret,body){
   const [start]=functionRange(s,name);const n=name+"_stateBase";
