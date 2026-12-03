@@ -86,6 +86,7 @@ struct GlassOut {
   @location(0) local:vec2<f32>,
   @location(1) @interpolate(flat) tileIndex:u32,
   @location(2) introAlpha:f32,
+  @location(3) @interpolate(flat) clockTintBackdropWeights:vec3<f32>,
 };
 fn ease(t:f32)->f32 {
   // GAP INTERACTION: visual entrance timing approximates original CSS
@@ -128,6 +129,13 @@ fn vsGlass(@builtin(vertex_index) vertex:u32,
   out.local=local;
   out.tileIndex=instance;
   out.introAlpha=a;
+  out.clockTintBackdropWeights=vec3<f32>(.5,.5,0.0);
+  if(tile.properties.y==-8.0 && tintTiles[instance].w>0.0){
+    let tint=tintTiles[instance].rgb;
+    if(max(tint.r,max(tint.g,tint.b))>.5 && min(tint.r,min(tint.g,tint.b))<1.0){
+      out.clockTintBackdropWeights=clockTintBackdrop(tile,regions[instance]);
+    }
+  }
   return out;
 }
 
@@ -566,6 +574,191 @@ fn clockTextVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,pointScale:f32,e
  // Opaque destination specialization of vibrant_color_matrix_sover.
  return nativeHalf3(mix(c,clamp(v,vec3<f32>(-0.75),vec3<f32>(nativeHalf1(1.2))),highlight));
 }
+const CLOCK_W=vec3<f32>(0.2126,0.7152,0.0722);
+const CLOCK_ONE=vec3<f32>(1.0);
+fn clockTintLum(c:vec3<f32>)->f32{return dot(c,CLOCK_W);}
+fn clockTintGamut(c:vec3<f32>,y:f32)->vec3<f32>{
+ let z=c-vec3<f32>(y);var s=1.0;
+ for(var i=0u;i<3u;i++){if(z[i]>0.0){s=min(s,(1.0-y)/z[i]);}else if(z[i]<0.0){s=min(s,-y/z[i]);}}
+ return vec3<f32>(y)+z*clamp(s,0.0,1.0);
+}
+fn clockTintChroma(c:vec3<f32>,t:vec3<f32>,a:f32)->vec3<f32>{let y=clamp(clockTintLum(c),0.0,1.0);return clockTintGamut(c+(t-vec3<f32>(clockTintLum(t)))*a,y);}
+fn clockTintRecolor(c:vec3<f32>,t:vec3<f32>,a:f32)->vec3<f32>{let y=clamp(clockTintLum(c),0.0,1.0);return mix(c,clockTintGamut(vec3<f32>(y)+(t-vec3<f32>(clockTintLum(t)))*min(y*2.0,1.0),y),a);}
+fn clockTintVibrant(c:vec3<f32>)->vec3<f32>{
+ return clamp(nativeHalf3(vec3<f32>(
+ dot(c,nativeHalf3(vec3<f32>(1.6030999422073364,-1.3351999521255493,-0.13459999859333038)))+nativeHalf1(1.1999999284744263),
+ dot(c,nativeHalf3(vec3<f32>(-0.3967999815940857,0.6649999618530273,-0.1348000019788742)))+nativeHalf1(1.1999999284744263),
+ dot(c,nativeHalf3(vec3<f32>(-0.3969999849796295,-1.3349000215530396,1.8651999235153198)))+nativeHalf1(1.1999999284744263))),vec3<f32>(-0.75),vec3<f32>(nativeHalf1(1.2)));
+}
+
+fn clockTintAtten(c:vec3<f32>,density:f32,floorv:f32)->vec3<f32>{
+ return c*mix(1.0,floorv,clamp(density,0.0,1.0));
+}
+fn clockTintDye(c:vec3<f32>,t:vec3<f32>,a:f32,floorv:f32,power:f32)->vec3<f32>{
+ return c*mix(CLOCK_ONE,vec3<f32>(floorv)+(1.0-floorv)*pow(clamp(t,vec3<f32>(0.0),CLOCK_ONE),vec3<f32>(power)),a);
+}
+fn clockTintShapedLuma(c:vec3<f32>,targetY:f32)->vec3<f32>{
+ let y=clamp(clockTintLum(c),0.0,1.0);
+ return clockTintGamut(vec3<f32>(targetY)+(c-vec3<f32>(y))*min(1.0,targetY/max(y,.001)),targetY);
+}
+fn clockTintReserve(c:vec3<f32>,v:vec3<f32>,h:f32)->vec3<f32>{return mix(c,v,clamp(h,0.0,1.0));}
+// Authored adaptive tint fitted to Round 02 perceptual judgments.
+// HSV values use the lab's normalized RGB domain, not linearized HSV.
+struct ClockTintState {
+ b:vec3<f32>, c:vec3<f32>, v:vec3<f32>, t:vec3<f32>,
+ opponent:vec3<f32>, blend:vec3<f32>, transmission:vec3<f32>, bias:vec3<f32>,
+ h:f32, y:f32, rho:f32, mid:f32, tl:f32, value:f32, sat:f32
+};
+fn clockTintCandidate(id:u32,x:ClockTintState)->vec3<f32>{
+ let b=x.b;let c=x.c;let v=x.v;let t=x.t;let h=x.h;let y=x.y;let rho=x.rho;let mid=x.mid;let tl=x.tl;
+ let A=x.opponent;let B=x.blend;let C=x.transmission;let bias=x.bias;
+ switch id {
+ case 3u: {return clockTintAtten(clockTintReserve(A,clockTintVibrant(A),h),rho,.075);}
+ case 9u: {let g=clockTintDye(b,t,1.0,.12,.75)+clockTintAtten(A-b,rho,.20);return clockTintReserve(g,v,h*.75);}
+ case 11u: {return mix(B,v,h);}
+ case 13u: {return clockTintReserve(clockTintAtten(B,rho,.055),v,h);}
+ case 14u: {return clockTintReserve(clockTintAtten(B,rho*(.45+.55*mid),.055),v,h*.82);}
+ case 15u: {return clockTintReserve(clockTintAtten(B,rho*(.25+.75*sqrt(1.0-y)),.04),v,h*.76);}
+ case 16u: {return clockTintReserve(clockTintAtten(B,rho,.09),v,pow(h,1.8));}
+ case 17u: {return clockTintReserve(clockTintAtten(B,rho,.08),mix(v,clockTintDye(v,t,1.0,.16,1.0),.55),h*.55);}
+ case 19u: {let g=clockTintChroma(B,t,.08+.22*(1.0-tl));return clockTintReserve(clockTintAtten(g,rho,.12),v,h*.78);}
+ case 25u: {let g=clockTintDye(b,t,1.0,.035,1.6)+bias*mix(1.0,.11,rho);return clockTintReserve(g,v,h*.78);}
+ case 26u: {let g=clockTintDye(b,t,1.0,.07,1.0)+bias*mix(1.0,.13,rho);return clockTintReserve(g,v,min(1.0,h*1.25));}
+ case 27u: {let g=clockTintChroma(clockTintDye(b,t,1.0,.09,.65)+bias*mix(1.0,.22,rho),t,.22);return clockTintReserve(g,v,h*.72);}
+ case 28u: {let g=clockTintDye(b,t,1.0,.012,2.0)+bias*mix(1.0,.025,rho);return clockTintReserve(g,v,h*h*.82);}
+ case 29u: {let g=clockTintDye(b,t,1.0,.14,.85)+bias*mix(1.0,.08,rho*(.52+.48*mid));return clockTintReserve(g,v,h*.64);}
+ case 30u: {let targetY=clamp(clockTintLum(C),0.0,1.0)*mix(1.0,.13,rho);let g=clockTintShapedLuma(C,targetY);return clockTintReserve(g,v,h*.82);}
+ // 26 softened: same body, softer highlight mixture toward 25.
+ case 31u: {let g=clockTintDye(b,t,1.0,.07,1.0)+bias*mix(1.0,.13,rho);return clockTintReserve(g,v,mix(min(1.0,h*1.25),h*.78,.48));}
+ // 03 structure + 09 brightness: retain 03 edge delta, re-anchor body
+ // luminance to 09 without adding an extra rim.
+ case 32u: {
+  let body3=clockTintAtten(A,rho,.075);
+  let edge3=clockTintAtten(clockTintVibrant(A),rho,.075);
+  let body9=clockTintDye(b,t,1.0,.12,.75)+clockTintAtten(A-b,rho,.20);
+  let body=clockTintShapedLuma(body3,clamp(clockTintLum(body9),0.0,1.0));
+  return body+(edge3-body3)*h;
+ }
+ default: {return mix(c,v,h);}
+ }
+}
+// Circular hue coordinates with a continuous achromatic limit.
+fn clockTintHue(t:vec3<f32>,value:f32,sat:f32)->vec3<f32>{
+ if(value-min(t.r,min(t.g,t.b))<=.000001){return vec3<f32>(0.0);}
+ let h=atan2(sqrt(3.0)*(t.g-t.b),2.0*t.r-t.g-t.b)*57.2957795131;
+ let angle=h+select(0.0,360.0,h<0.0);
+ let deep=smoothstep(195.0,228.0,angle)*(1.0-smoothstep(275.0,310.0,angle))*smoothstep(.35,.80,sat);
+ let cyan=smoothstep(145.0,173.0,angle)*(1.0-smoothstep(195.0,226.0,angle));
+ let warm=smoothstep(18.0,43.0,angle)*(1.0-smoothstep(145.0,176.0,angle));
+ return vec3<f32>(deep,warm,cyan)*smoothstep(.03,.20,sat);
+}
+// Coefficients are accumulated before optical evaluation. A candidate
+// shared by adjacent knots is evaluated once; zero-weight candidates
+// never execute. This avoids a combinatorial expansion of shader paths.
+const CLOCK_TINT_IDS=array<u32,17>(3u,9u,11u,13u,14u,15u,16u,17u,19u,25u,26u,27u,28u,29u,30u,31u,32u);
+fn clockTintAdd(w:ptr<function,array<f32,17>>,k:u32,regime:u32,a:f32,bg:vec3<f32>,hue:vec3<f32>,h:f32){
+ if(a<=0.0){return;}
+ if(regime==0u){
+  switch k {
+   case 0u:{(*w)[0]+=a;}
+   case 1u:{(*w)[15]+=.45*a;(*w)[9]+=.35*a;(*w)[3]+=.20*a;}
+   case 2u:{(*w)[3]+=.40*a;(*w)[7]+=.35*a;(*w)[14]+=.25*a;}
+   case 3u:{(*w)[4]+=a;}
+   default:{(*w)[6]+=.85*a;(*w)[7]+=.15*a;}
+  }
+  return;
+ }
+ if(regime==1u){
+  switch k {
+   case 0u:{(*w)[2]+=a;}
+   case 1u:{(*w)[7]+=a;}
+   case 2u:{(*w)[8]+=.40*a;(*w)[13]+=.35*a;(*w)[1]+=.25*a;}
+   case 3u:{(*w)[16]+=a;}
+   default:{(*w)[6]+=a;}
+  }
+  return;
+ }
+ let deep=hue.x;let warm=hue.y;let cyan=hue.z;let cool=clamp(deep+cyan,0.0,1.0);
+ switch k {
+  case 0u:{let f=.7*deep+.5*cyan;(*w)[5]+=a*(1.0-f);(*w)[7]+=a*f;}
+  case 1u:{
+   let f=.55*bg.y+.40*bg.z;
+   // Small indigo was too light on light backgrounds. Protect the rim.
+   let b=a*mix(1.0,.68,deep*bg.y*(1.0-h));
+   (*w)[7]+=b*(1.0-f);(*w)[14]+=b*f;
+  }
+  case 2u:{
+   let w27=clamp(warm+.5*cyan,0.0,1.0-deep);
+   (*w)[1]+=a*deep;(*w)[11]+=a*w27;(*w)[10]+=a*(1.0-deep-w27);
+  }
+  case 3u:{
+   let w26=deep*.50+(1.0-deep)*(.60*bg.y+.25*bg.z);
+   let w29=deep*.30+(1.0-deep)*(.50*bg.x+.25*bg.y+.40*bg.z);
+   (*w)[10]+=a*w26;(*w)[13]+=a*w29;(*w)[9]+=a*(1.0-w26-w29);
+  }
+  default:{
+   (*w)[13]+=a*bg.y*.55;(*w)[10]+=a*bg.y*.45;
+   (*w)[11]+=a*bg.x*(.45-.20*deep);(*w)[8]+=a*bg.x*.30;(*w)[1]+=a*bg.x*(.25+.20*deep);
+   (*w)[9]+=a*bg.z*(1.0-cool);(*w)[12]+=a*bg.z*cool;
+  }
+ }
+}
+fn clockTintAtScale(w:ptr<function,array<f32,17>>,k:u32,a:f32,x:ClockTintState,bg:vec3<f32>,hue:vec3<f32>){
+ if(a<=0.0){return;}
+ if(x.value<=.5){
+  let q=smoothstep(0.0,.5,x.value);
+  clockTintAdd(w,k,0u,a*(1.0-q),bg,hue,x.h);
+  clockTintAdd(w,k,1u,a*q,bg,hue,x.h);
+ }else{
+  let q=smoothstep(.5,1.0,x.value);
+  clockTintAdd(w,k,1u,a*(1.0-q),bg,hue,x.h);
+  clockTintAdd(w,k,2u,a*q,bg,hue,x.h);
+ }
+}
+fn clockTintBackdrop(tile:Tile,region:GlassRegion)->vec3<f32>{
+ // Flat per-instance vertex calculation; no new render pass or texture.
+ // Every probe lies within the glyph rect, inside existing optical guards.
+ let route=tile.properties.y<0.0&&state.fit.w>0.0;
+ var extent=state.viewport.xy;var origin=tile.rect.xy-vec2<f32>(0.0,state.tintMeta.w);
+ if(route){extent.y=max(1.0,state.fit.w);origin.y-=state.pointer.w;}
+ var sum=0.0;var sum2=0.0;
+ for(var i=0u;i<9u;i++){
+  let xy=vec2<f32>(.16+.34*f32(i%3u),.20+.30*f32(i/3u));
+  let y=clamp(clockTintLum(clockBackdrop((origin+xy*tile.rect.zw)/extent,3.0,region.optics.z>0.5)),0.0,1.0);
+  sum+=y;sum2+=y*y;
+ }
+ let mean=sum/9.0;let spread=sqrt(max(0.0,sum2/9.0-mean*mean));
+ let mixed=smoothstep(.055,.17,spread);
+ let light=smoothstep(.25,.70,mean);
+ return vec3<f32>((1.0-mixed)*(1.0-light),(1.0-mixed)*light,mixed);
+}
+fn adaptiveClockTint(base:vec3<f32>,untinted:vec3<f32>,signed:f32,normal:vec2<f32>,pointScale:f32,edgeWidth:f32,tint:vec4<f32>,size:f32,bg:vec3<f32>,gain:f32)->vec3<f32>{
+ let t=clamp(tint.rgb,vec3<f32>(0.0),CLOCK_ONE);
+ let value=max(t.r,max(t.g,t.b));let sat=(value-min(t.r,min(t.g,t.b)))/max(value,.000001);
+ // White is the neutral material, with a continuous near-white approach.
+ let white=smoothstep(.85,1.0,min(t.r,min(t.g,t.b)));
+ if(white>=1.0){return untinted;}
+ let c=nativeHalf3(base+vec3<f32>(.25));let v=clockTintVibrant(c);
+ let len=max(length(normal),.0001);let dist=-signed/pointScale/len;let aa=max(edgeWidth/pointScale/len,.0001);let n=normal/len;
+ let h=clamp(nativeHalf1(clockHighlightLobe(dist,aa,n,vec2<f32>(.7071067811865476,-.7071067811865476))+clockHighlightLobe(dist,aa,n,vec2<f32>(-.7071067811865476,.7071067811865476))),0.0,1.0);
+ let tl=clamp(clockTintLum(t),0.0,1.0);let rho=clamp(1.0-value+.22*value*(1.0-tl),0.0,1.0);
+ let bias=vec3<f32>(.25)+(t-vec3<f32>(tl))*.25;let y=clamp(clockTintLum(c),0.0,1.0);
+ let x=ClockTintState(base,c,v,t,clockTintChroma(c,t,.5),clockTintRecolor(c,t,.85),clockTintChroma(base,t,.28)+bias,bias,h,y,rho,4.0*y*(1.0-y),tl,value,sat);
+ let pos=clamp((size-10.0)/86.0,0.0,1.0)*4.0;
+ let lo=min(u32(floor(pos)),3u);let w=smoothstep(0.0,1.0,pos-f32(lo));
+ let hue=clockTintHue(t,value,sat);
+ var weights:array<f32,17>;
+ clockTintAtScale(&weights,lo,1.0-w,x,bg,hue);
+ clockTintAtScale(&weights,lo+1u,w,x,bg,hue);
+ var q=vec3<f32>(0.0);
+ for(var i=0u;i<17u;i++){
+  if(weights[i]>0.0){q+=weights[i]*clockTintCandidate(CLOCK_TINT_IDS[i],x);}
+ }
+ // Interaction was not part of the fit. Use R2's dark-body protection.
+ q=clamp(q+vec3<f32>(.075*gain*mix(1.0,.20+.80*h,rho)),vec3<f32>(-.75),vec3<f32>(1.2));
+ return mix(untinted,q,clamp(tint.a,0.0,1.0)*(1.0-white));
+}
+
 // Shared Clear face and pigment stages, also used by authored silhouettes.
 fn clearFace(baseColor:vec3<f32>,darkFace:bool)->vec3<f32>{
   let faceBlack=select(0.20,0.05,darkFace);
@@ -876,6 +1069,11 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
     // light gains, on the existing vibrant glyph only, never a button face.
     let gain=clamp(region.optics.w,0.0,1.8);
     if(gain>0.0){color=clamp(color+vec3<f32>(0.075*min(gain,1.0)+0.075*max(gain-1.0,0.0)),vec3<f32>(-0.75),vec3<f32>(1.2));}
+    let clockTint=tintTiles[in.tileIndex];
+    if(clockTint.w>0.0){
+      color=adaptiveClockTint(base,color,signed,field.yz,pointScale,nativeWidth,clockTint,
+        region.face1.x*titleScale,in.clockTintBackdropWeights,gain);
+    }
   }else if(regular){
     let source=mipSample(interactiveInnerUV,innerLOD);
     // Source is opaque. No extra fill blend or endpoint color ramp:

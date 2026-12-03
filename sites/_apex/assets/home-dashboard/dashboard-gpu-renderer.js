@@ -40,7 +40,7 @@ import {closeUnderlayClip} from "./dashboard-glass-close-clip.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSource} from "./dashboard-glass-startup.js";
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
-import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,rasterClockText,rasterClockAlpha,clockInkWidth,measureClockInkRight} from "./dashboard-glass-text.js";
+import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,resolveClockTint,rasterClockText,rasterClockAlpha,clockInkWidth,measureClockInkRight} from "./dashboard-glass-text.js";
 import {DISMISS_MS,clockEntryDismissElapsed,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
 
 // Layer zero is the live mosaic. Layer one samples its completed GPU
@@ -207,7 +207,8 @@ function authPaneMaterialTag(node){
   return -2;
 }
 function authPaneTint(node,scheme){
-  if(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))return tintParameters("none",undefined,scheme);
+  if(node.hasAttribute("data-glass-text"))return resolveClockTint(node.dataset.clockTint,node.dataset.clockTintStrength??1);
+  if(node.hasAttribute("data-glass-dropdown"))return tintParameters("none",undefined,scheme);
   if(node.hasAttribute("data-home-cta-glass")){
     // The same computed CSS transition value drives tint and scale timing.
     const raw=Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"));
@@ -897,7 +898,8 @@ async function initialize(){
       "home-cta":node.dataset.publicProjectGlass?
       "project-"+node.dataset.publicProjectGlass:node.hasAttribute("data-auth-glass-card")?
       "card":node.hasAttribute("data-auth-glass-submit")?"submit":"neutral");
-    const liveTints=panes.map(node=>node.hasAttribute("data-home-cta-glass")?
+    const liveTints=panes.map(node=>node.hasAttribute("data-glass-text")?
+      JSON.stringify([node.dataset.clockTint??"",node.dataset.clockTintStrength??""]):node.hasAttribute("data-home-cta-glass")?
       getComputedStyle(node).getPropertyValue("--home-cta-tint").trim():"").join(",");
     const key=value.name+"|"+value.opacity+"|"+value.scheme+"|"+tileCount+
       "|"+scheme+"|"+roles.join(",")+"|"+liveTints;
@@ -1001,10 +1003,21 @@ async function initialize(){
     let animating=false;
     for(let i=0;i<panes.length;i++){
       const node=panes[i];
+      // Clock-only lane: actual untransformed CSS font size, with live
+      // transform applied by the shader. No extra style read if untinted.
+      const clockSlot=tileCount+i;
+      if(node.hasAttribute("data-glass-text")&&tintData[clockSlot*4+3]>0){
+        const size=Number.parseFloat(getComputedStyle(node).fontSize);
+        regionData[clockSlot*REGION_FLOATS+12]=Number.isFinite(size)?size:0;
+      }
       if(node.hasAttribute("data-studio-projects-clock")){
         const gain=Math.max(0,Math.min(1.8,Number.parseFloat(getComputedStyle(node).getPropertyValue("--studio-clock-glow"))||0));
         regionData[(tileCount+i)*REGION_FLOATS+7]=gain;
-        if(audit.studioProjectsClock)audit.studioProjectsClock.glow=gain;
+        if(audit.studioProjectsClock){
+          audit.studioProjectsClock.glow=gain;
+          audit.studioProjectsClock.tint=Array.from(tintData.subarray(clockSlot*4,clockSlot*4+4));
+          audit.studioProjectsClock.tintFontSize=regionData[clockSlot*REGION_FLOATS+12];
+        }
         continue;
       }
       if(touchCtaPaint.matches&&node.hasAttribute("data-home-cta-glass")){
@@ -2793,7 +2806,7 @@ async function initialize(){
   document.fonts?.ready.then(()=>{sourcePainter.invalidate();requestRender();});
   const materialObserver=new MutationObserver(()=>requestRender());
   materialObserver.observe(document.documentElement,{subtree:true,attributes:true,
-    attributeFilter:["data-glass-material"]});
+    attributeFilter:["data-glass-material","data-clock-tint","data-clock-tint-strength"]});
   const authSizeObserver=routeMount?new ResizeObserver(()=>{
     // The resize frame has already measured and submitted these exact
     // route dimensions. Do not enqueue a second full optical frame for
@@ -2866,6 +2879,27 @@ async function initialize(){
           await device.queue.onSubmittedWorkDone();
         }else{lastFrameTime=performance.now();requestRender();}
         return audit.frameCount;
+      }
+    }:{}),
+    ...(OFFSCREEN_CI&&new URLSearchParams(location.search).has("glass-source-proof")?{
+      async clockDisplayProof(rect){
+        if(!offscreenFrame||!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))throw TypeError("Clock proof region required");
+        const x=Math.max(0,Math.floor(rect[0]*dpr)),y=Math.max(0,Math.floor((rect[1]-sceneTop)*dpr));
+        const w=Math.min(offscreenFrame.width-x,Math.max(1,Math.ceil(rect[2]*dpr)));
+        const h=Math.min(offscreenFrame.height-y,Math.max(1,Math.ceil(rect[3]*dpr)));
+        if(w<1||h<1||w*h>500000)throw RangeError("Clock proof region outside bounded output");
+        const stride=Math.ceil(w*4/256)*256,b=device.createBuffer({size:stride*h,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+        try{
+          const enc=device.createCommandEncoder({label:"CI-only clock fragment output proof"});
+          enc.copyTextureToBuffer({texture:offscreenFrame,origin:[x,y,0]},{buffer:b,bytesPerRow:stride,rowsPerImage:h},[w,h,1]);
+          device.queue.submit([enc.finish()]);await b.mapAsync(GPUMapMode.READ);
+          const raw=new Uint8Array(b.getMappedRange()),bytes=new Uint8Array(w*h*4);
+          const bgra=format.startsWith("bgra");let sum=0;
+          for(let j=0;j<h;j++){bytes.set(raw.subarray(j*stride,j*stride+w*4),j*w*4);}
+          for(let i=0;i<bytes.length;i+=4)sum+=.2126*bytes[i+(bgra?2:0)]+.7152*bytes[i+1]+.0722*bytes[i+(bgra?0:2)];
+          const digest=await crypto.subtle.digest("SHA-256",bytes);
+          return {width:w,height:h,mean:sum/(w*h),digest:Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("")};
+        }finally{b.destroy();}
       }
     }:{}),
     ...(new URLSearchParams(location.search).has("glass-source-proof")?{async sourceRegionDigest(kind,rect,mode="digest"){

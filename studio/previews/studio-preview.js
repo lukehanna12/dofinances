@@ -63,6 +63,61 @@
   // the existing renderer's pointer frame scheduling (no independent loop).
   const clock=document.querySelector("[data-studio-projects-clock]");
   if(clock){
+    // Local Studio preference only; no site-wide default color is invented.
+    const panel=document.createElement("section");
+    panel.id="studio-clock-tint";
+    panel.innerHTML='<h2>Clock text tint</h2><label>Target <select data-clock-target><option value="action">See Projects</option><option value="brand">DoFinances</option></select></label><label>Color <input type="color" data-clock-color value="#ffad29"></label><label>Hex RGBA <input type="text" data-clock-hex value="#ffad29ff" maxlength="9" spellcheck="false"></label><label>Alpha <output data-clock-alpha-output>100%</output><input type="range" data-clock-alpha min="0" max="1" step="0.001" value="1"></label><label>Strength <output data-clock-strength-output>100%</output><input type="range" data-clock-strength min="0" max="1" step="0.001" value="1"></label><button type="button" data-clock-reset>Reset to untinted</button><p>Adaptive material | Requires WebGPU</p>';
+    sidebar.append(panel);
+    const q=name=>panel.querySelector("[data-clock-"+name+"]");
+    const target=q("target"),color=q("color"),hex=q("hex"),alpha=q("alpha"),strength=q("strength");
+    const storageKey="dofinances.studio.clock-tint.v1",owners={action:clock,brand:document.getElementById("dashboard-title")};
+    const defaults=()=>({hex:"#ffad29",alpha:1,strength:1,enabled:false});
+    const states={action:defaults(),brand:defaults()};
+    const unit=v=>Math.max(0,Math.min(1,v));
+    try{
+      const saved=JSON.parse(localStorage.getItem(storageKey)||"{}");
+      for(const name of Object.keys(states)){
+        const x=saved[name];
+        if(x&&/^#[0-9a-f]{6}$/i.test(x.hex)&&Number.isFinite(x.alpha)&&Number.isFinite(x.strength))
+          states[name]={hex:x.hex,alpha:unit(x.alpha),strength:unit(x.strength),enabled:x.enabled===true};
+      }
+    }catch{}
+    const byte=v=>Math.round(v*255).toString(16).padStart(2,"0");
+    function apply(name){
+      const node=owners[name],x=states[name];if(!node)return;
+      if(x.enabled){
+        // Floating alpha preserves slider precision independently of hex.
+        const rgb=[1,3,5].map(i=>parseInt(x.hex.slice(i,i+2),16)/255);
+        node.dataset.clockTint=[...rgb,x.alpha].join(" ");
+        node.dataset.clockTintStrength=String(x.strength);
+      }else{
+        delete node.dataset.clockTint;delete node.dataset.clockTintStrength;
+      }
+    }
+    function paint(){
+      const x=states[target.value];color.value=x.hex;hex.value=x.hex+byte(x.alpha);
+      alpha.value=x.alpha;strength.value=x.strength;
+      q("alpha-output").value=(x.alpha*100).toFixed(1)+"%";
+      q("strength-output").value=(x.strength*100).toFixed(1)+"%";
+      q("reset").disabled=!x.enabled;
+    }
+    function commit(patch){
+      const name=target.value;Object.assign(states[name],patch);apply(name);paint();
+      try{localStorage.setItem(storageKey,JSON.stringify(states))}catch{}
+    }
+    target.addEventListener("change",paint);
+    color.addEventListener("input",()=>commit({hex:color.value,enabled:true}));
+    hex.addEventListener("change",()=>{
+      const v=hex.value.trim();
+      if(/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(v))
+        commit({hex:v.slice(0,7).toLowerCase(),alpha:v.length===9?parseInt(v.slice(7),16)/255:states[target.value].alpha,enabled:true});
+      else paint();
+    });
+    alpha.addEventListener("input",()=>commit({alpha:Number(alpha.value),enabled:true}));
+    strength.addEventListener("input",()=>commit({strength:Number(strength.value),enabled:true}));
+    q("reset").addEventListener("click",()=>commit({enabled:false}));
+    for(const name of Object.keys(states))apply(name);
+    paint();
     let finger=null;
     const pressed=value=>{
       if(clock.hasAttribute("data-studio-clock-touch-pressed")!==value)

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CLOCK_TEXT_PROFILE as p,clockTextMaterialLanes,encodeClockDistance,decodeClockDistance,floatToHalf,clockTextField,registerGlassText,clockInkWidth} from "../sites/_apex/assets/home-dashboard/dashboard-glass-text.js";
+import {CLOCK_TEXT_PROFILE as p,clockTextMaterialLanes,encodeClockDistance,decodeClockDistance,floatToHalf,clockTextField,registerGlassText,clockInkWidth,resolveClockTint,setClockTextTint} from "../sites/_apex/assets/home-dashboard/dashboard-glass-text.js";
 import {validateGlassMaterial} from "../sites/_apex/assets/home-dashboard/dashboard-glass-material.js";
 test("clock profile carries finite native scalar and matrix witness",()=>{
  assert.equal(validateGlassMaterial("clock-text"),"clock-text");
@@ -82,4 +82,25 @@ test("detail clock and icon read the raw artwork capture without inactive glass"
  assert.match(shader,/let rawUV=nativeHalf2\(baseUV\+nativeHalf2\(displacement\/backdropExtent\)\)/);
  assert.match(shader,/source=clearFace\(projectRegionCaptureSample\(rawUV,lod-1.0\).rgb,darkFace\)/);
  assert.match(renderer,/if\(node.hasAttribute\("data-project-detail-clock"\)\)\{[\s\S]*?regionData\[\(tileCount\+i\)\*REGION_FLOATS\+6\]=1/);
+});
+
+test("clock tint accepts full RGBA, float strength and exact neutral endpoints",()=>{
+ assert.deepEqual(resolveClockTint(undefined),{rgb:[0,0,0],opacity:0,active:false});
+ assert.deepEqual(resolveClockTint("#000"),{rgb:[0,0,0],opacity:1,active:true});
+ assert.deepEqual(resolveClockTint("#abcdef00"),{rgb:[171/255,205/255,239/255],opacity:0,active:false});
+ assert.deepEqual(resolveClockTint("#1234",.25),{rgb:[17/255,34/255,51/255],opacity:68/255*.25,active:true});
+ assert.deepEqual(resolveClockTint("0.123 0.456 0.789 0.987",.321),{rgb:[.123,.456,.789],opacity:.987*.321,active:true});
+ for(const bad of ["#xyz","1 0 NaN 1","1 2 3","Infinity 0 0 1"])assert.equal(resolveClockTint(bad).active,false);
+ assert.equal(resolveClockTint("#000000",0).opacity,0);
+ const node={dataset:{}};setClockTextTint(node,[.1,.2,.3,.4],.5);
+ assert.equal(resolveClockTint(node.dataset.clockTint,node.dataset.clockTintStrength).opacity,.2);
+ setClockTextTint(node,null);assert.deepEqual(node.dataset,{});
+});
+test("adaptive clock tint is isolated from native and generic material paths",()=>{
+ const shader=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-glass.wgsl",import.meta.url),"utf8");
+ assert.match(shader,/if\(clockTint.w>0.0\)\{\s*color=adaptiveClockTint/);
+ assert.match(shader,/region.face1.x\*titleScale/);
+ assert.match(shader,/if\(weights\[i\]>0.0\)\{q\+=weights\[i\]\*clockTintCandidate/);
+ assert.match(shader,/return mix\(untinted,q,clamp\(tint.a,0.0,1.0\)\*\(1.0-white\)\)/);
+ assert.match(shader,/if\(white>=1.0\)\{return untinted;\}/);
 });

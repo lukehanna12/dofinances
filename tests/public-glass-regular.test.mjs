@@ -55,5 +55,5 @@ test("Regular uses one shared GPU shader, material buffer and both frame paths",
  assert.match(r,/binding:5,resource:\{buffer:materialBuffer\}/);
  assert.equal((r.match(/syncMaterialProfiles\(panes\);/g)||[]).length,2);
  assert.equal((r.match(/const panes=authPaneElements\(\);\s*const authAnimating=paintAuthPanes\(panes\);/g)||[]).length,2);
- assert.match(r,/attributeFilter:\["data-glass-material"\]/);
+ assert.match(r,/attributeFilter:\["data-glass-material"(?:,[^\]]+)?\]/);
 });

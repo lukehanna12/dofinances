@@ -15,7 +15,7 @@ function once(value,from,to){
 }
 function decorate(html){
   const head='<link rel="stylesheet" href="/assets/studio-preview.css?v='+version("studio-preview.css")+'">\n<meta name="robots" content="noindex, nofollow">\n';
-  const body=overlay()+'\n<script src="/assets/studio-preview.js"></script>\n';
+  const body=overlay()+'\n<script src="/assets/studio-preview.js?v='+version("studio-preview.js")+'"></script>\n';
   return once(once(html,"</head>",head+"</head>"),"</body>",body+"</body>");
 }
 export function packageStudio(output){
