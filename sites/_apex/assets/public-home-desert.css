@@ -1,6 +1,5 @@
 /* Real public Home only: 75% of the fixed 950/11px mosaic square.
- * The viewBox is the full visible animation envelope, not the source's
- * square canvas. Keep the original aspect ratio and transparent backdrop. */
+ * Preserve the existing placement and height; use v6's 2.2:1 vector envelope. */
 body.public-home:not([data-studio-preview]){
   --public-desert-height:calc((1080px - 10 * 13px) / 11 * .75);
   --public-desert-bottom:12px;
@@ -10,7 +9,7 @@ body.public-home:not([data-studio-preview]){
   left:max(12px,env(safe-area-inset-left,0px));
   bottom:calc(var(--public-desert-bottom) + env(safe-area-inset-bottom,0px));
   height:var(--public-desert-height);
-  width:auto;aspect-ratio:1717.514 / 1029.75;
+  width:auto;aspect-ratio:220 / 100;
   padding:0;border:0;border-radius:0;background:transparent;color:#f7f9fa;
   display:block;cursor:pointer;touch-action:manipulation;user-select:none;
   -webkit-tap-highlight-color:transparent;
@@ -27,7 +26,7 @@ body.public-home:not([data-studio-preview])[data-home-layout="corner"] .dashboar
 body.public-home[data-home-layout="corner"] #public-desert-button{
   left:max(var(--public-home-margin),env(safe-area-inset-left,0px));
 }
-/* Keep the entire 108px-wide hit area clear of the centered CTA stack and
+/* Keep the entire v6 hit area clear of the centered CTA stack and
  * copyright on narrow phones; do not shrink the actual scene. */
 @media(max-width:440px){
   body.public-home:not([data-studio-preview]){--public-desert-bottom:38px}

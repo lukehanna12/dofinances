@@ -141,6 +141,7 @@ try{
  assert.ok(ready,"Public Home did not create its 66 Dashboard squares");
  const desertState=await evaluate(`(()=>{const b=document.getElementById("public-desert-button");if(!b)return null;const first=b.dataset.state;b.click();const second=b.dataset.state;b.click();return {first,second,third:b.dataset.state,pressed:b.getAttribute("aria-pressed"),tag:b.tagName,role:b.getAttribute("role"),svg:!!b.querySelector("svg")};})()`);
  assert.deepEqual(desertState,{first:"day",second:"night",third:"day",pressed:"false",tag:"BUTTON",role:null,svg:true},"Native desert control toggles both states in reduced motion");
+ assert.deepEqual(await evaluate(`(()=>{const b=document.getElementById("public-desert-button");return {viewBox:b.querySelector("svg").getAttribute("viewBox"),birds:b.querySelectorAll("[data-bird]").length,sunRadius:b.querySelector("[data-body=sun] circle").getAttribute("r")};})()`),{viewBox:"0 0 220 100",birds:2,sunRadius:"26"},"Public Home uses v6 desert artwork");
  const expression=[
  '(()=>{const grid=document.getElementById("cta6-mosaic");',
  'const logo=document.getElementById("dashboard-title");',
@@ -221,7 +222,7 @@ try{
   }
   near(g.square.width,(1080-130)/11,"Fixed square size",width);
   near(g.desert.height,.75*g.square.height,"Desert full animation envelope",width);
-  near(g.desert.width,g.desert.height*1717.514/1029.75,"Desert aspect ratio",width);
+  near(g.desert.width,g.desert.height*220/100,"Desert aspect ratio",width);
   assert.ok(g.desert.left>=0&&g.desert.top>=0&&g.desert.top+g.desert.height<=height,"Desert stays inside the viewport");
   const overlaps=(a,b)=>a.left<b.left+b.width-.5&&a.left+a.width>b.left+.5&&a.top<b.top+b.height-.5&&a.top+a.height>b.top+.5;
   assert.ok(!overlaps(g.desert,g.logo)&&!g.items.some(item=>overlaps(g.desert,item.rect))&&!overlaps(g.desert,g.footer),"Desert hit target clears logo, CTAs and copyright");
