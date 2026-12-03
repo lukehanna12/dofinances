@@ -1,8 +1,9 @@
 // Shared public landing optical emission renderer. Geometry and history live in
 // a conforming adaptive vector mesh in normalized material space. Native
 // display pixels are generated only for presentation, never for simulation.
-// The final, composited light (not a moving opacity mask) has a persistent
-// per-channel history. No focus, diffusion or highlight change can bypass it.
+// The controller retains one scalar light power. The same optical field is
+// evaluated on both rise and release: chromatic and white components follow
+// their original response curves rather than fading independently.
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -81,7 +82,7 @@ export function setOpticalPrewarmEnabled(enabled){
 // pointer-event backlog. No approximation is made to the optical solve.
 export function mergeOpticalInput(previous,next){
   if(!previous)return {peak:next,latest:next};
-  const strength=v=>Math.min(v.power,v.target);
+  const strength=v=>v.power;
   return {peak:strength(next)>=strength(previous.peak)?next:previous.peak,latest:next};
 }
 export function canSkipOpticalSolve(values,peak,index,upper,fall){
@@ -494,8 +495,8 @@ export function sampleOpticalPresentation(state,size,audit=false){
     for(let i=0;i<peak.length;i++)emitted[i]=actualPeak(i);
     state.presentationVertexPeak=peak;state.presentationVertexSuppression=suppression;
   }
-  // Uniform saturation/release is exactly a scalar multiplication of
-  // the same continuous field. Cache only the current presentation's
+  // Uniform saturation and darkness are exact scalar solutions.
+  // Cache only the current presentation's
   // unscaled sums and invalidate on any size, geometry or rim change.
   // No display-resolution lookup is used for optical simulation.
   if(uniform&&!audit){
@@ -524,7 +525,7 @@ export function sampleOpticalPresentation(state,size,audit=false){
     return {pixels,peak:null,values:null,rendered:null};
   }
   state.presentationUniform=null;
-  // Leave the uniform scalar fast path untouched. For a reused native
+  // For a reused native
   // lattice, nonuniform presentation need not visit pixels whose exact
   // assigned subpixel triangles have all-zero peaks. Use the existing
   // triangle map rather than changing edge ownership or interpolation.
@@ -660,7 +661,7 @@ export function readSurfaceLight(canvas,{history=true}={}){
 export function updateSurfaceLight(state,power,target,focus,now){
   if(!state)return false;
   // Only a contributing or queued emitter needs a current radius.
-  if(!target&&!state.maximum&&!pendingInputs.has(state.id)&&!batchIds.has(state.id))return false;
+  if(!power&&!target&&!state.maximum&&!pendingInputs.has(state.id)&&!batchIds.has(state.id))return false;
   measureSurfaceRadius(state);
   // DPR changes update presentation only; never resample optical history.
   state.desiredSize=Math.max(1,Math.ceil(state.width*SPAN*(devicePixelRatio||1)));
@@ -674,16 +675,16 @@ export function updateSurfaceLight(state,power,target,focus,now){
   if(changed&&emitting)writeFrame(state);
   return emitting;
 }
-function renderSurfaceLight(state,power,target,focus,now){
+export function renderSurfaceLight(state,power,target,focus,now){
   if(!state?.ready)return false;
-  if(!state.maximum&&!target)return false;
+  if(!state.maximum&&!power&&!target)return false;
   const dt=state.time?Math.max(0,now-state.time):0;
   state.time=now;
-  const requested=clamp(Math.min(power,target));
+  const requested=clamp(power);
   const oldPerimeter=state.perimeterStrength??0;
   state.perimeterStrength=advancePerimeterStrength(oldPerimeter,perimeterTarget(target),dt);
-  // Neither a lower input target nor a change of direction replaces the
-  // visible history. All channels fall by at most elapsedMs / 3000.
+  // Power already includes the controller's three-second persistence.
+  // Evaluate the same transfer function at that power in either direction.
   const uniform=smooth((requested-.82)/.18);
   // A fully saturated, stationary field does not need another pixel
   // upload. Still advance its clock so the next decay begins correctly.
@@ -691,61 +692,55 @@ function renderSurfaceLight(state,power,target,focus,now){
     if(state.perimeterStrength!==oldPerimeter)writeFrame(state);
     return true;
   }
-  const proximity=focus?.proximity??0;
+  const proximity=focus?.proximity??1;
   const fx=focus?.sourceX??.5,fy=focus?.sourceY??.5;
   const depth=.24+.10*proximity;
   const diffuse=clamp(requested)**1.75;
   let max=0;
-  const {values,peak,pointIndices,materialData}=state,fall=dt/DECAY_MS;
+  const {values,peak,pointIndices,materialData}=state;
   let solved=0,skipped=0;
-  // Saturation and its unchallenged release are a single exact scalar
-  // over the mesh. No per-vertex history writes, disk solves, or material
-  // allocations are required until a new local exposure can win.
-  const remaining=state.uniformStrength==null?-1:Math.max(0,state.uniformStrength-fall);
-  if(uniform>=1||remaining>=requested){
-    state.uniformStrength=uniform>=1?1:remaining;state.maximum=state.uniformStrength;
+  // Saturation and darkness have exact uniform solutions. In between,
+  // do not retain a uniformly fading copy of the saturated white field.
+  if(uniform>=1||!requested){
+    state.uniformStrength=uniform>=1?1:0;state.maximum=state.uniformStrength;
     state.saturated=uniform>=1;state.stats={solved:0,skipped:pointIndices.length,points:pointIndices.length,uniform:true};
     writeFrame(state);return state.maximum>0;
   }
-  if(state.uniformStrength!=null){
-    for(let i=0;i<values.length;i++)values[i]=peak[i]>0?state.uniformStrength:0;
-    state.uniformStrength=null;
-  }
-  if(!requested){
-    for(let i=0;i<values.length;i++){const v=Math.max(0,values[i]-dt/DECAY_MS);values[i]=v;if(v>max)max=v;}
-  }else{
+  state.uniformStrength=null;
+  // The seven-sample integral depends on geometry and focus, not power.
+  // Reuse its exact coefficients across the centered release and any
+  // stationary exposure, avoiding repeated expensive directional solves.
+  let cache=state.lightCoefficients;
+  if(!cache||cache.mesh!==materialData||cache.x!==fx||cache.y!==fy||cache.depth!==depth){
+    cache={mesh:materialData,x:fx,y:fy,depth,coefficients:new Float64Array(pointIndices.length*6)};
+    state.lightCoefficients=cache;
     for(let n=0;n<pointIndices.length;n++){
-      const idx=pointIndices[n]*3,o=n*19;
+      const o=n*19,k=n*6;
       const x=materialData[o],y=materialData[o+1],tube=materialData[o+2],wireBase=materialData[o+3],near=materialData[o+4],halo=materialData[o+5],spill=materialData[o+6],rim=materialData[o+7],spread=materialData[o+8],
         nx=materialData[o+9],ny=materialData[o+10],nz=materialData[o+11],height=materialData[o+12],tx=materialData[o+13],ty=materialData[o+14],tz=materialData[o+15];
-      // Every local goal is <= requested. While an existing channel's
-      // linear afterglow exceeds that upper bound, the expensive disk
-      // integral cannot possibly change the answer. This is exact, and
-      // especially important immediately after leaving full brightness.
-      if(canSkipOpticalSolve(values,peak,idx,requested,fall)){
-        for(let ch=0;ch<3;ch++){const i=idx+ch,v=Math.max(0,values[i]-fall);values[i]=v;if(v>max)max=v;}
-        skipped++;continue;
-      }
-      solved++;
-      const lx=fx-x,ly=fy-y;
-      const surface=diskSurfaceLighting(nx,ny,nz,tx,ty,tz,lx,ly,depth,height);
+      const surface=diskSurfaceLighting(nx,ny,nz,tx,ty,tz,fx-x,fy-y,depth,height);
       const broad=.18+.82*surface.beam,tileBroad=.18+.82*surface.tileBeam;
-      // The embedded centerline remains an emitter. The raised face and
-      // its inward quarter-circle shoulders scatter the disk light;
-      // their normals control glints, not the SVG outline or wire width.
-      const wire=clamp(wireBase+.43*near);
-      const w=clamp((.65*wire+.24*near)*broad+diffuse*(.55*tube*surface.specular+.22*tube*surface.diffuse+.07*halo)*broad);
-      const c=clamp((.72*wire+.38*halo+.12*spill)*broad+diffuse*(.48*tube*surface.diffuse+.14*spill)*broad);
-      const ct=(.10*spread+.14*rim*surface.tileDiffuse)*tileBroad*requested;
-      const wt=(.036*spread+.13*rim*surface.tileSpecular)*tileBroad*requested;
-      const b=clamp(w+wt);
-      for(let ch=0;ch<3;ch++){
-        const a=clamp(materialData[o+16+ch]*(c+ct));
-        const local=peak[idx+ch]>0?clamp((1-(1-a)*(1-b))/peak[idx+ch]):0;
-        const goal=requested*mix(local,1,uniform);
-        const v=advanceSurfaceEmission(values[idx+ch],goal,dt);
-        values[idx+ch]=v;if(v>max)max=v;
-      }
+      const wire=clamp(wireBase+.43*near),q=cache.coefficients;
+      q[k]=(.65*wire+.24*near)*broad;
+      q[k+1]=(.55*tube*surface.specular+.22*tube*surface.diffuse+.07*halo)*broad;
+      q[k+2]=(.72*wire+.38*halo+.12*spill)*broad;
+      q[k+3]=(.48*tube*surface.diffuse+.14*spill)*broad;
+      q[k+4]=(.10*spread+.14*rim*surface.tileDiffuse)*tileBroad;
+      q[k+5]=(.036*spread+.13*rim*surface.tileSpecular)*tileBroad;
+    }
+    solved=pointIndices.length;
+  }else skipped=pointIndices.length;
+  const q=cache.coefficients;
+  for(let n=0;n<pointIndices.length;n++){
+    const idx=pointIndices[n]*3,o=n*19,k=n*6;
+    const w=clamp(q[k]+diffuse*q[k+1]);
+    const c=clamp(q[k+2]+diffuse*q[k+3]);
+    const ct=q[k+4]*requested,wt=q[k+5]*requested,b=clamp(w+wt);
+    for(let ch=0;ch<3;ch++){
+      const a=clamp(materialData[o+16+ch]*(c+ct));
+      const local=peak[idx+ch]>0?clamp((1-(1-a)*(1-b))/peak[idx+ch]):0;
+      const goal=peak[idx+ch]>0?requested*mix(local,1,uniform):0;
+      values[idx+ch]=goal;if(goal>max)max=goal;
     }
   }
   state.maximum=max;state.saturated=uniform===1;
@@ -756,9 +751,9 @@ function renderSurfaceLight(state,power,target,focus,now){
 
 // The renderer runs unchanged in a dedicated worker. SVG extraction
 // remains DOM-side, but nearest-chord construction, quarter-circle
-// filtering, seven-sample shading, emission history and RGBA encoding
+// filtering, seven-sample shading, optical response and RGBA encoding
 // all execute off the animation thread. Only completed pixel buffers
-// cross to the canvas. Float history is copied solely on explicit
+// cross to the canvas. Float fields are copied solely on explicit
 // inspection, never for ordinary interaction.
 if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalScope){
   const surfaces=new Map();

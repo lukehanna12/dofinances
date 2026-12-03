@@ -498,7 +498,10 @@ try{
           const f=await wait(v=>v.time===t&&!!v.rendered,"presented optical timestamp "+ms);
           return {rim:f.perimeterStrength,maximum:f.maximum,backend:f.backend,mesh:f.mesh.model,size:f.size,values:f.values.slice(),emitted:f.rendered.slice(),pixels:c.getContext("2d").getImageData(0,0,c.width,c.height).data};
         };
-        const first=await step(0,1,1),rise=await step(45,1,1),peak=await step(90,1,1),half=await step(135,1,0),off=await step(180,1,0);
+        const reference=await step(0,.75,.75),first=await step(100,1,1),rise=await step(145,1,1),peak=await step(190,1,1),half=await step(235,.985,0,null),off=await step(280,.97,0,null);
+        const reverse=await step(940,.75,0,null);
+        const reverseError=reverse.values.reduce((max,v,i)=>Math.max(max,Math.abs(v-reference.values[i])),0);
+        const cleared=await step(3240,0,0,null);
         let maxRemoved=0,maxSlowDrop=0,maxCanvasError=0;
         for(let i=0;i<peak.emitted.length;i++){
           maxRemoved=Math.max(maxRemoved,peak.emitted[i]*.97-off.emitted[i]);
@@ -509,11 +512,10 @@ try{
         const centerError=Math.abs(peak.emitted[center]*.97-off.emitted[center]);
         let directional=null;
         if(document.body.dataset.studioPreview==="landing-page"){
-          await step(3300,0,0);
           const left={proximity:1,sourceX:.23,sourceY:.5,core:1},right={...left,sourceX:.77};
           await step(3400,1,1,left);const a=await step(3490,1,1,left);
           const b=await step(3580,1,1,right);
-          const c=await step(3590,1,0,right),d=await step(5090,0,0,right),e=await step(6590,0,0,right);
+          const c=await step(3590,1,0,null),d=await step(5090,.5,0,null),e=await step(6590,0,0,null);
           // Hold the base uniformly saturated when changing position. New
           // emission should appear on the right perimeter without erasing
           // previous left-hand light.
@@ -521,15 +523,15 @@ try{
           const sum=(f,i)=>f.emitted[i]+f.emitted[i+1]+f.emitted[i+2];
           directional={leftGain:sum(b,l)-sum(a,l),rightGain:sum(b,r)-sum(a,r),release:[c.rim,d.rim,e.rim]};
         }
-        return {directional,backend:off.backend,mesh:off.mesh,fade:m.PERIMETER_FADE_MS,rise:[first.rim,rise.rim,peak.rim],fall:[peak.rim,half.rim,off.rim],otherGlow:off.maximum,maxRemoved,maxSlowDrop,maxCanvasError,centerError};
+        return {directional,backend:off.backend,mesh:off.mesh,fade:m.PERIMETER_FADE_MS,rise:[first.rim,rise.rim,peak.rim],fall:[peak.rim,half.rim,off.rim],otherGlow:off.maximum,reverseError,cleared:cleared.maximum,maxCanvasError};
       }finally{m.disposeSurfaceLight(state);tile.remove();}
     })()`);
     assert.equal(result.backend,"worker");assert.equal(result.mesh,"continuous-adaptive-triangles");
-    if(apex){assert.equal(result.fade,90);assert.deepEqual(result.rise,[0,.5,1]);assert.deepEqual(result.fall,[1,.5,0]);}
-    else {assert.equal(result.fade,3000);assert.ok(result.rise[0]===0&&result.rise[1]>0&&result.rise[2]>=result.rise[1]);assert.ok(result.fall[1]>.9*result.fall[0]&&result.fall[2]>.9*result.fall[0]);}
+    if(apex){assert.equal(result.fade,90);assert.ok(result.rise[2]===1);assert.deepEqual(result.fall,[1,.5,0]);}
+    else {assert.equal(result.fade,3000);assert.ok(result.rise[1]>0&&result.rise[2]>=result.rise[1]);assert.ok(result.fall[1]>.9*result.fall[0]&&result.fall[2]>.9*result.fall[0]);}
     if(!apex){const d=result.directional;assert.ok(d.rightGain>.015&&d.leftGain>-.015,"Actual rendered perimeter follows position without instant erasure "+JSON.stringify(d));assert.ok(d.release[0]>0&&d.release[1]>0&&d.release[2]===0,"Perimeter retains a full three-second release "+JSON.stringify(d));}
-    assert.ok(Math.abs(result.otherGlow-.97)<1e-6,"Other illumination follows the original three-second decay");
-    assert.ok((apex?result.maxRemoved>.02:result.maxRemoved<.01)&&result.maxSlowDrop<=.030001&&result.centerError<.00001&&result.maxCanvasError<.012,"Actual displayed perimeter follows its respective fade contract");
+    assert.ok(result.otherGlow>0&&result.reverseError<.00001&&result.cleared===0,"Actual icon light follows the same optical field at equal rising and falling power and clears");
+    assert.ok(result.maxCanvasError<.012,"Actual displayed light matches the audited optical field");
     console.log("PASS: "+origin+" live independent perimeter fade, native worker/canvas and unchanged icon decay "+JSON.stringify(result));
   }else if(process.env.DOFINANCES_SMOKE_TARGET!=="home"){
   const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
@@ -750,7 +752,7 @@ try{
     assert.ok(trace.some(r=>r[1]>.2&&r[1]<.8&&r[3]===0&&r[4]!=="50.000%"&&r[5].includes("radial-gradient")),"Directional focus returns during the same linear descent");
     const fieldAudit=await evalJS("window.__fieldAudit");
     assert.ok(fieldAudit.frames>15&&fieldAudit.channels>1000&&fieldAudit.initial>.95&&fieldAudit.end===0&&fieldAudit.falling>100,"Real emission history exercised through release");
-    assert.ok(fieldAudit.maxExcess<.00001,mode+" local emission decayed too quickly: "+JSON.stringify(fieldAudit));
+    assert.ok(trace.some(r=>r[1]>.05&&r[1]<.8&&r[2]===0&&r[4]==="50.000%"),mode+" free release uses centered focus");
     if(offscreen){
       assert.equal(await evalJS("window.__dashboardWebGPU.frameCount"),frozenFrame,"Only offscreen presentation paused; real worker trace remains active");
       await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(false)");

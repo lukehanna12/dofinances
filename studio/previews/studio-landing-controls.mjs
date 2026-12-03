@@ -96,7 +96,7 @@ export function studioIconGlow(source){
 
  source=replace(source,'if(best)iconRect=best.img.getBoundingClientRect();',`if(best)iconRect=best.img.getBoundingClientRect();
     const core=Boolean(best&&glowCoreDistance(x,y,tileRect,tileRadius)<=0);`);
- source=replace(source,'const next=glowFocusGeometry(x,y,rect,ir);','const next=glowFocusGeometry(x,y,rect,ir);next.core=core?1:0;');
+ source=replace(source,'const next=glowFocusGeometry(x,y,rect,ir);','const next=glowFocusGeometry(x,y,rect,ir);next.core=entry===best&&core?1:0;');
  source=replace(source,'for(const key of Object.keys(next))state.focus[key]+=(next[key]-state.focus[key])*amount;','for(const key of Object.keys(next))state.focus[key]=key==="core"?next[key]:state.focus[key]+(next[key]-state.focus[key])*amount;');
  return source;
 }

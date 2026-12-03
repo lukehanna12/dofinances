@@ -832,7 +832,33 @@ test("Studio project squares and icons preserve track geometry during pointer in
   const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
   assert.doesNotMatch(pointer,/studioIconScale|studioTileScale|studioIconPress/);
   assert.doesNotMatch(renderer,/studioTileBase|studioTileScale|studioIconScale/);
-  assert.match(pointer,/next\.core=core\?1:0/);
+  assert.match(pointer,/next\.core=entry===best&&core\?1:0/);
   assert.match(pointer,/updateSurfaceLight\(entry\.surface,state\.power,target,state\.focus,now\)/);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test("Icon optical dissipation reverses the same spatial white/chromatic response at retained power",async()=>{
+  const {buildOpticalMesh,renderSurfaceLight,sampleOpticalPresentation}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+  const mesh=buildOpticalMesh([[.3,.5,.7,.5]],.17,[[.5,.7,.9],[.9,.4,.7]],[50,50,90,80,70,40,75,70,50,60]);
+  const make=()=>({...mesh,values:new Float32Array(mesh.peak.length),uniformStrength:0,perimeterStrength:0,ready:true,maximum:0,time:0,size:43});
+  const neutral={sourceX:.5,sourceY:.5,proximity:1};
+  const rise=make(),fall=make(),samples=new Map();
+  for(const p of [.1,.25,.5,.75,.82,.88,.94,1]){
+    renderSurfaceLight(rise,p,p,neutral,1000+p*1000);
+    samples.set(p,sampleOpticalPresentation(rise,43,true).values);
+  }
+  renderSurfaceLight(fall,1,1,neutral,1000);
+  for(const p of [.94,.88,.82,.75,.5,.25,.1]){
+    renderSurfaceLight(fall,p,0,null,1000+(1-p)*3000);
+    const actual=sampleOpticalPresentation(fall,43,true).values;
+    const expected=samples.get(p);
+    assert.ok(actual.every((v,i)=>Math.abs(v-expected[i])<1e-6),"same optical field at power "+p);
+    assert.ok(fall.maximum>0);
+  }
+  renderSurfaceLight(fall,.5,.2,{sourceX:.12,sourceY:.5,proximity:.5},4200);
+  const left=fall.values.slice();
+  renderSurfaceLight(fall,.5,.2,{sourceX:.88,sourceY:.5,proximity:.5},4210);
+  assert.ok(fall.values.some((v,i)=>Math.abs(v-left[i])>.01),"retained light responds to live focus");
+  renderSurfaceLight(fall,0,0,null,5000);
+  assert.equal(fall.maximum,0);
 });

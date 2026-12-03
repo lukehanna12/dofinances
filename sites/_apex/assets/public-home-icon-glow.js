@@ -372,6 +372,7 @@ export function mountStudioIconGlow(root){
     const {x,y}=available?pointer:{x:0,y:0};
     const hit=available?document.elementFromPoint(x,y):null;
     let best=null,value=0,iconRect=null,tileRect=null,tileRadius=0;
+    const focusRects=new Map();
     if(hit&&!hit.closest(excluded))for(const entry of entries){
       const rect=entry.tile.getBoundingClientRect();
       const region=glowInteractionRect(rect);
@@ -382,6 +383,7 @@ export function mountStudioIconGlow(root){
       const radius=parseFloat(style.borderTopLeftRadius)||0;
       const scaledRadius=radius*rect.width/Math.max(1,entry.tile.offsetWidth);
       const power=iconGlowAt(x,y,rect,null,scaledRadius);
+      if(power>0&&lightStates.has(entry.tile))focusRects.set(entry.tile,rect);
       // The hit calculation is tile-only. Read the icon's geometry
       // once for the winner, not for every overlapping interaction area.
       if(power>value){best=entry;value=power;tileRect=rect;tileRadius=scaledRadius;}
@@ -404,10 +406,12 @@ export function mountStudioIconGlow(root){
         set(tile,"--studio-glow-target",target.toFixed(6));
         set(tile,"--studio-icon-glow",state.power.toFixed(6));
         set(tile,"--studio-glow-diffusion",glassDiffusion(state.power).toFixed(6));
-        // Only the current emitter tracks the input. A departed square
-        // retains its last material-space light and direction during decay.
-        if(entry===best&&hit&&!hit.closest(excluded)){
-          const rect=entry===best?tileRect:tile.getBoundingClientRect();
+        // A fading tile remains responsive throughout its own sensitivity
+        // region, even if a neighboring tile wins the activation contest.
+        // Outside that region, evaluate the centered, direction-neutral field.
+        const focusRect=entry===best?tileRect:focusRects.get(tile);
+        if(focusRect&&hit&&!hit.closest(excluded)){
+          const rect=focusRect;
           const ir=entry===best?iconRect:entry.img.getBoundingClientRect();
           if(rect.width>0&&ir.width>0){
             const next=glowFocusGeometry(x,y,rect,ir);
@@ -417,7 +421,7 @@ export function mountStudioIconGlow(root){
               for(const key of Object.keys(next))state.focus[key]+=(next[key]-state.focus[key])*amount;
             }
           }
-        }
+        }else state.focus={x:.5,y:.5,squareX:.5,squareY:.5,sourceX:.5,sourceY:.5,proximity:1,core:0};
         if(state.focus){
           const optics=glowFocusOptics(state.focus,state.power);
           set(tile,"--studio-focus-uniform",optics.uniform.toFixed(6));
@@ -438,8 +442,8 @@ export function mountStudioIconGlow(root){
           if(.57+.27*smooth(d/.10)+.16*smooth(d/.65)<state.power)lo=d;else hi=d;
         }
         set(tile,"--studio-glow-inner",(state.power<=.57?0:smooth((lo+hi)/.40)).toFixed(6));
-        // No moving mask or nonlinear diffusion controls the visible
-        // emission anymore. Rate-limit the FINAL spatial light field.
+        // Persist the scalar power, then re-evaluate the original optics
+        // with current focus. Rise and fall share the same material response.
         const emitting=updateSurfaceLight(entry.surface,state.power,target,state.focus,now);
         if(state.power===0&&target===0&&!emitting)lightStates.delete(tile);
       }
