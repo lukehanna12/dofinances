@@ -29,12 +29,27 @@ function createCustomLayout(){
       glyph.style.setProperty("--studio-glyph-width",glyph.offsetWidth+"px");
     }
     const widths=labels.map(el=>{const q=el.getBoundingClientRect(),s=getComputedStyle(el);return Math.ceil((q.width+parseFloat(s.marginLeft)+parseFloat(s.marginRight))*64)/64});
-    const without=links.clientWidth;
+    const without=links.getBoundingClientRect().width;
     bar.dataset.customOverflow="measure";
-    const withMenu=links.clientWidth;
+    const withMenu=links.getBoundingClientRect().width;
     const keep=fitCustomLabels(widths,without,withMenu);
     labels.forEach((el,i)=>{if(!keep[i])panel.append(el)});
     bar.dataset.customOverflow=keep.every(Boolean)?"none":"true";
+    // Verify the final flex geometry as well as the predicted widths. Font
+    // metrics, fractional CSS pixels and browser rounding can disagree.
+    // Keep the original order and move only the last visible label when
+    // the actual row overflows; retain the hamburger as soon as needed.
+    const fits=()=>{
+      const r=links.getBoundingClientRect();
+      return [...links.children].every(el=>{const q=el.getBoundingClientRect();return q.left>=r.left-.125&&q.right<=r.right+.125;});
+    };
+    while(!fits()&&keep.some(Boolean)){
+      keep[keep.lastIndexOf(true)]=false;
+      links.append(...labels.filter((_,i)=>keep[i]));
+      panel.append(...labels.filter((_,i)=>!keep[i]));
+      bar.dataset.customOverflow="true";
+    }
+
     if(keep.every(Boolean))close();else if(wasOpen)panel.hidden=false;
     if(labels.includes(focused)&&focused.isConnected){
       if(focused.parentElement===panel&&panel.hidden)menu.focus({preventScroll:true});
@@ -49,6 +64,8 @@ function createCustomLayout(){
   const observer=new ResizeObserver(()=>layout());
   observer.observe(inner);
   document.fonts?.ready.then(()=>layout(true));
+  document.fonts?.addEventListener("loadingdone",()=>layout(true));
+  window.addEventListener("resize",()=>layout(true),{passive:true});
   return {enable};
 }
 
