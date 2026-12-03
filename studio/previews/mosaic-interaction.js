@@ -1,0 +1,79 @@
+import {readStates,stateDefaults,resolvedState,interpolateState,timing,TARGETS,STATE_KEY} from "./mosaic-states.js";
+const selectors={action:"[data-studio-projects-clock]",brand:"#dashboard-title",signin:'[data-studio-extra-clock="signin"]',downloads:'[data-studio-extra-clock="downloads"]',settings:'[data-studio-extra-clock="settings"]'};
+export const mosaicOwners=()=>Object.fromEntries(TARGETS.map(k=>[k,document.querySelector(selectors[k])]).filter(([,n])=>n));
+let config=readStates(),defaults=stateDefaults();
+const records=new Map();let frame=0;
+const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const ease=t=>t*t*(3-2*t);
+function duration(name,state,key){return reduced()?0:clamp(Number(timing(config,name,state)[key])||0,0,60000);}
+function css(node,k,v){if(v==null){if(node.style.getPropertyValue(k))node.style.removeProperty(k);}else if(node.style.getPropertyValue(k)!==String(v))node.style.setProperty(k,String(v),"important");}
+function stateFor(name,state){return resolvedState(config,name,state,defaults);}
+function display(record,value){
+ const {node,name}=record,f=value.fields;
+ if(node.textContent!==String(f.text))node.textContent=String(f.text);
+ css(node,"font-size",f.size==null?null:f.size+"px");css(node,"font-family",f.font==="Default"?null:f.font);
+ css(node,"font-weight",f.weight==="Default"?null:f.weight);css(node,"--studio-embolden",f.bold?"1":null);
+ css(node,"transform","scale("+Math.max(.000001,Number(f.scale)||1)+")");css(node,"--studio-clock-glow",clamp(Number(f.gain)||0,0,1.8));
+ node.dataset.mosaicState=record.mode;node.dataset.mosaicInteraction="";
+ const rgba=value.rgba||interpolateState(value,value,1).rgba;
+ if(rgba[3]>0)node.dataset.clockTint=rgba.join(" ");else delete node.dataset.clockTint;
+ node.__studioMosaic=value;
+}
+function tick(now){
+ frame=0;let moving=false,changed=false;
+ for(const r of records.values()){
+  if(!r.transition)continue;
+  const {from,to,at,ms}=r.transition,t=ms?clamp((now-at)/ms,0,1):1;
+  r.value=interpolateState(from,to,ease(t));display(r,r.value);changed=true;
+  if(t>=1){r.transition=null;if(r.mode==="click"&&r.clickPulse){r.clickPulse=false;choose(r,r.hover?"hover":"rest",duration(r.name,"click","end"));}}
+  if(r.transition)moving=true;
+ }
+ if(changed)window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));
+ if(moving&&!frame)frame=requestAnimationFrame(tick);
+}
+function choose(r,mode,explicitDuration){
+ if(mode!=="rest"&&!timing(config,r.name,mode).enabled)mode=r.hover&&timing(config,r.name,"hover").enabled?"hover":"rest";
+ if(mode===r.mode&&!r.transition)return;
+ const from=r.value||stateFor(r.name,"rest"),to=stateFor(r.name,mode);
+ if(mode==="hold"&&r.touch&&!Object.hasOwn(config[r.name]?.hold?.fields||{},"scale"))to.fields.scale=stateFor(r.name,"rest").fields.scale*(defaults.legacy[r.name]?.press===false?1:defaults.legacy[r.name]?.pressScale??.97);
+ const ms=explicitDuration??(mode==="rest"?duration(r.name,r.mode,"end"):duration(r.name,mode,"start"));
+ r.mode=mode;r.transition={from,to,at:performance.now(),ms};
+ if(ms===0&&!r.clickPulse){r.transition=null;r.value=to;display(r,to);window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));return;}
+ if(!frame)frame=requestAnimationFrame(tick);
+}
+function cancel(r){r.pointer=null;r.clickPulse=false;choose(r,r.hover?"hover":"rest",duration(r.name,"hold","end"));}
+function bind(name,node){
+ const r={name,node,mode:"rest",hover:false,pointer:null,clickPulse:false,value:stateFor(name,"rest")};records.set(name,r);display(r,r.value);
+ node.addEventListener("pointerenter",e=>{if(e.pointerType==="touch")return;r.hover=true;if(!r.pointer&&r.mode!=="click")choose(r,"hover");});
+ node.addEventListener("pointerleave",e=>{if(e.pointerType==="touch")return;r.hover=false;if(!r.pointer&&r.mode!=="click")choose(r,"rest");});
+ node.addEventListener("focus",()=>{if(node.matches(":focus-visible")){r.hover=true;choose(r,"hover");}});
+ node.addEventListener("blur",()=>{r.hover=false;cancel(r);});
+ node.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;r.pointer=e.pointerId;r.touch=e.pointerType==="touch";r.clickPulse=false;choose(r,"hold");if(e.pointerType==="touch")node.dataset.studioClockTouchPressed="";},{passive:true});
+ window.addEventListener("pointermove",e=>{if(e.pointerId!==r.pointer)return;const q=node.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom){delete node.dataset.studioClockTouchPressed;cancel(r);}},{passive:true});
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(type,e=>{if(r.pointer!==e.pointerId)return;delete node.dataset.studioClockTouchPressed;r.pointer=null;if(type!=="pointerup")cancel(r);else choose(r,r.hover?"hover":"rest",duration(name,"hold","end"));},{passive:true});
+ node.addEventListener("keydown",e=>{if(e.repeat||![" ","Enter"].includes(e.key))return;r.touch=false;choose(r,"hold");});
+ node.addEventListener("keyup",e=>{if([" ","Enter"].includes(e.key)&&r.mode==="hold")choose(r,r.hover?"hover":"rest",duration(name,"hold","end"));});
+ node.addEventListener("click",()=>{if(!timing(config,name,"click").enabled)return;r.clickPulse=true;choose(r,"click");});
+ window.addEventListener("blur",()=>{r.hover=false;delete node.dataset.studioClockTouchPressed;cancel(r);});
+}
+export function refreshMosaicStates(){
+ config=readStates();defaults=stateDefaults();
+ for(const r of records.values()){r.transition=null;r.value=stateFor(r.name,r.mode);display(r,r.value);}
+ window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));
+}
+export function previewMosaicState(name,state){
+ const r=records.get(name);if(!r)return;
+ r.transition=null;r.value=stateFor(name,state);display(r,r.value);
+ window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));
+}
+export function mountMosaicInteraction(){
+ if(records.size)return;
+ for(const [name,node] of Object.entries(mosaicOwners()))bind(name,node);
+ window.addEventListener("storage",e=>{if([STATE_KEY,"dofinances.studio.mosaic.ui.v1","dofinances.studio.clock-tint.v2","dofinances.studio.mosaic.material.v1",null].includes(e.key))refreshMosaicStates();});
+ const group=document.querySelector(".cta6-bottom-action");const github=document.getElementById("studio-custom-github");
+ const resize=()=>{if(!group)return;const logo=(document.querySelector("#studio-custom-github svg")||github)?.getBoundingClientRect(),tile=document.querySelector(".cta6-tile");if(!logo||!tile)return;const height=parseFloat(getComputedStyle(tile).height)||tile.getBoundingClientRect().height;const curve=document.querySelector("[data-studio-projects-clock]")?.style.getPropertyValue("--studio-clock-size-curve");if(curve)group.style.setProperty("--studio-clock-size-curve",curve);if(height>0)group.style.setProperty("--studio-corner-top",(logo.bottom+1.8*height)+"px");};
+ const ro=new ResizeObserver(resize);ro.observe(document.documentElement);if(github)ro.observe(github);
+ const root=document.getElementById("cta6-mosaic");if(root)new MutationObserver(()=>{const tile=root.querySelector(".cta6-tile");if(tile)ro.observe(tile);resize();}).observe(root,{childList:true,subtree:false});
+ window.addEventListener("resize",resize,{passive:true});resize();requestAnimationFrame(resize);document.fonts?.ready.then(resize);
+}

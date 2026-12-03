@@ -1,3 +1,5 @@
+import {STATE_KEY,STATES,readStates,stateDefaults,resolvedState,timing,liveMosaicShader,shaderSignature} from "./mosaic-states.js";
+import {mosaicOwners,mountMosaicInteraction,refreshMosaicStates,previewMosaicState} from "./mosaic-interaction.js";
 import {SHADER_KEY,EDITABLE_NAMES,functionBody,applyMosaicEdits,readMosaicEdits,MATERIAL_KEY,MATERIAL_DEFAULTS,materialCurve,readMosaicMaterial,applyMosaicMaterial} from "./mosaic-shader-tools.js";
 const PAGE="landing-page", UI_KEY="dofinances.studio.mosaic.ui.v1", TINT_KEY="dofinances.studio.clock-tint.v2";
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
@@ -170,45 +172,60 @@ function plot(canvas,spec,values){
 }
 async function mount(){
  const sidebar=document.getElementById("studio-preview-sidebar"),tint=document.getElementById("studio-clock-tint");if(!sidebar||!tint)return;
- const target=tint.querySelector("[data-clock-target]"), owners={action:document.querySelector("[data-studio-projects-clock]"),brand:document.getElementById("dashboard-title")};
- let settings={};try{settings=JSON.parse(localStorage.getItem(UI_KEY)||"{}")||{};}catch{}
- let edits=readMosaicEdits(),base=null,device=null,revision=0,active=false;
+ const target=tint.querySelector("[data-clock-target]"), owners=mosaicOwners();
+ mountMosaicInteraction();
+ let config=readStates(),legacy=stateDefaults(),selectedState="rest",previewing=false;
+ const selected=()=>resolvedState(config,target.value,selectedState,legacy);
+ const layer=()=>((config[target.value]??={})[selectedState]??={});
+ const save=()=>{localStorage.setItem(STATE_KEY,JSON.stringify(config));refreshMosaicStates();if(previewing)showPreview();};
+ let edits=selected().edits,base=null,device=null,revision=0,active=false;
  const pipelines=new Map();
  const originalText=Object.fromEntries(Object.entries(owners).map(([k,v])=>[k,v.textContent]));
  const panel=el("section",{id:"studio-mosaic-lab"}),heading=el("h2",{textContent:"Mosaic"}),status=el("p",{role:"status",textContent:"Loading controls…"});
  const popped=new URLSearchParams(location.search).has("mosaic-popout"),layoutKey="dofinances.studio.mosaic.drawers.v2";
- let drawerState={typography:true,edge:true},material=readMosaicMaterial();
+ let drawerState={typography:true,edge:true},material=selected().material;
  try{drawerState=JSON.parse(sessionStorage.getItem(layoutKey)||"null")??drawerState;}catch{}
  if(popped)document.body.dataset.mosaicPopout="true";
  const fullReset=el("button",{type:"button",textContent:"Full reset",className:"mosaic-reset-all"}),close=el("button",{type:"button",textContent:popped?"Close window":"Close"}),pop=el("button",{type:"button",textContent:"Pop out",title:"Open controls in a separate window"});
  close.onclick=()=>popped?window.close():document.getElementById("studio-preview-toggle").click();
- pop.onclick=()=>{const url=new URL(location.href);url.searchParams.set("mosaic-popout","1");url.searchParams.set("mosaic-target",target.value);const win=window.open(url,"dofinances-mosaic-controls","popup,width=510,height=860,resizable=yes,scrollbars=yes");if(win){win.focus();if(sidebar.dataset.open==="true")close.click();}else status.textContent="Allow pop-ups to open the control window.";};
- fullReset.onclick=()=>{for(const key of [SHADER_KEY,UI_KEY,MATERIAL_KEY,TINT_KEY,"dofinances.studio.clock-tint.v1"])localStorage.removeItem(key);reload();};
+ pop.onclick=()=>{const url=new URL(location.href);url.searchParams.set("mosaic-popout","1");url.searchParams.set("mosaic-target",target.value);url.searchParams.set("mosaic-state",selectedState);const win=window.open(url,"dofinances-mosaic-controls","popup,width=510,height=860,resizable=yes,scrollbars=yes");if(win){win.focus();if(sidebar.dataset.open==="true")close.click();}else status.textContent="Allow pop-ups to open the control window.";};
+ fullReset.onclick=()=>{for(const key of [STATE_KEY,SHADER_KEY,UI_KEY,MATERIAL_KEY,TINT_KEY,"dofinances.studio.clock-tint.v1"])localStorage.removeItem(key);reload();};
  const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-heading"},heading,el("span",{textContent:"Material controls"})),el("div",{className:"mosaic-actions"},fullReset,...(popped?[]:[pop]),close));
  const targetLabel=target.closest("label");
  const savedTarget=new URLSearchParams(location.search).get("mosaic-target")||sessionStorage.getItem(layoutKey+".target");if(savedTarget&&owners[savedTarget]){target.value=savedTarget;target.dispatchEvent(new Event("change"));}
  target.addEventListener("change",()=>{sessionStorage.setItem(layoutKey+".target",target.value);if(popped){const u=new URL(location.href);u.searchParams.set("mosaic-target",target.value);history.replaceState(null,"",u);}});targetLabel.classList.add("mosaic-target");
- panel.append(toolbar,targetLabel,el("small",{className:"mosaic-scope",textContent:"Typography, tint color and interaction follow the target. Optical material controls affect both clock texts."}),status);sidebar.append(panel);
- function persist(){localStorage.setItem(UI_KEY,JSON.stringify(settings));}
+ const channel=typeof BroadcastChannel==="function"?new BroadcastChannel("dofinances-studio-mosaic-preview"):null;
+ const showPreview=()=>{previewMosaicState(target.value,selectedState);channel?.postMessage({target:target.value,state:selectedState});};
+ const stopPreview=()=>{refreshMosaicStates();channel?.postMessage({stop:true});};
+ if(channel)channel.onmessage=e=>{if(e.data?.stop)refreshMosaicStates();else if(owners[e.data?.target]&&STATES.includes(e.data.state))previewMosaicState(e.data.target,e.data.state);};
+ window.addEventListener("pagehide",()=>{if(previewing)channel?.postMessage({stop:true});channel?.close();});
+ const stateTabs=el("div",{className:"mosaic-state-tabs",role:"group",ariaLabel:"Interaction state"});
+ const stateButtons=STATES.map(k=>{const b=el("button",{type:"button",textContent:k[0].toUpperCase()+k.slice(1)});b.dataset.state=k;b.onclick=()=>switchState(k);stateTabs.append(b);return b;});
+ const preview=el("button",{type:"button",textContent:"Preview state",className:"mosaic-preview-state"});
+ preview.onclick=()=>{previewing=!previewing;preview.textContent=previewing?"Stop preview":"Preview state";if(previewing)showPreview();else stopPreview();};
+ const resetState=el("button",{type:"button",textContent:"Reset state"});
+ resetState.onclick=()=>{const before=shaderSignature(config);delete (config[target.value]||{})[selectedState];if(config[target.value]?.timings)delete config[target.value].timings[selectedState];save();if(before!==shaderSignature(config))reload();else syncEditor();};
+ const stateHelp=el("small",{className:"mosaic-scope"});
+ const stateTools=el("div",{className:"mosaic-state-tools"},preview,resetState);
+ panel.append(toolbar,targetLabel,stateTabs,stateTools,stateHelp,status);sidebar.append(panel);
+ function switchState(k){selectedState=k;sessionStorage.setItem(layoutKey+".state",k);if(popped){const u=new URL(location.href);u.searchParams.set("mosaic-state",k);history.replaceState(null,"",u);}syncEditor();if(previewing)showPreview();}
+ function resetLegacy(keys){if(selectedState!=="rest")return;const old=legacy.legacy[target.value];if(old){for(const k of keys)delete old[k];localStorage.setItem(UI_KEY,JSON.stringify(legacy.legacy));}}
+ function clearFields(keys){const state=layer().fields??={};for(const k of keys)delete state[k];resetLegacy(keys);save();paintFields();}
  let host=panel;
  const sections={};
  function drawer(key,title,subtitle,reset){
   const body=el("div",{className:"mosaic-drawer-body"}),clip=el("div",{className:"mosaic-drawer-clip"},body),track=el("div",{className:"mosaic-drawer-track"},clip);
-  const toggle=el("button",{type:"button",className:"mosaic-drawer-toggle"},el("span",{className:"mosaic-drawer-label"},el("strong",{textContent:title}),el("small",{textContent:subtitle})),el("span",{className:"mosaic-chevron",ariaHidden:"true",textContent:"⌄"}));
+  const toggle=el("button",{type:"button",className:"mosaic-drawer-toggle"},el("span",{className:"mosaic-drawer-index",textContent:String(Object.keys(sections).length+1).padStart(2,"0")}),el("span",{className:"mosaic-drawer-label"},el("strong",{textContent:title}),el("small",{textContent:subtitle})),el("span",{className:"mosaic-chevron",ariaHidden:"true",innerHTML:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>'}));
   const resetButton=el("button",{type:"button",className:"mosaic-section-reset",textContent:"Reset",ariaLabel:"Reset "+title});
   const root=el("section",{className:"mosaic-drawer"},el("div",{className:"mosaic-drawer-head"},toggle,resetButton),track);root.dataset.section=key;track.id="mosaic-drawer-"+key;toggle.setAttribute("aria-controls",track.id);
   const setOpen=open=>{root.classList.toggle("is-open",open);toggle.setAttribute("aria-expanded",String(open));clip.inert=!open;drawerState[key]=open;sessionStorage.setItem(layoutKey,JSON.stringify(drawerState));if(open&&key==="advanced"&&panel.dataset.mounted==="true")queueMicrotask(()=>{initialize();refresh();});};
   toggle.onclick=()=>setOpen(!root.classList.contains("is-open"));resetButton.onclick=reset;panel.append(root);sections[key]={root,body,setOpen};setOpen(!!drawerState[key]);host=body;return body;
  }
- function clearFields(keys){const state=settings[target.value]??{};for(const key of keys)delete state[key];persist();apply(target.value);paintFields();}
- const saveMaterial=async next=>{
-  if(active||panel.dataset.mounted!=="true")return;
-  active=true;panel.setAttribute("aria-busy","true");status.textContent="Applying material…";
-  try{await initialize();if(!device)throw Error("WebGPU unavailable");await validateRender(edits,next);localStorage.setItem(MATERIAL_KEY,JSON.stringify(next));if(popped){material=next;finishPopoutEdit();}else reload();}
-  catch(e){active=false;panel.removeAttribute("aria-busy");status.textContent="Material not applied: "+e.message;material=readMosaicMaterial();paintMaterial();}
+ const saveMaterial=next=>{
+  layer().material={...next};material=selected().material;save();paintMaterial();pipelines.clear();refresh();
+  status.textContent="Applied | live material";
  };
- function resetMaterial(keys){const next={...material};for(const key of keys)delete next[key];saveMaterial(next);}
- function finishPopoutEdit(){active=false;panel.removeAttribute("aria-busy");status.textContent="Applied | Preview synchronized";pipelines.clear();paintMaterial();refresh();}
+ function resetMaterial(keys){const current=layer().material??={};for(const key of keys)delete current[key];material=selected().material;save();paintMaterial();pipelines.clear();refresh();}
  function reload(){sessionStorage.setItem(layoutKey+".scroll",String(sidebar.scrollTop));location.reload();}
  const materialPainters=[];
  function paintMaterial(){for(const paint of materialPainters)paint();}
@@ -217,7 +234,7 @@ async function mount(){
   const range=el("input",{type:"range",min:String(min),max:String(max),step:String(step),value:String(value()),ariaLabel:label});
   const input=el("input",{type:"number",min:String(min),max:String(max),step:String(step),value:String(value()),ariaLabel:label+" value"});
   const reset=el("button",{type:"button",textContent:"Reset"});
-  const commit=n=>{if(!Number.isFinite(n))return;material={...material,[key]:Math.max(min,Math.min(max,n))};paintMaterial();saveMaterial(material);};
+  const commit=n=>{if(!Number.isFinite(n))return;material={...material,[key]:Math.max(min,Math.min(max,n))};paintMaterial();saveMaterial({...layer().material,[key]:material[key]});};
   range.oninput=()=>{input.value=range.value;material={...material,[key]:Number(range.value)};for(const paint of curvePainters)paint();};
   range.onchange=()=>commit(Number(range.value));input.onchange=()=>commit(Number(input.value));reset.onclick=()=>resetMaterial([key]);
   const paint=()=>{range.value=input.value=String(value());};materialPainters.push(paint);
@@ -243,9 +260,9 @@ async function mount(){
   function position(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height];}
   canvas.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const [x,y]=position(e);drag={id:e.pointerId,index:Math.max(0,Math.min(4,Math.round((x-L)/gw*4)))};canvas.setPointerCapture(e.pointerId);change(drag.index,2*(1-(y-T)/gh));};
   canvas.onpointermove=e=>{if(drag?.id===e.pointerId)change(drag.index,2*(1-(position(e)[1]-T)/gh));};
-  canvas.onpointerup=e=>{if(drag?.id!==e.pointerId)return;drag=null;saveMaterial(material);};
-  canvas.onpointercancel=()=>{drag=null;material=readMosaicMaterial();paintMaterial();};
-  for(let i=0;i<5;i++){const input=el("input",{type:"number",min:"0",max:"2",step:".01",ariaLabel:title+" point "+(i+1)});inputs.push(input);input.onchange=()=>{if(!Number.isFinite(Number(input.value)))return;change(i,Number(input.value));saveMaterial(material);};controls.append(el("label",{},String(i*25)+"%",input));}
+  canvas.onpointerup=e=>{if(drag?.id!==e.pointerId)return;drag=null;saveMaterial({...layer().material,[key]:material[key]});};
+  canvas.onpointercancel=()=>{drag=null;material=selected().material;paintMaterial();};
+  for(let i=0;i<5;i++){const input=el("input",{type:"number",min:"0",max:"2",step:".01",ariaLabel:title+" point "+(i+1)});inputs.push(input);input.onchange=()=>{if(!Number.isFinite(Number(input.value)))return;change(i,Number(input.value));saveMaterial({...layer().material,[key]:material[key]});};controls.append(el("label",{},String(i*25)+"%",input));}
   reset.onclick=()=>resetMaterial([key]);curvePainters.push(paint);materialPainters.push(paint);host.append(el("div",{className:"mosaic-curve-card"},el("div",{className:"mosaic-param-head"},el("strong",{textContent:title}),reset),el("small",{textContent:description}),canvas,controls,out));paint();
  }
  const fields=[];
@@ -255,18 +272,25 @@ async function mount(){
   const reset=el("button",{type:"button",textContent:"Reset"});
   const row=el("div",{className:"mosaic-field"},el("label",{},label,input),reset);host.append(row);
   fields.push({key,input,type});
-  function commit(){let state=settings[target.value]??(settings[target.value]={});if(type==="number"){const n=Number(input.value);if(!input.value.trim()||!Number.isFinite(n)||(key==="size"||key.endsWith("Scale"))&&n<=0){input.setCustomValidity("Enter a finite positive number");input.reportValidity();return;}state[key]=n;}else state[key]=type==="checkbox"?input.checked:input.value;input.setCustomValidity("");persist();apply(target.value);}
+  function commit(){const state=layer().fields??={};if(type==="number"){const n=Number(input.value);if(!input.value.trim()||!Number.isFinite(n)||(key==="size"||key==="scale")&&n<=0){input.setCustomValidity("Enter a finite "+(key==="gain"?"":"positive ")+"number");input.reportValidity();return;}state[key]=key==="gain"?Math.max(0,Math.min(1.8,n)):n;}else state[key]=type==="checkbox"?input.checked:input.value;input.setCustomValidity("");save();}
   input.addEventListener(type==="text"?"input":"change",commit);
-  reset.onclick=()=>{delete (settings[target.value]??{})[key];persist();apply(target.value);paintFields();};
+  reset.onclick=()=>{delete (layer().fields??={})[key];resetLegacy([key]);save();paintFields();};
  }
- drawer("typography","Typography","Text, size, font and weight",()=>clearFields(["text","size","font","weight","bold"]));
+ drawer("typography","Typography","Text, size, font and weight",()=>clearFields(["text","size","font","weight","bold","scale"]));
  setting("Text","text","text");
  setting("Scale / logical font size (px)","size","number");
+ setting("Scale multiplier","scale","number");
  setting("Font family","font","select",FONTS);
  setting("Font weight","weight","select",["Default",...Array.from({length:10},(_,i)=>String(i===9?950:(i+1)*100))]);
  setting("Embolden glyph contour","bold","checkbox");
  drawer("tint","Tint","Color, opacity and pigment",()=>{tint.querySelector("[data-clock-reset]").click();resetMaterial(["tintStrength","colorPreservation"]);});
  host.append(tint);tint.querySelector("h2").remove();
+ const color=tint.querySelector("[data-clock-color]"),hex=tint.querySelector("[data-clock-hex]"),alpha=tint.querySelector("[data-clock-alpha]"),tintReset=tint.querySelector("[data-clock-reset]");
+ function paintTint(){const t=selected().tint;color.value=t.hex;alpha.value=t.alpha;hex.value=t.hex+Math.round(t.alpha*255).toString(16).padStart(2,"0");tint.querySelector("[data-clock-alpha-output]").value=(t.alpha*100).toFixed(1)+"%";tintReset.disabled=!t.enabled;}
+ function commitTint(patch){Object.assign(layer().tint??={},patch);save();paintTint();}
+ color.oninput=()=>commitTint({hex:color.value,enabled:true});alpha.oninput=()=>commitTint({alpha:Number(alpha.value),enabled:true});
+ hex.onchange=()=>{const v=hex.value.trim();if(/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(v))commitTint({hex:v.slice(0,7),alpha:v.length===9?parseInt(v.slice(7),16)/255:1,enabled:true});else{const m=/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)$/i.exec(v);if(m&&m.slice(1,4).every(x=>+x<=255)&&+(m[4]??1)<=1)commitTint({hex:"#"+m.slice(1,4).map(x=>(+x).toString(16).padStart(2,"0")).join(""),alpha:+(m[4]??1),enabled:true});else paintTint();}};
+ tintReset.onclick=()=>commitTint({enabled:false,hex:"#ffffff",alpha:1});
  parameter("Tint strength","tintStrength",0,2,.01,"Multiplier on the effective tint alpha.");
  parameter("Edge color preservation","colorPreservation",0,2,.01,"Amount of the native spectral edge dye retained.");
  drawer("edge","Edge highlights","Intensity, thickness and falloff",()=>resetMaterial(["intensity","thickness","falloff","edge"]));
@@ -285,29 +309,24 @@ async function mount(){
  drawer("backdrop","Backdrop","Blur and exposure",()=>resetMaterial(["blur","exposure"]));
  parameter("Blur offset","blur",-8,8,.1,"Offset the sampled mip level; zero leaves native blur untouched.");
  parameter("Exposure","exposure",0,4,.01,"Multiply sampled backdrop RGB; one leaves exposure unchanged.");
- drawer("interaction","Interaction","Hover and click",()=>clearFields(["hover","hoverScale","hoverGain","press","pressScale","pressGain"]));
- setting("Enable hover effect","hover","checkbox");
- setting("Hover scale multiplier","hoverScale","number");
- setting("Hover optical gain (0–1.8)","hoverGain","number");
- setting("Enable press effect","press","checkbox");
- setting("Press scale multiplier","pressScale","number");
- setting("Press optical gain (0–1.8)","pressGain","number");
- const defaults={hover:true,press:true,hoverScale:1.04,pressScale:.97,hoverGain:1.4,pressGain:1.8};
- function paintFields(){const x=settings[target.value]||{};for(const {key,input,type} of fields){const v=x[key]??(key==="text"?originalText[target.value]:defaults[key]??(type==="select"?"Default":type==="checkbox"?false:""));if(type==="checkbox")input.checked=v;else input.value=String(v);input.setCustomValidity("");}}
- function apply(name){
-  const owner=owners[name],x=settings[name]||{};if(!owner)return;
-  if(owner.textContent!==(x.text??originalText[name]))owner.textContent=x.text??originalText[name];
-  for(const [prop,val] of [["font-size",x.size===undefined?null:x.size+"px"],["font-family",x.font&&x.font!=="Default"?x.font:null],["font-weight",x.weight&&x.weight!=="Default"?x.weight:null],["--studio-embolden",x.bold?"1":null]]){if(val===null)owner.style.removeProperty(prop);else owner.style.setProperty(prop,val,"important");}
-  for(const key of ["hover","press"])owner.toggleAttribute("data-mosaic-no-"+key,x[key]===false);
-  const custom=["hover","press","hoverScale","pressScale","hoverGain","pressGain"].some(k=>Object.hasOwn(x,k));
-  owner.toggleAttribute("data-mosaic-interaction",custom);
-  const rest=name==="action"?1.039:1,restGain=name==="action"?1:0;
-  for(const [k,v] of Object.entries({rest,restGain,hoverScale:rest*(x.hover===false?1:x.hoverScale??1.04),pressScale:rest*(x.press===false?1:x.pressScale??.97),bothScale:rest*(x.hover===false?1:x.hoverScale??1.04)*(x.press===false?1:x.pressScale??.97),hoverGain:x.hover===false?restGain:Math.max(0,Math.min(1.8,x.hoverGain??1.4)),pressGain:x.press===false?restGain:Math.max(0,Math.min(1.8,x.pressGain??1.8))}))owner.style.setProperty("--mosaic-"+k,v);
-  window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));
+ drawer("interaction","Interaction","State gain and timing",()=>{clearFields(["scale","gain"]);if(config[target.value]?.timings)delete config[target.value].timings[selectedState];save();paintTiming();});
+ setting("Optical gain (0–1.8)","gain","number");
+ const timingFields=el("div",{className:"mosaic-timing"}),enabled=el("input",{type:"checkbox"}),startDuration=el("input",{type:"number",min:"0",max:"60000",step:"1"}),endDuration=el("input",{type:"number",min:"0",max:"60000",step:"1"});
+ timingFields.append(el("label",{},"Enable state",enabled),el("label",{},"Start animation (ms)",startDuration),el("label",{},"End animation (ms)",endDuration));host.append(timingFields);
+ function paintTiming(){const v=timing(config,target.value,selectedState);timingFields.hidden=selectedState==="rest";enabled.checked=v.enabled;startDuration.value=v.start;endDuration.value=v.end;}
+ function setTiming(key,value){const t=(config[target.value]??={}).timings??={};(t[selectedState]??={})[key]=value;save();}
+ enabled.onchange=()=>setTiming("enabled",enabled.checked);
+ for(const [field,key] of [[startDuration,"start"],[endDuration,"end"]])field.onchange=()=>{const n=Number(field.value);if(Number.isFinite(n)&&n>=0&&n<=60000)setTiming(key,n);else paintTiming();};
+ function paintFields(){const x=selected().fields;for(const {key,input,type} of fields){const v=key==="scale"&&selectedState!=="rest"?x.scale/resolvedState(config,target.value,"rest",legacy).fields.scale:x[key]??(type==="select"?"Default":type==="checkbox"?false:"");if(type==="checkbox")input.checked=v;else input.value=String(v);input.setCustomValidity("");}}
+ function syncEditor(){
+  const r=selected();material=r.material;edits=r.edits;pipelines.clear();paintFields();paintMaterial();paintTint();paintTiming();
+  for(const b of stateButtons)b.setAttribute("aria-pressed",String(b.dataset.state===selectedState));
+  stateHelp.textContent=selectedState==="rest"?"Rest defines the baseline. Other states inherit unchanged settings.":"Edit "+selectedState+" independently. Unchanged settings inherit Rest. Use Preview state to inspect it."+(selectedState==="click"&&!timing(config,target.value,"click").enabled?" Enable Click in Interaction to activate it.":"");
+  if(base)for(const entry of entries)entry.textarea.value=edits[entry.name]??functionBody(base,entry.name);
+  if(panel.dataset.mounted==="true")refresh();
  }
- target.addEventListener("change",()=>{paintFields();refresh();});
- for(const name of Object.keys(owners))apply(name);paintFields();
- drawer("advanced","Advanced shader functions","29 function editors and 54 GPU relationship views",()=>validateAndSave({},()=>{delete settings.blur;delete settings.blurEnabled;delete settings.exposure;delete settings.exposureEnabled;persist();}));
+ target.addEventListener("change",()=>{if(previewing)refreshMosaicStates();syncEditor();if(previewing)showPreview();});
+ drawer("advanced","Advanced shader functions","29 function editors and 54 GPU relationship views",()=>validateAndSave({},()=>{},status,true));
  host.append(el("p",{textContent:"These are actual GPU-evaluated relationship slices. Use the practical controls above for direct curve editing. Advanced function changes compose with the material controls."}));
  const context={};
  for(const [key,label,value,min,max,step] of [["base","Base luminance",.45,0,1,.01],["spread","Backdrop variation",.08,0,.5,.005],["size","Calibration size",53,1,200,1],["highlight","Highlight mask",.7,0,1,.01],["gain","Interaction gain",1,0,1.8,.01]]){
@@ -327,9 +346,9 @@ async function mount(){
   axis.onchange=()=>{entry.index=Number(axis.value);paintLegend();refresh();};paintLegend();
   detail.append(el("summary",{textContent:spec[1]}),axis,canvas,legend,el("code",{textContent:name}),textarea,el("div",{className:"mosaic-actions"},apply,reset),feedback);
   graphs.append(detail);entries.push(entry);detail.ontoggle=()=>{if(detail.open)refresh();};
-  const clearPreset=()=>{const key=name==="studioBlur"?"blur":name==="studioExposure"?"exposure":null;if(key){delete settings[key];delete settings[key+"Enabled"];persist();}};
-  apply.onclick=()=>validateAndSave({...edits,[name]:textarea.value},clearPreset,feedback);
-  reset.onclick=()=>{const next={...edits};delete next[name];validateAndSave(next,clearPreset,feedback);};
+  const clearPreset=()=>{};
+  apply.onclick=()=>validateAndSave({...layer().edits,[name]:textarea.value},clearPreset,feedback);
+  reset.onclick=()=>{const next={...layer().edits};delete next[name];validateAndSave(next,clearPreset,feedback);};
  }
  // Keep the current tint panel and graph context in sync without polling.
  tint.addEventListener("input",()=>queueMicrotask(refresh));tint.addEventListener("change",()=>queueMicrotask(refresh));tint.addEventListener("click",()=>queueMicrotask(refresh));
@@ -367,9 +386,17 @@ async function mount(){
   const module=await checkedModule(shaderText(next,mat),"Studio Mosaic editable render shader");
   await device.createRenderPipelineAsync({layout:"auto",vertex:{module,entryPoint:"vsGlass"},fragment:{module,entryPoint:"fsGlass",targets:[{format:"rgba16float"}]},primitive:{topology:"triangle-list"}});
  }
- async function validateAndSave(next,after=()=>{},feedback=status){
+ async function validateAndSave(next,after=()=>{},feedback=status,resetAll=false){
   if(active)return;if(!device){status.textContent="WebGPU is required to validate edits.";return;}active=true;feedback.textContent=status.textContent="Validating edited shader…";
-  try{await validateRender(next);await compileGraph(3,next);localStorage.setItem(SHADER_KEY,JSON.stringify(next));after();if(popped){edits=next;for(const entry of entries)entry.textarea.value=edits[entry.name]??functionBody(base,entry.name);finishPopoutEdit();feedback.textContent="Applied";}else reload();}catch(e){feedback.textContent=status.textContent="Shader rejected: "+e.message;active=false;}
+  const candidate=structuredClone(config),record=((candidate[target.value]??={})[selectedState]??={});record.edits=next;
+  try{
+   const resolved=resolvedState(candidate,target.value,selectedState,legacy);
+   await validateRender(resolved.edits,resolved.material);
+   const code=(f16?"enable f16;\n":"")+liveMosaicShader(base,candidate,legacy).replaceAll("__ORACLE_HALF_BODY__",f16?"return vec3<f32>(vec3<f16>(v));":"return v;");
+   const module=await checkedModule(code,"Studio state render shader");
+   await device.createRenderPipelineAsync({layout:"auto",vertex:{module,entryPoint:"vsGlass"},fragment:{module,entryPoint:"fsGlass",targets:[{format:"rgba16float"}]},primitive:{topology:"triangle-list"}});
+   config=candidate;localStorage.setItem(STATE_KEY,JSON.stringify(config));after();reload();
+  }catch(e){feedback.textContent=status.textContent="Shader rejected: "+e.message;active=false;}
  }
  async function refresh(){
   if(!device||sidebar.dataset.open!=="true"||!sections.advanced.root.classList.contains("is-open")||!entries.some(e=>e.detail.open))return;
@@ -406,9 +433,11 @@ async function mount(){
  panel.dataset.mounted="true";
  const scroll=Number(sessionStorage.getItem(layoutKey+".scroll"));if(scroll>0)requestAnimationFrame(()=>{sidebar.scrollTop=scroll;});sessionStorage.removeItem(layoutKey+".scroll");
  window.addEventListener("storage",e=>{
-  if(e.key===MATERIAL_KEY||e.key===SHADER_KEY||e.key===null){if(popped&&e.key!==null){material=readMosaicMaterial();edits=readMosaicEdits();for(const entry of entries)entry.textarea.value=edits[entry.name]??functionBody(base,entry.name);finishPopoutEdit();}else reload();return;}
-  if(e.key===UI_KEY){try{settings=JSON.parse(e.newValue||"{}")||{};}catch{settings={};}for(const name of Object.keys(owners))apply(name);paintFields();}
+  if(e.key===STATE_KEY){const before=shaderSignature(config);config=readStates();if(before!==shaderSignature(config)){reload();return;}syncEditor();}
+  else if([MATERIAL_KEY,SHADER_KEY,UI_KEY,TINT_KEY,null].includes(e.key)){legacy=stateDefaults();if(e.key===SHADER_KEY||e.key===null){reload();return;}syncEditor();}
  });
+ const remembered=new URLSearchParams(location.search).get("mosaic-state")||sessionStorage.getItem(layoutKey+".state");if(STATES.includes(remembered))selectedState=remembered;
+ syncEditor();
  status.textContent="Open sidebar to initialize WebGPU.";
 
  new MutationObserver(initialize).observe(sidebar,{attributes:true,attributeFilter:["data-open"]});initialize();

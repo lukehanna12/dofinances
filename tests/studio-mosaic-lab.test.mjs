@@ -32,9 +32,9 @@ test("Mosaic scripts, adjustable shader, and topbar retirement are isolated to S
   assert.equal(readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-glass.wgsl"),"utf8"),source);
   assert.equal(readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),prepareMosaicShader(source));
   const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
-  assert.match(renderer,/dataset\.studioPreview==="landing-page"\?applyMosaicMaterial\(applyMosaicEdits/);
+  assert.match(renderer,/dataset\.studioPreview==="landing-page"\?liveMosaicShader/);
   assert.match(renderer,/dataset\.studioPreview==="landing-page"\?"studio-mosaic-glass\.wgsl"/);
-  assert.match(renderer,/owner===studioClock\?\.owner\?3:2/);
+  assert.match(renderer,/owner===studioClock\?\.owner\?3:owner.hasAttribute/);
   const shader=readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8");
   assert.match(shader,/let clockEdgeWidth=select\(nativeWidth,actionFootprint,glassTitle&&silhouettes\[in\.tileIndex\]\.params\.y==3\.0\)/);
   assert.match(shader,/clockTextVibrancy\(base,signed,field\.yz,pointScale,clockEdgeWidth\)/);
@@ -72,4 +72,19 @@ test("destination glyph region clips extreme scales to the visible optical halo"
   assert.equal(f[4*4+3],Math.fround(128/255));
   assert.ok(f[0]>0&&f[8*4]<0);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test("All Mosaic targets expose independent inherited interaction states and GPU material lanes",async()=>{
+ const {resolvedState,interpolateState,materialLanes,liveMosaicShader,variantId,shaderSignature}=await import("../studio/previews/mosaic-states.js");
+ const cfg={downloads:{rest:{fields:{scale:1.1},material:{intensity:.8}},hover:{fields:{scale:1.2,text:"Get files"},material:{intensity:.2,edge:[0,.5,1,1.5,2]},tint:{hex:"#ff0000",enabled:true,alpha:.8},edits:{studioExposure:"return c*.5;"}},hold:{fields:{scale:.95}},click:{material:{blur:2}}}};
+ const a=resolvedState(cfg,"downloads","rest"),b=resolvedState(cfg,"downloads","hover");
+ assert.equal(a.fields.scale,1.1);assert.equal(b.fields.scale,1.32);assert.equal(b.fields.text,"Get files");
+ assert.equal(resolvedState(cfg,"signin","hover").material.intensity,1);
+ const mid=interpolateState(a,b,.5);assert.ok(Math.abs(mid.fields.scale-1.21)<1e-9);assert.equal(mid.material.intensity,.5);assert.equal(mid.rgba[3],.4);
+ assert.equal(materialLanes(mid).length,40);assert.equal(materialLanes(mid)[34],variantId("downloads","hover"));assert.equal(materialLanes(mid)[39],1);
+ assert.equal(materialLanes(mid)[9],.5);assert.equal(materialLanes(mid)[13],1.5);
+ const shader=liveMosaicShader(prepareMosaicShader(source),cfg,{});
+ assert.match(shader,/studioReadState\(in.tileIndex\)/);assert.match(shader,/arrayLength\(&silhouettes\)\/3u/);
+ assert.match(shader,/studioValues\[34\]==10\.0\)\{return c\*\.5;\}/);
+ assert.notEqual(shaderSignature(cfg),shaderSignature({}));
 });

@@ -79,3 +79,37 @@ body[data-mosaic-popout=true] #studio-preview-sidebar nav,body[data-mosaic-popou
 @media(prefers-reduced-motion:reduce){#studio-mosaic-lab .mosaic-drawer-track,#studio-mosaic-lab .mosaic-chevron{transition:none}}
 #studio-mosaic-lab .mosaic-scope{font-size:10px;color:#888f99;line-height:1.45;padding:0 0 5px}
 #studio-mosaic-lab[aria-busy=true] .mosaic-drawer{pointer-events:none;opacity:.7}
+
+/* Collections design tokens and disclosure treatment, scoped to Studio. */
+body[data-studio-preview="landing-page"] #studio-preview-sidebar{background:#0a0a0a;scrollbar-color:#404040 transparent}
+#studio-mosaic-lab{padding-inline:16px;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fafafa}
+#studio-mosaic-lab .mosaic-toolbar{background:#0a0a0a;border-color:#262626}
+#studio-mosaic-lab .mosaic-heading span,#studio-mosaic-lab .mosaic-scope,#studio-mosaic-lab .mosaic-drawer-label small{color:#a3a3a3}
+#studio-mosaic-lab .mosaic-drawer{border-color:#262626}
+#studio-mosaic-lab .mosaic-drawer-head{min-height:54px;gap:12px}
+#studio-mosaic-lab .mosaic-drawer-toggle{color:#a3a3a3;letter-spacing:-.025em}
+#studio-mosaic-lab .mosaic-drawer-toggle:hover,#studio-mosaic-lab .is-open .mosaic-drawer-toggle{color:#fafafa}
+#studio-mosaic-lab .mosaic-drawer-label strong{font-size:15px;font-weight:500}
+#studio-mosaic-lab .mosaic-chevron{width:14px;height:14px;color:#525252;display:grid;place-items:center}
+#studio-mosaic-lab .mosaic-chevron svg{width:14px;height:14px}
+#studio-mosaic-lab .mosaic-drawer:not(.is-open) .mosaic-drawer-track{transition-timing-function:cubic-bezier(.4,0,.2,1),cubic-bezier(.4,0,.2,1),ease}
+#studio-mosaic-lab .mosaic-drawer-body{padding:0 2px 22px 28px;gap:12px}
+#studio-mosaic-lab .mosaic-param,#studio-mosaic-lab .mosaic-curve-card{background:transparent;border:0;border-bottom:1px solid #262626;border-radius:0;padding:0 0 12px}
+#studio-mosaic-lab input,#studio-mosaic-lab select,#studio-mosaic-lab textarea,#studio-mosaic-lab button{background:#171717;border-color:#262626;color:#fafafa;border-radius:8px}
+#studio-mosaic-lab .mosaic-drawer-toggle{background:transparent;border:0}
+#studio-mosaic-lab .mosaic-section-reset{color:#a3a3a3;border-radius:999px;background:transparent}
+#studio-mosaic-lab .mosaic-drag-curve{background:#0a0a0a}
+#studio-mosaic-lab .mosaic-param input[type=range]{accent-color:#fafafa}
+#studio-mosaic-lab :focus-visible{outline:2px solid #fafafa;outline-offset:3px}
+#studio-mosaic-lab .mosaic-state-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px;gap:3px;border-radius:999px;background:#212121;box-shadow:inset 0 0 1px #fff3;margin:4px 0 7px}
+#studio-mosaic-lab .mosaic-state-tabs button{border:0;background:transparent;color:#a3a3a3;border-radius:999px;min-height:34px;padding:5px}
+#studio-mosaic-lab .mosaic-state-tabs button[aria-pressed=true]{background:#fff;color:#171717;font-weight:600}
+#studio-mosaic-lab .mosaic-state-tools{display:flex;gap:6px;margin:0 0 6px}
+#studio-mosaic-lab .mosaic-state-tools button{border-radius:999px;padding:6px 12px;font-size:12px}
+#studio-mosaic-lab .mosaic-timing{display:grid;gap:8px}
+#studio-mosaic-lab .mosaic-timing[hidden]{display:none}
+#studio-mosaic-lab .mosaic-timing label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#studio-mosaic-lab .mosaic-timing input[type=number]{width:105px}
+#studio-mosaic-lab .mosaic-reset-all{color:#f87171;background:#2b1518;border-color:#87373b}
+#studio-mosaic-lab .mosaic-drawer-index{width:18px;flex:none;font-size:11px;color:#525252;font-variant-numeric:tabular-nums}
+#studio-mosaic-lab .mosaic-drawer-label{flex:1}

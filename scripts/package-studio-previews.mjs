@@ -4,6 +4,7 @@ import {cpSync,mkdirSync,readFileSync,writeFileSync,rmSync,readdirSync,existsSyn
 import {resolve,join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
+import {cornerRenderer} from "../studio/previews/studio-corner-renderer.mjs";
 import {landingControls,studioGlowSurface,studioIconGlow} from "../studio/previews/studio-landing-controls.mjs";
 import {prepareMosaicShader} from "../studio/previews/mosaic-shader-tools.js";
 import {prepareLandingOptics,versionLandingOptics} from "./package-public-home-optics.mjs";
@@ -31,7 +32,7 @@ export function packageStudio(output){
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   for(const [file,edit] of [["public-home-glow-surface.js",studioGlowSurface],["public-home-icon-glow.js",studioIconGlow]]){const path=join(assets,file);writeFileSync(path,edit(readFileSync(path,"utf8")));}
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
@@ -80,7 +81,7 @@ export function packageStudio(output){
   writeFileSync(continuousPath,continuousSource);
   gpu=once(gpu,'        const bounds=relative.map((v,k)=>v*rect[2+(k%2)]);','        const bounds=relative.map((v,k)=>v*rect[2+(k%2)]);\n        if(document.body.dataset.studioPreview==="landing-page"){const z=Number(owner.dataset.studioIconScale)||1;bounds[0]-=bounds[2]*(z-1)*.5;bounds[1]-=bounds[3]*(z-1)*.5;bounds[2]*=z;bounds[3]*=z;}');
   gpu=once(gpu,'      return a.width>0&&a.height>0?[(b.left-a.left)/a.width,(b.top-a.top)/a.height,b.width/a.width,b.height/a.height]:null;','      const z=document.body.dataset.studioPreview==="landing-page"?(Number(cell.dataset.studioIconScale)||1):1;\n      return a.width>0&&a.height>0?[(b.left-a.left+b.width*(1-1/z)*.5)/a.width,(b.top-a.top+b.height*(1-1/z)*.5)/a.height,b.width/a.width/z,b.height/a.height/z]:null;');
-  writeFileSync(renderer,gpu);
+  writeFileSync(renderer,cornerRenderer(gpu));
   const textPath=join(dash,"dashboard-glass-text.js");
   let text=readFileSync(textPath,"utf8");
   text=once(text,'   ctx.fillText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);','   if(style.getPropertyValue?.("--studio-embolden")==="1"){ctx.strokeStyle="#fff";ctx.lineJoin="round";ctx.lineWidth=parseFloat(style.fontSize)*.035;ctx.strokeText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);}\n   ctx.fillText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);');

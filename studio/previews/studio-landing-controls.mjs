@@ -13,7 +13,10 @@ export function landingControls(html){
  .replace(/<button class="global-menu-control" type="button">Settings<\/button>/g,'<button class="global-menu-control" type="button" data-studio-nav="contact">Contact</button>');
  html=replace(html,'<button class="cta6-action" type="button" data-home-cta-glass>About</button>',''+button("Downloads",'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>')+'\n              '+button("Settings",'<circle cx="12" cy="12" r="3"/><path d="M12 2h2l.7 3 2.1 1.2 2.9-.9 2 3.4-2.1 2.1v2.4l2.1 2.1-2 3.4-2.9-.9-2.1 1.2-.7 3h-4l-.7-3-2.1-1.2-2.9.9-2-3.4 2.1-2.1v-2.4L2.3 8.7l2-3.4 2.9.9L9.3 5l.7-3Z"/>'));
  // Put the independent clock action first, then the centered row.
- return html.replace(/(<button class="cta6-action studio-utility-square"[^]*?<\/button>)\s*(<button class="cta6-action studio-utility-square"[^]*?<\/button>)\s*(<button class="cta6-action"[^>]*data-studio-projects-clock[^>]*>See Projects<\/button>)\s*(<a class="cta6-action" data-home-cta-glass href="\/login">Sign in<\/a>)/,"$3\n              $1\n              $4\n              $2");
+ html=html.replace(/(<button class="cta6-action studio-utility-square"[^]*?<\/button>)\s*(<button class="cta6-action studio-utility-square"[^]*?<\/button>)\s*(<button class="cta6-action"[^>]*data-studio-projects-clock[^>]*>See Projects<\/button>)\s*(<a class="cta6-action" data-home-cta-glass href="\/login">Sign in<\/a>)/,"$3\n              $1\n              $4\n              $2");
+ html=replace(html,'data-public-target="/projects">See Projects</button>','data-public-target="/projects">Projects</button>');
+ const extra=(name,label)=>'<button class="cta6-action studio-corner-clock" type="button" data-studio-extra-clock="'+name+'" data-glass-text="clock-text" data-glass-material="clock-text">'+label+'</button>';
+ return html.replace(/(<button class="cta6-action studio-utility-square"[^>]*data-studio-utility="settings"[^]*?<\/button>)/,'$1\n              '+extra("signin","Sign in")+'\n              '+extra("downloads","Downloads")+'\n              '+extra("settings","Settings"));
 }
 export function studioGlowSurface(source){
  // Preserve the original rapid onset, but keep the actual final rim

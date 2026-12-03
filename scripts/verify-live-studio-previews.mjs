@@ -228,10 +228,11 @@ try{
       assert.ok(q.fits,"Custom visible labels fit their actual available width "+JSON.stringify(q));
       assert.equal(q.menu!=="none",q.overflow.length>0);
       counts.push(q.visible.length);
-      const layout=await evalJS(`(()=>{const g=document.querySelector(".cta6-bottom-action"),r=e=>e.getBoundingClientRect().toJSON(),s=g.querySelector('a[href="/login"]'),d=g.querySelector('[data-studio-utility="downloads"]'),t=g.querySelector('[data-studio-utility="settings"]');return {layout:document.body.dataset.homeLayout,sign:r(s),downloads:r(d),settings:r(t),gap:parseFloat(getComputedStyle(g).columnGap),signHeight:s.offsetHeight,baseWidth:parseFloat(getComputedStyle(document.body).getPropertyValue("--public-home-cta-width")),w:innerWidth,about:[...g.children].some(e=>e.textContent.trim()==="About")}})()`);
-      assert.equal(layout.about,false);assert.ok(Math.abs(layout.downloads.width-layout.downloads.height)<.1&&Math.abs(layout.settings.width-layout.settings.height)<.1);
-      if(layout.layout==="centered"){assert.ok(Math.abs(layout.sign.x+layout.sign.width/2-width/2)<.75);assert.ok(Math.abs(layout.downloads.right+layout.gap-layout.sign.left)<.1&&Math.abs(layout.sign.right+layout.gap-layout.settings.left)<.1);assert.ok(Math.abs(layout.downloads.top-layout.sign.top)<.1&&Math.abs(layout.settings.top-layout.sign.top)<.1);}
-      else{assert.ok(layout.downloads.top>=layout.sign.bottom&&layout.settings.top>=layout.sign.bottom);assert.ok(Math.abs(layout.downloads.width+layout.gap+layout.settings.width-layout.sign.width)<.1);}
+      const layout=await evalJS(`(()=>{const g=document.querySelector(".cta6-bottom-action"),r=e=>e.getBoundingClientRect().toJSON(),s=g.querySelector('a[href="/login"]'),d=g.querySelector('[data-studio-utility="downloads"]'),t=g.querySelector('[data-studio-utility="settings"]');return {layout:document.body.dataset.homeLayout,sign:r(s),downloads:r(d),settings:r(t),gap:parseFloat(getComputedStyle(g).columnGap),controls:[...g.children].filter(n=>getComputedStyle(n).display!=="none").map(n=>({text:n.textContent,rect:r(n),bg:getComputedStyle(n).backgroundColor})),logo:r(document.querySelector("#studio-custom-github svg")),block:r(document.querySelector(".cta6-tile")),about:[...g.children].some(e=>e.textContent.trim()==="About")}})()`);
+      assert.equal(layout.about,false);
+      if(layout.layout==="centered"){assert.ok(Math.abs(layout.downloads.width-layout.downloads.height)<.1&&Math.abs(layout.settings.width-layout.settings.height)<.1);assert.ok(Math.abs(layout.sign.x+layout.sign.width/2-width/2)<.75);assert.ok(Math.abs(layout.downloads.right+layout.gap-layout.sign.left)<.1&&Math.abs(layout.sign.right+layout.gap-layout.settings.left)<.1);assert.ok(Math.abs(layout.downloads.top-layout.sign.top)<.1&&Math.abs(layout.settings.top-layout.sign.top)<.1);}
+      else{const c=layout.controls;assert.deepEqual(c.map(n=>n.text),["Projects","Sign in","Downloads","Settings"]);assert.ok(c.every(n=>Math.abs(n.rect.right-c[0].rect.right)<.1&&n.bg==="rgba(0, 0, 0, 0)"));assert.ok(c.slice(1).every((n,i)=>n.rect.top>=c[i].rect.bottom));assert.ok(Math.abs(c[0].rect.top-layout.logo.bottom-1.8*layout.block.height)<4);}
+
 
       if(q.overflow.length){
         await evalJS('document.getElementById("public-menu-toggle").click()');
@@ -313,18 +314,17 @@ try{
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock resting optical state");
       const rest=await evalJS(probe);assert.ok(rest.ready&&rest.coverage>0);assert.equal(rest.highlightFootprint,"local-normal");assert.equal(rest.edgeCoverage,rest.vector?"analytic-vector":"browser-destination");assert.equal(rest.material,"clock-text");assert.equal(rest.background,"rgba(0, 0, 0, 0)");assert.equal(rest.shadow,"none");assert.ok(Math.abs(rest.font-157.5*.5*.75/1.039)<.01);
       await mouse("mouseMoved",rest.x,rest.y);
-      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1.4&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.079521)<.001',"clock hover");
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1.4&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.08056)<.001',"clock hover");
       const hover=await evalJS(probe);
-      const symmetric=(a,b,label)=>{
-        assert.ok(Math.abs(a.x-b.x)<.1&&Math.abs(a.y-b.y)<.1,label+" preserves transform center");
-        assert.ok(Math.abs((a.left-b.left)-(b.right-a.right))<.1,label+" horizontal symmetry");
+      const anchored=(a,b,label)=>{
+        assert.ok(Math.abs(a.right-b.right)<.1&&Math.abs(a.y-b.y)<.1,label+" preserves right edge and vertical center");
         assert.ok(Math.abs((a.top-b.top)-(b.bottom-a.bottom))<.1,label+" vertical symmetry");
       };
-      symmetric(rest,hover,"Hover DOM");
-      assert.ok(hover.left<rest.left&&hover.right>rest.right&&hover.top<rest.top&&hover.bottom>rest.bottom);
+      anchored(rest,hover,"Hover DOM");
+      assert.ok(hover.left<rest.left&&hover.top<rest.top&&hover.bottom>rest.bottom);
       await mouse("mousePressed",rest.x,rest.y,"left",1);
-      await until('window.__dashboardWebGPU.studioProjectsClock?.glow>1.7&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.04713537)<.001',"clock press");
-      symmetric(hover,await evalJS(probe),"Press DOM");
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow>1.7&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.0481432)<.001',"clock press");
+      anchored(hover,await evalJS(probe),"Press DOM");
       await mouse("mouseReleased",rest.x,rest.y,"left",0);await mouse("mouseMoved",5,5);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock release");
       const settleClock=async(width,height,beforeFrame)=>{
@@ -379,7 +379,7 @@ try{
       await until('window.__dashboardWebGPU.studioProjectsClock?.tint?.[3]===0',"neutral clock reset");
       console.log("PASS: adaptive clock GPU pixel proof "+JSON.stringify({reference,blackTint,halfTint,clearTint,blueTint,rgba,alphaZero,whiteTint}));
       // The CSS rectangle alone cannot prove glyph scaling: the shader
-      // formerly capped its scale at 1.05 while CSS reached 1.079521.
+      // formerly capped its scale at 1.05 while CSS reached 1.08056.
       // Differential black-tint readback isolates actual ink from the
       // unchanged backdrop in a shared region containing both states.
       const inkBox=[Math.floor(stable.left)-16,Math.floor(stable.top)-12,
@@ -400,15 +400,15 @@ try{
       };
       const restInk=await inkBounds();
       await mouse("mouseMoved",stable.x,stable.y);
-      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1.4&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.079521)<.001&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"settled hover glyph");
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1.4&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.08056)<.001&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"settled hover glyph");
       const hoverInk=await inkBounds();
       const leftGrowth=restInk.left-hoverInk.left,rightGrowth=hoverInk.right-restInk.right;
-      assert.ok(leftGrowth>1&&rightGrowth>1&&Math.abs(leftGrowth-rightGrowth)<=3,
-        "Actual GPU ink expands left AND right about its center: "+JSON.stringify({restInk,hoverInk,leftGrowth,rightGrowth}));
+      assert.ok(leftGrowth>1&&Math.abs(rightGrowth)<=3,
+        "Actual GPU ink expands left with a fixed right edge: "+JSON.stringify({restInk,hoverInk,leftGrowth,rightGrowth}));
       const topGrowth=restInk.top-hoverInk.top,bottomGrowth=hoverInk.bottom-restInk.bottom;
       assert.ok(topGrowth>=0&&bottomGrowth>=0&&Math.abs(topGrowth-bottomGrowth)<=2,
         "Actual GPU ink expands vertically without drifting: "+JSON.stringify({restInk,hoverInk,topGrowth,bottomGrowth}));
-      console.log("PASS: symmetric GPU clock ink growth "+JSON.stringify({restInk,hoverInk,leftGrowth,rightGrowth,topGrowth,bottomGrowth}));
+      console.log("PASS: right-anchored GPU clock ink growth "+JSON.stringify({restInk,hoverInk,leftGrowth,rightGrowth,topGrowth,bottomGrowth}));
       await mouse("mouseMoved",5,5);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock restored after ink proof");
       await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;return true})()');
