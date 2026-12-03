@@ -807,7 +807,7 @@ test("Studio landing enlarges glyphs, core, and matches its neighboring lattice"
   packageStudio(dir);
   const css=readFileSync(join(dir,"assets/studio-preview.css"),"utf8");
   assert.match(css,/--studio-sign-width:calc\(\(var\(--public-home-cta-width\) - var\(--studio-utility-gap\)\) \* \.4\)/);
-  assert.match(css,/width:90%;height:90%/);
+  assert.match(css,/width:52%;height:52%/);
   assert.match(css,/width:calc\(70% \+ 1\.4px\);height:calc\(70% \+ 1\.4px\)/);
   const html=readFileSync(join(dir,"landing-page.html"),"utf8");
   assert.match(html,/data-studio-utility="downloads"[^]*?stroke-width="1.8"[^]*?M14 21H4/);
