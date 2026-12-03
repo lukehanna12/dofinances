@@ -298,7 +298,7 @@ try{
       const probe='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),a=window.__dashboardWebGPU;return {x:r.x+r.width/2,y:r.y+r.height/2,left:r.left,right:r.right,top:r.top,bottom:r.bottom,visibleWidth:r.width,breakpoint:+document.body.dataset.homeLogoBreakpoint,font:parseFloat(s.fontSize),logo:parseFloat(getComputedStyle(document.getElementById("dashboard-title")).fontSize),background:s.backgroundColor,shadow:s.boxShadow,ready:b.hasAttribute("data-glass-text-ready"),...a.studioProjectsClock,frame:a.frameCount,completion:a.homeGpuCompletionMs,inFlight:a.homeGpuFramesInFlight}})()';
       await until('window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"independent clock glyph");
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock resting optical state");
-      const rest=await evalJS(probe);assert.ok(rest.ready&&rest.coverage>0);assert.equal(rest.material,"clock-text");assert.equal(rest.background,"rgba(0, 0, 0, 0)");assert.equal(rest.shadow,"none");assert.ok(Math.abs(rest.font-157.5*.5*.75/1.039)<.01);
+      const rest=await evalJS(probe);assert.ok(rest.ready&&rest.coverage>0);assert.equal(rest.highlightFootprint,"local-normal");assert.equal(rest.edgeCoverage,rest.vector?"analytic-vector":"browser-destination");assert.equal(rest.material,"clock-text");assert.equal(rest.background,"rgba(0, 0, 0, 0)");assert.equal(rest.shadow,"none");assert.ok(Math.abs(rest.font-157.5*.5*.75/1.039)<.01);
       await mouse("mouseMoved",rest.x,rest.y);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1.4&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.079521)<.001',"clock hover");
       const hover=await evalJS(probe);
@@ -423,7 +423,7 @@ try{
       await until('window.__dashboardWebGPU?.studioProjectsClock?.fontSize===800&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"oversized glyph destination");
       const large=await evalJS(probe);
       assert.ok(large.coverage>0&&large.width<=640*3+2*(26*3+3)&&large.height<=470*3+2*(26*3+3),"Only visible glyph region and optical halo are allocated");
-      assert.equal(large.coverageMode,"destination-pixel");
+      assert.equal(large.coverageMode,"destination-pixel");assert.equal(large.highlightFootprint,"local-normal");
       console.log("PASS: destination resolution and clipped large glyph "+JSON.stringify({dense,large}));
 
     }

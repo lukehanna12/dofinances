@@ -37,8 +37,11 @@ function replaceOnce(s,a,b){if(s.split(a).length!==2)throw Error("Studio shader 
 export function prepareMosaicShader(raw){
  let s=raw;
  const pairs=[
- ["    if(abs(titleScale-1.0)>0.00001){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}","    if(silhouettes[in.tileIndex].params.y==2.0){glyph=studioScreenGlyphField(in.position.xy,in.local,in.tileIndex,titleScale);}else if(abs(titleScale-1.0)>0.00001){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}"],
+ ["    if(abs(titleScale-1.0)>0.00001){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}","    if(silhouettes[in.tileIndex].params.y>=2.0){glyph=studioScreenGlyphField(in.position.xy,in.local,in.tileIndex,titleScale);}else if(abs(titleScale-1.0)>0.00001){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}"],
  ["let titleScale=select(1.0,max(tile.properties.x,0.7),glassTitle);","let titleScale=select(1.0,max(tile.properties.x,0.000001),glassTitle);"],
+ ["let signedRatio=nativeHalf1(-signed/nativeWidth);","let signedRatio=nativeHalf1(-signed/nativeWidth);\n  // For the action glyph, derive highlight width from the current pixel footprint and the local normal. Empty-neighbor sentinel distances cannot widen its rim.\n  let actionFootprint=max(dot(abs(field.yz),fwidth(in.local)),0.0001);\n  let clockEdgeWidth=select(nativeWidth,actionFootprint,glassTitle&&silhouettes[in.tileIndex].params.y==3.0);"],
+ ["clockTextVibrancy(base,signed,field.yz,pointScale,nativeWidth)","clockTextVibrancy(base,signed,field.yz,pointScale,clockEdgeWidth)"],
+ ["adaptiveClockTint(base,color,signed,field.yz,pointScale,nativeWidth,clockTint,","adaptiveClockTint(base,color,signed,field.yz,pointScale,clockEdgeWidth,clockTint,"],
  ["let inner=refractionEnvelope(d,profile.optics.y,1.0/profile.optics.z);","let inner=studioRefraction(d,profile.optics.y,1.0/profile.optics.z);"],
  ["let bleed=refractionEnvelope(d,64.0,0.125);","let bleed=studioRefraction(d,64.0,0.125);"],
  ["let white=smoothstep(.85,1.0,min(t.r,min(t.g,t.b)));","let white=studioWhite(t);"],

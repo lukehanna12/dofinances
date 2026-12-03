@@ -34,6 +34,11 @@ test("Mosaic scripts, adjustable shader, and topbar retirement are isolated to S
   const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
   assert.match(renderer,/dataset\.studioPreview==="landing-page"\?applyMosaicMaterial\(applyMosaicEdits/);
   assert.match(renderer,/dataset\.studioPreview==="landing-page"\?"studio-mosaic-glass\.wgsl"/);
+  assert.match(renderer,/owner===studioClock\?\.owner\?3:2/);
+  const shader=readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8");
+  assert.match(shader,/let clockEdgeWidth=select\(nativeWidth,actionFootprint,glassTitle&&silhouettes\[in\.tileIndex\]\.params\.y==3\.0\)/);
+  assert.match(shader,/clockTextVibrancy\(base,signed,field\.yz,pointScale,clockEdgeWidth\)/);
+  assert.match(readFileSync(join(dir,"assets/home-dashboard/dashboard-glass-continuous.js"),"utf8"),/homeClockField\(title,q,d\),-1\.0/);
   assert.match(readFileSync(join(dir,"_redirects"),"utf8"),/\/landing-screen \/landing-page 302/);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });

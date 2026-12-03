@@ -96,6 +96,6 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
  return {owner,key,logicalKey,ink,texture,format,vector,region,width:layoutWidth,height:layoutHeight,receipt:{
   material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,referenceSize:vector?.referenceSize??null,referenceFallback:!!candidate?.referenceFallback,geometryPending:!!candidate?.pending,geometryBuilds:previous?.logicalKey===logicalKey?previous.receipt.geometryBuilds:(previous?.receipt.geometryBuilds??0)+1,maskUploads:(previous?.receipt.maskUploads??0)+1,
   width:region.width,height:region.height,fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,sampleDensity:region.density,coverage:raster.filled,prepMs:performance.now()-start,scale,glow:0,
-  coverageMode:"destination-pixel",distanceMode:vector?"continuous-vector":"destination-f32",visibleRegion:[...region.offset,region.width,region.height],projectedContourError:Number.isFinite(projectedError)?projectedError:null
+  coverageMode:"destination-pixel",edgeCoverage:owner.hasAttribute("data-studio-projects-clock")&&vector?"analytic-vector":"browser-destination",highlightFootprint:owner.hasAttribute("data-studio-projects-clock")?"local-normal":"legacy-derivative",distanceMode:vector?"continuous-vector":"destination-f32",visibleRegion:[...region.offset,region.width,region.height],projectedContourError:Number.isFinite(projectedError)?projectedError:null
  }};
 }
