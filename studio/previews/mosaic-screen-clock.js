@@ -27,12 +27,18 @@ export function screenClockField(alpha,w,h,dpr){
   const a=alpha[i],d=a>0&&a<255?.5-a/255:a>=128?-(Math.sqrt(outside[i])-.5):Math.sqrt(inside[i])-.5;
   sd[i]=Math.max(-limit,Math.min(limit,d));
  }
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=y*w+x,p=i*4;
-  const gx=(sd[y*w+Math.min(w-1,x+1)]-sd[y*w+Math.max(0,x-1)])*.5;
-  const gy=(sd[Math.min(h-1,y+1)*w+x]-sd[Math.max(0,y-1)*w+x])*.5;
-  const n=Math.hypot(gx,gy),inv=n>1e-6?1/n:0;
-  out[p]=sd[i];out[p+1]=gx*inv;out[p+2]=gy*inv;out[p+3]=alpha[i]/255;
+ for(let y=0;y<h;y++){
+  const row=y*w,above=Math.max(0,y-1)*w,below=Math.min(h-1,y+1)*w;
+  for(let x=0;x<w;x++){
+   const i=row+x,p=i*4;
+   const gx=(sd[row+Math.min(w-1,x+1)]-sd[row+Math.max(0,x-1)])*.5;
+   const gy=(sd[below+x]-sd[above+x])*.5;
+   out[p]=sd[i];out[p+3]=alpha[i]/255;
+   // The initialized zero normals are exact on a flat/clamped field.
+   if(gx===0&&gy===0)continue;
+   const n=Math.hypot(gx,gy),inv=n>1e-6?1/n:0;
+   out[p+1]=gx*inv;out[p+2]=gy*inv;
+  }
  }
  return out;
 }

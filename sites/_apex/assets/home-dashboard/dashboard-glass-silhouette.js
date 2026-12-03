@@ -38,10 +38,20 @@ function distanceLine(f,n,out,v,z){
 export function distanceTo(alpha,w,h,inside){
  const work=new Float32Array(w*h),out=new Float32Array(w*h);
  const n=Math.max(w,h),f=new Float64Array(n),line=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);
+ // Binary row seeds need only two nearest-neighbor sweeps, not a lower
+ // envelope of parabolas. Retain the original finite background cost
+ // and Float32 intermediate rounding exactly.
  for(let y=0;y<h;y++){
-  for(let x=0;x<w;x++)f[x]=(alpha[y*w+x]>=128)===inside?0:1e9;
-  distanceLine(f,w,line,v,z);
-  for(let x=0;x<w;x++)work[y*w+x]=line[x];
+  const base=y*w;let nearest=-Infinity;
+  for(let x=0;x<w;x++){
+   if((alpha[base+x]>=128)===inside)nearest=x;
+   const d=x-nearest;work[base+x]=Math.min(1e9,d*d);
+  }
+  nearest=Infinity;
+  for(let x=w-1;x>=0;x--){
+   if((alpha[base+x]>=128)===inside)nearest=x;
+   const d=nearest-x;work[base+x]=Math.min(work[base+x],d*d);
+  }
  }
  for(let x=0;x<w;x++){
   for(let y=0;y<h;y++)f[y]=work[y*w+x];
