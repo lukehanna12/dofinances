@@ -601,10 +601,10 @@ try{
   assert.ok(wideMouse,"Cursor target beyond former 150% reach; "+JSON.stringify(await evalJS('({gpu:document.body.dataset.gpuScene,tiles:[...document.querySelectorAll(".cta6-tile--icon")].map(t=>({slug:t.dataset.homeProjectIcon,opacity:getComputedStyle(t).opacity,alpha:getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha"),rect:t.getBoundingClientRect().toJSON()}))})')));
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:wideMouse.x,y:wideMouse.y});
   await pause(160);
-  assert.ok(await evalJS('Number(document.querySelector("[data-home-project-icon='+wideMouse.slug+']").style.getPropertyValue("--studio-icon-glow"))')>.1,"Cursor lights newly expanded margin");
+  assert.ok(await evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+wideMouse.slug+'"]')+').style.getPropertyValue("--studio-icon-glow"))')>.1,"Cursor lights newly expanded margin");
   const glowTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect();if(r.left>250&&r.right<1000&&r.top>120&&r.bottom<450&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7)return {slug:t.dataset.homeProjectIcon,x:r.x+r.width/2,y:r.y+5,outerY:r.y-r.height*.12,coreY:r.y+r.height*.23,cornerX:r.x+r.width*.205,cornerY:r.y+r.height*.205,cx:i.x+i.width/2,cy:i.y+i.height/2}}return null})()');
   assert.ok(glowTarget,"Visible glow target");
-  const intensity=()=>evalJS('Number(document.querySelector("[data-home-project-icon='+glowTarget.slug+']").style.getPropertyValue("--studio-glow-target"))');
+  const intensity=()=>evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"]')+').style.getPropertyValue("--studio-glow-target"))');
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.x,y:glowTarget.outerY});
   await pause(160);
   assert.ok(await intensity()>0,"Glow responds in expanded margin outside original tile");
@@ -612,9 +612,9 @@ try{
   await pause(160);
   await pause(3000);
   const edgeGlow=await intensity();
-  const distant=await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return {icon:Number(getComputedStyle(t.querySelector(".studio-icon-glow")).opacity),square:Number(getComputedStyle(t.querySelector(".studio-square-glow")).opacity),blend:getComputedStyle(t.querySelector(".studio-icon-glow")).mixBlendMode}})()');
+  const distant=await evalJS('(()=>{const t=document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"]')+');return {icon:Number(getComputedStyle(t.querySelector(".studio-icon-glow")).opacity),square:Number(getComputedStyle(t.querySelector(".studio-square-glow")).opacity),blend:getComputedStyle(t.querySelector(".studio-icon-glow")).mixBlendMode}})()');
   assert.ok(distant.icon>0&&distant.square<distant.icon&&distant.blend==="screen","Distant light is localized rather than a square tint");
-  assert.ok(await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)>.7&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)<.25})()'),"Low-power light originates from a thin filament");
+  assert.ok(await evalJS('(()=>{const t=document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"]')+');return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)>.7&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)<.25})()'),"Low-power light originates from a thin filament");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cornerX,y:glowTarget.cornerY});await pause(160);
   assert.ok(await intensity()<.59,"Rounded core excludes its rectangular corner");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.coreY});await pause(160);
@@ -622,8 +622,8 @@ try{
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.cy});
   await pause(160);
   assert.ok(edgeGlow>0&&edgeGlow<.6&&await intensity()>.85,"Glow must brighten inside the rounded glass core");
-  assert.ok(await evalJS('(()=>{const t=document.querySelector("[data-home-project-icon='+glowTarget.slug+']");return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)<.01&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)>.98})()'),"At peak the approved full glass glow takes over");
-  assert.ok(await evalJS('Number(getComputedStyle(document.querySelector("[data-home-project-icon='+glowTarget.slug+'] .studio-square-glow")).opacity)>.5'),"Surrounding glass illuminates with icon");
+  assert.ok(await evalJS('(()=>{const t=document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"]')+');return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)<.01&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)>.98})()'),"At peak the approved full glass glow takes over");
+  assert.ok(await evalJS('Number(getComputedStyle(document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"] .studio-square-glow')+')).opacity)>.5'),"Surrounding glass illuminates with icon");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:5,y:5});
   await pause(160);
   assert.equal(await intensity(),0,"No glow outside a square");
@@ -632,7 +632,7 @@ try{
   await pause(650);
   const targets=await evalJS('(()=>{const out=[];for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),cx=i.x+i.width/2,cy=i.y+i.height/2,edgeY=r.top+Math.min(5,r.height*.08);if(r.left>=0&&r.right<=innerWidth&&r.top>50&&r.bottom<innerHeight-100&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.35&&[cy,edgeY].every(y=>document.elementFromPoint(cx,y)?.closest(".dashboard-home")&&!document.elementFromPoint(cx,y)?.closest("button,a,#studio-preview-sidebar,#studio-preview-toggle,.cta6-bottom-action")))out.push({slug:t.dataset.homeProjectIcon,cx,cy,edgeY,coreY:r.y+r.height*.23,cornerX:r.x+r.width*.205,cornerY:r.y+r.height*.205})}return out})()');
   assert.ok(targets.length,"Visible mobile icon");
-  const t=targets[0],power=slug=>evalJS('Number(document.querySelector("[data-home-project-icon='+slug+']").style.getPropertyValue("--studio-glow-target"))');
+  const t=targets[0],power=slug=>evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+slug+'"]')+').style.getPropertyValue("--studio-glow-target"))');
   const wideTouch=await expandedPoint();
   assert.ok(wideTouch,"Touch target beyond former 150% reach");
   await touch("touchStart",wideTouch.x,wideTouch.y);
@@ -884,7 +884,7 @@ try{
   await clickAt(selected.cornerX,selected.cornerY);await pause(150);
   assert.equal(await evalJS("location.pathname"),"/","Rounded core corner is not clickable");
   await mouse("mouseMoved",selected.cx,selected.coreY);await pause(160);
-  assert.ok(await evalJS('Number(document.querySelector("[data-home-project-icon='+selected.slug+']").style.getPropertyValue("--studio-icon-glow"))')>.83,"Glow remains active over the live clickable core");
+  assert.ok(await evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+selected.slug+'"]')+').style.getPropertyValue("--studio-icon-glow"))')>.83,"Glow remains active over the live clickable core");
   await clickAt(selected.cx,selected.coreY);
   const detailFor=slug=>'document.querySelector(".public-project-detail")?.dataset.projectDetail==='+JSON.stringify(slug);
   await until(detailFor(selected.slug),"Direct desktop Home-to-project detail");
