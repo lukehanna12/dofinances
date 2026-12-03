@@ -777,3 +777,28 @@ test("Studio clock touch press is explicit and cancellation does not depend on s
   assert.match(js,/\["pointerup","pointercancel","lostpointercapture"\]/);
   assert.match(js,/finger=null;pressed\(false\)/);
 });
+
+test("Studio-only navigation and directional perimeter histories preserve independent three-second release",async()=>{
+ const dir=mkdtempSync(join(tmpdir(),"studio-rim-"));
+ try{
+  packageStudio(dir);
+  const html=readFileSync(join(dir,"landing-page.html"),"utf8");
+  for(const label of ["Home","About","Work","Contact"])assert.equal((html.match(new RegExp('class="studio-custom-text">'+label+'</span>',"g"))||[]).length,2);
+  assert.doesNotMatch(html,/data-home-cta-glass>About/);
+  for(const utility of ["downloads","settings"])assert.match(html,new RegExp('data-studio-utility="'+utility+'"'));
+  const m=await import(new URL("file://"+join(dir,"assets/public-home-glow-surface.js")));
+  assert.equal(m.PERIMETER_FADE_MS,3000);assert.equal(m.PERIMETER_RISE_MS,90);
+  const state={vertices:new Float32Array([.15/1.3,.5,(1+.15)/1.3,.5]),rimPeak:new Float32Array([1,1,1,1,1,1])};
+  const left={sourceX:0,sourceY:.5,core:1},right={sourceX:1,sourceY:.5,core:1};
+  m.updateDirectionalRim(state,1,left,100,100);
+  const [a,b]=state.rimHistory;assert.ok(a>b*2);
+  m.updateDirectionalRim(state,1,right,110,10);assert.ok(state.rimHistory[0]>=a-1e-6,"Direction changes do not erase the previous exposure");
+  m.updateDirectionalRim(state,1,right,210,100);assert.ok(state.rimHistory[1]>b);
+  const initial=state.rimHistory.slice();
+  m.updateDirectionalRim(state,0,right,220,10);
+  m.updateDirectionalRim(state,0,right,1720,1500);
+  assert.ok(state.rimHistory[1]>=initial[1]*.4999&&state.rimHistory[1]<=initial[1]*.5001);
+  m.updateDirectionalRim(state,0,right,3220,1500);
+  assert.equal(Math.max(...state.rimHistory),0);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

@@ -224,10 +224,15 @@ try{
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
       await pause(240);
       const q=await evalJS(overflowRead);
-      assert.deepEqual([...q.visible,...q.overflow].sort(),["FAQs","Projects","Quick Downloads","Settings"].sort());
+      assert.deepEqual([...q.visible,...q.overflow].sort(),["Home","About","Work","Contact"].sort());
       assert.ok(q.fits,"Custom visible labels fit their actual available width "+JSON.stringify(q));
       assert.equal(q.menu!=="none",q.overflow.length>0);
       counts.push(q.visible.length);
+      const layout=await evalJS(`(()=>{const g=document.querySelector(".cta6-bottom-action"),r=e=>e.getBoundingClientRect().toJSON(),s=g.querySelector('a[href="/login"]'),d=g.querySelector('[data-studio-utility="downloads"]'),t=g.querySelector('[data-studio-utility="settings"]');return {layout:document.body.dataset.homeLayout,sign:r(s),downloads:r(d),settings:r(t),gap:parseFloat(getComputedStyle(g).columnGap),signHeight:s.offsetHeight,baseWidth:parseFloat(getComputedStyle(document.body).getPropertyValue("--public-home-cta-width")),w:innerWidth,about:[...g.children].some(e=>e.textContent.trim()==="About")}})()`);
+      assert.equal(layout.about,false);assert.ok(Math.abs(layout.downloads.width-layout.downloads.height)<.1&&Math.abs(layout.settings.width-layout.settings.height)<.1);
+      if(layout.layout==="centered"){assert.ok(Math.abs(layout.sign.x+layout.sign.width/2-width/2)<.75);assert.ok(Math.abs(layout.downloads.right+layout.gap-layout.sign.left)<.1&&Math.abs(layout.sign.right+layout.gap-layout.settings.left)<.1);assert.ok(Math.abs(layout.downloads.top-layout.sign.top)<.1&&Math.abs(layout.settings.top-layout.sign.top)<.1);}
+      else{assert.ok(layout.downloads.top>=layout.sign.bottom&&layout.settings.top>=layout.sign.bottom);assert.ok(Math.abs(layout.downloads.width+layout.gap+layout.settings.width-layout.sign.width)<.1);}
+
       if(q.overflow.length){
         await evalJS('document.getElementById("public-menu-toggle").click()');
         await until('!document.getElementById("public-menu-panel").hidden',"overflow opens at "+width);
@@ -279,9 +284,17 @@ try{
     assert.deepEqual([base.width,base.height],[dark.width,dark.height]);
     assert.ok(dark.values.some((v,i)=>i%4!==3&&Math.abs(v-base.values[i])>.003),"Actual lower attachment contains square/icon color rather than raw wallpaper");
     const before=await evalJS("window.__dashboardWebGPU.studioLogoBackdrop");
+    const iconScaleProbe=()=>evalJS(`(()=>{const t=document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']'),img=t.querySelector("img"),i=window.__dashboardWebGPU.glassSilhouettes?.homeIcons.find(i=>i.slug===t.dataset.homeProjectIcon);return {scale:Number(t.dataset.studioIconScale||1),width:i?.bounds[2],dom:img.getBoundingClientRect().width}})()`);
+    const iconRest=await iconScaleProbe();
     await mouse("mouseMoved",point.x,point.y);
     await until('window.__dashboardWebGPU?.studioLogoBackdrop?.activeEmission>0&&window.__dashboardWebGPU.studioLogoBackdrop.emissionUploads>'+before.emissionUploads,"actual live optical texture uploaded");
     await pause(250);
+    if(!apex){
+      const h=await iconScaleProbe();assert.equal(h.scale,1.04);assert.ok(Math.abs(h.width/iconRest.width-1.04)<.002,"Real GPU icon grows by 4%");
+      await mouse("mousePressed",point.x,point.y,"left",1);await until(`Math.abs(Number(document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']').dataset.studioIconScale)-1.04*.97)<.000001`,"icon press scale");
+      await until(`Math.abs(window.__dashboardWebGPU.glassSilhouettes.homeIcons.find(i=>i.slug===${JSON.stringify(point.slug)}).bounds[2]/${iconRest.width}-1.04*.97)<.002`,"GPU press geometry");
+      await mouse("mouseReleased",point.x,point.y,"left",0);await until(`Number(document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']').dataset.studioIconScale)===1.04`,"icon release returns to hover");
+    }
     const lit=await read("studio-logo"),baseAfter=await read("base");
     assert.deepEqual(baseAfter.values,base.values,"No optical feedback into original wallpaper");
     let maxGain=0;
@@ -466,8 +479,8 @@ try{
       try{
         await wait(f=>!!f.peak,"worker ready and audited");
         const base=performance.now(),focus={proximity:1,sourceX:.5,sourceY:.5};
-        const step=async(ms,power,target)=>{
-          const t=base+ms;m.updateSurfaceLight(state,power,target,focus,t);
+        const step=async(ms,power,target,position=focus)=>{
+          const t=base+ms;m.updateSurfaceLight(state,power,target,position,t);
           const f=await wait(v=>v.time===t&&!!v.rendered,"presented optical timestamp "+ms);
           return {rim:f.perimeterStrength,maximum:f.maximum,backend:f.backend,mesh:f.mesh.model,size:f.size,values:f.values.slice(),emitted:f.rendered.slice(),pixels:c.getContext("2d").getImageData(0,0,c.width,c.height).data};
         };
@@ -480,14 +493,29 @@ try{
         }
         const center=(Math.floor(off.size/2)*off.size+Math.floor(off.size/2))*3;
         const centerError=Math.abs(peak.emitted[center]*.97-off.emitted[center]);
-        return {backend:off.backend,mesh:off.mesh,fade:m.PERIMETER_FADE_MS,rise:[first.rim,rise.rim,peak.rim],fall:[peak.rim,half.rim,off.rim],otherGlow:off.maximum,maxRemoved,maxSlowDrop,maxCanvasError,centerError};
+        let directional=null;
+        if(document.body.dataset.studioPreview==="landing-page"){
+          await step(3300,0,0);
+          const left={proximity:1,sourceX:.23,sourceY:.5,core:1},right={...left,sourceX:.77};
+          await step(3400,1,1,left);const a=await step(3490,1,1,left);
+          const b=await step(3580,1,1,right);
+          const c=await step(3590,1,0,right),d=await step(5090,0,0,right),e=await step(6590,0,0,right);
+          // Hold the base uniformly saturated when changing position. New
+          // emission should appear on the right perimeter without erasing
+          // previous left-hand light.
+          const y=Math.floor(a.size/2),l=(y*a.size+Math.round(a.size*.12))*3,r=(y*a.size+Math.round(a.size*.88))*3;
+          const sum=(f,i)=>f.emitted[i]+f.emitted[i+1]+f.emitted[i+2];
+          directional={leftGain:sum(b,l)-sum(a,l),rightGain:sum(b,r)-sum(a,r),release:[c.rim,d.rim,e.rim]};
+        }
+        return {directional,backend:off.backend,mesh:off.mesh,fade:m.PERIMETER_FADE_MS,rise:[first.rim,rise.rim,peak.rim],fall:[peak.rim,half.rim,off.rim],otherGlow:off.maximum,maxRemoved,maxSlowDrop,maxCanvasError,centerError};
       }finally{m.disposeSurfaceLight(state);tile.remove();}
     })()`);
     assert.equal(result.backend,"worker");assert.equal(result.mesh,"continuous-adaptive-triangles");
-    assert.equal(result.fade,90);
-    assert.deepEqual(result.rise,[0,.5,1]);assert.deepEqual(result.fall,[1,.5,0]);
+    if(apex){assert.equal(result.fade,90);assert.deepEqual(result.rise,[0,.5,1]);assert.deepEqual(result.fall,[1,.5,0]);}
+    else {assert.equal(result.fade,3000);assert.ok(result.rise[0]===0&&result.rise[1]>0&&result.rise[2]>=result.rise[1]);assert.ok(result.fall[1]>.9*result.fall[0]&&result.fall[2]>.9*result.fall[0]);}
+    if(!apex){const d=result.directional;assert.ok(d.rightGain>.015&&d.leftGain>-.015,"Actual rendered perimeter follows position without instant erasure "+JSON.stringify(d));assert.ok(d.release[0]>0&&d.release[1]>0&&d.release[2]===0,"Perimeter retains a full three-second release "+JSON.stringify(d));}
     assert.ok(Math.abs(result.otherGlow-.97)<1e-6,"Other illumination follows the original three-second decay");
-    assert.ok(result.maxRemoved>.02&&result.maxSlowDrop<=.030001&&result.centerError<.00001&&result.maxCanvasError<.012,"Actual displayed perimeter disappears while the icon's afterglow remains");
+    assert.ok((apex?result.maxRemoved>.02:result.maxRemoved<.01)&&result.maxSlowDrop<=.030001&&result.centerError<.00001&&result.maxCanvasError<.012,"Actual displayed perimeter follows its respective fade contract");
     console.log("PASS: "+origin+" live independent perimeter fade, native worker/canvas and unchanged icon decay "+JSON.stringify(result));
   }else if(process.env.DOFINANCES_SMOKE_TARGET!=="home"){
   const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";

@@ -101,3 +101,4 @@ body[data-studio-topbar="custom"] #studio-custom-github:active::after{transform:
   body[data-studio-topbar="custom"] #studio-custom-github svg,
   body[data-studio-topbar="custom"] #studio-custom-github::after{transition:none}
 }
+body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu :is(.global-menu-links,#public-menu-panel) .global-menu-control{text-transform:none}

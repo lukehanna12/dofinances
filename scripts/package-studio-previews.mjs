@@ -4,6 +4,7 @@ import {cpSync,mkdirSync,readFileSync,writeFileSync,rmSync,readdirSync,existsSyn
 import {resolve,join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
+import {landingControls,studioGlowSurface,studioIconGlow} from "../studio/previews/studio-landing-controls.mjs";
 import {prepareMosaicShader} from "../studio/previews/mosaic-shader-tools.js";
 import {prepareLandingOptics,versionLandingOptics} from "./package-public-home-optics.mjs";
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),"..");
@@ -28,6 +29,7 @@ export function packageStudio(output){
   copy("favicon.svg");copy("assets/home-dashboard");
   for(const file of readdirSync(join(apex,"assets")))if(!/^public-home-desert\./.test(file)&&(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file)))copy("assets/"+file);
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
+  for(const [file,edit] of [["public-home-glow-surface.js",studioGlowSurface],["public-home-icon-glow.js",studioIconGlow]]){const path=join(assets,file);writeFileSync(path,edit(readFileSync(path,"utf8")));}
   const optics=prepareLandingOptics(assets);
   for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical
@@ -76,6 +78,8 @@ export function packageStudio(output){
   let continuousSource=readFileSync(continuousPath,"utf8");
   continuousSource=once(continuousSource,' return s+"\\n"+density+envelope+code+HOME_CLOCK_WGSL;',' if(s.includes("fn studioScreenGlyphField(")){s=s.replace("floor(position-title.coverageRect.xy)","floor(geometryPosition(position)-title.coverageRect.xy)");s=s.replace(" let g=textureLoad(titleGlyphAlpha,p,0);\\n return vec4<f32>(g.x/scale,g.yzw);"," let g=textureLoad(titleGlyphAlpha,p,0);\\n if(title.coverageMeta.w>0.0){let q=(local+title.coverageRect.zw)/scale;if(title.params.y==3.0){var near=false;for(var y=-1;y<=1;y++){for(var x=-1;x<=1;x++){let np=p+vec2<i32>(x,y);if(all(np>=vec2<i32>(0))&&all(np<dims)){near=near||textureLoad(titleGlyphAlpha,np,0).r>0.0;}}}if(!near){return vec4<f32>(1000.0,0.0,0.0,0.0);}let d=homeClockDistance(title,q);if(d*scale>2.0){return vec4<f32>(d,0.0,0.0,0.0);}return vec4<f32>(homeClockField(title,q,d),-1.0);}if(g.r<=0.0){return vec4<f32>(1000.0,0.0,0.0,0.0);}let d=homeClockDistance(title,q);return vec4<f32>(homeClockField(title,q,d),g.r);}\\n return vec4<f32>(g.x/scale,g.yzw);");}\n return s+"\\n"+density+envelope+code+HOME_CLOCK_WGSL;');
   writeFileSync(continuousPath,continuousSource);
+  gpu=once(gpu,'        const bounds=relative.map((v,k)=>v*rect[2+(k%2)]);','        const bounds=relative.map((v,k)=>v*rect[2+(k%2)]);\n        if(document.body.dataset.studioPreview==="landing-page"){const z=Number(owner.dataset.studioIconScale)||1;bounds[0]-=bounds[2]*(z-1)*.5;bounds[1]-=bounds[3]*(z-1)*.5;bounds[2]*=z;bounds[3]*=z;}');
+  gpu=once(gpu,'      return a.width>0&&a.height>0?[(b.left-a.left)/a.width,(b.top-a.top)/a.height,b.width/a.width,b.height/a.height]:null;','      const z=document.body.dataset.studioPreview==="landing-page"?(Number(cell.dataset.studioIconScale)||1):1;\n      return a.width>0&&a.height>0?[(b.left-a.left+b.width*(1-1/z)*.5)/a.width,(b.top-a.top+b.height*(1-1/z)*.5)/a.height,b.width/a.width/z,b.height/a.height/z]:null;');
   writeFileSync(renderer,gpu);
   const textPath=join(dash,"dashboard-glass-text.js");
   let text=readFileSync(textPath,"utf8");
@@ -113,6 +117,7 @@ export function packageStudio(output){
     let decorated=decorate(preview);
     if(page==="landing-page"){
       decorated=once(decorated,'data-home-cta-glass data-public-target="/projects">See Projects','data-studio-projects-clock data-glass-text="clock-text" data-glass-material="clock-text" data-public-target="/projects">See Projects');
+      decorated=landingControls(decorated);
       // The glyph-only wrapper keeps the interactive rectangle unchanged.
       // All other studies inherit the original inline text layout.
       decorated=decorated.replace(/(<button class="global-menu-control"[^>]*>)([^<]+)(<\/button>)/g,'$1<span class="studio-custom-text">$2</span>$3');
