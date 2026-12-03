@@ -10,14 +10,13 @@ operators intact. The existing untinted path is unchanged.
 Apply to a registered clock-text element with either:
 - `data-clock-tint="#RRGGBBAA"` (also RGB, RGBA, RRGGBB hex)
 - `data-clock-tint="0.1 0.2 0.3 0.4"` (normalized floating-point RGBA)
-- `data-clock-tint-strength="0.75"` (optional, defaults to 1)
+- `data-clock-tint="rgba(255, 0, 0, .75)"` (byte RGB, unit alpha)
 
-Or import `setClockTextTint(element, rgba, strength)` from
-`dashboard-glass-text.js`; pass null to reset. Effective opacity is alpha
-times strength. It is color mixing, not glyph opacity. Invalid values
-resolve to no tint; finite normalized inputs are clamped to [0,1].
-No default tint is authored. Studio Landing Page's sidebar provides live
-color, hex RGBA, alpha, strength and reset controls for See Projects and
+Or import `setClockTextTint(element, rgba)` from
+`dashboard-glass-text.js`; pass null to reset. Alpha alone determines effective tint opacity. It is color mixing, not glyph opacity. Invalid values
+resolve to no tint; finite normalized inputs must lie in [0,1].
+Omitted tint defaults to opaque white (exact neutral optical output). Studio Landing Page's sidebar provides live
+color, hex RGBA, alpha and reset controls for See Projects and
 DoFinances independently; settings persist only in that browser.
 
 ## Calibration
@@ -53,7 +52,7 @@ candidate weights before evaluating each nonzero candidate once, and
 never samples an extra backdrop for untinted geometry. No new GPU
 textures or passes are needed. The authored interaction gain is
 attenuated by dark-tint density, protecting the body without changing
-the untinted interaction response. Partial strengths linearly mix the
+the untinted interaction response. Partial alpha values linearly mix the
 full-strength result with the existing material, including interaction.
 
 ## Qualification boundary
@@ -61,9 +60,12 @@ full-strength result with the existing material, including interaction.
 Native-derived optical functions remain distinct from this perceptual
 fit. Complete input-domain coverage is not proof of universal visual
 optimality. The user's scale positions other than endpoints were
-approximate; untested colors, partial alpha/strength, scale beyond 96,
+approximate; untested colors, partial alpha, scale beyond 96,
 and live backdrop classification are continuous extrapolations.
 The shared shader works on existing finite and continuous glyph paths;
 no claim of native compositor equivalence. Actual GPU output tests
-verify black density, strength/alpha, chromatic response, neutral
+verify black density, alpha, chromatic response, neutral
 identity and no geometry rebuild on tint changes.
+
+## Highlight refinement
+The original geometric highlight mask and recipe weights are unchanged. Each recipe's signed edge-minus-body contribution is scaled using pigment darkness (85% value, 15% display luminance), pre-bias local optical-base brightness, and a weak positive mixed-backdrop compensation (up to 15% of otherwise suppressed illumination). Additional mild chromatic dye pulls complementary edge channels toward saturated pigments. No geometry or extra pass changes. Legacy Studio preferences migrate once from alpha × strength to a single precise alpha. The calibration coefficients are authored, not native evidence.

@@ -207,7 +207,7 @@ function authPaneMaterialTag(node){
   return -2;
 }
 function authPaneTint(node,scheme){
-  if(node.hasAttribute("data-glass-text"))return resolveClockTint(node.dataset.clockTint,node.dataset.clockTintStrength??1);
+  if(node.hasAttribute("data-glass-text"))return resolveClockTint(node.dataset.clockTint);
   if(node.hasAttribute("data-glass-dropdown"))return tintParameters("none",undefined,scheme);
   if(node.hasAttribute("data-home-cta-glass")){
     // The same computed CSS transition value drives tint and scale timing.
@@ -899,7 +899,7 @@ async function initialize(){
       "project-"+node.dataset.publicProjectGlass:node.hasAttribute("data-auth-glass-card")?
       "card":node.hasAttribute("data-auth-glass-submit")?"submit":"neutral");
     const liveTints=panes.map(node=>node.hasAttribute("data-glass-text")?
-      JSON.stringify([node.dataset.clockTint??"",node.dataset.clockTintStrength??""]):node.hasAttribute("data-home-cta-glass")?
+      JSON.stringify(node.dataset.clockTint??""):node.hasAttribute("data-home-cta-glass")?
       getComputedStyle(node).getPropertyValue("--home-cta-tint").trim():"").join(",");
     const key=value.name+"|"+value.opacity+"|"+value.scheme+"|"+tileCount+
       "|"+scheme+"|"+roles.join(",")+"|"+liveTints;
@@ -2806,7 +2806,7 @@ async function initialize(){
   document.fonts?.ready.then(()=>{sourcePainter.invalidate();requestRender();});
   const materialObserver=new MutationObserver(()=>requestRender());
   materialObserver.observe(document.documentElement,{subtree:true,attributes:true,
-    attributeFilter:["data-glass-material","data-clock-tint","data-clock-tint-strength"]});
+    attributeFilter:["data-glass-material","data-clock-tint"]});
   const authSizeObserver=routeMount?new ResizeObserver(()=>{
     // The resize frame has already measured and submitted these exact
     // route dimensions. Do not enqueue a second full optical frame for

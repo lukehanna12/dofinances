@@ -369,26 +369,29 @@ try{
       // Prove actual color output, not just a DOM attribute or shader compilation.
       const clockBox=await evalJS('(()=>{const r=document.querySelector("[data-studio-projects-clock]").getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()');
       const display=()=>evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(clockBox)+')');
-      const setTint=async(hex,strength)=>{
+      const setTint=async(hex,alpha=1)=>{
+        const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+        const effective=alpha*(hex.length===9?parseInt(hex.slice(7),16)/255:1);
+        const tint=[...rgb,effective].join(" ");
         const prev=await evalJS(probe);
-        await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");b.dataset.clockTint='+JSON.stringify(hex)+';b.dataset.clockTintStrength='+JSON.stringify(String(strength))+';return true})()');
+        await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");b.dataset.clockTint='+JSON.stringify(tint)+';return true})()');
         await until('window.__dashboardWebGPU.frameCount>'+prev.frame+'&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"adaptive clock frame");
         const q=await evalJS(probe);assert.equal(q.maskUploads,prev.maskUploads);assert.equal(q.geometryBuilds,prev.geometryBuilds);
-        assert.ok(Math.abs(q.tint[3]-strength*(hex.length===9?parseInt(hex.slice(7),16)/255:1))<.00001);
+        assert.ok(Math.abs(q.tint[3]-effective)<.00001);
         if(q.tint[3]>0)assert.ok(Math.abs(q.tintFontSize-q.font)<.01);
         return display();
       };
       const reference=await display();
       const blackTint=await setTint("#000000",1),halfTint=await setTint("#000000",.5),clearTint=await setTint("#000000",0);
-      assert.ok(blackTint.mean<halfTint.mean&&halfTint.mean<reference.mean,"Black density and strength affect real fragment output");
-      assert.equal(clearTint.digest,reference.digest,"Zero strength is pixel-exact neutral");
+      assert.ok(blackTint.mean<halfTint.mean&&halfTint.mean<reference.mean,"Black density and alpha affect real fragment output");
+      assert.equal(clearTint.digest,reference.digest,"Zero alpha is pixel-exact neutral");
       const blueTint=await setTint("#2233ff",1);
       assert.notEqual(blueTint.digest,blackTint.digest,"Hue produces different optical output");
       const rgba=await setTint("#ff993380",.7);
       assert.notEqual(rgba.digest,blueTint.digest);
       const alphaZero=await setTint("#12345600",1);assert.equal(alphaZero.digest,reference.digest,"Zero alpha is pixel-exact neutral");
       const whiteTint=await setTint("#ffffff",1);assert.equal(whiteTint.digest,reference.digest,"White is pixel-exact neutral");
-      await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;delete b.dataset.clockTintStrength;return true})()');
+      await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;return true})()');
       await until('window.__dashboardWebGPU.studioProjectsClock?.tint?.[3]===0',"neutral clock reset");
       console.log("PASS: adaptive clock GPU pixel proof "+JSON.stringify({reference,blackTint,halfTint,clearTint,blueTint,rgba,alphaZero,whiteTint}));
       // The CSS rectangle alone cannot prove glyph scaling: the shader
@@ -424,7 +427,7 @@ try{
       console.log("PASS: symmetric GPU clock ink growth "+JSON.stringify({restInk,hoverInk,leftGrowth,rightGrowth,topGrowth,bottomGrowth}));
       await mouse("mouseMoved",5,5);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock restored after ink proof");
-      await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;delete b.dataset.clockTintStrength;return true})()');
+      await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;return true})()');
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
       await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
       const touchRest=await settleClock(390,844,after.frame);

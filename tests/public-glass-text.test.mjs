@@ -84,16 +84,17 @@ test("detail clock and icon read the raw artwork capture without inactive glass"
  assert.match(renderer,/if\(node.hasAttribute\("data-project-detail-clock"\)\)\{[\s\S]*?regionData\[\(tileCount\+i\)\*REGION_FLOATS\+6\]=1/);
 });
 
-test("clock tint accepts full RGBA, float strength and exact neutral endpoints",()=>{
- assert.deepEqual(resolveClockTint(undefined),{rgb:[0,0,0],opacity:0,active:false});
+test("clock tint accepts optional RGB(A), a single alpha and exact neutral endpoints",()=>{
+ assert.deepEqual(resolveClockTint(undefined),{rgb:[1,1,1],opacity:1,active:false});
  assert.deepEqual(resolveClockTint("#000"),{rgb:[0,0,0],opacity:1,active:true});
  assert.deepEqual(resolveClockTint("#abcdef00"),{rgb:[171/255,205/255,239/255],opacity:0,active:false});
- assert.deepEqual(resolveClockTint("#1234",.25),{rgb:[17/255,34/255,51/255],opacity:68/255*.25,active:true});
- assert.deepEqual(resolveClockTint("0.123 0.456 0.789 0.987",.321),{rgb:[.123,.456,.789],opacity:.987*.321,active:true});
- for(const bad of ["#xyz","1 0 NaN 1","1 2 3","Infinity 0 0 1"])assert.equal(resolveClockTint(bad).active,false);
- assert.equal(resolveClockTint("#000000",0).opacity,0);
- const node={dataset:{}};setClockTextTint(node,[.1,.2,.3,.4],.5);
- assert.equal(resolveClockTint(node.dataset.clockTint,node.dataset.clockTintStrength).opacity,.2);
+ assert.deepEqual(resolveClockTint("#1234"),{rgb:[17/255,34/255,51/255],opacity:68/255,active:true});
+ assert.deepEqual(resolveClockTint("0.123 0.456 0.789 0.987"),{rgb:[.123,.456,.789],opacity:.987,active:true});
+ assert.deepEqual(resolveClockTint("rgb(255, 0, 128)"),{rgb:[1,0,128/255],opacity:1,active:true});
+ assert.deepEqual(resolveClockTint("rgba(255, 0, 128, .321)"),{rgb:[1,0,128/255],opacity:.321,active:true});
+ for(const bad of ["#xyz","1 0 NaN 1","1 2 3","Infinity 0 0 1","rgba(0,0,0,2)"])assert.equal(resolveClockTint(bad).active,false);
+ const node={dataset:{}};setClockTextTint(node,[.1,.2,.3,.4]);
+ assert.equal(resolveClockTint(node.dataset.clockTint).opacity,.4);
  setClockTextTint(node,null);assert.deepEqual(node.dataset,{});
 });
 test("adaptive clock tint is isolated from native and generic material paths",()=>{

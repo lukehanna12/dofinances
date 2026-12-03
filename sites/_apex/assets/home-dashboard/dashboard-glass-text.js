@@ -20,35 +20,36 @@ export function registerGlassText(element){
  element.dataset.glassMaterial="clock-text";
  return element;
 }
-// Normalized display RGB and alpha, independently authored strength.
- // Accept CSS hex (including alpha) or normalized floating-point RGBA.
- // Null/invalid attributes are safely untinted; zero alpha is exact identity.
-export function resolveClockTint(value,strength=1){
- const none=()=>({rgb:[0,0,0],opacity:0,active:false});
- if(typeof value!=="string"||!value.trim())return none();
- let rgba;const raw=value.trim();
- if(/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(raw)){
-  let code=raw.slice(1);
-  if(code.length<=4)code=[...code].map(c=>c+c).join("");
-  if(code.length===6)code+="ff";
-  rgba=[0,2,4,6].map(i=>parseInt(code.slice(i,i+2),16)/255);
- }else{
-  const values=raw.split(/[,\s]+/);
-  if(values.length!==4||values.some(v=>!v.length||!Number.isFinite(Number(v))))return none();
-  rgba=values.map(Number);
+// Byte CSS rgb/rgba, hex, or normalized RGB(A) tuples; a single tint alpha.
+export function resolveClockTint(value){
+ const none=()=>({rgb:[1,1,1],opacity:1,active:false});
+ if(value===undefined||value===null||value==="")return none();
+ let rgba;
+ if(Array.isArray(value))rgba=value.length===3?[...value,1]:value.slice();
+ else if(typeof value==="string"){
+  const raw=value.trim();
+  if(/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(raw)){
+   let code=raw.slice(1);if(code.length<=4)code=[...code].map(c=>c+c).join("");
+   if(code.length===6)code+="ff";
+   rgba=[0,2,4,6].map(i=>parseInt(code.slice(i,i+2),16)/255);
+  }else{
+   const m=/^(rgb|rgba)\(\s*([^()]*)\s*\)$/i.exec(raw);
+   const parts=m?m[2].split(",").map(x=>x.trim()):raw.split(/[,\s]+/);
+   if(!parts.every(x=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(x)))return none();
+   if(m?parts.length!==(m[1].toLowerCase()==="rgb"?3:4):![3,4].includes(parts.length))return none();
+   const a=parts.map(Number);
+   rgba=(m?a.slice(0,3).map(x=>x/255):a.slice(0,3)).concat(a[3]??1);
+  }
  }
- const n=Number(strength);
- if(!Number.isFinite(n)||rgba.some(v=>!Number.isFinite(v)))return none();
- const unit=x=>Math.max(0,Math.min(1,x));
- const rgb=rgba.slice(0,3).map(unit),opacity=unit(rgba[3])*unit(n);
+ if(!Array.isArray(rgba)||rgba.length!==4||!rgba.every(x=>Number.isFinite(x)&&x>=0&&x<=1))return none();
+ const rgb=rgba.slice(0,3),opacity=rgba[3];
  return {rgb,opacity,active:opacity>0};
 }
-export function setClockTextTint(element,rgba,strength=1){
- if(rgba===null){delete element.dataset.clockTint;delete element.dataset.clockTintStrength;return element;}
+export function setClockTextTint(element,rgba){
+ if(rgba===null||rgba===undefined){delete element.dataset.clockTint;return element;}
  const value=Array.isArray(rgba)?rgba.join(" "):rgba;
- if(typeof value!=="string")throw new TypeError("Clock tint requires hex or normalized RGBA");
+ if(typeof value!=="string")throw new TypeError("Clock tint requires hex or RGB(A)");
  element.dataset.clockTint=value;
- element.dataset.clockTintStrength=String(strength);
  return element;
 }
 export function clockTextMaterialLanes(){
