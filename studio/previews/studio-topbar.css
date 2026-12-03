@@ -21,7 +21,8 @@ body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-me
   height:calc(100% + 1px);margin-top:-1px;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-links{
-  display:flex;flex:1 1 0;min-width:0;max-width:none;height:100%;gap:0;justify-content:center;
+  display:flex;flex:1 1 0;min-width:0;max-width:none;height:100%;gap:0;justify-content:safe center;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-actions{margin-left:0;flex:none}
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu[data-custom-overflow="none"] #public-menu-toggle{display:none}

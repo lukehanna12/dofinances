@@ -14,10 +14,15 @@ function createCustomLayout(){
     links=document.getElementById("global-menu-links"),panel=document.getElementById("public-menu-panel"),
     menu=document.getElementById("public-menu-toggle");
   const labels=[...links.querySelectorAll("button")];
-  let active=false,lastWidth=-1;
+  let active=false,lastWidth=-1,lastGeometry="";
   const close=()=>{panel.hidden=true;menu.setAttribute("aria-expanded","false");menu.setAttribute("aria-label","Open navigation menu")};
+  const fits=()=>{
+    const r=links.getBoundingClientRect();
+    return [...links.children].every(el=>{const q=el.getBoundingClientRect();return q.left>=r.left-.125&&q.right<=r.right+.125;});
+  };
+  const geometry=()=>JSON.stringify([inner.clientWidth,links.getBoundingClientRect().width,...[...links.children].map(el=>el.getBoundingClientRect().width)]);
   function layout(force=false){
-    if(!active||(!force&&lastWidth===inner.clientWidth))return;
+    if(!active||(!force&&lastWidth===inner.clientWidth&&lastGeometry===geometry()&&fits()))return;
     lastWidth=inner.clientWidth;
     const focused=document.activeElement,wasOpen=!panel.hidden;
     // All original nodes are retained; measure the real font and padding in
@@ -32,17 +37,13 @@ function createCustomLayout(){
     const without=links.getBoundingClientRect().width;
     bar.dataset.customOverflow="measure";
     const withMenu=links.getBoundingClientRect().width;
-    const keep=fitCustomLabels(widths,without,withMenu);
+    const keep=fitCustomLabels(widths,Math.max(0,without-1),Math.max(0,withMenu-1));
     labels.forEach((el,i)=>{if(!keep[i])panel.append(el)});
     bar.dataset.customOverflow=keep.every(Boolean)?"none":"true";
     // Verify the final flex geometry as well as the predicted widths. Font
     // metrics, fractional CSS pixels and browser rounding can disagree.
     // Keep the original order and move only the last visible label when
     // the actual row overflows; retain the hamburger as soon as needed.
-    const fits=()=>{
-      const r=links.getBoundingClientRect();
-      return [...links.children].every(el=>{const q=el.getBoundingClientRect();return q.left>=r.left-.125&&q.right<=r.right+.125;});
-    };
     while(!fits()&&keep.some(Boolean)){
       keep[keep.lastIndexOf(true)]=false;
       links.append(...labels.filter((_,i)=>keep[i]));
@@ -51,6 +52,7 @@ function createCustomLayout(){
     }
 
     if(keep.every(Boolean))close();else if(wasOpen)panel.hidden=false;
+    lastGeometry=geometry();
     if(labels.includes(focused)&&focused.isConnected){
       if(focused.parentElement===panel&&panel.hidden)menu.focus({preventScroll:true});
       else focused.focus({preventScroll:true});
@@ -62,10 +64,12 @@ function createCustomLayout(){
   // Width changes only, not animation frames; font readiness may change
   // intrinsic label widths on first load.
   const observer=new ResizeObserver(()=>layout());
-  observer.observe(inner);
+  observer.observe(inner);observer.observe(links);
+  for(const label of labels)observer.observe(label);
   document.fonts?.ready.then(()=>layout(true));
   document.fonts?.addEventListener("loadingdone",()=>layout(true));
   window.addEventListener("resize",()=>layout(true),{passive:true});
+  window.visualViewport?.addEventListener("resize",()=>layout(),{passive:true});
   return {enable};
 }
 
@@ -114,7 +118,7 @@ function createCustomStudy(){
   // Only its centered circular logo plus the 5% ring accepts pointer events.
   const position=document.createElement("div");
   position.id="studio-custom-github-position";
-  let active=false,lastWidth=-1;
+  let active=false,lastWidth=-1,lastGeometry="";
   function resize(){
     if(!active||lastWidth===window.innerWidth)return;
     lastWidth=window.innerWidth;
