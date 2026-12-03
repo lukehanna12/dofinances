@@ -823,3 +823,16 @@ test("Studio landing enlarges glyphs, core, and matches its neighboring lattice"
   assert.match(readFileSync(join(dir,"assets/home-dashboard/dashboard-public-icon-fade.js"),"utf8"),/next\[1\]\+=\.60\*\(950\/11\)\*t\*t\*\(3-2\*t\)/);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("Studio project squares and icons preserve track geometry during pointer interactions",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"studio-fixed-square-"));
+ try{
+  packageStudio(dir);
+  const pointer=readFileSync(join(dir,"assets/public-home-icon-glow.js"),"utf8");
+  const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
+  assert.doesNotMatch(pointer,/studioIconScale|studioTileScale|studioIconPress/);
+  assert.doesNotMatch(renderer,/studioTileBase|studioTileScale|studioIconScale/);
+  assert.match(pointer,/next\.core=core\?1:0/);
+  assert.match(pointer,/updateSurfaceLight\(entry\.surface,state\.power,target,state\.focus,now\)/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

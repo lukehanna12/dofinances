@@ -299,11 +299,16 @@ try{
     await until('window.__dashboardWebGPU?.studioLogoBackdrop?.activeEmission>0&&window.__dashboardWebGPU.studioLogoBackdrop.emissionUploads>'+before.emissionUploads,"actual live optical texture uploaded");
     await pause(250);
     if(!apex){
-      const h=await iconScaleProbe();assert.equal(h.scale,1.04);assert.ok(Math.abs(h.width/iconRest.width-1.04)<.002,"Real GPU icon grows by 4%");assert.ok(Math.abs(h.square/iconRest.square-1.04)<.002,"Real GPU square grows by 4%");
-      await mouse("mousePressed",point.x,point.y,"left",1);await until(`Math.abs(Number(document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']').dataset.studioIconScale)-1.04*.97)<.000001`,"icon press scale");
-      await until(`Math.abs(window.__dashboardWebGPU.glassSilhouettes.homeIcons.find(i=>i.slug===${JSON.stringify(point.slug)}).bounds[2]/${iconRest.width}-1.04*.97)<.002`,"GPU press geometry");
-      await until(`Math.abs(window.__dashboardWebGPU.glassSilhouettes.homeIcons.find(i=>i.slug===${JSON.stringify(point.slug)}).squareRect[2]/${iconRest.square}-1.04*.97)<.002`,"GPU square press geometry");
-      await mouse("mouseReleased",point.x,point.y,"left",0);await until(`Number(document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']').dataset.studioIconScale)===1.04`,"icon release returns to hover");
+      const fixedGeometry=async label=>{
+        const q=await iconScaleProbe();
+        assert.equal(q.scale,1,label+" does not set a scale multiplier");
+        for(const key of ["width","square","dom"])assert.ok(Math.abs(q[key]/iconRest[key]-1)<.002,label+" preserves "+key+" "+JSON.stringify({rest:iconRest,current:q}));
+      };
+      await fixedGeometry("Hover");
+      await mouse("mousePressed",point.x,point.y,"left",1);
+      await pause(200);await fixedGeometry("Hold");
+      await mouse("mouseReleased",point.x,point.y,"left",0);
+      await pause(150);await fixedGeometry("Click release");
     }
     const lit=await read("studio-logo"),baseAfter=await read("base");
     assert.deepEqual(baseAfter.values,base.values,"No optical feedback into original wallpaper");

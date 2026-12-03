@@ -94,21 +94,9 @@ export function studioIconGlow(source){
  source=replace(source,'export const ICON_GLOW_REACH=2.25;','export const ICON_GLOW_REACH=1.5+2*13/(950/11);');
  source=replace(source,'export const ICON_GLOW_CORE=.60;','export const ICON_GLOW_CORE=.80;');
 
- source=replace(source,'let entries=[],pointer=null,frame=0,active=null,touchId=null,gesture=null;','let entries=[],pointer=null,frame=0,active=null,touchId=null,gesture=null,pressedId=null,pressedTile=null,iconActive=null;');
  source=replace(source,'if(best)iconRect=best.img.getBoundingClientRect();',`if(best)iconRect=best.img.getBoundingClientRect();
-    const core=Boolean(best&&glowCoreDistance(x,y,tileRect,tileRadius)<=0);
-    const iconHit=core?best:null;
-    if(iconActive!==iconHit){if(iconActive)delete iconActive.tile.dataset.studioIconHover;iconActive=iconHit;if(iconActive)iconActive.tile.dataset.studioIconHover="";}
-    const pressed=pressedId!==null&&iconHit&&(pressedTile===null||pressedTile===iconHit.tile)?iconHit:null;
-    for(const entry of entries){if(entry===pressed){if(!entry.tile.hasAttribute("data-studio-icon-press"))entry.tile.dataset.studioIconPress="";}else if(entry.tile.hasAttribute("data-studio-icon-press"))delete entry.tile.dataset.studioIconPress;
-      const z=entry===pressed?(touchId===null?1.04*.97:.97):entry===iconHit&&touchId===null?1.04:1;
-      if(Number(entry.tile.dataset.studioIconScale||1)!==z){entry.tile.dataset.studioIconScale=z;entry.tile.dataset.studioTileScale=z;window.dispatchEvent(new Event("dofinances:studio-emission-frame"));}
-    }`);
+    const core=Boolean(best&&glowCoreDistance(x,y,tileRect,tileRadius)<=0);`);
  source=replace(source,'const next=glowFocusGeometry(x,y,rect,ir);','const next=glowFocusGeometry(x,y,rect,ir);next.core=core?1:0;');
  source=replace(source,'for(const key of Object.keys(next))state.focus[key]+=(next[key]-state.focus[key])*amount;','for(const key of Object.keys(next))state.focus[key]=key==="core"?next[key]:state.focus[key]+(next[key]-state.focus[key])*amount;');
- source=replace(source,'pointer=null;touchId=null;if(frame)cancelAnimationFrame(frame);frame=0;','pointer=null;touchId=null;pressedId=null;pressedTile=null;if(frame)cancelAnimationFrame(frame);frame=0;');
- source=replace(source,'if(event.pointerType!=="touch")return;','if(event.isPrimary&&event.button===0&&!event.target?.closest?.(excluded)){pressedId=event.pointerId;pressedTile=null;if(event.pointerType==="touch")touchId=event.pointerId;pointer={x:event.clientX,y:event.clientY};if(frame)cancelAnimationFrame(frame);tick();pressedTile=iconActive?.tile??false;}\n    if(event.pointerType!=="touch")return;');
- source=replace(source,'updateSurfaceLight(entry.surface,state.power,target,state.focus,now)','updateSurfaceLight(entry.surface,state.power,target,{...state.focus,iconScale:1},now)');
- source=replace(source,'function end(event){','function end(event){\n    if(event.pointerId===pressedId){pressedId=null;pressedTile=null;if(frame)cancelAnimationFrame(frame);tick();}');
  return source;
 }
