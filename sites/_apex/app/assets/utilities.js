@@ -660,7 +660,6 @@ export function initColosseumUtilities(){
     input("runtime","Runtime",{def:"web"})+
     input("dependencies","Dependencies",{area:true,wide:true,def:"none"})+
     input("size","Size",{def:"unknown"})+
-    input("github","GitHub location",{def:"No"})+
     input("ecosystems","Ecosystems (comma-separated)",{def:tags("ecosystems")||"Web Platform"})+
     input("vendors","Vendors (comma-separated)",{def:tags("vendors")||"Independent"})+
     input("subjects","Subjects (comma-separated)",{def:tags("subjects")||"Catalog"})+
@@ -677,8 +676,7 @@ export function initColosseumUtilities(){
     throw Error("Class must be a canonical category such as software/tool.");
   const record={};
   for(const key of ["route","name","label","class","reference","revision","type","cardinality",
-    "source_mode","platform","author","runtime","dependencies","size","github"])record[key]=clean(data[key]);
-  record.source_form=route==="direct"?"url":"asset";
+    "source_mode","platform","author","runtime","dependencies","size"])record[key]=clean(data[key]);
   for(const key of ["ecosystems","vendors","subjects","languages"])
    record[key]=clean(data[key]).split(",").map(x=>x.trim()).filter(Boolean);
   for(const key of ["ecosystems","vendors","subjects","languages"])
@@ -747,7 +745,7 @@ export function initColosseumUtilities(){
    const base=editorData();
    const mode=s.editorMode;
    if(mode==="edit"&&base.uid!==s.editorItem.uid)throw Error("Cannot change a utility UID.");
-   const record=mode==="edit"?Object.fromEntries(Object.entries(base.record).filter(([k])=>k!=="route"&&k!=="source_form")):base.record;
+   const record=mode==="edit"?Object.fromEntries(Object.entries(base.record).filter(([k])=>k!=="route")):base.record;
    const assets=await assetChanges();
    if(base.record.route==="direct"&&(assets.add_files.length||assets.remove_files.length))
     throw Error("Direct references cannot have managed static assets.");
