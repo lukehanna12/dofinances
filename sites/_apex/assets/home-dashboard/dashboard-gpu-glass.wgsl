@@ -897,7 +897,11 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
   // native compute_sdf_with_mode uses an i32 mode gate, so only the selected
   // path participates in arithmetic and its half-return rounding.
   let glassTitle=tile.properties.y == -8.0 && clockText;
-  let titleScale=select(1.0,clamp(tile.properties.x,0.7,1.05),glassTitle);
+  // The CPU has already resolved the live clock transform. Use that
+  // same scale for glyph coordinates, optical distances and the quad.
+  // A legacy 1.05 ceiling truncated the Studio hover scale (1.079521),
+  // making its right edge move inward even as the DOM grew outward.
+  let titleScale=select(1.0,max(tile.properties.x,0.7),glassTitle);
   var field:vec3<f32>;
   var glyphCoverage:f32=1.0;
   if(glassTitle){

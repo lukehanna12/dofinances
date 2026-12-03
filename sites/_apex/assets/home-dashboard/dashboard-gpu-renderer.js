@@ -2882,7 +2882,7 @@ async function initialize(){
       }
     }:{}),
     ...(OFFSCREEN_CI&&new URLSearchParams(location.search).has("glass-source-proof")?{
-      async clockDisplayProof(rect){
+      async clockDisplayProof(rect,mode="digest"){
         if(!offscreenFrame||!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))throw TypeError("Clock proof region required");
         const x=Math.max(0,Math.floor(rect[0]*dpr)),y=Math.max(0,Math.floor((rect[1]-sceneTop)*dpr));
         const w=Math.min(offscreenFrame.width-x,Math.max(1,Math.ceil(rect[2]*dpr)));
@@ -2897,6 +2897,8 @@ async function initialize(){
           const bgra=format.startsWith("bgra");let sum=0;
           for(let j=0;j<h;j++){bytes.set(raw.subarray(j*stride,j*stride+w*4),j*w*4);}
           for(let i=0;i<bytes.length;i+=4)sum+=.2126*bytes[i+(bgra?2:0)]+.7152*bytes[i+1]+.0722*bytes[i+(bgra?0:2)];
+          if(mode==="pixels")return {width:w,height:h,pixels:Array.from(bytes)};
+          if(mode!=="digest")throw TypeError("Invalid clock proof mode");
           const digest=await crypto.subtle.digest("SHA-256",bytes);
           return {width:w,height:h,mean:sum/(w*h),digest:Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("")};
         }finally{b.destroy();}

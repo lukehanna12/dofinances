@@ -324,14 +324,23 @@ try{
     assert.ok(cleared.values.every((v,i)=>Math.abs(v-dark.values[i])<.003),"Logo lower attachment returns to unilluminated mosaic");
     console.log("PASS: real offscreen GPU "+(apex?"apex":"Studio")+" logo backdrop with squares, icons, live screen-blended emission and clean decay "+JSON.stringify({audit,maxGain,point}));
     if(!apex){
-      const probe='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),a=window.__dashboardWebGPU;return {x:r.x+r.width/2,y:r.y+r.height/2,left:r.left,right:r.right,visibleWidth:r.width,breakpoint:+document.body.dataset.homeLogoBreakpoint,font:parseFloat(s.fontSize),logo:parseFloat(getComputedStyle(document.getElementById("dashboard-title")).fontSize),background:s.backgroundColor,shadow:s.boxShadow,ready:b.hasAttribute("data-glass-text-ready"),...a.studioProjectsClock,frame:a.frameCount,completion:a.homeGpuCompletionMs,inFlight:a.homeGpuFramesInFlight}})()';
+      const probe='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),a=window.__dashboardWebGPU;return {x:r.x+r.width/2,y:r.y+r.height/2,left:r.left,right:r.right,top:r.top,bottom:r.bottom,visibleWidth:r.width,breakpoint:+document.body.dataset.homeLogoBreakpoint,font:parseFloat(s.fontSize),logo:parseFloat(getComputedStyle(document.getElementById("dashboard-title")).fontSize),background:s.backgroundColor,shadow:s.boxShadow,ready:b.hasAttribute("data-glass-text-ready"),...a.studioProjectsClock,frame:a.frameCount,completion:a.homeGpuCompletionMs,inFlight:a.homeGpuFramesInFlight}})()';
       await until('window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"independent clock glyph");
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock resting optical state");
       const rest=await evalJS(probe);assert.ok(rest.ready&&rest.coverage>0);assert.equal(rest.material,"clock-text");assert.equal(rest.background,"rgba(0, 0, 0, 0)");assert.equal(rest.shadow,"none");assert.ok(Math.abs(rest.font-157.5*.5*.75/1.039)<.01);
       await mouse("mouseMoved",rest.x,rest.y);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1.4&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.079521)<.001',"clock hover");
+      const hover=await evalJS(probe);
+      const symmetric=(a,b,label)=>{
+        assert.ok(Math.abs(a.x-b.x)<.1&&Math.abs(a.y-b.y)<.1,label+" preserves transform center");
+        assert.ok(Math.abs((a.left-b.left)-(b.right-a.right))<.1,label+" horizontal symmetry");
+        assert.ok(Math.abs((a.top-b.top)-(b.bottom-a.bottom))<.1,label+" vertical symmetry");
+      };
+      symmetric(rest,hover,"Hover DOM");
+      assert.ok(hover.left<rest.left&&hover.right>rest.right&&hover.top<rest.top&&hover.bottom>rest.bottom);
       await mouse("mousePressed",rest.x,rest.y,"left",1);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow>1.7&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.04713537)<.001',"clock press");
+      symmetric(hover,await evalJS(probe),"Press DOM");
       await mouse("mouseReleased",rest.x,rest.y,"left",0);await mouse("mouseMoved",5,5);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock release");
       const settleClock=async(width,height,beforeFrame)=>{
@@ -382,6 +391,40 @@ try{
       await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;delete b.dataset.clockTintStrength;return true})()');
       await until('window.__dashboardWebGPU.studioProjectsClock?.tint?.[3]===0',"neutral clock reset");
       console.log("PASS: adaptive clock GPU pixel proof "+JSON.stringify({reference,blackTint,halfTint,clearTint,blueTint,rgba,alphaZero,whiteTint}));
+      // The CSS rectangle alone cannot prove glyph scaling: the shader
+      // formerly capped its scale at 1.05 while CSS reached 1.079521.
+      // Differential black-tint readback isolates actual ink from the
+      // unchanged backdrop in a shared region containing both states.
+      const inkBox=[Math.floor(stable.left)-16,Math.floor(stable.top)-12,
+        Math.ceil(stable.visibleWidth)+32,Math.ceil(stable.bottom-stable.top)+24];
+      const pixels=()=>evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(inkBox)+',"pixels")');
+      const inkBounds=async()=>{
+        await setTint("#000000",0);const a=await pixels();
+        await setTint("#000000",1);const b=await pixels();
+        await setTint("#000000",0);
+        let left=a.width,top=a.height,right=-1,bottom=-1;
+        for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++){
+          const i=(y*a.width+x)*4;
+          if(Math.max(...[0,1,2].map(c=>Math.abs(a.pixels[i+c]-b.pixels[i+c])))<8)continue;
+          left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
+        }
+        assert.ok(right>left&&bottom>top,"Tint differential finds rendered glyph ink");
+        return {left,right,top,bottom};
+      };
+      const restInk=await inkBounds();
+      await mouse("mouseMoved",stable.x,stable.y);
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1.4&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.079521)<.001&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"settled hover glyph");
+      const hoverInk=await inkBounds();
+      const leftGrowth=restInk.left-hoverInk.left,rightGrowth=hoverInk.right-restInk.right;
+      assert.ok(leftGrowth>1&&rightGrowth>1&&Math.abs(leftGrowth-rightGrowth)<=3,
+        "Actual GPU ink expands left AND right about its center: "+JSON.stringify({restInk,hoverInk,leftGrowth,rightGrowth}));
+      const topGrowth=restInk.top-hoverInk.top,bottomGrowth=hoverInk.bottom-restInk.bottom;
+      assert.ok(topGrowth>=0&&bottomGrowth>=0&&Math.abs(topGrowth-bottomGrowth)<=2,
+        "Actual GPU ink expands vertically without drifting: "+JSON.stringify({restInk,hoverInk,topGrowth,bottomGrowth}));
+      console.log("PASS: symmetric GPU clock ink growth "+JSON.stringify({restInk,hoverInk,leftGrowth,rightGrowth,topGrowth,bottomGrowth}));
+      await mouse("mouseMoved",5,5);
+      await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock restored after ink proof");
+      await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;delete b.dataset.clockTintStrength;return true})()');
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
       await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
       const touchRest=await settleClock(390,844,after.frame);

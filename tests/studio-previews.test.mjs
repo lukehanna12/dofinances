@@ -751,6 +751,7 @@ test("Studio See Projects uses a separate natural-size clock glyph on landing on
     assert.match(css,/font-size:var\(--studio-clock-size-curve,clamp\(/);
     assert.match(css,/@media\(max-width:320px\)[\s\S]*font-size:calc\(var\(--public-home-logo-size[^;]+\* \.5\)/);
     assert.match(css,/--studio-clock-glow:1;\s*transform:scale\(1\.039\)/);
+    assert.match(css,/transform:scale\(1\.039\);\s*transform-origin:center center/);
     assert.match(css,/--studio-clock-glow:1\.4;transform:scale\(1\.079521\)/);
     assert.match(css,/:active\{transform:scale\(1\.04713537\)/);
     const logo=readFileSync(join(dir,"assets/home-dashboard/dashboard-public-icon-fade.js"),"utf8");
@@ -762,6 +763,10 @@ test("Studio See Projects uses a separate natural-size clock glyph on landing on
     assert.match(gpu,/if\(studioClock\?\.key===key\)/);
     assert.match(gpu,/studioClockCompositeGroup/);
     assert.match(gpu,/studioClock\.width\*scale/);
+    const shader=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-glass.wgsl"),"utf8");
+    assert.match(shader,/let titleScale=select\(1\.0,max\(tile\.properties\.x,0\.7\),glassTitle\)/);
+    assert.match(shader,/scaledTitleGlyphField\(in.local\/titleScale,in.tileIndex\)/);
+    assert.match(shader,/glyph.x\*titleScale/);
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
 

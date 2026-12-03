@@ -42,6 +42,7 @@
 body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]{
   --studio-clock-glow:1;
   transform:scale(1.039);
+  transform-origin:center center;
   font-family:var(--public-heading-family);
   font-weight:var(--public-heading-weight);
   font-size:var(--studio-clock-size-curve,clamp(16.1622px,calc(-2.464px + 5.821vw),56.8455px));
