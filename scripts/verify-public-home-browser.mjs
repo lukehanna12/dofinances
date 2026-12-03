@@ -222,7 +222,7 @@ try{
   }
   near(g.square.width,(1080-130)/11,"Fixed square size",width);
   near(g.desert.height,.75*g.square.height,"Desert full animation envelope",width);
-  near(g.desert.width,g.desert.height*220/100,"Desert aspect ratio",width);
+  near(g.desert.width,g.desert.height*(width<=748?1717.514/1029.75:220/100),"Desert responsive footprint",width);
   assert.ok(g.desert.left>=0&&g.desert.top>=0&&g.desert.top+g.desert.height<=height,"Desert stays inside the viewport");
   const overlaps=(a,b)=>a.left<b.left+b.width-.5&&a.left+a.width>b.left+.5&&a.top<b.top+b.height-.5&&a.top+a.height>b.top+.5;
   assert.ok(!overlaps(g.desert,g.logo)&&!g.items.some(item=>overlaps(g.desert,item.rect))&&!overlaps(g.desert,g.footer),"Desert hit target clears logo, CTAs and copyright");

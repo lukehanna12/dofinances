@@ -26,8 +26,12 @@ body.public-home:not([data-studio-preview])[data-home-layout="corner"] .dashboar
 body.public-home[data-home-layout="corner"] #public-desert-button{
   left:max(var(--public-home-margin),env(safe-area-inset-left,0px));
 }
-/* Keep the entire v6 hit area clear of the centered CTA stack and
- * copyright on narrow phones; do not shrink the actual scene. */
+/* Preserve the original collision-free footprint at narrow widths. The SVG
+ * fits proportionally, anchored to the bottom left of the original box. */
+@media(max-width:748px){
+  #public-desert-button{aspect-ratio:1717.514 / 1029.75}
+}
+/* Keep the scene clear of the centered CTA stack and copyright. */
 @media(max-width:440px){
   body.public-home:not([data-studio-preview]){--public-desert-bottom:38px}
   body.public-home:not([data-studio-preview])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action,
