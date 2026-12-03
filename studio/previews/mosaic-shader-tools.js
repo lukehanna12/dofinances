@@ -37,6 +37,8 @@ function replaceOnce(s,a,b){if(s.split(a).length!==2)throw Error("Studio shader 
 export function prepareMosaicShader(raw){
  let s=raw;
  const pairs=[
+ ["    if(abs(titleScale-1.0)>0.00001){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}","    if(silhouettes[in.tileIndex].params.y==2.0){glyph=studioScreenGlyphField(in.position.xy,in.local,in.tileIndex,titleScale);}else if(abs(titleScale-1.0)>0.00001){glyph=scaledTitleGlyphField(in.local/titleScale,in.tileIndex);}"],
+ ["let titleScale=select(1.0,max(tile.properties.x,0.7),glassTitle);","let titleScale=select(1.0,max(tile.properties.x,0.000001),glassTitle);"],
  ["let inner=refractionEnvelope(d,profile.optics.y,1.0/profile.optics.z);","let inner=studioRefraction(d,profile.optics.y,1.0/profile.optics.z);"],
  ["let bleed=refractionEnvelope(d,64.0,0.125);","let bleed=studioRefraction(d,64.0,0.125);"],
  ["let white=smoothstep(.85,1.0,min(t.r,min(t.g,t.b)));","let white=studioWhite(t);"],
@@ -55,7 +57,16 @@ export function prepareMosaicShader(raw){
  ["let raw=nativeHalf3(clockBackdrop(buv,studioBlur(glassLOD(8.0,1.0)+profile.optics.w),rawArtwork));","let raw=nativeHalf3(studioExposure(clockBackdrop(buv,studioBlur(glassLOD(8.0,1.0)+profile.optics.w),rawArtwork)));"]
  ];
  for(const [a,b] of pairs)s=replaceOnce(s,a,b);
- return s+"\n"+helpers;
+ return s+"\n"+helpers+`
+fn studioScreenGlyphField(position:vec2<f32>,local:vec2<f32>,tileIndex:u32,scale:f32)->vec4<f32>{
+ let title=silhouettes[tileIndex];
+ let p=vec2<i32>(floor(position-title.coverageRect.xy));
+ let dims=vec2<i32>(textureDimensions(titleGlyphAlpha,0));
+ if(any(p<vec2<i32>(0))||any(p>=dims)){return vec4<f32>(1000.0,0.0,0.0,0.0);}
+ let g=textureLoad(titleGlyphAlpha,p,0);
+ return vec4<f32>(g.x/scale,g.yzw);
+}
+`;
 }
 export const EDITABLE_NAMES=Object.freeze(["studioDensity","studioWhite","studioDarkness","studioRetention","studioEdgeScale","studioBackdropWeights","studioProbe","studioScale","studioGain","studioAlpha","studioBlur","studioExposure","clockBlurDistribution","clockHighlightLobe","clockTextVibrancy","clockTintLum","clockTintGamut","clockTintChroma","clockTintRecolor","clockTintVibrant","clockTintAtten","clockTintDye","clockTintShapedLuma","clockTintReserve","clockTintHue","clockTintCandidate","clockTintAdd","clockTintAtScale","adaptiveClockTint"]);
 export function applyMosaicEdits(source,edits){

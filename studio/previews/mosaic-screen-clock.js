@@ -1,0 +1,101 @@
+// Studio-only destination-sampled browser glyph adapter. The browser shapes
+// the font at the actual visible pixel footprint (including CSS transforms).
+// No full-word bitmap is required, even when its logical extent is enormous.
+import {distanceTo} from "./home-dashboard/dashboard-glass-silhouette.js";
+
+export function clockScreenRegion(rect,naturalWidth,naturalHeight,inkBounds,dpr,scale,sceneTop,viewportWidth,viewportHeight,limit){
+ const density=dpr*scale;
+ if(![naturalWidth,naturalHeight,dpr,scale,viewportWidth,viewportHeight,limit].every(x=>Number.isFinite(x)&&x>0))throw RangeError("Invalid clock screen geometry");
+ const origin=[rect.left*dpr,(rect.top-sceneTop)*dpr];
+ // Match the native 24 logical point optical domain, with a derivative guard.
+ const halo=Math.ceil(26*dpr)+3;
+ const ink=Array.isArray(inkBounds)?inkBounds:[0,0,inkBounds,naturalHeight];
+ const shift=[Math.min(0,ink[0])*density-1,Math.min(0,ink[1])*density-1];
+ const extent=[Math.max(naturalWidth,ink[2])*density-shift[0]+1,Math.max(naturalHeight,ink[3])*density-shift[1]+1];
+ const left=Math.max(Math.floor(origin[0]+shift[0]),-halo),top=Math.max(Math.floor(origin[1]+shift[1]),-halo);
+ const right=Math.min(Math.ceil(origin[0]+shift[0]+extent[0]),viewportWidth+halo),bottom=Math.min(Math.ceil(origin[1]+shift[1]+extent[1]),viewportHeight+halo);
+ if(right<=left||bottom<=top)return null;
+ const width=right-left,height=bottom-top;
+ if(width>limit||height>limit)throw RangeError("Visible clock region exceeds GPU limit");
+ return {width,height,offset:[left-origin[0],top-origin[1]],pixelOrigin:[left,top],shift,extent,origin,density};
+}
+export function screenClockField(alpha,w,h,dpr){
+ if(alpha.length!==w*h)throw RangeError("Invalid screen alpha");
+ const outside=distanceTo(alpha,w,h,false),inside=distanceTo(alpha,w,h,true);
+ const sd=new Float32Array(w*h),out=new Float32Array(w*h*4),limit=26*dpr;
+ for(let i=0;i<sd.length;i++){
+  const a=alpha[i],d=a>0&&a<255?.5-a/255:a>=128?-(Math.sqrt(outside[i])-.5):Math.sqrt(inside[i])-.5;
+  sd[i]=Math.max(-limit,Math.min(limit,d));
+ }
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,p=i*4;
+  const gx=(sd[y*w+Math.min(w-1,x+1)]-sd[y*w+Math.max(0,x-1)])*.5;
+  const gy=(sd[Math.min(h-1,y+1)*w+x]-sd[Math.max(0,y-1)*w+x])*.5;
+  const n=Math.hypot(gx,gy),inv=n>1e-6?1/n:0;
+  out[p]=sd[i];out[p+1]=gx*inv;out[p+2]=gy*inv;out[p+3]=alpha[i]/255;
+ }
+ return out;
+}
+function configureFont(ctx,style){
+ ctx.font=style.fontStyle+" "+style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
+ ctx.direction=style.direction||"ltr";ctx.textAlign=style.direction==="rtl"?"right":"left";ctx.textBaseline="alphabetic";
+ if("letterSpacing" in ctx)ctx.letterSpacing=style.letterSpacing==="normal"?"0px":style.letterSpacing;
+ if("fontKerning" in ctx)ctx.fontKerning=style.fontKerning||"auto";
+}
+function linePositions(ctx,text,style,naturalWidth,naturalHeight){
+ const lines=text.split("\n"),lineHeight=naturalHeight/lines.length;
+ return lines.map((line,i)=>{const m=ctx.measureText(line),a=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0,b=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0;
+ return {line,m,x:style.direction==="rtl"?naturalWidth:0,y:(lineHeight-a-b)*.5+a+i*lineHeight};});
+}
+function clockInkBounds(text,style,w,h){
+ const ctx=document.createElement("canvas").getContext("2d");if(!ctx)return [0,0,w,h];configureFont(ctx,style);
+ const pad=style.getPropertyValue("--studio-embolden")==="1"?parseFloat(style.fontSize)*.0175:0;
+ const lines=linePositions(ctx,text,style,w,h);
+ return [Math.min(0,...lines.map(({m,x})=>x-m.actualBoundingBoxLeft-pad)),Math.min(0,...lines.map(({m,y})=>y-m.actualBoundingBoxAscent-pad)),
+ Math.max(w,...lines.map(({m,x})=>x+m.actualBoundingBoxRight+pad)),Math.max(h,...lines.map(({m,y})=>y+m.actualBoundingBoxDescent+pad))];
+}
+export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,vector=false){
+ const {width,height,offset,density}=region,canvas=document.createElement("canvas");
+ canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Clock glyph raster unavailable");
+ try{
+  ctx.setTransform(density,0,0,density,-offset[0],-offset[1]);
+  configureFont(ctx,style);
+  ctx.fillStyle="#fff";ctx.strokeStyle="#fff";ctx.lineJoin="round";
+  for(const {line,x,y} of linePositions(ctx,text,style,naturalWidth,naturalHeight)){
+   if(style.getPropertyValue("--studio-embolden")==="1"){ctx.lineWidth=parseFloat(style.fontSize)*.035;ctx.strokeText(line,x,y);}
+   ctx.fillText(line,x,y);
+  }
+  const rgba=ctx.getImageData(0,0,width,height).data,alpha=new Uint8Array(width*height);let filled=0;
+  for(let i=0;i<alpha.length;i++){alpha[i]=rgba[i*4+3];if(alpha[i])filled++;}
+  return {pixels:vector?alpha:screenClockField(alpha,width,height,dpr),filled};
+ }finally{canvas.width=canvas.height=0;}
+}
+export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,physicalWidth,physicalHeight,continuous}){
+ const style=getComputedStyle(owner),rect=owner.getBoundingClientRect(),text=owner.textContent;
+ const naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);
+ if(!text.trim()||!(naturalWidth>0&&naturalHeight>0))return null;
+ const logicalKey=JSON.stringify([text,naturalWidth,naturalHeight,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),document.fonts?.status]);
+ const ink=previous?.logicalKey===logicalKey?previous.ink:clockInkBounds(text,style,naturalWidth,naturalHeight);
+ const region=clockScreenRegion(rect,naturalWidth,naturalHeight,ink,dpr,scale,sceneTop,physicalWidth,physicalHeight,device.limits.maxTextureDimension2D);
+ if(!region)return null;
+ const layoutWidth=region.extent[0]/scale,layoutHeight=region.extent[1]/scale;
+ // The existing optical vector adapter is valid only in its qualified font
+ // domain. Do not magnify a finite contour approximation beyond its evidence:
+ // beyond subpixel deviation, obtain a fresh full-precision destination field.
+ const candidate=style.getPropertyValue("--studio-embolden")==="1"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr);
+ const projectedError=(candidate?.deviation??Infinity)*parseFloat(style.fontSize)/(candidate?.referenceSize||1)*region.density;
+ const vector=candidate?.index&&!candidate.pending&&projectedError<=.5?candidate:null;
+ const format=vector?"r8unorm":"rgba32float";
+ const key=JSON.stringify([logicalKey,region.width,region.height,...region.offset,region.density,dpr,format,vector?.index??0]);
+ // A translation by whole output pixels changes only placement, not samples.
+ if(previous?.key===key){previous.owner=owner;previous.region=region;previous.receipt.visibleRegion=[...region.offset,region.width,region.height];return previous;}
+ const start=performance.now(),raster=rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,!!vector);
+ const texture=previous?.format===format&&previous.texture.width===region.width&&previous.texture.height===region.height?previous.texture:device.createTexture({label:"Studio current-pixel glyph samples",size:[region.width,region.height],format,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+ device.queue.writeTexture({texture},raster.pixels,{bytesPerRow:region.width*(vector?1:16),rowsPerImage:region.height},[region.width,region.height]);
+ return {owner,key,logicalKey,ink,texture,format,vector,region,width:layoutWidth,height:layoutHeight,receipt:{
+  material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,referenceSize:vector?.referenceSize??null,referenceFallback:!!candidate?.referenceFallback,geometryPending:!!candidate?.pending,geometryBuilds:previous?.logicalKey===logicalKey?previous.receipt.geometryBuilds:(previous?.receipt.geometryBuilds??0)+1,maskUploads:(previous?.receipt.maskUploads??0)+1,
+  width:region.width,height:region.height,fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,sampleDensity:region.density,coverage:raster.filled,prepMs:performance.now()-start,scale,glow:0,
+  coverageMode:"destination-pixel",distanceMode:vector?"continuous-vector":"destination-f32",visibleRegion:[...region.offset,region.width,region.height],projectedContourError:Number.isFinite(projectedError)?projectedError:null
+ }};
+}

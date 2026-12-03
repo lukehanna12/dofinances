@@ -50,3 +50,21 @@ test("practical controls compose with advanced edits and preserve untouched defa
  assert.match(functionBody(changed,"studioRefraction"),/amount\*0.000000/);
  assert.equal(functionBody(changed,"clockTintCandidate"),functionBody(base,"clockTintCandidate"));
 });
+
+test("destination glyph region clips extreme scales to the visible optical halo",async()=>{
+ const dir=mkdtempSync(join(tmpdir(),"studio-clock-screen-"));
+ try{
+  packageStudio(dir);
+  const {clockScreenRegion,screenClockField}=await import(new URL("file://"+join(dir,"assets/mosaic-screen-clock.js")));
+  const r=clockScreenRegion({left:-10000,top:-2000},20000,4000,[-5,-3,20010,4002],2,1.2,44,2560,1800,4096);
+  assert.ok(r.width<=2560+110&&r.height<=1800+110);
+  assert.deepEqual(r.pixelOrigin,[-55,-55]);assert.equal(r.density,2.4);
+  assert.ok(r.offset[0]>10000);
+  assert.equal(clockScreenRegion({left:9000,top:0},100,100,[0,0,100,100],1,1,44,1280,900,4096),null);
+  const alpha=new Uint8Array([0,0,0,0,128,255,0,255,255]);
+  const f=screenClockField(alpha,3,3,2);
+  assert.ok(f instanceof Float32Array);assert.ok([...f].every(Number.isFinite));
+  assert.equal(f[4*4+3],Math.fround(128/255));
+  assert.ok(f[0]>0&&f[8*4]<0);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

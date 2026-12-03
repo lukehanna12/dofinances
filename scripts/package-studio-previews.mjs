@@ -29,7 +29,7 @@ export function packageStudio(output){
   for(const file of readdirSync(join(apex,"assets")))if(!/^public-home-desert\./.test(file)&&(/^public-(?:home|projects).*\.(?:js|css)$/.test(file)||["site-foundation.css","project-artwork-reveal.js","project-icon-revisions.js","public-project-detail-nav.js"].includes(file)))copy("assets/"+file);
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
@@ -37,7 +37,7 @@ export function packageStudio(output){
   writeFileSync(join(dash,"studio-mosaic-glass.wgsl"),prepareMosaicShader(readFileSync(shader,"utf8")));
   const renderer=join(dash,"dashboard-gpu-renderer.js");
   let gpu=readFileSync(renderer,"utf8");
-  gpu='import {applyMosaicEdits,readMosaicEdits,applyMosaicMaterial,readMosaicMaterial} from "../mosaic-shader-tools.js";\n'+gpu;
+  gpu='import {makeStudioScreenClock} from "../mosaic-screen-clock.js";\nimport {applyMosaicEdits,readMosaicEdits,applyMosaicMaterial,readMosaicMaterial} from "../mosaic-shader-tools.js";\n'+gpu;
   gpu=once(gpu,'    "dashboard-gpu-glass.wgsl"','    document.body.dataset.studioPreview==="landing-page"?"studio-mosaic-glass.wgsl":"dashboard-gpu-glass.wgsl"');
   gpu=once(gpu,'(candidate?specializeContinuousGlass(sources[2],candidate.code):sources[2])','(candidate?specializeContinuousGlass(shaderText,candidate.code):shaderText)');
   gpu=once(gpu,'  mark("compile-wgsl");','  mark("compile-wgsl");\n  const shaderText=document.body.dataset.studioPreview==="landing-page"?applyMosaicMaterial(applyMosaicEdits(sources[2],readMosaicEdits()),readMosaicMaterial()):sources[2];');
@@ -54,6 +54,28 @@ export function packageStudio(output){
   gpu=gpu.replaceAll('style.fontKerning,document.fonts?.status','style.fontKerning,style.getPropertyValue("--studio-embolden"),document.fonts?.status');
   gpu=once(gpu,'const candidate=continuous?.homeClock(text,style,width,height,dpr)','const candidate=style.getPropertyValue("--studio-embolden")==="1"?null:continuous?.homeClock(text,style,width,height,dpr)');
   gpu=once(gpu,'const homeVector=continuous?.homeClock(text,style,width,height,dpr,detailClock);','const homeVector=style.getPropertyValue("--studio-embolden")==="1"?null:continuous?.homeClock(text,style,width,height,dpr,detailClock);');
+  // Destination-sized clock samples. This branch is Studio-only, and
+  // the public/project-example renderer retains its qualified behavior.
+  gpu=once(gpu,'  function syncStudioProjectsClock(panes){','  let studioScreenBrand=null;\n  function syncStudioScreen(owner,previous){\n    if(!owner)return null;\n    return makeStudioScreenClock(device,owner,previous,{dpr,scale:projectHeadingScale(owner),sceneTop,physicalWidth,physicalHeight,continuous});\n  }\n  function syncStudioProjectsClock(panes){');
+  gpu=once(gpu,'    const style=getComputedStyle(owner),naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);','    if(document.body.dataset.studioPreview==="landing-page"){\n      try{const next=syncStudioScreen(owner,studioClock);if(!next){owner.removeAttribute("data-glass-text-ready");if(studioClock)studioClock.owner=null;audit.studioProjectsClock=null;return;}\n      if(next!==studioClock){const old=studioClock?.texture;studioClock=next;if(old!==next.texture){rebindGlassGroups();old?.destroy();}}\n      owner.dataset.glassTextReady="";audit.studioProjectsClock={...studioClock.receipt};return;\n      }catch(error){owner.removeAttribute("data-glass-text-ready");if(studioClock)studioClock.owner=null;audit.studioProjectsClock=null;console.warn("Studio destination clock:",String(error));return;}\n    }\n    const style=getComputedStyle(owner),naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);');
+  gpu=once(gpu,'    const style=getComputedStyle(title),rect=title.getBoundingClientRect();','    if(document.body.dataset.studioPreview==="landing-page"&&title.id==="dashboard-title"){\n      try{const next=syncStudioScreen(title,studioScreenBrand);if(!next){title.removeAttribute("data-glass-text-ready");return;}\n      if(next!==studioScreenBrand){const old=glyphMaskTexture;studioScreenBrand=next;glyphMaskTexture=next.texture;if(old!==next.texture){rebindGlassGroups();old?.destroy();}}\n      glyphMaskOwner=title;glyphMaskDimensions=[next.width,next.height];glyphVectorIndex=next.vector?.index??0;glyphHomeContinuous=false;title.dataset.glassTextReady="";\n      audit.projectTitleMask={...next.receipt,text:title.textContent,owner:"home-brand",source:"destination-pixel browser coverage",vectorOptics:!!next.vector,sdfBits:32};return;\n      }catch(error){title.removeAttribute("data-glass-text-ready");console.warn("Studio destination title:",String(error));return;}\n    }\n    const style=getComputedStyle(title),rect=title.getBoundingClientRect();');
+  // Transport actual region coordinates without changing the authored tile
+  // scale or the native optical point scale. Independent of GPU feature tier.
+  gpu=once(gpu,'        if(continuous&&owner===glyphMaskOwner&&glyphVectorIndex){','        const screen=document.body.dataset.studioPreview==="landing-page"?(owner===studioClock?.owner?studioClock:owner===studioScreenBrand?.owner?studioScreenBrand:null):null;\n        if(screen?.region){\n          const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);\n          lanes.set([0,0,screen.width,screen.height,dpr,2],0);lanes.set([...screen.region.pixelOrigin,...screen.region.shift],12);lanes[17]=screen.region.width;lanes[18]=screen.region.height;lanes[19]=screen.vector?.index??0;\n          if(referenceActive&&owner===glyphMaskOwner)referenceIconData.set(lanes,slot*GLASS_ICON_FLOATS);\n        }else if(continuous&&owner===glyphMaskOwner&&glyphVectorIndex){');
+  gpu=once(gpu,'        if(continuous&&owner===studioClock?.owner&&studioClock.vector){','        if(!screen?.region&&continuous&&owner===studioClock?.owner&&studioClock.vector){');
+  gpu=once(gpu,'        tileData[p+2]=studioClock.width*scale;tileData[p+3]=studioClock.height*scale;','        tileData[p+2]=studioClock.width*scale;tileData[p+3]=studioClock.height*scale;');
+  gpu=once(gpu,'      const paneOpacity=node.hasAttribute("data-glass-text")','      const screenClock=node===studioClock?.owner?studioClock:node===glyphMaskOwner?studioScreenBrand:null;\n      if(document.body.dataset.studioPreview==="landing-page"&&screenClock?.region){tileData[p]+=screenClock.region.shift[0];tileData[p+1]+=screenClock.region.shift[1];}\n      const paneOpacity=node.hasAttribute("data-glass-text")');
+  // Density follows the display above the native 2x source floor. Existing
+  // mip LOD normalization preserves optical scale rather than blur pixels.
+  gpu=once(gpu,'const sourceScale=continuous?2:dpr;','const sourceScale=continuous?(document.body.dataset.studioPreview==="landing-page"?Math.max(2,dpr):2):dpr;');
+  gpu=once(gpu,'scope:"fixed logical base and reference optical attachments"','scope:document.body.dataset.studioPreview==="landing-page"?"display-adaptive optical source":"fixed logical base and reference optical attachments"');
+  // The Studio shader has a separate coverage path; let the continuous
+  // specialization use the original qualified vector geometry for optics
+  // when its error remains subpixel. Alpha comes from the destination sample.
+  const continuousPath=join(dash,"dashboard-glass-continuous.js");
+  let continuousSource=readFileSync(continuousPath,"utf8");
+  continuousSource=once(continuousSource,' return s+"\\n"+density+envelope+code+HOME_CLOCK_WGSL;',' if(s.includes("fn studioScreenGlyphField(")){s=s.replace("floor(position-title.coverageRect.xy)","floor(geometryPosition(position)-title.coverageRect.xy)");s=s.replace(" let g=textureLoad(titleGlyphAlpha,p,0);\\n return vec4<f32>(g.x/scale,g.yzw);"," let g=textureLoad(titleGlyphAlpha,p,0);\\n if(title.coverageMeta.w>0.0){if(g.r<=0.0){return vec4<f32>(1000.0,0.0,0.0,0.0);}let q=(local+title.coverageRect.zw)/scale;let d=homeClockDistance(title,q);return vec4<f32>(homeClockField(title,q,d),g.r);}\\n return vec4<f32>(g.x/scale,g.yzw);");}\n return s+"\\n"+density+envelope+code+HOME_CLOCK_WGSL;');
+  writeFileSync(continuousPath,continuousSource);
   writeFileSync(renderer,gpu);
   const textPath=join(dash,"dashboard-glass-text.js");
   let text=readFileSync(textPath,"utf8");

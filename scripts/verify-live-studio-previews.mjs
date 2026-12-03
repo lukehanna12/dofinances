@@ -336,7 +336,7 @@ try{
       const stable=await evalJS(probe);
       for(let i=0;i<8;i++){await mouse("mouseMoved",stable.x,stable.y);await mouse("mouseMoved",5,5);}
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"rapid pointer exit");
-      const after=await settleClock(1280,940,stable.frame);assert.equal(after.maskUploads,stable.maskUploads);assert.equal(after.geometryBuilds,stable.geometryBuilds);assert.ok((after.inFlight||0)<=1);
+      const after=await settleClock(1280,940,stable.frame);assert.ok(after.maskUploads>=stable.maskUploads);assert.equal(after.geometryBuilds,stable.geometryBuilds);assert.equal(after.coverageMode,"destination-pixel");assert.ok(Math.abs(after.sampleDensity-after.maskDpr*after.scale)<.0001);assert.ok((after.inFlight||0)<=1);
       // Prove actual color output, not just a DOM attribute or shader compilation.
       const clockBox=await evalJS('(()=>{const r=document.querySelector("[data-studio-projects-clock]").getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()');
       const display=()=>evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(clockBox)+')');
@@ -410,8 +410,22 @@ try{
       await until('!document.querySelector("[data-studio-projects-clock]").hasAttribute("data-studio-clock-touch-pressed")',"drag clears pressed glyph");
       await touch("touchEnd",touchRest.x,touchRest.y);
       await until('window.__dashboardWebGPU?.studioProjectsClock?.glow===1',"clock touch drag release");
-      const touchAfter=await settleClock(390,844,touchRest.frame);assert.equal(touchAfter.maskUploads,touchRest.maskUploads);assert.equal(touchAfter.geometryBuilds,touchRest.geometryBuilds);assert.ok((touchAfter.inFlight||0)<=1);
+      const touchAfter=await settleClock(390,844,touchRest.frame);assert.ok(touchAfter.maskUploads>=touchRest.maskUploads);assert.equal(touchAfter.geometryBuilds,touchRest.geometryBuilds);assert.equal(touchAfter.coverageMode,"destination-pixel");assert.ok(Math.abs(touchAfter.sampleDensity-touchAfter.maskDpr*touchAfter.scale)<.0001);assert.ok((touchAfter.inFlight||0)<=1);
       console.log("PASS: Studio independent clock text, continuous capped width, former-hover rest, no capsule, hover/press scales, rapid hover and touch drag reuse and responsive glyph coverage "+JSON.stringify({timings,stable,after,touchRest,touchAfter}));
+      await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
+      await cmd("Emulation.setDeviceMetricsOverride",{width:640,height:470,deviceScaleFactor:3,mobile:false});
+      await evalJS('window.dispatchEvent(new Event("resize"))');
+      await until('window.__dashboardWebGPU?.studioProjectsClock?.maskDpr===3&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"3x destination density");
+      const dense=await evalJS(probe);
+      assert.equal(dense.coverageMode,"destination-pixel");
+      assert.ok(Math.abs(dense.sampleDensity-dense.maskDpr*dense.scale)<.0001);
+      await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");b.style.setProperty("font-size","800px","important");window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));})()');
+      await until('window.__dashboardWebGPU?.studioProjectsClock?.fontSize===800&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"oversized glyph destination");
+      const large=await evalJS(probe);
+      assert.ok(large.coverage>0&&large.width<=640*3+2*(26*3+3)&&large.height<=470*3+2*(26*3+3),"Only visible glyph region and optical halo are allocated");
+      assert.equal(large.coverageMode,"destination-pixel");
+      console.log("PASS: destination resolution and clipped large glyph "+JSON.stringify({dense,large}));
+
     }
   }else if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Independent live production optical check. The CI software GPU
