@@ -219,8 +219,8 @@ try{
       const r=links.getBoundingClientRect();
       return {visible:read(links),overflow:read(panel),width:r.width,menu:getComputedStyle(document.getElementById("public-menu-toggle")).display,
       fits:[...links.querySelectorAll("button")].every(e=>{const q=e.getBoundingClientRect();return q.left>=r.left-.5&&q.right<=r.right+.5})};})()`;
-    const counts=[];
-    for(const width of [1280,960,800,640,500,390,320]){
+    const counts=[];let priorCentered=null;
+    for(const width of [1280,960,800,761,760,759,640,500,390,320]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
       await pause(240);
       const q=await evalJS(overflowRead);
@@ -230,7 +230,15 @@ try{
       counts.push(q.visible.length);
       const layout=await evalJS(`(()=>{const g=document.querySelector(".cta6-bottom-action"),r=e=>e.getBoundingClientRect().toJSON(),s=g.querySelector('a[href="/login"]'),d=g.querySelector('[data-studio-utility="downloads"]'),t=g.querySelector('[data-studio-utility="settings"]');return {layout:document.body.dataset.homeLayout,sign:r(s),downloads:r(d),settings:r(t),gap:parseFloat(getComputedStyle(g).columnGap),controls:[...g.children].filter(n=>getComputedStyle(n).display!=="none").map(n=>({text:n.textContent,rect:r(n),bg:getComputedStyle(n).backgroundColor})),logo:r(document.querySelector("#studio-custom-github svg")),block:r(document.querySelector(".cta6-tile")),about:[...g.children].some(e=>e.textContent.trim()==="About")}})()`);
       assert.equal(layout.about,false);
-      if(layout.layout==="centered"){assert.ok(Math.abs(layout.downloads.width-layout.downloads.height)<.1&&Math.abs(layout.settings.width-layout.settings.height)<.1);assert.ok(Math.abs(layout.sign.x+layout.sign.width/2-width/2)<.75);assert.ok(Math.abs(layout.downloads.right+layout.gap-layout.sign.left)<.1&&Math.abs(layout.sign.right+layout.gap-layout.settings.left)<.1);assert.ok(Math.abs(layout.downloads.top-layout.sign.top)<.1&&Math.abs(layout.settings.top-layout.sign.top)<.1);}
+      if(layout.layout==="centered"){assert.ok(Math.abs(layout.downloads.width-layout.downloads.height)<.1&&Math.abs(layout.settings.width-layout.settings.height)<.1);assert.ok(Math.abs(layout.sign.x+layout.sign.width/2-width/2)<.75);assert.ok(Math.abs(layout.downloads.right+layout.gap-layout.sign.left)<.1&&Math.abs(layout.sign.right+layout.gap-layout.settings.left)<.1);assert.ok(Math.abs(layout.downloads.top-layout.sign.top)<.1&&Math.abs(layout.settings.top-layout.sign.top)<.1);
+        const h=Math.max(48,Math.min(58.5,40.3636364+.0238636364*width));
+        assert.ok(Math.abs(layout.sign.height-h)<.1&&Math.abs(layout.downloads.height-h)<.1,"Continuous centered CTA scale");
+        const mobile=await evalJS('(()=>{const n=document.getElementById("dashboard-title");return {width:parseFloat(getComputedStyle(n).width),y:n.getBoundingClientRect().y,shift:parseFloat(getComputedStyle(document.body).getPropertyValue("--public-home-logo-shift"))}})()');
+        const t=Math.max(0,Math.min(1,(760-width)/280)),boost=1+.1*Math.max(0,Math.min(1,(760-width)/440));
+        assert.ok(Math.abs(mobile.width-width*.5*boost)<2,"Minimum phone brand is 10% larger");
+        if(priorCentered&&priorCentered.width-width===1)assert.ok(Math.abs(mobile.shift-priorCentered.shift)<.2&&Math.abs(layout.sign.height-priorCentered.height)<.1,"No breakpoint jump");
+        priorCentered={width,shift:mobile.shift,height:layout.sign.height};
+      }
       else{const c=layout.controls;assert.deepEqual(c.map(n=>n.text),["Projects","Sign in","Downloads","Settings"]);assert.ok(c.every(n=>Math.abs(n.rect.right-c[0].rect.right)<.1&&n.bg==="rgba(0, 0, 0, 0)"));assert.ok(c.slice(1).every((n,i)=>n.rect.top>=c[i].rect.bottom));assert.ok(Math.abs(c[0].rect.top-layout.logo.bottom-1.8*layout.block.height)<4);}
 
 
@@ -285,15 +293,16 @@ try{
     assert.deepEqual([base.width,base.height],[dark.width,dark.height]);
     assert.ok(dark.values.some((v,i)=>i%4!==3&&Math.abs(v-base.values[i])>.003),"Actual lower attachment contains square/icon color rather than raw wallpaper");
     const before=await evalJS("window.__dashboardWebGPU.studioLogoBackdrop");
-    const iconScaleProbe=()=>evalJS(`(()=>{const t=document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']'),img=t.querySelector("img"),i=window.__dashboardWebGPU.glassSilhouettes?.homeIcons.find(i=>i.slug===t.dataset.homeProjectIcon);return {scale:Number(t.dataset.studioIconScale||1),width:i?.bounds[2],dom:img.getBoundingClientRect().width}})()`);
+    const iconScaleProbe=()=>evalJS(`(()=>{const t=document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']'),img=t.querySelector("img"),i=window.__dashboardWebGPU.glassSilhouettes?.homeIcons.find(i=>i.slug===t.dataset.homeProjectIcon);return {scale:Number(t.dataset.studioIconScale||1),width:i?.bounds[2],square:i?.squareRect?.[2],dom:img.getBoundingClientRect().width}})()`);
     const iconRest=await iconScaleProbe();
     await mouse("mouseMoved",point.x,point.y);
     await until('window.__dashboardWebGPU?.studioLogoBackdrop?.activeEmission>0&&window.__dashboardWebGPU.studioLogoBackdrop.emissionUploads>'+before.emissionUploads,"actual live optical texture uploaded");
     await pause(250);
     if(!apex){
-      const h=await iconScaleProbe();assert.equal(h.scale,1.04);assert.ok(Math.abs(h.width/iconRest.width-1.04)<.002,"Real GPU icon grows by 4%");
+      const h=await iconScaleProbe();assert.equal(h.scale,1.04);assert.ok(Math.abs(h.width/iconRest.width-1.04)<.002,"Real GPU icon grows by 4%");assert.ok(Math.abs(h.square/iconRest.square-1.04)<.002,"Real GPU square grows by 4%");
       await mouse("mousePressed",point.x,point.y,"left",1);await until(`Math.abs(Number(document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']').dataset.studioIconScale)-1.04*.97)<.000001`,"icon press scale");
       await until(`Math.abs(window.__dashboardWebGPU.glassSilhouettes.homeIcons.find(i=>i.slug===${JSON.stringify(point.slug)}).bounds[2]/${iconRest.width}-1.04*.97)<.002`,"GPU press geometry");
+      await until(`Math.abs(window.__dashboardWebGPU.glassSilhouettes.homeIcons.find(i=>i.slug===${JSON.stringify(point.slug)}).squareRect[2]/${iconRest.square}-1.04*.97)<.002`,"GPU square press geometry");
       await mouse("mouseReleased",point.x,point.y,"left",0);await until(`Number(document.querySelector('[data-home-project-icon='+JSON.stringify(${JSON.stringify(point.slug)})+']').dataset.studioIconScale)===1.04`,"icon release returns to hover");
     }
     const lit=await read("studio-logo"),baseAfter=await read("base");
@@ -328,7 +337,7 @@ try{
       await mouse("mouseReleased",rest.x,rest.y,"left",0);await mouse("mouseMoved",5,5);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock release");
       const settleClock=async(width,height,beforeFrame)=>{
-        const predicate='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),logo=document.getElementById("dashboard-title"),ls=getComputedStyle(logo),a=window.__dashboardWebGPU,c=a?.studioProjectsClock;return innerWidth==='+width+'&&innerHeight==='+height+'&&a?.frameCount>'+beforeFrame+'&&a.resizePending===false&&!a.homeGpuFramesInFlight&&c?.coverage>0&&!c.geometryPending&&Math.abs(c.fontSize-parseFloat(s.fontSize))<.01&&Math.abs(c.layoutWidth-parseFloat(s.width))<.05&&Math.abs(c.layoutHeight-parseFloat(s.height))<.05&&c.maskDpr===devicePixelRatio&&Math.abs(c.scale-1.039)<.001&&c.glow===1&&r.left>=-1&&r.right<=innerWidth+1&&(document.body.dataset.homeLayout==="centered"?Math.abs(parseFloat(ls.width)-innerWidth/2)<2:Math.abs(parseFloat(ls.fontSize)-157.5)<.01)})()';
+        const predicate='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),logo=document.getElementById("dashboard-title"),ls=getComputedStyle(logo),a=window.__dashboardWebGPU,c=a?.studioProjectsClock;return innerWidth==='+width+'&&innerHeight==='+height+'&&a?.frameCount>'+beforeFrame+'&&a.resizePending===false&&!a.homeGpuFramesInFlight&&c?.coverage>0&&!c.geometryPending&&Math.abs(c.fontSize-parseFloat(s.fontSize))<.01&&Math.abs(c.layoutWidth-parseFloat(s.width))<.05&&Math.abs(c.layoutHeight-parseFloat(s.height))<.05&&c.maskDpr===devicePixelRatio&&Math.abs(c.scale-1.039)<.001&&c.glow===1&&r.left>=-1&&r.right<=innerWidth+1&&(document.body.dataset.homeLayout==="centered"?Math.abs(parseFloat(ls.width)-innerWidth/2*(1+.10*Math.max(0,Math.min(1,(760-innerWidth)/440))))<2:Math.abs(parseFloat(ls.fontSize)-157.5)<.01)})()';
         await until(predicate,"settled clock and current-size glyph mask "+width+"x"+height);
         return evalJS(probe);
       };
@@ -341,7 +350,7 @@ try{
         assert.ok(q.left>=-1&&q.right<=width+1,"clock inside viewport "+JSON.stringify(q));
         assert.ok(q.visibleWidth>=previousWidth-.1,"monotonic resting clock width");
         previousWidth=q.visibleWidth;
-        if(width===320)assert.ok(Math.abs(q.font-q.logo*.5)<.01,"former minimum hover geometry");
+        if(width===320)assert.ok(Math.abs(q.font-q.logo*.5/1.1)<.1,"former minimum hover geometry");
         if(width>=q.breakpoint)assert.ok(Math.abs(q.font-157.5*.5*.75/1.039)<.01,"old maximum breakpoint retained");
         assert.ok(q.ready);
         timings.push({width,prepMs:q.prepMs,completionMs:q.completion,uploads:q.maskUploads,geometryBuilds:q.geometryBuilds});

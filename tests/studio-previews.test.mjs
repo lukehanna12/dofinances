@@ -748,7 +748,7 @@ test("Studio See Projects uses a separate natural-size clock glyph on landing on
     assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/data-studio-projects-clock/);
     const css=readFileSync(join(dir,"assets/studio-preview.css"),"utf8");
     assert.match(css,/font-size:var\(--studio-clock-size-curve,clamp\(/);
-    assert.match(css,/@media\(max-width:320px\)[\s\S]*font-size:calc\(var\(--public-home-logo-size[^;]+\* \.5\)/);
+    assert.match(css,/@media\(max-width:320px\)[\s\S]*font-size:var\(--studio-clock-size-curve,16\.1622px\)/);
     assert.match(css,/--studio-clock-glow:1;\s*transform:scale\(1\.039\)/);
     assert.match(css,/transform:scale\(1\.039\);\s*transform-origin:center center/);
     assert.match(css,/--studio-clock-glow:1\.4;transform:scale\(1\.08056\)/);
@@ -820,6 +820,6 @@ test("Studio landing enlarges glyphs, core, and matches its neighboring lattice"
   assert.equal(glow.iconGlowAt(tile.width+13+tile.width*.26,tile.height/2,tile,null,17),0);
   const surface=readFileSync(join(dir,"assets/public-home-glow-surface.js"),"utf8");
   assert.match(surface,/ICON=\.70,R=ICON\/24/);
-  assert.match(readFileSync(join(dir,"assets/home-dashboard/dashboard-public-icon-fade.js"),"utf8"),/next\[1\]\+=\.60\*\(950\/11\)/);
+  assert.match(readFileSync(join(dir,"assets/home-dashboard/dashboard-public-icon-fade.js"),"utf8"),/next\[1\]\+=\.60\*\(950\/11\)\*t\*t\*\(3-2\*t\)/);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });

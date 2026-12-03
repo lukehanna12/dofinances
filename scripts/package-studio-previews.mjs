@@ -33,7 +33,11 @@ export function packageStudio(output){
   for(const [file,edit] of [["public-home-glow-surface.js",studioGlowSurface],["public-home-icon-glow.js",studioIconGlow]]){const path=join(assets,file);writeFileSync(path,edit(readFileSync(path,"utf8")));}
   const fadePath=join(assets,"home-dashboard/dashboard-public-icon-fade.js");
   let fade=readFileSync(fadePath,"utf8");
-  fade=once(fade,'    const key=JSON.stringify([next,grid.clientHeight]);','    if(studioClock&&centered&&matchMedia("(max-width:760px),(pointer:coarse) and (max-height:600px)").matches){next[1]+=.60*(950/11);}\n    const key=JSON.stringify([next,grid.clientHeight]);');
+  // Continuous viewport curves: full mobile offset below 480px, zero
+  // at 760px; minimum-width wordmark grows 10% relative to the old fit.
+  fade=once(fade,'    let size=centered?45*(width/2)/referenceWidth:HOME_DESKTOP_LOGO_SIZE;','    const mobileBoost=studioClock?1+.10*clamp01((760-width)/440):1;\n    let size=centered?45*(width/2*mobileBoost)/referenceWidth:HOME_DESKTOP_LOGO_SIZE;');
+  fade=once(fade,'const target=width/2,current=measuredWidth();','const target=width/2*mobileBoost,current=measuredWidth();');
+  fade=once(fade,'    const key=JSON.stringify([next,grid.clientHeight]);','    if(studioClock&&centered){const t=clamp01((760-width)/280);next[1]+=.60*(950/11)*t*t*(3-2*t);}\n    const key=JSON.stringify([next,grid.clientHeight]);');
   writeFileSync(fadePath,fade);
   const optics=prepareLandingOptics(assets);
   for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js"])cpSync(join(src,file),join(assets,file));
@@ -83,8 +87,14 @@ export function packageStudio(output){
   let continuousSource=readFileSync(continuousPath,"utf8");
   continuousSource=once(continuousSource,' return s+"\\n"+density+envelope+code+HOME_CLOCK_WGSL;',' if(s.includes("fn studioScreenGlyphField(")){s=s.replace("floor(position-title.coverageRect.xy)","floor(geometryPosition(position)-title.coverageRect.xy)");s=s.replace(" let g=textureLoad(titleGlyphAlpha,p,0);\\n return vec4<f32>(g.x/scale,g.yzw);"," let g=textureLoad(titleGlyphAlpha,p,0);\\n if(title.coverageMeta.w>0.0){let q=(local+title.coverageRect.zw)/scale;if(title.params.y==3.0){var near=false;for(var y=-1;y<=1;y++){for(var x=-1;x<=1;x++){let np=p+vec2<i32>(x,y);if(all(np>=vec2<i32>(0))&&all(np<dims)){near=near||textureLoad(titleGlyphAlpha,np,0).r>0.0;}}}if(!near){return vec4<f32>(1000.0,0.0,0.0,0.0);}let d=homeClockDistance(title,q);if(d*scale>2.0){return vec4<f32>(d,0.0,0.0,0.0);}return vec4<f32>(homeClockField(title,q,d),-1.0);}if(g.r<=0.0){return vec4<f32>(1000.0,0.0,0.0,0.0);}let d=homeClockDistance(title,q);return vec4<f32>(homeClockField(title,q,d),g.r);}\\n return vec4<f32>(g.x/scale,g.yzw);");}\n return s+"\\n"+density+envelope+code+HOME_CLOCK_WGSL;');
   writeFileSync(continuousPath,continuousSource);
-  gpu=once(gpu,'        const bounds=relative.map((v,k)=>v*rect[2+(k%2)]);','        const bounds=relative.map((v,k)=>v*rect[2+(k%2)]);\n        if(document.body.dataset.studioPreview==="landing-page"){const z=Number(owner.dataset.studioIconScale)||1;bounds[0]-=bounds[2]*(z-1)*.5;bounds[1]-=bounds[3]*(z-1)*.5;bounds[2]*=z;bounds[3]*=z;}');
-  gpu=once(gpu,'      return a.width>0&&a.height>0?[(b.left-a.left)/a.width,(b.top-a.top)/a.height,b.width/a.width,b.height/a.height]:null;','      const z=document.body.dataset.studioPreview==="landing-page"?(Number(cell.dataset.studioIconScale)||1):1;\n      return a.width>0&&a.height>0?[(b.left-a.left+b.width*(1-1/z)*.5)/a.width,(b.top-a.top+b.height*(1-1/z)*.5)/a.height,b.width/a.width/z,b.height/a.height/z]:null;');
+  // Keep the unscaled track geometry immutable. Apply exactly one shared
+  // scale to the moving square, icon and material-space emission per frame.
+  gpu=once(gpu,'baseTileX=new Float32Array(0),baseTileY=new Float32Array(0),','baseTileX=new Float32Array(0),baseTileY=new Float32Array(0),studioTileBase=null,');
+  gpu=once(gpu,'    const source=makeTileFloatData(all,dpr,sceneTop);','    const source=makeTileFloatData(all,dpr,sceneTop);\n    studioTileBase=document.body.dataset.studioPreview==="landing-page"?source.slice():null;');
+  gpu=once(gpu,'      const drift=tileDismissDrift(dissolving,trackRows[i],trackColumns[i],\n        baseTileX[i],tileData[p+2],physicalWidth,dpr);','      const z=studioTileBase?(Number(trackTiles[i].dataset.studioTileScale)||1):1;\n      if(studioTileBase){for(const k of [2,3,4,8,9,10,11])tileData[p+k]=studioTileBase[p+k]*z;}\n      const drift=tileDismissDrift(dissolving,trackRows[i],trackColumns[i],\n        baseTileX[i],tileData[p+2],physicalWidth,dpr);');
+  gpu=once(gpu,'      tileData[i*TILE_FLOATS+1]=baseTileY[i]+(dy+drift.y)*dpr;','      tileData[i*TILE_FLOATS+1]=baseTileY[i]+(dy+drift.y)*dpr;\n      if(studioTileBase){tileData[p]+=(studioTileBase[p+2]-tileData[p+2])*.5;tileData[p+1]+=(studioTileBase[p+3]-tileData[p+3])*.5;}');
+  gpu=once(gpu,'(shrink.x*intro.scale).toFixed(5)+","+(shrink.y*intro.scale).toFixed(5)','(shrink.x*intro.scale*z).toFixed(5)+","+(shrink.y*intro.scale*z).toFixed(5)');
+  gpu=once(gpu,"homeIcons.push({slug:owner.dataset.homeProjectIcon,bounds:icon.bounds,","homeIcons.push({slug:owner.dataset.homeProjectIcon,squareRect:rect,bounds:icon.bounds,");
   writeFileSync(renderer,cornerRenderer(gpu));
   const textPath=join(dash,"dashboard-glass-text.js");
   let text=readFileSync(textPath,"utf8");

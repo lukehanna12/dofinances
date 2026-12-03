@@ -71,7 +71,7 @@ body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"
  * glyph geometry exactly, including font optical-size behavior. */
 @media(max-width:320px){
   body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]{
-    font-size:calc(var(--public-home-logo-size,9vw) * .5);
+    font-size:var(--studio-clock-size-curve,16.1622px);
   }
 }
 body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action button[data-studio-projects-clock][data-public-target="/projects"]:is(:hover,:focus-visible){--studio-clock-glow:1.4;transform:scale(1.08056)}
@@ -103,7 +103,7 @@ body.public-home[data-studio-preview="landing-page"][data-gpu-scene="ready"] .da
 /* Keep the original Sign in footprint; the utility squares sit on the
    same responsive lattice, never alter the CTA's own optical scale. */
 body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action{
-  --studio-utility-gap:12px;
+  --studio-utility-gap:clamp(9px,calc(6.8181818px + .68181818vw),12px);
   --studio-sign-width:var(--public-home-cta-width);
   --studio-utility-size:calc((var(--studio-sign-width) - var(--studio-utility-gap)) / 2);
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -124,11 +124,11 @@ body.public-home[data-studio-preview="landing-page"] .studio-utility-square[data
 body.public-home[data-studio-preview="landing-page"] .studio-utility-square[data-studio-utility="settings"]{grid-column:2}
 body.public-home[data-studio-preview="landing-page"] .studio-utility-square svg{width:52%;height:52%;display:block;pointer-events:none}
 @media(max-width:760px){
-  body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action{--studio-utility-gap:9px}
+  body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action{--studio-utility-gap:clamp(9px,calc(6.8181818px + .68181818vw),12px)}
 }
 body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"] .dashboard-home .cta6-bottom-action{
   --studio-sign-width:calc((var(--public-home-cta-width) - var(--studio-utility-gap)) * .4);
-  --studio-utility-size:58.5px;
+  --studio-utility-size:clamp(48px,calc(40.3636364px + 2.38636364vw),58.5px);
   width:calc(var(--studio-sign-width) + 2 * (var(--studio-utility-size) + var(--studio-utility-gap)));
   grid-template-columns:var(--studio-utility-size) var(--studio-sign-width) var(--studio-utility-size);
 }
@@ -136,12 +136,12 @@ body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"
 body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"] .dashboard-home .cta6-bottom-action>.studio-utility-square{grid-row:2}
 body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"] .studio-utility-square[data-studio-utility="settings"]{grid-column:3}
 @media(max-width:760px){
-  body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"] .dashboard-home .cta6-bottom-action{--studio-utility-size:48px}
+  body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"] .dashboard-home .cta6-bottom-action{--studio-utility-size:clamp(48px,calc(40.3636364px + 2.38636364vw),58.5px)}
 }
 @media(max-width:1125px),(any-pointer:coarse),(min-width:2560px){
   body.public-home[data-studio-preview="landing-page"]:not([data-home-layout]) .dashboard-home .cta6-bottom-action{
     --studio-sign-width:calc((var(--public-home-cta-width) - var(--studio-utility-gap)) * .4);
-    --studio-utility-size:58.5px;
+    --studio-utility-size:clamp(48px,calc(40.3636364px + 2.38636364vw),58.5px);
     width:calc(var(--studio-sign-width) + 2 * (var(--studio-utility-size) + var(--studio-utility-gap)));
     grid-template-columns:var(--studio-utility-size) var(--studio-sign-width) var(--studio-utility-size);
   }
@@ -150,7 +150,7 @@ body.public-home[data-studio-preview="landing-page"][data-home-layout="centered"
   body.public-home[data-studio-preview="landing-page"]:not([data-home-layout]) .studio-utility-square[data-studio-utility="settings"]{grid-column:3}
 }
 @media(max-width:760px){
-  body.public-home[data-studio-preview="landing-page"]:not([data-home-layout]) .dashboard-home .cta6-bottom-action{--studio-utility-size:48px}
+  body.public-home[data-studio-preview="landing-page"]:not([data-home-layout]) .dashboard-home .cta6-bottom-action{--studio-utility-size:clamp(48px,calc(40.3636364px + 2.38636364vw),58.5px)}
 }
 
 /* The corner is a vertical list of four independent Mosaic glyph surfaces,
@@ -180,3 +180,11 @@ body.public-home[data-studio-preview="landing-page"][data-home-layout="corner"] 
 
 /* Size both the rendered icon and its reference layer in the glass border box. */
 body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-tile--icon :is(img.cta6-icon,.studio-icon-glow){width:calc(70% + 1.4px);height:calc(70% + 1.4px)}
+
+/* The centered button dimensions follow viewport width, not a media-query
+   jump. The GPU reads these same real layout boxes every frame. */
+body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-bottom-action>a[href="/login"]{
+  height:var(--studio-utility-size);min-height:0;
+  font-size:clamp(11px,calc(9.54545455px + .45454545vw),13px);
+  padding-block:clamp(7px,calc(5.54545455px + .45454545vw),9px);
+}
