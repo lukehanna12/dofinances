@@ -147,7 +147,10 @@ export function packageStudio(output){
       // editor overlay. Landing remains a clean preview with live interactions.
       const canvas=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-canvas="true"');
       const drawer='<aside id="studio-mosaic-drawer" aria-label="Mosaic material controls" data-open="false" inert></aside>\n<button id="studio-mosaic-toggle" type="button" aria-controls="studio-mosaic-drawer" aria-expanded="false"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg><span>Mosaic controls</span></button>\n';
-      const editor=once(once(canvas,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>'),"</body>",drawer+'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
+      // The synchronous navigation bootstrap creates the tint controls,
+      // so both drawer nodes must precede that script in document order.
+      const withDrawer=once(canvas,'<aside id="studio-preview-sidebar"',drawer+'<aside id="studio-preview-sidebar"');
+      const editor=once(once(withDrawer,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>'),"</body>",'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
       writeFileSync(join(dest,"canvas.html"),editor);
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/mosaic-interaction.js?v='+version("mosaic-interaction.js")+'"></script>\n</body>');
     }
