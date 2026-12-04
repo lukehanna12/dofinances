@@ -29,7 +29,7 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
   const canvas=readFileSync(join(dir,"canvas.html"),"utf8");
   assert.match(canvas,/mosaic-lab\.js\?v=/);assert.match(canvas,/mosaic-lab\.css\?v=/);
   assert.doesNotMatch(canvas,/src="\/assets\/studio-topbar\.js/);assert.match(landing,/src="\/assets\/studio-topbar\.js/);
-  const compact=readFileSync(join(dir,"assets/mosaic-canvas-study.css"),"utf8");assert.match(compact,/#global-menu,#studio-custom-github-position\)\{display:none!important\}/);assert.match(compact,/--global-menu-height:0px/);assert.match(compact,/mosaic-editor-context/);
+  const compact=readFileSync(join(dir,"assets/mosaic-canvas-study.css"),"utf8");assert.match(compact,/#global-menu,#studio-custom-github-position\)\{display:none!important\}/);assert.match(compact,/--global-menu-height:0px/);assert.match(readFileSync(join(dir,"assets/mosaic-lab.css"),"utf8"),/mosaic-simple-tabs/);
   assert.match(canvas,/data-studio-preview="landing-page" data-studio-canvas="true"/);
   assert.match(canvas,/id="studio-mosaic-drawer"[^>]*inert/);
   assert.ok(canvas.indexOf('id="studio-mosaic-drawer"')<canvas.indexOf('src="/assets/studio-preview.js?'));
@@ -174,3 +174,5 @@ test("Canvas evaluation backdrops are deterministic authored sources",async()=>{
  const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");assert.match(renderer,/mosaicLayoutDirty\|\|canvasStudy\?\[\]/);assert.match(renderer,/!canvasStudy\)studioEmission\?\.draw/);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test("Standalone Canvas material starts independently of landing target states",async()=>{const {freshSpecimen,CANVAS_MATERIAL_KEY}=await import("../studio/previews/mosaic-lab.js");const a=freshSpecimen(),b=freshSpecimen();assert.equal(a.fields.text,"Mosaic");assert.equal(a.fields.scale,1);assert.equal(a.fields.size,96);a.material.edge[0]=0;assert.equal(b.material.edge[0],1);assert.notEqual(CANVAS_MATERIAL_KEY,"dofinances.studio.mosaic.states.v1");});

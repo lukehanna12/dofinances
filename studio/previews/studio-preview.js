@@ -63,7 +63,7 @@
   // the existing renderer's pointer frame scheduling (no independent loop).
   const clock=document.querySelector("[data-studio-projects-clock]");
   const drawer=document.getElementById("studio-mosaic-drawer");
-  if(clock&&drawer){
+  if(clock&&drawer&&document.body.dataset.studioCanvas!=="true"){
     // Local Studio preference only; no site-wide default color is invented.
     const panel=document.createElement("section");
     panel.id="studio-clock-tint";

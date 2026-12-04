@@ -82,6 +82,8 @@ export function materialLanes(value){
 // introducing a binding or changing the qualified silhouette ABI. The shader
 // reads these only for destination-sampled Studio clock glyphs.
 export function liveMosaicShader(source,config=readStates(),defaults=stateDefaults()){
+ // Canvas uses the untouched shader with independent dynamic material lanes.
+ if(typeof document!=="undefined"&&document.body?.dataset.studioCanvas==="true"){config={};defaults={};}
  const baseEdits=defaults.edits||{};
  let s=applyMosaicEdits(source,baseEdits);
  // Distinct user-authored bodies are statically validated and compiled once.
