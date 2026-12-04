@@ -30,7 +30,7 @@ test("the public shell persists across / and /login; no login document recreates
   assert.match(styles, /body\.public-home > #public-route-content\{/);
   assert.match(vite,/loginRoute: resolve\(root, "src\/routes\/login-entry\.jsx"\)/);
   assert.match(packageScript,/public-login-manifest\.json/);
-  assert.match(workflow,/sed -e 's\/<body class="public-home">/);
+  assert.match(workflow,/sed -e 's\/<body class="public-home" \/<body class="public-home" data-public-route="leaving" data-direct-login="true" \//);
   assert.match(workflow,/cp -R dist\/assets\/\. sites\/_apex\/assets\//);
   assert.doesNotMatch(source,/data-auth-scene|data-auth-scene="photo"|auth3-doof-mark/);
   assert.doesNotMatch(source,/className="doof-theme-toggle"/);
