@@ -193,9 +193,9 @@ try{
     const initial=await evalJS(customRead);
     const borders=await evalJS('(()=>{const s=getComputedStyle(document.getElementById("global-menu"));return [s.borderTopWidth,s.borderTopStyle,s.borderTopColor,s.borderBottomWidth,s.borderBottomStyle,s.borderBottomColor,!!document.getElementById("public-desert-button")];})()');
     assert.deepEqual([borders[0],borders[1],...borders.slice(3)],["0px","none","1px","solid","rgba(0, 0, 0, 0.1)",false],"Removed upper border; retained lower border and production-only desert isolation");
-    const readInset='(()=>{const bar=document.getElementById("global-menu"),f=bar.querySelector("#studio-topbar-lower-inset"),t=[...bar.querySelectorAll(".studio-custom-text")];return {height:bar.getBoundingClientRect().height,top:getComputedStyle(bar).borderTopWidth,bottom:getComputedStyle(bar).borderBottomWidth,depth:f?.querySelector("feOffset")?.getAttribute("dy"),blur:f?.querySelector("feGaussianBlur")?.getAttribute("stdDeviation"),opacity:f?.querySelector("feFlood")?.getAttribute("flood-opacity"),color:f?.querySelector("feFlood")?.getAttribute("flood-color"),applied:t.length===4&&t.every(n=>getComputedStyle(n).filter.includes("#studio-topbar-lower-inset")),icons:[...bar.querySelectorAll(".global-menu-icon,.studio-custom-mountain")].every(n=>getComputedStyle(n).filter==="none")}})()';
-    const expectedInset={height:44,top:"0px",bottom:"1px",depth:"-0.55",blur:"0.65",opacity:"0.54",color:"#000000",applied:true,icons:true};
-    assert.deepEqual(await evalJS(readInset),expectedInset,"Studio glyph-only lower inset and 44px bar");
+    const readTextPaint='(()=>{const bar=document.getElementById("global-menu"),t=[...bar.querySelectorAll(".studio-custom-text")];return {height:bar.getBoundingClientRect().height,top:getComputedStyle(bar).borderTopWidth,bottom:getComputedStyle(bar).borderBottomWidth,shadowFree:t.length===4&&t.every(n=>getComputedStyle(n).filter==="none"&&getComputedStyle(n).textShadow==="none"&&getComputedStyle(n.parentElement).textShadow==="none"),insetPresent:!!bar.querySelector("#studio-topbar-lower-inset")}})()';
+    const expectedTextPaint={height:44,top:"0px",bottom:"1px",shadowFree:true,insetPresent:false};
+    assert.deepEqual(await evalJS(readTextPaint),expectedTextPaint,"Studio shadow-free lettering and 44px bar");
     assert.equal(initial.mountain,true);assert.equal(initial.githubOutside,true);assert.match(initial.href,/github.com\/lukehanna12$/);
     assert.equal(initial.panel,false);assert.equal(initial.size,"22px");assert.equal(initial.color,"rgb(75, 75, 75)");
     assert.equal(initial.stretchX,1.06);assert.equal(initial.stretchY,1.1);
@@ -292,7 +292,7 @@ try{
     assert.ok(await evalJS('!!document.querySelector("link[href*=studio-topbar]")'));
     await mouse("mouseMoved",640,400);
     await until('('+customRead+').color==="rgb(75, 75, 75)"',"Promoted production text color");
-    assert.deepEqual(await evalJS(readInset),expectedInset,"Promoted production glyph-only lower inset and 44px bar");
+    assert.deepEqual(await evalJS(readTextPaint),expectedTextPaint,"Promoted production shadow-free lettering and 44px bar");
     for(const width of [1280,960,800,761,760,759,640,500,390,320]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
       await pause(240);

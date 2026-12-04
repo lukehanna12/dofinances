@@ -478,14 +478,10 @@ test("Studio top bar study is local to landing, lightweight and Custom-only",asy
     const css=readFileSync(join(dir,"assets/studio-topbar.css"),"utf8");
     assert.match(css,/color:#4b4b4b;background:transparent/);
     assert.match(css,/border-top:0;/);
-    assert.match(css,/filter:url\(#studio-topbar-lower-inset\)/);
-    const topbarJS=readFileSync(join(dir,"assets/studio-topbar.js"),"utf8");
-    assert.match(topbarJS,/dy="-0\.55"/);
-    assert.match(topbarJS,/stdDeviation="0\.65"/);
-    assert.match(topbarJS,/flood-color="#000000" flood-opacity="0\.54"/);
-    assert.match(topbarJS,/in="SourceAlpha" in2="blurred" operator="out"/);
+    assert.doesNotMatch(css,/studio-topbar-lower-inset|text-shadow:/);
+    assert.doesNotMatch(readFileSync(join(dir,"assets/studio-topbar.js"),"utf8"),/mountLowerInset|studio-topbar-lower-inset/);
     assert.match(css,/background:transparent;color:#fff;box-shadow:none;transform:none/);
-    assert.doesNotMatch(css.replace("url(#studio-topbar-lower-inset)",""),/url\(|@import|blur\(/);
+    assert.doesNotMatch(css,/url\(|@import|blur\(/);
     assert.doesNotMatch(css,/data-(?:studio-topbar|style)="(?:rule|mosaic|ribbon|split|orbit)"/i);
     assert.doesNotMatch(home,/name="studio-topbar" value="(?:rule|mosaic|ribbon|split|orbit)"/i);
     assert.doesNotMatch(readFileSync(join(dir,"assets/studio-topbar.js"),"utf8"),/["\x27](?:rule|mosaic|ribbon|split|orbit)["\x27]/i);
