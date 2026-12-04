@@ -277,9 +277,19 @@ try{
     await until('document.body.dataset.studioPreview==="project-example"&&document.readyState==="complete"',"retained project example");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.body.dataset.studioTopbar||!!document.querySelector("link[href*=studio-topbar]")'),false);
     await cmd("Page.navigate",{url:"https://dofinances.com/?release="+(process.env.GITHUB_SHA||Date.now())});
-    await until('document.readyState==="complete"&&!!document.getElementById("global-menu")',"production original navigation");
-    assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.body.dataset.studioTopbar||!!document.querySelector("link[href*=studio-topbar]")'),false);
-    console.log("PASS: Custom-only Studio top bar, calibrated typography, fixed dividers and interactions, desktop/mobile bounds, mobile menu, saved selection and production isolation");
+    await until('document.readyState==="complete"&&document.body.dataset.publicLandingDesign==="mosaic"&&!!document.getElementById("studio-custom-github")',"promoted production navigation");
+    assert.equal(await evalJS('!!document.querySelector("#studio-topbar-lab,#studio-preview-sidebar,#studio-mosaic-drawer,#studio-mosaic-lab")||!!document.body.dataset.studioPreview'),false);
+    assert.equal(await evalJS('document.body.dataset.studioTopbar'),"custom");
+    assert.ok(await evalJS('!!document.querySelector("link[href*=studio-topbar]")'));
+    for(const width of [1280,960,800,761,760,759,640,500,390,320]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
+      await pause(240);
+      const q=await evalJS(overflowRead);
+      assert.deepEqual([...q.visible,...q.overflow].sort(),["Home","About","Work","Contact"].sort());
+      assert.ok(q.fits,"Promoted production labels fit their actual available width "+JSON.stringify(q));
+      assert.equal(q.menu!=="none",q.overflow.length>0);
+    }
+    console.log("PASS: Custom-only Studio and promoted production top bars, calibrated typography, fixed dividers and interactions, desktop/mobile bounds, mobile menu, saved selection and editor isolation");
   }else if(["studio-logo","apex-logo"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
     // Real WebGPU render passes into an owned offscreen attachment, not
     // an emulated ready state. The Linux CI swapchain is not reliable.
