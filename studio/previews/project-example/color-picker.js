@@ -54,7 +54,7 @@ if(document.body.dataset.studioPreview==="project-example"&&!document.getElement
     <div id="cp-root" data-ready="false">
       <div id="cp-header">Theme Color Control</div>
       <div id="cp-segments" data-mode="background" role="group" aria-label="Color target">
-        ${[["background","Background"],["text","Summary"],["subtitle","Subtitles"],["badge-bg","Badge background"],["badge-text","Badge text"]].map(([mode,label])=>`<button type="button" class="cp-segment" data-mode="${mode}" aria-pressed="${mode==="background"}">${label}</button>`).join("")}
+        ${[["background","Background"],["text","Overview"],["subtitle","Subtitles"],["badge-bg","Badge background"],["badge-text","Badge text"]].map(([mode,label])=>`<button type="button" class="cp-segment" data-mode="${mode}" aria-pressed="${mode==="background"}">${label}</button>`).join("")}
       </div>
       <div id="cp-badge-wrap" hidden><select id="cp-badge" aria-label="Badge type"></select></div>
       <div id="cp-map"><div id="cp-white"></div><div id="cp-black"></div><div id="cp-tick"></div></div>

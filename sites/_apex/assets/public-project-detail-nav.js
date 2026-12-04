@@ -1,7 +1,7 @@
 /* Shared public detail section navigation. The URL hash belongs to the project
  * slug, so real buttons navigate within the existing scrollport without
  * replacing the gallery's history state. */
-export const PROJECT_DETAIL_SECTIONS=Object.freeze(["Summary","How it Works","Download"]);
+export const PROJECT_DETAIL_SECTIONS=Object.freeze(["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
 const placeholder="Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.";
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const rgb=hex=>hex.trim().slice(1).match(/../g).map(v=>parseInt(v,16));
@@ -42,6 +42,7 @@ const el=(tag,cls,text)=>{
 export function mountProjectDetailSections({root,details,description,scroll,signal}){
   const nav=el("nav","project-detail-nav");
   nav.setAttribute("aria-label","Project sections");
+  nav.style.setProperty("--section-count",String(PROJECT_DETAIL_SECTIONS.length));
   const foreground=root.style.getPropertyValue("--project-text-col");
   const background=root.style.getPropertyValue("--project-bg");
   if(/^#[0-9a-f]{6}$/i.test(foreground.trim())&&/^#[0-9a-f]{6}$/i.test(background.trim())){

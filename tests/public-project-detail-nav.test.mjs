@@ -4,13 +4,16 @@ import {readFileSync} from "node:fs";
 import {PROJECT_DETAIL_SECTIONS,sectionRailState,sectionNavContrast,sectionNavOpacity} from "../sites/_apex/assets/public-project-detail-nav.js";
 import {PROJECT_DETAIL_PALETTES} from "../sites/_apex/assets/public-projects-catalog.js";
 test("detail rail order and scroll interpolation",()=>{
-  assert.deepEqual(PROJECT_DETAIL_SECTIONS,["Summary","How it Works","Download"]);
+  assert.deepEqual(PROJECT_DETAIL_SECTIONS,["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
   assert.deepEqual(sectionRailState([300,600,900],160),{active:0,progress:0});
   assert.deepEqual(sectionRailState([-150,150,450],0),{active:0,progress:.25});
   assert.deepEqual(sectionRailState([-300,0,300],0),{active:1,progress:.5});
   assert.deepEqual(sectionRailState([-450,-150,150],0),{active:1,progress:.75});
   assert.deepEqual(sectionRailState([-600,-300,0],0),{active:2,progress:1});
   assert.deepEqual(sectionRailState([-600,-300,30],0,true),{active:2,progress:1});
+  const six=[0,300,600,900,1200,1500];
+  for(let i=0;i<six.length;i++)assert.deepEqual(sectionRailState(six,six[i]),{active:i,progress:i/5});
+  assert.deepEqual(sectionRailState(six,1050),{active:3,progress:.7});
 });
 test("detail rail preserves existing description, palette, history and GPU synchronization",()=>{
   const read=p=>readFileSync(new URL("../sites/_apex/assets/"+p,import.meta.url),"utf8");
@@ -44,5 +47,9 @@ test("compact rail uses full-width reading column and compensates for sticky nav
   assert.match(css,/grid-template-columns:minmax\(0,1fr\);column-gap:0;row-gap:20px/);
   assert.match(css,/transform:scaleX\(var\(--section-progress,0\)\)/);
   assert.ok(nav.includes("nav.offsetHeight+16"));
+  assert.ok(nav.includes('"--section-count",String(PROJECT_DETAIL_SECTIONS.length)'));
+  assert.ok(css.includes("repeat(var(--section-count,6),minmax(0,1fr))"));
+  assert.ok(css.includes("left:calc(50% / var(--section-count,6))"));
+  assert.ok(css.includes("white-space:normal;overflow-wrap:anywhere;text-wrap:balance"));
   assert.ok(nav.includes("details.getBoundingClientRect().top+nav.offsetTop"));
 });

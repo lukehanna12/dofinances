@@ -873,10 +873,16 @@ try{
   console.log("PASS: independent Studio project color picker, computed initial colors, text and background overrides");
 
   // Section navigation remains active because it is in-page navigation.
-  await evalJS('document.querySelectorAll(".project-detail-nav-button")[2].click()');
-  await until('document.querySelector(".project-detail-nav-button[aria-current]")?.textContent==="Download"',"BootScript section navigation");
+  const detailLabels=["Overview","Features","How It Works","Getting Started","Performance","Examples"];
+  assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(n=>n.textContent)'),detailLabels);
+  assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-nav-button")].map(n=>n.textContent)'),detailLabels);
+  await evalJS('document.querySelectorAll(".project-detail-nav-button")[3].click()');
+  await until('document.querySelector(".project-detail-nav-button[aria-current]")?.textContent==="Getting Started"',"BootScript section navigation");
+  await evalJS('document.querySelectorAll(".project-detail-nav-button")[5].click()');
+  await until('document.querySelector(".project-detail-nav-button[aria-current]")?.textContent==="Examples"',"BootScript final section navigation");
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await pause(350);
+  assert.ok(await evalJS('[...document.querySelectorAll(".project-detail-nav-button")].every(n=>{const r=n.getBoundingClientRect(),label=n.querySelector(".project-detail-nav-label");return r.left>=-.5&&r.right<=innerWidth+.5&&label.scrollWidth<=label.clientWidth+1&&label.scrollHeight<=n.clientHeight-20})'),"All six compact section labels fit");
   assert.ok(await evalJS('document.getElementById("studio-preview-toggle").getBoundingClientRect().right<=innerWidth&&document.getElementById("studio-preview-toggle").getBoundingClientRect().left>=document.getElementById("studio-preview-sidebar").getBoundingClientRect().right'));
   await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[0].click()');
   await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"',"return to landing preview");

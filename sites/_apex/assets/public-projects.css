@@ -854,7 +854,7 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 }
 .public-project-detail .project-detail-placeholder{margin:0}
 .public-project-detail .project-detail-placeholder+.project-detail-placeholder{margin-top:1em}
-/* Narrow screens keep the same three connected markers and labels, rotated
+/* Narrow screens keep the same connected markers and labels, rotated
  * into a compact sticky horizontal rail. The reading column gets the entire
  * interior width; a solid palette-matched backing prevents text ghosting
  * underneath the sticky strip without adding a new optical surface. */
@@ -864,14 +864,14 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
     padding-top:12px
   }
   .public-project-detail .project-detail-nav{
-    top:0;z-index:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    top:0;z-index:3;display:grid;grid-template-columns:repeat(var(--section-count,6),minmax(0,1fr));
     padding:8px 0 6px;background:var(--project-bg,#000);
     border-bottom:1px solid color-mix(in srgb,currentColor 16%,transparent);
-    --section-row-height:48px
+    --section-row-height:64px
   }
   .public-project-detail .project-detail-nav-track,
   .public-project-detail .project-detail-nav-fill{
-    left:calc(100% / 6);right:calc(100% / 6);top:18px;bottom:auto;
+    left:calc(50% / var(--section-count,6));right:calc(50% / var(--section-count,6));top:18px;bottom:auto;
     width:auto;height:1px
   }
   .public-project-detail .project-detail-nav-fill{
@@ -884,11 +884,11 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
   .public-project-detail .project-detail-nav-marker{width:20px;height:20px}
   .public-project-detail .project-detail-nav-marker::after{inset:2px}
   .public-project-detail .project-detail-nav-label{
-    width:100%;font-size:clamp(11px,3.1vw,13px);line-height:1.2;
-    white-space:nowrap
+    width:100%;font-size:clamp(10px,2.1vw,13px);line-height:1.2;
+    white-space:normal;overflow-wrap:anywhere;text-wrap:balance
   }
   .public-project-detail .project-detail-section-title{margin-bottom:14px}
-  .public-project-detail .project-detail-section{scroll-margin-top:80px}
+  .public-project-detail .project-detail-section{scroll-margin-top:96px}
   .public-project-detail .project-detail-body .project-showcase-description{
     font-size:15px;line-height:1.6
   }
