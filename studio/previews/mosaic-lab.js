@@ -8,6 +8,117 @@ export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
 export const freshSpecimen=()=>({fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
 export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}return {fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};}
+// Fixed abscissae match the shader's five uniformly spaced linear knots.
+export const ADAPTIVE_AXES=Object.freeze([
+ ["edge","Edge","Edge profile","Near edge","Far edge"],
+ ["brightness","Brightness","Backdrop brightness","Dark","Bright"],
+ ["busyness","Variation","Backdrop variation","Flat","Busy"],
+ ["darkness","Darkness","Tint darkness","Light","Dark"],
+ ["scale","Size","Size adaptation","10 px","96 px"]
+]);
+export function adaptiveDragValue(start,delta,height){
+ return Math.min(2,Math.max(0,Math.round((start-2*delta/Math.max(1,height))*100)/100));
+}
+function mountAdaptive(grid,read,write){
+ const ns="http://www.w3.org/2000/svg";
+ const svgEl=(tag,attrs={},text)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;};
+ const root=el("div",{className:"mosaic-adaptive-editor"}),nav=el("div",{className:"mosaic-adaptive-nav",role:"group",ariaLabel:"Adaptive response functions"});
+ const title=el("h3"),reset=el("button",{type:"button",textContent:"Reset curve",className:"mosaic-adaptive-reset"});
+ const svg=svgEl("svg",{class:"mosaic-adaptive-graph","aria-label":"Adaptive response curve"});
+ const fields=el("div",{className:"mosaic-adaptive-fields"}),plot=el("div",{className:"mosaic-adaptive-plot"},svg,fields);
+ const start=el("span"),end=el("span");
+ root.append(nav,el("div",{className:"mosaic-adaptive-main"},el("header",{className:"mosaic-adaptive-heading"},title,reset),plot,el("footer",{className:"mosaic-adaptive-axis"},start,end)));
+ grid.append(root);
+ let selected=0,drag=null,width=480,height=200;
+ const buttons=[],inputs=[],handles=[],vertical=[],labels=[],horizontal=[],levels=[];
+ const bounds=()=>({l:width<260?24:34,r:width-(width<260?18:25),t:34,b:height-19});
+ const X=i=>{const {l,r}=bounds();return l+i*(r-l)/4;};
+ const Y=v=>{const {t,b}=bounds();return b-v*(b-t)/2;};
+ const key=()=>ADAPTIVE_AXES[selected][0],tick=i=>selected===4?[10,31.5,53,74.5,96][i]:i*25+"%";
+ const format=v=>Number(v.toFixed(2))===v?v.toFixed(2):String(v);
+ for(let j=0;j<5;j++){
+  const level=svgEl("line",{class:j===2?"mosaic-adaptive-neutral":"mosaic-adaptive-gridline"}),label=svgEl("text",{"text-anchor":"end",class:"mosaic-adaptive-label"},(j/2).toFixed(1));
+  horizontal.push(level);levels.push(label);svg.append(level,label);
+ }
+ for(let i=0;i<5;i++){
+  const line=svgEl("line",{class:"mosaic-adaptive-tick"}),label=svgEl("text",{"text-anchor":"middle",class:"mosaic-adaptive-label"});
+  vertical.push(line);labels.push(label);svg.append(line,label);
+ }
+ const area=svgEl("path",{class:"mosaic-adaptive-area"}),curve=svgEl("polyline",{class:"mosaic-adaptive-line"});svg.append(area,curve);
+ function draw(force=false){
+  if(plot.clientWidth>0){width=plot.clientWidth;height=plot.clientHeight;}
+  svg.setAttribute("viewBox","0 0 "+width+" "+height);
+  const {l,r,t,b}=bounds(),values=read(key());
+  for(let j=0;j<5;j++){
+   const y=Y(j/2);
+   for(const [name,value] of Object.entries({x1:l,x2:r,y1:y,y2:y}))horizontal[j].setAttribute(name,value);
+   levels[j].setAttribute("x",l-6);levels[j].setAttribute("y",y+3);
+  }
+  curve.setAttribute("points",values.map((v,i)=>X(i)+","+Y(v)).join(" "));
+  area.setAttribute("d","M "+l+" "+Y(1)+" L "+values.map((v,i)=>X(i)+" "+Y(v)).join(" L ")+" L "+r+" "+Y(1)+" Z");
+  values.forEach((v,i)=>{
+   const x=X(i);
+   for(const [name,value] of Object.entries({x1:x,x2:x,y1:27,y2:b}))vertical[i].setAttribute(name,value);
+   labels[i].setAttribute("x",x);labels[i].setAttribute("y",height-5);labels[i].textContent=tick(i);
+   handles[i].setAttribute("transform","translate("+x+" "+Y(v)+")");
+   handles[i].setAttribute("aria-valuenow",v);
+   const label=ADAPTIVE_AXES[selected][2]+" at "+tick(i)+(selected===4?" px":"");
+   handles[i].setAttribute("aria-label",label+" multiplier");
+   inputs[i].setAttribute("aria-label",label+" multiplier value");
+   inputs[i].dataset.materialKey=key();inputs[i].style.left=x+"px";
+   if(force||document.activeElement!==inputs[i])inputs[i].value=format(v);
+  });
+ }
+ function set(i,value,force=false){
+  if(!Number.isFinite(value))return;
+  const a=read(key());a[i]=Math.min(2,Math.max(0,value));write(key(),a);draw(force);
+ }
+ function localY(e){
+  const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse()).y;
+ }
+ function finish(e){
+  if(!drag||(e&&e.pointerId!==drag.id))return;
+  const id=drag.id;handles[drag.i].removeAttribute("data-dragging");drag=null;
+  if(svg.hasPointerCapture(id))svg.releasePointerCapture(id);
+  draw();
+ }
+ for(let i=0;i<5;i++){
+  const h=svgEl("g",{class:"mosaic-adaptive-handle",tabindex:0,role:"slider","aria-orientation":"vertical","aria-valuemin":0,"aria-valuemax":2,"data-point":i});
+  h.append(svgEl("circle",{r:14,fill:"transparent"}),svgEl("circle",{r:10,class:"mosaic-adaptive-halo"}),svgEl("circle",{r:5.5,class:"mosaic-adaptive-point"}));
+  handles.push(h);svg.append(h);
+  h.addEventListener("pointerdown",e=>{
+   if(!e.isPrimary||e.button!==0||drag)return;
+   e.preventDefault();h.focus({preventScroll:true});drag={i,id:e.pointerId,y:localY(e),value:read(key())[i]};
+   h.setAttribute("data-dragging","");svg.setPointerCapture(e.pointerId);
+  });
+  h.addEventListener("keydown",e=>{
+   const v=read(key())[i],step=e.shiftKey?.1:.01;
+   const next=e.key==="ArrowUp"?v+step:e.key==="ArrowDown"?v-step:e.key==="Home"?0:e.key==="End"?2:null;
+   if(next!==null){e.preventDefault();set(i,Math.round(next*100)/100,true);}
+  });
+  const input=el("input",{type:"number",min:"0",max:"2",step:".01",inputMode:"decimal"});input.dataset.point=String(i);
+  input.addEventListener("input",()=>{if(input.value!==""&&Number.isFinite(input.valueAsNumber))set(i,input.valueAsNumber);});
+  input.addEventListener("change",()=>{if(input.value!==""&&Number.isFinite(input.valueAsNumber))set(i,input.valueAsNumber,true);else draw(true);});
+  input.addEventListener("blur",()=>draw(true));input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();input.blur();}});
+  inputs.push(input);fields.append(input);
+ }
+ svg.addEventListener("pointermove",e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const {t,b}=bounds();set(drag.i,adaptiveDragValue(drag.value,localY(e)-drag.y,b-t),true);
+ });
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])svg.addEventListener(event,finish);
+ function select(i){
+  finish();selected=i;const axis=ADAPTIVE_AXES[i];
+  root.dataset.curve=axis[0];title.textContent=axis[2];start.textContent=axis[3];end.textContent=axis[4];
+  buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));draw(true);
+ }
+ ADAPTIVE_AXES.forEach((axis,i)=>{const b=el("button",{type:"button",textContent:axis[1]});b.dataset.curve=axis[0];b.onclick=()=>select(i);buttons.push(b);nav.append(b);});
+ reset.onclick=()=>{finish();write(key(),[1,1,1,1,1]);draw(true);};
+ new ResizeObserver(()=>{if(plot.clientWidth>0)draw();}).observe(plot);
+ select(0);
+ return ()=>{finish();draw(true);};
+}
 function mount(){
  const drawer=document.getElementById("studio-mosaic-drawer"),toggle=document.getElementById("studio-mosaic-toggle");
  const specimen=document.querySelector("[data-studio-projects-clock]");
@@ -47,13 +158,13 @@ function mount(){
  function group(key,title){const page=el("section",{className:"mosaic-simple-page"}),button=el("button",{type:"button",textContent:title});page.dataset.section=key;button.onclick=()=>activate(key);tabs.append(button);content.append(page);const grid=el("div",{className:"mosaic-simple-grid"});page.append(grid);groups.push({key,page,button});return grid;}
  function row(grid,label,description,control){const wrap=el("label",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),control);if(description)wrap.append(el("small",{textContent:description}));grid.append(wrap);return wrap;}
  function textField(grid,label,key,type,options){const input=type==="select"?el("select"):el("input",{type});input.setAttribute("aria-label",label);if(type==="select")for(const s of options)input.append(el("option",{value:s,textContent:s}));row(grid,label,"",input);painters.push(()=>{if(type==="checkbox")input.checked=Boolean(model.fields[key]);else input.value=model.fields[key];});input.addEventListener(type==="text"?"input":"change",()=>{model.fields[key]=type==="checkbox"?input.checked:input.value;commit();});}
- function slider(grid,label,key,min,max,step,description,bucket="material",index=null){
+ function slider(grid,label,key,min,max,step,description,bucket="material"){
   const range=el("input",{type:"range",min:String(min),max:String(max),step:String(step)}),number=el("input",{type:"number",min:String(min),max:String(max),step:String(step)});
   range.setAttribute("aria-label",label);number.setAttribute("aria-label",label+" value");number.dataset.materialKey=key;
-  const get=()=>index===null?model[bucket][key]:materialCurve(model.material,key)[index];
-  const set=n=>{if(!Number.isFinite(n))return;n=Math.min(max,Math.max(min,n));if(index===null)model[bucket][key]=n;else model.material[key]=materialCurve(model.material,key).map((v,i)=>i===index?n:v);range.value=number.value=String(n);commit();};
+  const get=()=>model[bucket][key];
+  const set=n=>{if(!Number.isFinite(n))return;n=Math.min(max,Math.max(min,n));model[bucket][key]=n;range.value=number.value=String(n);commit();};
   const box=el("div",{className:"mosaic-slider-pair"},range,number);
-  const wrap=el("div",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:index===null?label:index*25+"%"}),box);if(description)wrap.append(el("small",{textContent:description}));grid.append(wrap);
+  const wrap=el("div",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),box);if(description)wrap.append(el("small",{textContent:description}));grid.append(wrap);
   range.oninput=()=>set(Number(range.value));number.onchange=()=>{if(number.value.trim()===""){number.value=get();return;}set(Number(number.value));};painters.push(()=>{range.value=number.value=String(get());});
  }
  const text=group("text","Text");
@@ -70,9 +181,7 @@ function mount(){
  const optics=group("optics","Optics");
  slider(optics,"Refraction","refractionStrength",0,3,.01,"Displacement of the backdrop.");slider(optics,"Depth","refractionDepth",.05,4,.01,"Depth of the refractive envelope.");slider(optics,"Blur offset","blur",-8,8,.1,"Changes the source mip level.");slider(optics,"Exposure","exposure",0,4,.01,"Brightness of sampled background.");
  const adaptive=group("adaptive","Adaptive");
- for(const [key,title,axis] of [["edge","Edge profile","Outer → inner"],["brightness","Backdrop brightness","Dark → bright"],["busyness","Backdrop variation","Flat → busy"],["darkness","Tint darkness","Light → dark"],["scale","Size adaptation","10 → 96 px"]]){
-  const curve=el("section",{className:"mosaic-advanced-curve",ariaLabel:title},el("h3",{textContent:title}),el("small",{className:"mosaic-curve-axis",textContent:axis}));const grid=el("div",{className:"mosaic-curve-grid"});curve.append(grid);adaptive.append(curve);for(let i=0;i<5;i++)slider(grid,title+" "+i*25+"%",key,0,2,.01,"","material",i);
- }
+ painters.push(mountAdaptive(adaptive,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
  function sync(){for(const paint of painters)paint();}
  sync();activate("text");apply();
  panel.dataset.mounted="true";

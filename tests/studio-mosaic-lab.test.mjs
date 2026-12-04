@@ -186,13 +186,16 @@ test("Canvas evaluation backdrops are deterministic authored sources",async()=>{
 
 test("Standalone Canvas material starts independently of landing target states",async()=>{const {freshSpecimen,CANVAS_MATERIAL_KEY}=await import("../studio/previews/mosaic-lab.js");const a=freshSpecimen(),b=freshSpecimen();assert.equal(a.fields.text,"Mosaic");assert.equal(a.fields.scale,1);assert.equal(a.fields.size,96);a.material.edge[0]=0;assert.equal(b.material.edge[0],1);assert.notEqual(CANVAS_MATERIAL_KEY,"dofinances.studio.mosaic.states.v1");});
 
-test("Adaptive Canvas uses simultaneous curves and removes redundant control copy",()=>{
+test("Adaptive Canvas uses one vertical curve editor and preserves the fixed shader knots",async()=>{
+ const {ADAPTIVE_AXES,adaptiveDragValue,freshSpecimen}=await import("../studio/previews/mosaic-lab.js");
+ assert.deepEqual(ADAPTIVE_AXES.map(a=>a[0]),["edge","brightness","busyness","darkness","scale"]);
+ for(const [start,delta,height,expected] of [[1,-50,100,2],[1,50,100,0],[1,-12.5,100,1.25],[.5,100,100,0],[1.8,-100,100,2],[1.23,0,100,1.23]])assert.equal(adaptiveDragValue(start,delta,height),expected);
+ const model=freshSpecimen();for(const [key] of ADAPTIVE_AXES)assert.deepEqual(model.material[key],[1,1,1,1,1]);
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
  const lab=read("mosaic-lab.js"),css=read("mosaic-lab.css"),study=read("mosaic-canvas-study.js");
- assert.doesNotMatch(lab,/mosaic-description|Changes apply directly to the specimen|el\("details"/);
- assert.match(lab,/mosaic-curve-grid/);
- assert.match(lab,/index===null\?label:index\*25\+"%"/);
- assert.match(css,/repeat\(5,minmax\(0,1fr\)\)/);
- assert.match(css,/grid-template-columns:28px minmax\(0,1fr\) 54px/);
+ assert.doesNotMatch(lab,/mosaic-description|Changes apply directly to the specimen|el\("details"|mosaic-curve-grid/);
+ assert.match(lab,/aria-orientation":"vertical"/);
+ assert.match(lab,/l\+i\*\(r-l\)\/4/);
+ assert.match(css,/grid-template-columns:108px minmax\(0,1fr\)/);
  assert.doesNotMatch(study,/Reset backdrop|mosaic-study-receipt/);
 });
