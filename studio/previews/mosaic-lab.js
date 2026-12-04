@@ -1,5 +1,6 @@
 import {STATE_KEY,STATES,readStates,stateDefaults,resolvedState,timing,liveMosaicShader,shaderSignature} from "./mosaic-states.js";
 import {mosaicOwners,mountMosaicInteraction,refreshMosaicStates,previewMosaicState} from "./mosaic-interaction.js";
+import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 import {SHADER_KEY,EDITABLE_NAMES,functionBody,applyMosaicEdits,readMosaicEdits,MATERIAL_KEY,MATERIAL_DEFAULTS,materialCurve,readMosaicMaterial,applyMosaicMaterial} from "./mosaic-shader-tools.js";
 const UI_KEY="dofinances.studio.mosaic.ui.v1", TINT_KEY="dofinances.studio.clock-tint.v2";
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
@@ -451,6 +452,7 @@ async function mount(){
  });
  const remembered=new URLSearchParams(location.search).get("mosaic-state")||sessionStorage.getItem(layoutKey+".state");if(STATES.includes(remembered))selectedState=remembered;
  syncEditor();
+ if(!popped)mountCanvasStudy({target,owners});
  status.textContent="Open Mosaic controls to initialize WebGPU.";
 
  new MutationObserver(initialize).observe(drawerRoot,{attributes:true,attributeFilter:["data-open"]});initialize();

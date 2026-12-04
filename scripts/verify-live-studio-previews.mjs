@@ -149,6 +149,12 @@ try{
     await cmd("Page.navigate",{url:origin+"/canvas"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
     await until('document.readyState==="complete"&&!!document.getElementById("studio-mosaic-lab")&&document.body.dataset.studioCanvas==="true"',"Canvas Mosaic lab");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")'),false);
+    await until('document.body.dataset.canvasStudy==="specimen"&&!!document.getElementById("mosaic-canvas-study")&&document.querySelector("#mosaic-canvas-backdrop[data-glass-paint=scene]")',"Canvas real authored evaluation backdrop");
+    await evalJS('(()=>{const n=document.querySelector("#mosaic-canvas-study select[aria-label=Backdrop]");n.value="checker";n.dispatchEvent(new Event("change"));})()');
+    await until('document.body.dataset.canvasBackdrop==="checker"&&document.querySelector("#mosaic-canvas-backdrop[data-glass-paint=scene]")',"Canvas checkerboard scene");
+    await evalJS('(()=>{const n=document.querySelector("#mosaic-canvas-study select[aria-label=\\\"Interaction state\\\"]");n.value="hover";n.dispatchEvent(new Event("change"));})()');
+    assert.equal(await evalJS('document.querySelector("[data-canvas-specimen]").dataset.mosaicState'),"hover");
+    await evalJS('(()=>{const n=document.querySelector("#mosaic-canvas-study select[aria-label=\\\"Evaluation mode\\\"]");n.value="landing";n.dispatchEvent(new Event("change"));})()');
     await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")==="true"',"open Canvas control drawer");
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");

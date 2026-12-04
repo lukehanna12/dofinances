@@ -15,10 +15,11 @@ function stateFor(name,state){return resolvedState(config,name,state,defaults);}
 function display(record,value){
  const {node,name}=record,f=value.fields;
  if(node.textContent!==String(f.text))node.textContent=String(f.text);
- css(node,"font-size",f.size==null?null:f.size+"px");css(node,"font-family",f.font==="Default"?null:f.font);
+ css(node,"font-size",record.studySize!=null?record.studySize+"px":f.size==null?null:f.size+"px");css(node,"font-family",f.font==="Default"?null:f.font);
  css(node,"font-weight",f.weight==="Default"?null:f.weight);css(node,"--studio-embolden",f.bold?"1":null);
  css(node,"transform","scale("+Math.max(.000001,Number(f.scale)||1)+")");css(node,"--studio-clock-glow",clamp(Number(f.gain)||0,0,1.8));
- if(node.dataset.mosaicState!==record.mode)node.dataset.mosaicState=record.mode;
+ const visualMode=record.studyState||record.mode;
+ if(node.dataset.mosaicState!==visualMode)node.dataset.mosaicState=visualMode;
  if(!node.hasAttribute("data-mosaic-interaction"))node.dataset.mosaicInteraction="";
  const rgba=value.rgba||interpolateState(value,value,1).rgba;
  if(rgba[3]>0){const tint=rgba.join(" ");if(node.dataset.clockTint!==tint)node.dataset.clockTint=tint;}
@@ -42,6 +43,7 @@ function tick(now){
  if(moving&&!frame)frame=requestAnimationFrame(tick);
 }
 function choose(r,mode,explicitDuration){
+ if(r.studyState)return;
  if(mode!=="rest"&&!timing(config,r.name,mode).enabled)mode=r.hover&&timing(config,r.name,"hover").enabled?"hover":"rest";
  if(mode===r.mode)return;
  const from=r.value||stateFor(r.name,"rest"),to=stateFor(r.name,mode);
@@ -87,8 +89,17 @@ function bind(name,node){
 }
 export function refreshMosaicStates(){
  config=readStates();defaults=stateDefaults();
- for(const r of records.values()){r.transition=null;r.value=stateFor(r.name,r.mode);display(r,r.value);}
+ for(const r of records.values()){r.transition=null;r.value=stateFor(r.name,r.studyState||r.mode);display(r,r.value);}
  window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));
+}
+export function setMosaicStudy(name,size,state){
+ for(const r of records.values()){
+  const selected=r.name===name;r.studySize=selected&&Number.isFinite(size)?size:null;
+  r.studyState=selected&&STATES.includes(state)?state:null;
+  r.transition=null;r.pointer=null;r.clickPulse=false;r.pressedScale=null;r.heldComplete=false;r.mode=r.hover?"hover":"rest";
+  r.value=stateFor(r.name,r.studyState||r.mode);display(r,r.value);
+ }
+ window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
 }
 export function previewMosaicState(name,state){
  const r=records.get(name);if(!r)return;

@@ -40,7 +40,7 @@ export function packageStudio(output){
   fade=once(fade,'    const key=JSON.stringify([next,grid.clientHeight]);','    if(studioClock&&centered){const t=clamp01((760-width)/280);next[1]+=.60*(950/11)*t*t*(3-2*t);}\n    const key=JSON.stringify([next,grid.clientHeight]);');
   writeFileSync(fadePath,fade);
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
@@ -151,7 +151,8 @@ export function packageStudio(output){
       // so both drawer nodes must precede that script in document order.
       const withDrawer=once(canvas,'<aside id="studio-preview-sidebar"',drawer+'<aside id="studio-preview-sidebar"');
       const editor=once(once(withDrawer,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>'),"</body>",'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
-      writeFileSync(join(dest,"canvas.html"),editor);
+      const study=once(once(editor,"</head>",'<link rel="stylesheet" href="/assets/mosaic-canvas-study.css?v='+version("mosaic-canvas-study.css")+'">\n</head>'),"<title>DoFinances</title>","<title>Mosaic Canvas | DoFinances</title>");
+      writeFileSync(join(dest,"canvas.html"),study);
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/mosaic-interaction.js?v='+version("mosaic-interaction.js")+'"></script>\n</body>');
     }
     writeFileSync(join(dest,page+".html"),decorated);

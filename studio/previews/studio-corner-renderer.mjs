@@ -3,7 +3,7 @@ export function cornerRenderer(gpu){
  gpu='import {liveMosaicShader,materialLanes} from "../mosaic-states.js";\n'+gpu;
  gpu=once(gpu,'applyMosaicMaterial(applyMosaicEdits(sources[2],readMosaicEdits()),readMosaicMaterial())','liveMosaicShader(sources[2])');
  gpu=once(gpu,'const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].slice(0,3);','const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].filter(n=>getComputedStyle(n).display!=="none").slice(0,3);');
- gpu=once(gpu,'if(action)ctas.push(action);','if(action)ctas.push(action);\n      if(document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.homeLayout==="corner")ctas.push(...document.querySelectorAll("[data-studio-extra-clock]"));');
+ gpu=once(gpu,'if(action)ctas.push(action);','if(action)ctas.push(action);\n      if(document.body.dataset.studioPreview==="landing-page"&&(document.body.dataset.homeLayout==="corner"||document.body.dataset.canvasStudy==="specimen"))ctas.push(...document.querySelectorAll("[data-studio-extra-clock]"));');
  gpu=once(gpu,'if(node?.hasAttribute("data-studio-projects-clock")||','if(node?.hasAttribute("data-studio-extra-clock")||node?.hasAttribute("data-studio-projects-clock")||');
  gpu=once(gpu,'||tile.hasAttribute("data-studio-projects-clock");','||tile.hasAttribute("data-studio-projects-clock")||tile.hasAttribute("data-studio-extra-clock");');
  gpu=once(gpu,'selectedMaterial==="clock-text"&&(node===glyphMaskOwner||node===studioClock?.owner)','selectedMaterial==="clock-text"&&(node===glyphMaskOwner||node===studioClock?.owner||extraClocks.has(node))');
@@ -50,5 +50,13 @@ export function cornerRenderer(gpu){
  // shared shader's struct layout or other surface records.
  gpu=once(gpu,'iconData=new Float32Array(instanceCount*GLASS_ICON_FLOATS);','iconData=new Float32Array(instanceCount*GLASS_ICON_FLOATS*(document.body.dataset.studioPreview==="landing-page"?3:1));');
  gpu=once(gpu,'          if(referenceActive&&owner===glyphMaskOwner)referenceIconData.set(lanes,slot*GLASS_ICON_FLOATS);','          if(owner.__studioMosaic){const offset=instanceCount*GLASS_ICON_FLOATS+slot*40;const values=materialLanes(owner.__studioMosaic);if(owner.hasAttribute("data-studio-extra-clock")&&audit.studioCornerClocks?.[owner.dataset.studioExtraClock])audit.studioCornerClocks[owner.dataset.studioExtraClock].materialLanes=values;iconData.set(values,offset);if(continuous)referenceIconData.set(values,offset);}\n          if(referenceActive&&owner===glyphMaskOwner)referenceIconData.set(lanes,slot*GLASS_ICON_FLOATS);');
+ // A Canvas specimen uses the same authored-source texture and Mosaic glyph
+ // pipeline without the moving squares or their optical emission.
+ gpu=once(gpu,'    const allowTrack=homeActive()&&','    const canvasStudy=document.body.dataset.studioCanvas==="true"&&document.body.dataset.canvasStudy==="specimen";\n    const allowTrack=!canvasStudy&&homeActive()&&');
+ gpu=once(gpu,'const homeRuns=mosaicLayoutDirty?[]:homeVisibleRuns(0,tileCount);','const homeRuns=mosaicLayoutDirty||canvasStudy?[]:homeVisibleRuns(0,tileCount);');
+ gpu=once(gpu,'if(studioBrand&&!homeCompositeActive)studioEmission.draw(underlay,"underlay");','if(studioBrand&&!homeCompositeActive&&!canvasStudy)studioEmission.draw(underlay,"underlay");');
+ gpu=once(gpu,'studioEmission?.draw(pass,"display");','if(!canvasStudy)studioEmission?.draw(pass,"display");');
+ gpu=once(gpu,'const studioLateEmission=studioBrand&&homeCompositeActive&&Boolean(emission.active);','const studioLateEmission=!canvasStudy&&studioBrand&&homeCompositeActive&&Boolean(emission.active);');
+ gpu=once(gpu,'    audit.homeDrawCull={submitted:homeDrawCount,','    if(document.body.dataset.studioCanvas==="true")audit.canvasStudy={active:canvasStudy,backdrop:document.body.dataset.canvasBackdrop||"photo",target:document.body.dataset.canvasTarget||"action",sourceEntries:baseSourceEntries.length,drawnSquares:homeDrawCount};\n    audit.homeDrawCull={submitted:homeDrawCount,');
  return gpu;
 }

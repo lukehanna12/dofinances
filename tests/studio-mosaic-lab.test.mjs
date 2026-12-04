@@ -158,3 +158,17 @@ test("Middle CTA feedback accelerates immediately and presses from the visible s
  assert.equal(middlePressScale(rest,held),rest*.97);
  assert.ok(middlePressScale(rest*1.01,held)<rest*1.01);
 });
+
+
+test("Canvas evaluation backdrops are deterministic authored sources",async()=>{
+ const {BACKDROPS,backdropSVG}=await import("../studio/previews/mosaic-canvas-study.js");
+ assert.equal(backdropSVG("photo"),null);assert.equal(new Set(BACKDROPS).size,11);
+ for(const name of BACKDROPS.filter(n=>n!=="photo")){const image=backdropSVG(name);assert.match(image,/^<svg xmlns=/);assert.equal(image,backdropSVG(name));assert.match(image,/<\/svg>$/);}
+ assert.match(backdropSVG("white"),/#ffffff/);assert.match(backdropSVG("black"),/#000000/);
+ assert.match(backdropSVG("color","#123456"),/#123456/);assert.doesNotMatch(backdropSVG("color",'<script>'),/<script>/);
+ const dir=mkdtempSync(join(tmpdir(),"studio-canvas-study-"));
+ try{packageStudio(dir);const canvas=readFileSync(join(dir,"canvas.html"),"utf8"),landing=readFileSync(join(dir,"landing-page.html"),"utf8");
+ assert.match(canvas,/mosaic-canvas-study\.css\?v=/);assert.doesNotMatch(landing,/mosaic-canvas-study/);
+ const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");assert.match(renderer,/mosaicLayoutDirty\|\|canvasStudy\?\[\]/);assert.match(renderer,/!canvasStudy\)studioEmission\?\.draw/);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
