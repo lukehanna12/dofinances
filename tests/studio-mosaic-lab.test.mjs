@@ -201,3 +201,15 @@ test("Adaptive Canvas uses one vertical curve editor and preserves the fixed sha
  const colors=ADAPTIVE_AXES.map(([key])=>css.match(new RegExp('\\.mosaic-adaptive-editor\\[data-curve="' + key + '"\\][^\\n]*?\\{--curve-accent:(#[0-9A-Fa-f]{6})\\}'))?.[1]);
  assert.ok(colors.every(Boolean));assert.equal(new Set(colors).size,5);
 });
+
+test("Canvas drawer keeps its height and only shows its opener when closed",()=>{
+ const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
+ const lab=read("mosaic-lab.js"),css=read("mosaic-lab.css"),study=read("mosaic-canvas-study.css");
+ assert.match(lab,/toggle\.hidden=open/);assert.doesNotMatch(lab,/Hide controls/);
+ assert.match(css,/#studio-mosaic-toggle\[hidden\]\{display:none!important\}/);
+ assert.doesNotMatch(css,/#studio-mosaic-drawer\[data-section=adaptive\]\{height:auto\}/);
+ assert.match(css,/\.mosaic-adaptive-fields input\{position:absolute;top:-4px/);
+ assert.match(css,/\.mosaic-adaptive-heading\{[^}]*padding:0 2px 12px/);
+ assert.match(study,/background-position:right 10px center/);
+ assert.match(study,/appearance:none;-webkit-appearance:none;padding-right:29px/);
+});

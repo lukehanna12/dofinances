@@ -7,6 +7,13 @@ body[data-studio-canvas=true] :is(#global-menu,#studio-custom-github-position,.w
 #mosaic-canvas-study strong{font-size:13px;white-space:nowrap}
 #mosaic-canvas-study label{display:flex;align-items:center;gap:6px;color:#b0b0b7}
 #mosaic-canvas-study :is(select,input){box-sizing:border-box;min-width:0;max-width:100%;height:29px;border:1px solid #3c3c40;border-radius:5px;background:#242427;color:#fafafa;padding:3px 6px;font:inherit}
+/* Keep the native select semantics, but give its chevron a consistent inset. */
+#mosaic-canvas-study select{
+ appearance:none;-webkit-appearance:none;padding-right:29px;cursor:pointer;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23c9c9ce' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px
+}
+@media(forced-colors:active){#mosaic-canvas-study select{appearance:auto;background-image:none;padding-right:6px}}
 #mosaic-canvas-study input[type=color]{width:38px;padding:2px}
 #mosaic-canvas-study [hidden]{display:none!important}
 body[data-studio-canvas=true] #cta6-mosaic{visibility:hidden!important;pointer-events:none!important}
