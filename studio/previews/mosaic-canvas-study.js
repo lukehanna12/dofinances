@@ -1,7 +1,7 @@
 // Canvas-only visual qualification. The source image is registered in the
 // actual WebGPU scene, never painted over a finished glass result.
 const KEY="dofinances.studio.canvas.backdrop.v2";
-export const BACKDROPS=Object.freeze(["photo","black","charcoal","gray","white","color","gradient","bands","checker","detail","spectrum"]);
+export const BACKDROPS=Object.freeze(["photo","black","charcoal","gray","white","color","gradient","bands","checker","spectrum"]);
 const W=1600,H=900;
 const hex=value=>/^#[0-9a-f]{6}$/i.test(value)?value:"#61758c";
 export function backdropSVG(name,color="#61758c"){
@@ -11,10 +11,9 @@ export function backdropSVG(name,color="#61758c"){
  if(Object.hasOwn(solid,name))body=rect(0,0,W,H,solid[name]);
  else if(name==="gradient")body='<defs><linearGradient id="g"><stop stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>'+rect(0,0,W,H,"url(#g)");
  else if(name==="bands")body=Array.from({length:8},(_,i)=>rect(i*200,0,200,H,"#"+Math.round(i*255/7).toString(16).padStart(2,"0").repeat(3))).join("");
- else if(name==="checker"||name==="detail"){
-  const n=name==="checker"?50:12,cols=Math.ceil(W/n),rows=Math.ceil(H/n);
+ else if(name==="checker"){
+  const n=50;
   body='<defs><pattern id="p" width="'+(2*n)+'" height="'+(2*n)+'" patternUnits="userSpaceOnUse">'+rect(0,0,2*n,2*n,"#eee")+rect(0,0,n,n,"#202020")+rect(n,n,n,n,"#202020")+'</pattern></defs>'+rect(0,0,W,H,"url(#p)");
-  if(name==="detail")body+=Array.from({length:18},(_,i)=>`<circle cx="${(i*317)%W}" cy="${(i*193)%H}" r="${34+(i*29)%100}" fill="${["#f9b845","#2755a5","#070707","#eeece6","#bb2f69","#149a8a"][i%6]}" opacity=".82"/>`).join("");
  }else if(name==="spectrum")body=Array.from({length:8},(_,i)=>rect(i*200,0,200,H,["#17131b","#a72a42","#f6bc39","#f4f3e7","#247d58","#2d73c7","#6744b2","#1b1a22"][i])).join("");
  else return null;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${body}</svg>`;
@@ -30,7 +29,7 @@ export function mountCanvasStudy(){
  const root=make("section",{id:"mosaic-canvas-study"});root.setAttribute("aria-label","Mosaic evaluation backdrop");
  const title=make("strong",{textContent:"Mosaic | Canvas"});
  const backdrop=make("select");backdrop.setAttribute("aria-label","Backdrop");
- for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Original photograph",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Custom color",gradient:"Luminance ramp",bands:"Grayscale steps",checker:"Checkerboard",detail:"Dense detail",spectrum:"Color boundaries"})[k]}));
+ for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Original photograph",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Custom color",gradient:"Luminance ramp",bands:"Grayscale steps",checker:"Checkerboard",spectrum:"Color boundaries"})[k]}));
  const label=make("label");label.append(make("span",{textContent:"Backdrop"}),backdrop);
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
  root.append(title,label,color);

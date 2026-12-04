@@ -160,6 +160,7 @@ try{
     assert.equal(await evalJS('!!document.querySelector("[data-studio-extra-clock],[data-studio-utility]")'),false,"No inherited corner labels or utility controls");
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.canvasStudy?.active&&window.__dashboardWebGPU?.canvasStudy?.drawnSquares===0&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"Actual GPU specimen without landing squares");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),1);
+    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study select option"),o=>o.value)'),["photo","black","charcoal","gray","white","color","gradient","bands","checker","spectrum"],"Dense detail removed from Canvas backdrop choices");
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);
     await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")==="true"',"open Canvas controls");

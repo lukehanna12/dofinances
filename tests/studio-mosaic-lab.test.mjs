@@ -173,7 +173,7 @@ test("Middle CTA feedback accelerates immediately and presses from the visible s
 
 test("Canvas evaluation backdrops are deterministic authored sources",async()=>{
  const {BACKDROPS,backdropSVG}=await import("../studio/previews/mosaic-canvas-study.js");
- assert.equal(backdropSVG("photo"),null);assert.equal(new Set(BACKDROPS).size,11);
+ assert.equal(backdropSVG("photo"),null);assert.equal(new Set(BACKDROPS).size,10);assert.ok(!BACKDROPS.includes("detail"));assert.equal(backdropSVG("detail"),null);
  for(const name of BACKDROPS.filter(n=>n!=="photo")){const image=backdropSVG(name);assert.match(image,/^<svg xmlns=/);assert.equal(image,backdropSVG(name));assert.match(image,/<\/svg>$/);}
  assert.match(backdropSVG("white"),/#ffffff/);assert.match(backdropSVG("black"),/#000000/);
  assert.match(backdropSVG("color","#123456"),/#123456/);assert.doesNotMatch(backdropSVG("color",'<script>'),/<script>/);
