@@ -213,7 +213,7 @@ try{
     near(g.logo.centerY,g.grid.centerY-Math.min(2.5*(950/11),Math.max(0,(height-44)/2-g.logo.height/2-12)),"Centered logo elevation",width);
   }else{
     near(g.logo.left,32,"Corner wordmark margin",width);
-    near(g.logo.top+g.logo.height,height-24-.75*(950/11),"Corner wordmark retains its established placement",width);
+    near(g.logo.top+g.logo.height,height-32,"Corner wordmark uses the shared Studio margin",width);
     assert.equal(g.font,"157.5px","Desktop logo must never shrink before snapping to centered layout");
     assert.ok(g.logo.left+g.logo.width<=width-182+1,"Wordmark must not overlap the CTA stack");
     if(width>=1440)assert.equal(g.font,"157.5px");
