@@ -197,6 +197,9 @@ try{
     await evalJS('document.querySelector(".mosaic-adaptive-reset").click()');
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.material.edge.every(v=>v===1)',"Reset selected curve");
     assert.equal(await evalJS('document.querySelector("[data-canvas-specimen]").__studioMosaic.material.brightness[1]'),.9);
+    const curveColors=await evalJS('(()=>{const root=document.querySelector(".mosaic-adaptive-editor"),buttons=[...root.querySelectorAll(".mosaic-adaptive-nav button")],colors=[];for(const b of buttons){b.click();const stroke=getComputedStyle(root.querySelector(".mosaic-adaptive-line")).stroke,fill=getComputedStyle(root.querySelector(".mosaic-adaptive-point")).fill,navColor=getComputedStyle(b).color;colors.push({stroke,fill,navColor});}buttons[0].click();return colors;})()');
+    assert.equal(new Set(curveColors.map(c=>c.stroke)).size,5,"Every adaptive curve has a distinct color");
+    assert.ok(curveColors.every(c=>c.stroke===c.fill&&c.stroke===c.navColor),"Curve, point and selected navigation colors match");
     console.log("PASS: Adaptive graph, fixed horizontal knots, synchronized values, independent curves, keyboard and reset, no desktop scrolling");
     await evalJS('document.querySelector(".mosaic-reset-all").click();document.querySelector(".mosaic-simple-tabs button:first-child").click()');
     const oldLanding=await evalJS('localStorage.getItem("dofinances.studio.mosaic.states.v1")');
