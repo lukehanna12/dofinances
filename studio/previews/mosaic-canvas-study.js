@@ -34,7 +34,7 @@ export function mountCanvasStudy({target,owners}){
  if(!["live","rest","hover","hold","click"].includes(cfg.state))cfg.state="live";
  cfg.color=hex(cfg.color);
  const root=make("section",{id:"mosaic-canvas-study"});root.setAttribute("aria-label","Mosaic visual evaluation");
- const head=make("header"),title=make("div");title.append(make("strong",{textContent:"Mosaic | Canvas"}),make("small",{textContent:"Liquid Plexiglass 26 · Optical evaluation"}));head.append(title);
+ const head=make("header"),title=make("div");title.append(make("strong",{textContent:"Mosaic | Canvas"}),make("small",{textContent:"Liquid Plexiglass 26 | Optical evaluation"}));head.append(title);
  const mode=select("Evaluation mode",[["specimen","Specimen"],["landing","Landing composition"]]);
  const modeWrap=field("View",mode);head.append(modeWrap);root.append(head);
  const bar=make("div",{className:"mosaic-study-fields"});
@@ -43,11 +43,22 @@ export function mountCanvasStudy({target,owners}){
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
  const size=select("Specimen size",[["auto","Authored / auto"],...["16","24","40","64","96","144","216"].map(x=>[x,x+" px"])]);
  const state=select("Interaction state",[["live","Live pointer"],["rest","Rest"],["hover","Hover"],["hold","Hold"],["click","Click"]]);
- const reset=make("button",{type:"button",textContent:"Reset view"});
+ const reset=make("button",{type:"button",textContent:"Reset"});
+ reset.title="Reset evaluation view";reset.setAttribute("aria-label","Reset evaluation view");
  const colorWrap=field("Color",color);bar.append(field("Specimen",specimen),field("Backdrop",backdrop),colorWrap,field("Size",size),field("State",state),reset);root.append(bar);
  const receipt=make("p",{className:"mosaic-study-receipt",role:"status"});root.append(receipt);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false});image.setAttribute("aria-hidden","true");
  document.body.prepend(image);document.body.append(root);
+ const drawer=document.getElementById("studio-mosaic-drawer");
+ // Recenter the real optical specimen in the free space, not under controls.
+ // Measure only on layout/visibility changes, never per animation frame.
+ function positionSpecimen(){
+  const top=root.getBoundingClientRect().bottom+8;
+  const bottom=drawer?.dataset.open==="true"?innerHeight-drawer.offsetHeight:innerHeight-46;
+  document.body.style.setProperty("--canvas-live-center",Math.max(top,top+(bottom-top)/2)+"px");
+ }
+ const observer=new ResizeObserver(positionSpecimen);observer.observe(root);if(drawer){observer.observe(drawer);new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open"]});}
+ window.addEventListener("resize",positionSpecimen,{passive:true});positionSpecimen();
  let sourceKey="",revision=0;
  const syncControls=()=>{mode.value=cfg.mode;backdrop.value=cfg.backdrop;color.value=cfg.color;size.value=cfg.size;state.value=cfg.state;specimen.value=target.value;};
  function apply(){

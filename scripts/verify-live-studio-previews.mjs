@@ -149,6 +149,9 @@ try{
     await cmd("Page.navigate",{url:origin+"/canvas"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
     await until('document.readyState==="complete"&&!!document.getElementById("studio-mosaic-lab")&&document.body.dataset.studioCanvas==="true"',"Canvas Mosaic lab");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")'),false);
+    assert.equal(await evalJS('getComputedStyle(document.getElementById("global-menu")).display'),"none");
+    assert.equal(await evalJS('document.getElementById("global-menu").getBoundingClientRect().height'),0);
+    assert.equal(await evalJS('!!document.getElementById("studio-custom-github-position")'),false);
     await until('document.body.dataset.canvasStudy==="specimen"&&!!document.getElementById("mosaic-canvas-study")&&document.querySelector("#mosaic-canvas-backdrop[data-glass-paint=scene]")',"Canvas real authored evaluation backdrop");
     await evalJS('(()=>{const n=document.querySelector("#mosaic-canvas-study select[aria-label=Backdrop]");n.value="checker";n.dispatchEvent(new Event("change"));})()');
     await until('document.body.dataset.canvasBackdrop==="checker"&&document.querySelector("#mosaic-canvas-backdrop[data-glass-paint=scene]")',"Canvas checkerboard scene");
@@ -165,6 +168,9 @@ try{
     await until('Math.abs(document.getElementById("studio-mosaic-drawer").getBoundingClientRect().bottom-innerHeight)<1',"bottom anchored drawer");
     await until('document.querySelectorAll("#studio-mosaic-lab details").length===29',"29 editable shader functions");
     assert.equal(await evalJS('document.querySelectorAll("#studio-mosaic-lab .mosaic-drawer").length'),8);
+    assert.equal(await evalJS('document.querySelectorAll(".mosaic-section-jump option").length'),9);
+    await evalJS('(()=>{const n=document.querySelector(".mosaic-section-jump");n.value="typography";n.dispatchEvent(new Event("change"));})()');
+    assert.equal(await evalJS('document.querySelector("[data-section=typography] .mosaic-drawer-toggle").getAttribute("aria-expanded")'),"true");
     assert.equal(await evalJS('document.querySelectorAll("#studio-mosaic-lab .mosaic-section-reset").length'),8);
     assert.equal(await evalJS('document.querySelectorAll("#studio-mosaic-lab .mosaic-drag-curve").length'),5);
     await evalJS('document.querySelector("[data-section=advanced] .mosaic-drawer-toggle").click()');

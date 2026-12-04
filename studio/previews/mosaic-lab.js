@@ -204,7 +204,8 @@ async function mount(){
  close.onclick=()=>{if(popped){window.close();return;}setDrawerOpen(false);};
  pop.onclick=()=>{const url=new URL("/canvas",location.origin);url.searchParams.set("mosaic-popout","1");url.searchParams.set("mosaic-target",target.value);url.searchParams.set("mosaic-state",selectedState);const win=window.open(url,"dofinances-mosaic-controls","popup,width=510,height=860,resizable=yes,scrollbars=yes");if(win){win.focus();if(drawerRoot.dataset.open==="true")setDrawerOpen(false);}else status.textContent="Allow pop-ups to open the control window.";};
  fullReset.onclick=()=>{for(const key of [STATE_KEY,SHADER_KEY,UI_KEY,MATERIAL_KEY,TINT_KEY,"dofinances.studio.clock-tint.v1"])localStorage.removeItem(key);reload();};
- const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-heading"},heading,el("span",{textContent:"Material controls"})),el("div",{className:"mosaic-actions"},fullReset,...(popped?[]:[pop]),close));
+ const sectionJump=el("select",{className:"mosaic-section-jump",ariaLabel:"Jump to material section"});sectionJump.append(el("option",{value:"",textContent:"Jump to section"}));
+ const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-heading"},heading,el("span",{textContent:"Material controls"})),el("div",{className:"mosaic-actions"},sectionJump,fullReset,...(popped?[]:[pop]),close));
  const targetLabel=target.closest("label");
  const savedTarget=new URLSearchParams(location.search).get("mosaic-target")||sessionStorage.getItem(layoutKey+".target");if(savedTarget&&owners[savedTarget]){target.value=savedTarget;target.dispatchEvent(new Event("change"));}
  target.addEventListener("change",()=>{sessionStorage.setItem(layoutKey+".target",target.value);if(popped){const u=new URL(location.href);u.searchParams.set("mosaic-target",target.value);history.replaceState(null,"",u);}});targetLabel.classList.add("mosaic-target");
@@ -221,19 +222,20 @@ async function mount(){
  resetState.onclick=()=>{const before=shaderSignature(config);delete (config[target.value]||{})[selectedState];if(config[target.value]?.timings)delete config[target.value].timings[selectedState];save();if(before!==shaderSignature(config))reload();else syncEditor();};
  const stateHelp=el("small",{className:"mosaic-scope"});
  const stateTools=el("div",{className:"mosaic-state-tools"},preview,resetState);
- panel.append(toolbar,targetLabel,stateTabs,stateTools,stateHelp,status);drawerRoot.append(panel);
+ panel.append(toolbar,el("div",{className:"mosaic-editor-context"},targetLabel,stateTabs,stateTools),stateHelp,status);drawerRoot.append(panel);
  function switchState(k){selectedState=k;sessionStorage.setItem(layoutKey+".state",k);if(popped){const u=new URL(location.href);u.searchParams.set("mosaic-state",k);history.replaceState(null,"",u);}syncEditor();if(previewing)showPreview();}
  function resetLegacy(keys){if(selectedState!=="rest")return;const old=legacy.legacy[target.value];if(old){for(const k of keys)delete old[k];localStorage.setItem(UI_KEY,JSON.stringify(legacy.legacy));}}
  function clearFields(keys){const state=layer().fields??={};for(const k of keys)delete state[k];resetLegacy(keys);save();paintFields();}
  let host=panel;
  const sections={};
+ sectionJump.onchange=()=>{const section=sections[sectionJump.value];if(!section)return;section.setOpen(true);section.root.scrollIntoView({block:"start",behavior:"instant"});sectionJump.value="";};
  function drawer(key,title,subtitle,reset){
   const body=el("div",{className:"mosaic-drawer-body"}),clip=el("div",{className:"mosaic-drawer-clip"},body),track=el("div",{className:"mosaic-drawer-track"},clip);
   const toggle=el("button",{type:"button",className:"mosaic-drawer-toggle"},el("span",{className:"mosaic-drawer-index",textContent:String(Object.keys(sections).length+1).padStart(2,"0")}),el("span",{className:"mosaic-drawer-label"},el("strong",{textContent:title}),el("small",{textContent:subtitle})),el("span",{className:"mosaic-chevron",ariaHidden:"true",innerHTML:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>'}));
   const resetButton=el("button",{type:"button",className:"mosaic-section-reset",textContent:"Reset",ariaLabel:"Reset "+title});
   const root=el("section",{className:"mosaic-drawer"},el("div",{className:"mosaic-drawer-head"},toggle,resetButton),track);root.dataset.section=key;track.id="mosaic-drawer-"+key;toggle.setAttribute("aria-controls",track.id);
   const setOpen=open=>{root.classList.toggle("is-open",open);toggle.setAttribute("aria-expanded",String(open));clip.inert=!open;drawerState[key]=open;sessionStorage.setItem(layoutKey,JSON.stringify(drawerState));if(open&&key==="advanced"&&panel.dataset.mounted==="true")queueMicrotask(()=>{initialize();refresh();});};
-  toggle.onclick=()=>setOpen(!root.classList.contains("is-open"));resetButton.onclick=reset;panel.append(root);sections[key]={root,body,setOpen};setOpen(!!drawerState[key]);host=body;return body;
+  toggle.onclick=()=>setOpen(!root.classList.contains("is-open"));resetButton.onclick=reset;panel.append(root);sections[key]={root,body,setOpen};sectionJump.append(el("option",{value:key,textContent:title}));setOpen(!!drawerState[key]);host=body;return body;
  }
  const saveMaterial=next=>{
   layer().material={...next};material=selected().material;save();paintMaterial();pipelines.clear();refresh();

@@ -1,5 +1,5 @@
 /* Isolated visual evaluation surface: no approximate CSS glass. */
-#mosaic-canvas-study{position:fixed;z-index:2147483642;top:54px;left:50%;transform:translateX(-50%);width:min(840px,calc(100% - 104px));box-sizing:border-box;padding:12px 16px 10px;border:1px solid #343438;border-radius:12px;background:#101012;color:#eee;font:500 12px/1.4 system-ui,sans-serif;box-shadow:0 4px 24px #0005}
+#mosaic-canvas-study{position:fixed;z-index:2147483642;top:8px;left:50%;transform:translateX(-50%);width:min(840px,calc(100% - 104px));box-sizing:border-box;padding:12px 16px 10px;border:1px solid #343438;border-radius:12px;background:#101012;color:#eee;font:500 12px/1.4 system-ui,sans-serif;box-shadow:0 4px 24px #0005}
 #mosaic-canvas-study header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #mosaic-canvas-study header strong{display:block;font-size:17px;font-weight:650;letter-spacing:-.025em}
 #mosaic-canvas-study header small{display:block;color:#9b9ba3;font-size:11px}
@@ -14,10 +14,10 @@
 #mosaic-canvas-study [hidden]{display:none!important}
 #mosaic-canvas-study .mosaic-study-receipt{margin:8px 0 0;color:#a3a3aa;font-size:11px}
 #mosaic-canvas-study[data-gpu=unavailable] .mosaic-study-receipt::after{content:" | WebGPU unavailable — not a qualified optical view";color:#f5b7a2}
-#mosaic-canvas-backdrop{position:fixed;inset:44px 0 0;width:100vw;height:calc(100dvh - 44px);object-fit:fill;pointer-events:none;z-index:0}
+#mosaic-canvas-backdrop{position:fixed;inset:0;width:100vw;height:100dvh;object-fit:fill;pointer-events:none;z-index:0}
 #mosaic-canvas-backdrop[hidden]{display:none}
-body[data-studio-canvas=true][data-canvas-study=specimen]{--canvas-specimen-y:55dvh}
-body[data-studio-canvas=true][data-canvas-study=specimen]:has(#studio-mosaic-drawer[data-open=true]){--canvas-specimen-y:calc(27dvh + 65px)}
+body[data-studio-canvas=true][data-canvas-study=specimen]{--canvas-specimen-y:var(--canvas-live-center,55dvh)}
+body[data-studio-canvas=true][data-canvas-study=specimen]:has(#studio-mosaic-drawer[data-open=true]){--canvas-specimen-y:var(--canvas-live-center,calc(27dvh + 65px))}
 body[data-studio-canvas=true][data-canvas-study=specimen] #cta6-mosaic{visibility:hidden!important;pointer-events:none!important}
 body[data-studio-canvas=true][data-canvas-study=specimen] #studio-custom-github-position{visibility:hidden}
 body.public-home[data-studio-canvas=true][data-canvas-study=specimen] .dashboard-home .cta6-center,
@@ -27,4 +27,83 @@ body.public-home[data-studio-canvas=true][data-canvas-study=specimen] .dashboard
 body.public-home[data-studio-canvas=true][data-canvas-study=specimen] .dashboard-home [data-canvas-specimen]{opacity:1!important;pointer-events:auto!important}
 body.public-home[data-studio-canvas=true][data-canvas-study=specimen] .dashboard-home .cta6-bottom-action>[data-canvas-specimen]{cursor:default}
 body[data-mosaic-popout=true] #mosaic-canvas-study{display:none}
-@media(max-width:600px){#mosaic-canvas-study{width:calc(100% - 28px);top:49px;padding:8px 10px}#mosaic-canvas-study header strong{font-size:14px}#mosaic-canvas-study .mosaic-study-fields{gap:5px;margin-top:6px}#mosaic-canvas-study .mosaic-study-fields label:not([hidden]){flex-basis:75px}#mosaic-canvas-study .mosaic-study-receipt{font-size:10px}body[data-studio-canvas=true][data-canvas-study=specimen]:has(#studio-mosaic-drawer[data-open=true]){--canvas-specimen-y:calc(25dvh + 72px)}}
+@media(max-width:600px){#mosaic-canvas-study{width:calc(100% - 28px);top:8px;padding:8px 10px}#mosaic-canvas-study header strong{font-size:14px}#mosaic-canvas-study .mosaic-study-fields{gap:5px;margin-top:6px}#mosaic-canvas-study .mosaic-study-fields label:not([hidden]){flex-basis:75px}#mosaic-canvas-study .mosaic-study-receipt{font-size:10px}body[data-studio-canvas=true][data-canvas-study=specimen]:has(#studio-mosaic-drawer[data-open=true]){--canvas-specimen-y:var(--canvas-live-center,calc(25dvh + 72px))}}
+
+/* Canvas has no site chrome. The hidden bar's zero-height rect is the real
+ * renderer's viewport origin; do not introduce a second GPU coordinate space. */
+body[data-studio-canvas=true]{--global-menu-height:0px}
+body[data-studio-canvas=true] :is(#global-menu,#studio-custom-github-position){display:none!important}
+#mosaic-canvas-study{width:min(1040px,calc(100% - 24px));padding:6px 10px;border-radius:9px;background:#101012;box-shadow:0 2px 12px #0005;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:4px 12px;font-size:11px;line-height:1.3}
+#mosaic-canvas-study header{gap:8px;align-items:end}
+#mosaic-canvas-study header strong{font-size:13px;letter-spacing:-.02em;white-space:nowrap}
+#mosaic-canvas-study header small{display:none}
+#mosaic-canvas-study label{gap:2px;font-size:10px;color:#b0b0b7}
+#mosaic-canvas-study select,#mosaic-canvas-study button,#mosaic-canvas-study input{height:28px;padding:3px 6px;border-radius:5px;font-size:11px}
+#mosaic-canvas-study header label{min-width:90px}
+#mosaic-canvas-study .mosaic-study-fields{gap:5px;margin:0;flex-wrap:nowrap;min-width:0}
+#mosaic-canvas-study .mosaic-study-fields label:not([hidden]){flex:1 1 0;min-width:65px}
+#mosaic-canvas-study .mosaic-study-fields label:nth-child(2){flex:1.5 1 0}
+#mosaic-canvas-study .mosaic-study-fields label:nth-child(3){flex:0 0 38px}
+#mosaic-canvas-study input[type=color]{width:38px;height:28px;padding:2px}
+#mosaic-canvas-study .mosaic-study-receipt{grid-column:1/-1;font-size:10px;line-height:1.3;margin:0;color:#b4b4bd}
+body[data-studio-canvas=true] #studio-mosaic-drawer{height:min(44dvh,460px);max-height:calc(100dvh - 110px);border-radius:10px 10px 0 0;padding-bottom:calc(38px + env(safe-area-inset-bottom,0px))}
+body[data-studio-canvas=true] #studio-mosaic-toggle{min-height:30px;bottom:calc(5px + env(safe-area-inset-bottom,0px));padding:4px 12px;gap:5px;font-size:11px}
+body[data-studio-canvas=true] #studio-mosaic-toggle svg{width:14px;height:14px}
+body[data-studio-canvas=true] #studio-mosaic-lab{max-width:1180px;padding:0 12px 8px;font-size:12px;line-height:1.35}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-toolbar{padding:6px 0;gap:5px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-heading h2{font-size:16px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-heading span{display:none}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(input,select,textarea,button){padding:3px 6px;border-radius:5px;font-size:11px}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(button,select,input:not([type=checkbox]):not([type=range])){min-height:26px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions{gap:4px;align-items:center}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-editor-context{display:grid;grid-template-columns:minmax(110px,1fr) minmax(160px,1.5fr) auto;align-items:center;gap:6px;padding:5px 0}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-target{padding:0;gap:5px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-state-tabs{margin:0;padding:2px;gap:2px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-state-tabs button{min-height:24px;padding:2px 5px;border-radius:999px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-state-tools{margin:0;gap:4px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-scope{font-size:10px;padding:0 0 3px}
+body[data-studio-canvas=true] #studio-mosaic-lab > p[role=status]{padding:0 0 5px;font-size:10px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer-head{min-height:33px;gap:6px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer-toggle{padding:3px 0;gap:5px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer-label{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer-label strong{font-size:12px;font-weight:600}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer-label small{font-size:10px;line-height:1.2}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer-body{padding:3px 0 8px;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer[data-section=advanced] .mosaic-drawer-body{grid-template-columns:minmax(0,1fr)}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(.mosaic-param,.mosaic-curve-card){padding:5px 7px;gap:4px;border:1px solid #292929;border-radius:6px;background:#111}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-param-head input{width:58px}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(.mosaic-param,.mosaic-curve-card) small{font-size:10px;line-height:1.25}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-param input[type=range]{min-height:16px;padding:0}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-field{gap:4px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-field label{font-size:11px;gap:4px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-field input:not([type=checkbox]),body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-field select{width:min(53%,150px)}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-curve-card canvas{max-height:108px;object-fit:contain}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-knot-inputs{gap:3px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-knot-inputs input{padding:2px;font-size:11px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-curve-value{min-height:0}
+body[data-studio-canvas=true] #studio-mosaic-lab #studio-clock-tint{gap:5px;padding:5px 7px;border:1px solid #292929;border-radius:6px;background:#111;font-size:11px}
+body[data-studio-canvas=true] #studio-mosaic-lab #studio-clock-tint input[type=text]{width:min(60%,145px)}
+body[data-studio-canvas=true] #studio-mosaic-lab #studio-clock-tint input[type=color]{width:36px;height:26px;padding:2px}
+body[data-studio-canvas=true] #studio-mosaic-lab details{padding:6px;border-radius:6px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-graphs{gap:4px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-timing{gap:4px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-section-jump{max-width:145px}
+body[data-mosaic-popout=true][data-studio-canvas=true] #studio-mosaic-drawer{height:100dvh;max-height:none;border-radius:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(max-width:760px){
+ #mosaic-canvas-study{grid-template-columns:minmax(0,1fr);gap:5px}
+ #mosaic-canvas-study header{justify-content:space-between}
+ #mosaic-canvas-study .mosaic-study-fields{flex-wrap:wrap}
+ #mosaic-canvas-study .mosaic-study-fields label:not([hidden]){flex:1 1 80px}
+ #mosaic-canvas-study .mosaic-study-fields label:nth-child(3){flex:0 0 38px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-editor-context{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+ body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-state-tools{grid-column:1/-1}
+ body[data-studio-canvas=true] #studio-mosaic-drawer{height:48dvh}
+ body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer-label small{display:none}
+}
+@media(pointer:coarse){
+ #mosaic-canvas-study select,#mosaic-canvas-study button{height:34px}
+ body[data-studio-canvas=true] #studio-mosaic-lab :is(button,select,input:not([type=checkbox]):not([type=range])){min-height:34px}
+ body[data-studio-canvas=true] #studio-mosaic-toggle{min-height:38px}
+ body[data-studio-canvas=true] #studio-mosaic-drawer{padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-drawer{scroll-margin-top:42px}
