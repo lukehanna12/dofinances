@@ -547,12 +547,12 @@ try{
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color")+"|"+t.style.getPropertyValue("--studio-icon-color-secondary"))).size'),15);
   assert.equal(await evalJS('[...document.querySelectorAll(".studio-icon-glow")].filter(g=>g.querySelector(".studio-icon-glow-spill")&&g.querySelector(".studio-icon-glow-rim")&&g.querySelector(".studio-icon-glow-shape")&&g.querySelector(".studio-icon-glow-specular")).length'),15);
   await until('(()=>{const f=[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage);return f.length===15&&new Set(f).size===15&&f.every(v=>(v.match(/radial-gradient/g)||[]).length===2&&!v.includes("linear-gradient"))})()',"all fifteen applied curved gradients");
-  assert.ok(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].every(t=>["--studio-icon-color","--studio-icon-color-secondary"].every(k=>t.style.getPropertyValue(k).trim().startsWith("oklch(0.82 ")))'),"Equal perceptual lightness for all 32 endpoints");
+  assert.ok(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].every(t=>["--studio-icon-color","--studio-icon-color-secondary"].every(k=>t.style.getPropertyValue(k).trim().startsWith("oklch(0.82 ")))'),"Equal perceptual lightness for all 30 endpoints");
   assert.equal(await evalJS('document.querySelectorAll(".studio-square-glow").length'),15,"Glass-square illumination layers");
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-core").length'),15);
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),15);
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow-white-core")].every(e=>getComputedStyle(e).backgroundImage.includes("rgb(255, 255, 255)"))'),"Neutral white emitting cores");
-  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),48);
+  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),45);
   try{
     await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===15',"All fifteen actual optical fields prepared");
   }catch(error){
