@@ -474,6 +474,13 @@ test("Studio top bar study is local to landing, lightweight and Custom-only",asy
     assert.equal((home.match(/class="studio-custom-text"/g)||[]).length,8);
     assert.match(home,/studio-topbar\.css\?v=[a-f0-9]{16}/);
     assert.match(home,/studio-topbar\.js\?v=[a-f0-9]{16}/);
+    assert.match(home,/studio-topbar-editor\.js\?v=[a-f0-9]{16}/);
+    assert.match(home,/studio-topbar-editor\.css\?v=[a-f0-9]{16}/);
+    assert.doesNotMatch(canvas,/studio-topbar-editor/);
+    const {TOPBAR_EDITOR_DEFAULTS,normalizeTopbarHex}=await import("../studio/previews/studio-topbar-editor.js");
+    assert.deepEqual(TOPBAR_EDITOR_DEFAULTS,{weight:700,rest:"#4B4B4B",hover:"#FFFFFF",background:"#676B71"});
+    assert.equal(normalizeTopbarHex(" #123abc80 "),"#123ABC80");
+    assert.equal(normalizeTopbarHex("#bad"),null);
     for(const file of ["project-example.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/studio-topbar/);
     const css=readFileSync(join(dir,"assets/studio-topbar.css"),"utf8");
     assert.match(css,/color:#4b4b4b;background:transparent/);

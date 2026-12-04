@@ -231,6 +231,17 @@ try{
     await mouse("mouseReleased",fixed.ringX,fixed.ringY,"left",0);
     await mouse("mouseMoved",640,400);
     await until('(()=>{const q='+customRead+';return q.filter===0&&q.interactionScale===1})()',"Circular logo returns to rest");
+    // Verify the real landing-only controls and reset, not just the packaged assets.
+    await until('!!document.getElementById("studio-topbar-editor")',"Top bar editor mounted");
+    await evalJS('(()=>{const p=document.getElementById("studio-topbar-editor");const input=(el,value)=>{el.value=value;el.dispatchEvent(new Event("input",{bubbles:true}));};input(p.querySelector("input[type=range]"),550);input(p.querySelector("[data-hex=rest]"),"#123456");input(p.querySelector("[data-hex=hover]"),"#ABCDEF");input(p.querySelector("[data-hex=background]"),"#203040");})()');
+    await until('(()=>{const e=document.querySelector("#global-menu-links button"),s=getComputedStyle(e);return s.fontWeight==="550"&&s.color==="rgb(18, 52, 86)"&&getComputedStyle(document.getElementById("global-menu")).backgroundColor==="rgb(32, 48, 64)"})()',"Top bar editor applied");
+    assert.equal(await evalJS('document.querySelector("#studio-topbar-editor output").value'),"550");
+    const edited=await evalJS(customRead);
+    await mouse("mouseMoved",edited.hit.x+edited.hit.width/2,edited.hit.y+edited.hit.height/2);
+    await until('('+customRead+').color==="rgb(171, 205, 239)"',"Edited text hover");
+    await mouse("mouseMoved",640,400);
+    await evalJS('document.querySelector("#studio-topbar-editor [data-topbar-reset]").click()');
+    await until('('+customRead+').color==="rgb(75, 75, 75)"&&getComputedStyle(document.querySelector("#global-menu-links button")).fontWeight==="700"&&getComputedStyle(document.getElementById("global-menu")).backgroundColor==="rgb(103, 107, 113)"',"Top bar editor reset");
     await evalJS('localStorage.setItem("dofinances.studio.landing.custom.v1",JSON.stringify({size:10,githubScale:.5,color:"#ff0000"}))');
     await cmd("Page.reload",{ignoreCache:true});
     await until('document.body.dataset.studioTopbar==="custom"&&!!document.getElementById("studio-custom-github")&&document.readyState==="complete"',"Custom persists");
@@ -289,7 +300,7 @@ try{
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.body.dataset.studioTopbar||!!document.querySelector("link[href*=studio-topbar]")'),false);
     await cmd("Page.navigate",{url:"https://dofinances.com/?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('document.readyState==="complete"&&document.body.dataset.publicLandingDesign==="mosaic"&&!!document.getElementById("studio-custom-github")',"promoted production navigation");
-    assert.equal(await evalJS('!!document.querySelector("#studio-topbar-lab,#studio-preview-sidebar,#studio-mosaic-drawer,#studio-mosaic-lab")||!!document.body.dataset.studioPreview'),false);
+    assert.equal(await evalJS('!!document.querySelector("#studio-topbar-lab,#studio-preview-sidebar,#studio-mosaic-drawer,#studio-mosaic-lab,#studio-topbar-editor")||!!document.body.dataset.studioPreview'),false);
     assert.equal(await evalJS('document.body.dataset.studioTopbar'),"custom");
     assert.ok(await evalJS('!!document.querySelector("link[href*=studio-topbar]")'));
     await mouse("mouseMoved",640,400);

@@ -199,6 +199,10 @@ export function packageStudio(output){
       const editor=once(once(withDrawer,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>'),"</body>",'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
       const study=once(once(editor,"</head>",'<link rel="stylesheet" href="/assets/mosaic-canvas-study.css?v='+version("mosaic-canvas-study.css")+'">\n</head>'),"<title>DoFinances</title>","<title>Mosaic Canvas | DoFinances</title>");
       writeFileSync(join(dest,"canvas.html"),study);
+      // Mount after Canvas is generated; production has an independent asset allowlist.
+      for(const file of ["studio-topbar-editor.css","studio-topbar-editor.js"])cpSync(join(src,file),join(assets,file));
+      decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar-editor.css?v='+version("studio-topbar-editor.css")+'">\n</head>');
+      decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar-editor.js?v='+version("studio-topbar-editor.js")+'"></script>\n</body>');
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/mosaic-interaction.js?v='+version("mosaic-interaction.js")+'"></script>\n</body>');
     }
     writeFileSync(join(dest,page+".html"),decorated);

@@ -22,7 +22,7 @@ test("Production promotes Studio visuals without its preview routing or editor s
   assert.doesNotMatch(html,/public-home-desert\.(?:js|css)/);
   assert.doesNotMatch(read("assets/studio-topbar.js"),/studio-custom-mountain|public-desert-button/);
   assert.doesNotMatch(html,/data-studio-preview=|id="studio-preview-sidebar"|id="studio-mosaic-drawer"|mosaic-lab/);
-  for(const file of ["studio-preview.js","mosaic-lab.js","mosaic-lab.css","project-example/live-project-catalog.js"])assert.equal(existsSync(join(root,"assets",file)),false);
+  for(const file of ["studio-preview.js","mosaic-lab.js","mosaic-lab.css","project-example/live-project-catalog.js","studio-topbar-editor.js","studio-topbar-editor.css"])assert.equal(existsSync(join(root,"assets",file)),false);
   const renderer=read("assets/home-dashboard/dashboard-gpu-renderer.js");
   assert.match(renderer,/publicLandingDesign==="mosaic"\?"studio-mosaic-glass\.wgsl"/);
   assert.match(renderer,/liveMosaicShader\(sources\[2\]\)/);
