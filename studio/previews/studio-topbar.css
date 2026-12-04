@@ -30,7 +30,7 @@ body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-me
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu :is(.global-menu-links,#public-menu-panel) .global-menu-control{
   position:relative;font-family:var(--ui-font-sans,system-ui,-apple-system,sans-serif);
   font-size:22px;font-weight:700;line-height:1;text-transform:uppercase;
-  color:#2E2E2E;background:transparent;border:0;border-radius:0;
+  color:#4b4b4b;background:transparent;border:0;border-radius:0;
   min-height:30px;padding:5px 8px;transition:color 125ms ease;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-links .global-menu-control{margin:0 5px;flex:none;padding-block:5px;min-height:30px;height:min(42px,calc(22px + 10px))}

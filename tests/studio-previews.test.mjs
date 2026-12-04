@@ -476,6 +476,8 @@ test("Studio top bar study is local to landing, lightweight and Custom-only",asy
     assert.match(home,/studio-topbar\.js\?v=[a-f0-9]{16}/);
     for(const file of ["project-example.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/studio-topbar/);
     const css=readFileSync(join(dir,"assets/studio-topbar.css"),"utf8");
+    assert.match(css,/color:#4b4b4b;background:transparent/);
+    assert.match(css,/background:transparent;color:#fff;box-shadow:none;transform:none/);
     assert.doesNotMatch(css,/url\(|@import|blur\(/);
     assert.doesNotMatch(css,/data-(?:studio-topbar|style)="(?:rule|mosaic|ribbon|split|orbit)"/i);
     assert.doesNotMatch(home,/name="studio-topbar" value="(?:rule|mosaic|ribbon|split|orbit)"/i);

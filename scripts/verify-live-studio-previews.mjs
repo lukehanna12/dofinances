@@ -194,7 +194,7 @@ try{
     const borders=await evalJS('(()=>{const s=getComputedStyle(document.getElementById("global-menu"));return [s.borderTopWidth,s.borderTopStyle,s.borderTopColor,s.borderBottomWidth,s.borderBottomStyle,s.borderBottomColor,!!document.getElementById("public-desert-button")];})()');
     assert.deepEqual(borders,["1px","solid","rgba(255, 255, 255, 0.2)","1px","solid","rgba(0, 0, 0, 0.1)",false],"Custom edge borders and production-only desert isolation");
     assert.equal(initial.mountain,true);assert.equal(initial.githubOutside,true);assert.match(initial.href,/github.com\/lukehanna12$/);
-    assert.equal(initial.panel,false);assert.equal(initial.size,"22px");assert.equal(initial.color,"rgb(46, 46, 46)");
+    assert.equal(initial.panel,false);assert.equal(initial.size,"22px");assert.equal(initial.color,"rgb(75, 75, 75)");
     assert.equal(initial.stretchX,1.06);assert.equal(initial.stretchY,1.1);
     assert.deepEqual(initial.dividers,['""','""','""',"none"]);assert.ok(initial.iconDividers.every(x=>x==="none"));
     const near=(a,b,t=.025)=>assert.ok(Math.abs(a-b)<=t,`Expected ${b}, got ${a}`);
@@ -287,6 +287,8 @@ try{
     assert.equal(await evalJS('!!document.querySelector("#studio-topbar-lab,#studio-preview-sidebar,#studio-mosaic-drawer,#studio-mosaic-lab")||!!document.body.dataset.studioPreview'),false);
     assert.equal(await evalJS('document.body.dataset.studioTopbar'),"custom");
     assert.ok(await evalJS('!!document.querySelector("link[href*=studio-topbar]")'));
+    await mouse("mouseMoved",640,400);
+    await until('('+customRead+').color==="rgb(75, 75, 75)"',"Promoted production text color");
     for(const width of [1280,960,800,761,760,759,640,500,390,320]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
       await pause(240);
