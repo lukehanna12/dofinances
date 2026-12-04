@@ -1,7 +1,7 @@
 import {STATE_KEY,STATES,readStates,stateDefaults,resolvedState,timing,liveMosaicShader,shaderSignature} from "./mosaic-states.js";
 import {mosaicOwners,mountMosaicInteraction,refreshMosaicStates,previewMosaicState} from "./mosaic-interaction.js";
 import {SHADER_KEY,EDITABLE_NAMES,functionBody,applyMosaicEdits,readMosaicEdits,MATERIAL_KEY,MATERIAL_DEFAULTS,materialCurve,readMosaicMaterial,applyMosaicMaterial} from "./mosaic-shader-tools.js";
-const PAGE="landing-page", UI_KEY="dofinances.studio.mosaic.ui.v1", TINT_KEY="dofinances.studio.clock-tint.v2";
+const UI_KEY="dofinances.studio.mosaic.ui.v1", TINT_KEY="dofinances.studio.clock-tint.v2";
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
 const FONTS=["Default","system-ui","-apple-system","Helvetica Neue","Arial","Avenir Next","SF Pro Display","SF Pro Text","Georgia","Times New Roman","Menlo","Monaco","Courier New","serif","sans-serif","monospace"];
 const COLORS=["#ef868a","#80d7a4","#89b5ff","#c5a1ff","#ffd18b","#72dce4","#ed9bd3","#acbdcf","#d6d775","#d39f83","#93a5ed","#b7df8a","#f5b0a3","#a0d8d0","#c4a1c7","#e4c58c","#b1b7c8"];
@@ -171,7 +171,7 @@ function plot(canvas,spec,values){
  ctx.textAlign="left";lines.forEach((_,k)=>{ctx.strokeStyle=COLORS[k];ctx.lineWidth=2.5;ctx.beginPath();let started=false;values.forEach((row,i)=>{const q=row[k];if(!Number.isFinite(q)){started=false;return;}const px=left+w*i/(values.length-1),py=top+h*(hi-q)/span;if(started)ctx.lineTo(px,py);else{ctx.moveTo(px,py);started=true;}});ctx.stroke();});
 }
 async function mount(){
- const sidebar=document.getElementById("studio-preview-sidebar"),tint=document.getElementById("studio-clock-tint");if(!sidebar||!tint)return;
+ const drawerRoot=document.getElementById("studio-mosaic-drawer"),tint=document.getElementById("studio-clock-tint"),toggle=document.getElementById("studio-mosaic-toggle");if(!drawerRoot||!tint||!toggle)return;
  const target=tint.querySelector("[data-clock-target]"), owners=mosaicOwners();
  mountMosaicInteraction();
  let config=readStates(),legacy=stateDefaults(),selectedState="rest",previewing=false;
@@ -186,9 +186,22 @@ async function mount(){
  let drawerState={typography:true,edge:true},material=selected().material;
  try{drawerState=JSON.parse(sessionStorage.getItem(layoutKey)||"null")??drawerState;}catch{}
  if(popped)document.body.dataset.mosaicPopout="true";
+ const openKey="dofinances.studio.canvas.drawer.v1";
+ function setDrawerOpen(open){
+  if(popped)open=true;
+  if(!open&&drawerRoot.contains(document.activeElement))toggle.focus({preventScroll:true});
+  drawerRoot.dataset.open=String(open);drawerRoot.inert=!open;
+  toggle.setAttribute("aria-expanded",String(open));
+  toggle.querySelector("span").textContent=open?"Hide Mosaic controls":"Mosaic controls";
+  if(!popped)try{sessionStorage.setItem(openKey,String(open));}catch{}
+ }
+ let initiallyOpen=true;try{initiallyOpen=sessionStorage.getItem(openKey)!=="false";}catch{}
+ setDrawerOpen(initiallyOpen);
+ toggle.onclick=()=>setDrawerOpen(drawerRoot.dataset.open!=="true");
+ drawerRoot.addEventListener("keydown",event=>{if(event.key==="Escape"&&!popped){event.preventDefault();setDrawerOpen(false);}});
  const fullReset=el("button",{type:"button",textContent:"Full reset",className:"mosaic-reset-all"}),close=el("button",{type:"button",textContent:popped?"Close window":"Close"}),pop=el("button",{type:"button",textContent:"Pop out",title:"Open controls in a separate window"});
- close.onclick=()=>popped?window.close():document.getElementById("studio-preview-toggle").click();
- pop.onclick=()=>{const url=new URL(location.href);url.searchParams.set("mosaic-popout","1");url.searchParams.set("mosaic-target",target.value);url.searchParams.set("mosaic-state",selectedState);const win=window.open(url,"dofinances-mosaic-controls","popup,width=510,height=860,resizable=yes,scrollbars=yes");if(win){win.focus();if(sidebar.dataset.open==="true")close.click();}else status.textContent="Allow pop-ups to open the control window.";};
+ close.onclick=()=>{if(popped){window.close();return;}setDrawerOpen(false);};
+ pop.onclick=()=>{const url=new URL("/canvas",location.origin);url.searchParams.set("mosaic-popout","1");url.searchParams.set("mosaic-target",target.value);url.searchParams.set("mosaic-state",selectedState);const win=window.open(url,"dofinances-mosaic-controls","popup,width=510,height=860,resizable=yes,scrollbars=yes");if(win){win.focus();if(drawerRoot.dataset.open==="true")setDrawerOpen(false);}else status.textContent="Allow pop-ups to open the control window.";};
  fullReset.onclick=()=>{for(const key of [STATE_KEY,SHADER_KEY,UI_KEY,MATERIAL_KEY,TINT_KEY,"dofinances.studio.clock-tint.v1"])localStorage.removeItem(key);reload();};
  const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-heading"},heading,el("span",{textContent:"Material controls"})),el("div",{className:"mosaic-actions"},fullReset,...(popped?[]:[pop]),close));
  const targetLabel=target.closest("label");
@@ -207,7 +220,7 @@ async function mount(){
  resetState.onclick=()=>{const before=shaderSignature(config);delete (config[target.value]||{})[selectedState];if(config[target.value]?.timings)delete config[target.value].timings[selectedState];save();if(before!==shaderSignature(config))reload();else syncEditor();};
  const stateHelp=el("small",{className:"mosaic-scope"});
  const stateTools=el("div",{className:"mosaic-state-tools"},preview,resetState);
- panel.append(toolbar,targetLabel,stateTabs,stateTools,stateHelp,status);sidebar.append(panel);
+ panel.append(toolbar,targetLabel,stateTabs,stateTools,stateHelp,status);drawerRoot.append(panel);
  function switchState(k){selectedState=k;sessionStorage.setItem(layoutKey+".state",k);if(popped){const u=new URL(location.href);u.searchParams.set("mosaic-state",k);history.replaceState(null,"",u);}syncEditor();if(previewing)showPreview();}
  function resetLegacy(keys){if(selectedState!=="rest")return;const old=legacy.legacy[target.value];if(old){for(const k of keys)delete old[k];localStorage.setItem(UI_KEY,JSON.stringify(legacy.legacy));}}
  function clearFields(keys){const state=layer().fields??={};for(const k of keys)delete state[k];resetLegacy(keys);save();paintFields();}
@@ -226,7 +239,7 @@ async function mount(){
   status.textContent="Applied | live material";
  };
  function resetMaterial(keys){const current=layer().material??={};for(const key of keys)delete current[key];material=selected().material;save();paintMaterial();pipelines.clear();refresh();}
- function reload(){sessionStorage.setItem(layoutKey+".scroll",String(sidebar.scrollTop));location.reload();}
+ function reload(){sessionStorage.setItem(layoutKey+".scroll",String(drawerRoot.scrollTop));location.reload();}
  const materialPainters=[];
  function paintMaterial(){for(const paint of materialPainters)paint();}
  function parameter(label,key,min,max,step,description){
@@ -399,7 +412,7 @@ async function mount(){
   }catch(e){feedback.textContent=status.textContent="Shader rejected: "+e.message;active=false;}
  }
  async function refresh(){
-  if(!device||sidebar.dataset.open!=="true"||!sections.advanced.root.classList.contains("is-open")||!entries.some(e=>e.detail.open))return;
+  if(!device||drawerRoot.dataset.open!=="true"||!sections.advanced.root.classList.contains("is-open")||!entries.some(e=>e.detail.open))return;
   const rev=++revision;
   const tintHex=tint.querySelector("[data-clock-color]").value, rgb=[1,3,5].map(i=>parseInt(tintHex.slice(i,i+2),16)/255);
   const v=k=>Number(context[k].value);
@@ -421,7 +434,7 @@ async function mount(){
   }
  }
  async function initialize(){
-  if(sidebar.dataset.open!=="true")return;if(device){if(sections.advanced.root.classList.contains("is-open")&&!entries.some(e=>e.detail.open))entries[3].detail.open=true;refresh();return;}if(initializing)return initializing;
+  if(drawerRoot.dataset.open!=="true")return;if(device){if(sections.advanced.root.classList.contains("is-open")&&!entries.some(e=>e.detail.open))entries[3].detail.open=true;refresh();return;}if(initializing)return initializing;
   initializing=(async()=>{try{
    const adapter=await navigator.gpu?.requestAdapter({powerPreference:"high-performance"});
    if(!adapter){status.textContent="WebGPU unavailable. Typography controls remain available; shader edits require WebGPU.";return;}
@@ -431,16 +444,16 @@ async function mount(){
   }catch(e){status.textContent="Shader graph initialization failed: "+e.message;}finally{initializing=null;}})();return initializing;
  }
  panel.dataset.mounted="true";
- const scroll=Number(sessionStorage.getItem(layoutKey+".scroll"));if(scroll>0)requestAnimationFrame(()=>{sidebar.scrollTop=scroll;});sessionStorage.removeItem(layoutKey+".scroll");
+ const scroll=Number(sessionStorage.getItem(layoutKey+".scroll"));if(scroll>0)requestAnimationFrame(()=>{drawerRoot.scrollTop=scroll;});sessionStorage.removeItem(layoutKey+".scroll");
  window.addEventListener("storage",e=>{
   if(e.key===STATE_KEY){const before=shaderSignature(config);config=readStates();if(before!==shaderSignature(config)){reload();return;}syncEditor();}
   else if([MATERIAL_KEY,SHADER_KEY,UI_KEY,TINT_KEY,null].includes(e.key)){legacy=stateDefaults();if(e.key===SHADER_KEY||e.key===null){reload();return;}syncEditor();}
  });
  const remembered=new URLSearchParams(location.search).get("mosaic-state")||sessionStorage.getItem(layoutKey+".state");if(STATES.includes(remembered))selectedState=remembered;
  syncEditor();
- status.textContent="Open sidebar to initialize WebGPU.";
+ status.textContent="Open Mosaic controls to initialize WebGPU.";
 
- new MutationObserver(initialize).observe(sidebar,{attributes:true,attributeFilter:["data-open"]});initialize();
+ new MutationObserver(initialize).observe(drawerRoot,{attributes:true,attributeFilter:["data-open"]});initialize();
 }
 
-if(document.body.dataset.studioPreview===PAGE)mount().catch(console.error);
+if(document.body.dataset.studioCanvas==="true")mount().catch(console.error);

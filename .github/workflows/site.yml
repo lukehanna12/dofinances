@@ -111,7 +111,7 @@ jobs:
     steps:
       - name: Checkout Pages route handler
         uses: actions/checkout@v6
-      - name: Package the two public Studio pages
+      - name: Package public Studio previews and Canvas
         shell: bash
         run: |
           set -euo pipefail
@@ -119,6 +119,7 @@ jobs:
           test ! -e dist/svg-editor
           test -s dist/landing-page.html
           test -s dist/project-example.html
+          test -s dist/canvas.html
           test ! -e dist/app
           test ! -e dist/gallery
       - name: Publish to Cloudflare Pages
@@ -250,7 +251,7 @@ jobs:
             curl -fsSL --max-time 20 "https://dofinances.com$path" -o "$page"
             grep -Fq 'href="/favicon.svg"' "$page"
           done
-          for path in /landing-page /project-example; do
+          for path in /landing-page /project-example /canvas; do
             curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "https://stu.dofinances.com$path?release=${GITHUB_SHA}" -o "$page"
             grep -Fq 'href="/favicon.svg"' "$page"
           done
@@ -301,7 +302,7 @@ jobs:
           test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://dofinances.com/app/assets/dashboard-gpu-renderer.js)" = 302
           echo "Public mosaic assets and sign-in navigation verified; private workspace assets remain protected"
 
-      - name: Verify two Studio pages, retired paths and unchanged apex login
+      - name: Verify Studio pages, Canvas, retired paths and unchanged apex login
         shell: bash
         run: |
           set -euo pipefail
@@ -315,6 +316,14 @@ jobs:
             grep -Fq 'id="cta6-mosaic"' "$body"
             ! grep -Fq 'href="/svg-editor/' "$body"
           done
+          curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "$origin/canvas?release=${GITHUB_SHA}" -o "$body"
+          grep -Fq 'data-studio-canvas="true"' "$body"
+          grep -Fq 'id="studio-mosaic-drawer"' "$body"
+          grep -Fq 'id="studio-mosaic-toggle"' "$body"
+          grep -Fq '/assets/mosaic-lab.js' "$body"
+          curl -fsSL --max-time 25 "$origin/landing-page?release=${GITHUB_SHA}" -o "$body"
+          ! grep -Fq 'id="studio-mosaic-drawer"' "$body"
+          ! grep -Fq '/assets/mosaic-lab.js' "$body"
           for route in /app/ /gallery/ /gallery/assets/gallery.js /projects /jo-nah/ /unknown-studio-page /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/config.js /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js /svg-editor/LICENSE.md; do
             # Pages may retain a canonical slash/index redirect. Verify the
             # final resource is absent, not merely its first redirect status.

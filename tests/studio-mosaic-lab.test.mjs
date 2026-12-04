@@ -21,12 +21,20 @@ test("Studio exposes actual clock material equations while preserving apex shade
  assert.equal(applyMosaicEdits(studio,{unknown:"return 0.0;"}),studio);
  assert.throws(()=>applyMosaicEdits(studio,{studioRetention:1}),/Invalid function body/);
 });
-test("Mosaic scripts, adjustable shader, and topbar retirement are isolated to Studio landing",()=>{
+test("Mosaic editor is isolated to Canvas while landing keeps the adjustable shader and interaction runtime",()=>{
  const dir=mkdtempSync(join(tmpdir(),"studio-mosaic-test-"));
  try{
   packageStudio(dir);
   const landing=readFileSync(join(dir,"landing-page.html"),"utf8"),example=readFileSync(join(dir,"project-example.html"),"utf8");
-  assert.match(landing,/mosaic-lab\.js\?v=/);assert.match(landing,/mosaic-lab\.css\?v=/);
+  const canvas=readFileSync(join(dir,"canvas.html"),"utf8");
+  assert.match(canvas,/mosaic-lab\.js\?v=/);assert.match(canvas,/mosaic-lab\.css\?v=/);
+  assert.match(canvas,/data-studio-preview="landing-page" data-studio-canvas="true"/);
+  assert.match(canvas,/id="studio-mosaic-drawer"[^>]*inert/);
+  assert.match(canvas,/id="studio-mosaic-toggle"[^>]*aria-controls="studio-mosaic-drawer"/);
+  assert.doesNotMatch(landing,/mosaic-lab|id="studio-mosaic-drawer"/);
+  assert.match(landing,/mosaic-interaction\.js\?v=/);
+  assert.match(landing,/href="\/canvas"/);
+  assert.doesNotMatch(example,/id="studio-mosaic-drawer"/);
   assert.doesNotMatch(landing,/studio-topbar-lab|name="studio-topbar"/);
   assert.doesNotMatch(example,/mosaic-lab/);
   assert.equal(readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-glass.wgsl"),"utf8"),source);

@@ -1,4 +1,4 @@
-import {readStates,stateDefaults,resolvedState,interpolateState,timing,TARGETS,STATE_KEY} from "./mosaic-states.js";
+import {readStates,stateDefaults,resolvedState,interpolateState,timing,TARGETS,STATES,STATE_KEY,shaderSignature} from "./mosaic-states.js";
 const selectors={action:"[data-studio-projects-clock]",brand:"#dashboard-title",signin:'[data-studio-extra-clock="signin"]',downloads:'[data-studio-extra-clock="downloads"]',settings:'[data-studio-extra-clock="settings"]'};
 export const mosaicOwners=()=>Object.fromEntries(TARGETS.map(k=>[k,document.querySelector(selectors[k])]).filter(([,n])=>n));
 let config=readStates(),defaults=stateDefaults();
@@ -79,4 +79,19 @@ export function mountMosaicInteraction(){
  const ro=new ResizeObserver(resize);ro.observe(document.documentElement);if(github)ro.observe(github);
  const root=document.getElementById("cta6-mosaic");if(root)new MutationObserver(()=>{const tile=root.querySelector(".cta6-tile");if(tile)ro.observe(tile);resize();}).observe(root,{childList:true,subtree:false});
  window.addEventListener("resize",resize,{passive:true});resize();requestAnimationFrame(resize);document.fonts?.ready.then(resize);
+}
+
+// Landing is a clean preview, but still receives live state edits and
+// preview messages from the Canvas editor and its detached window.
+if(typeof document!=="undefined"&&document.body?.dataset.studioPreview==="landing-page"&&document.body.dataset.studioCanvas!=="true"){
+ mountMosaicInteraction();
+ let signature=shaderSignature(readStates());
+ const channel=typeof BroadcastChannel==="function"?new BroadcastChannel("dofinances-studio-mosaic-preview"):null;
+ if(channel)channel.onmessage=e=>{if(e.data?.stop)refreshMosaicStates();else if(TARGETS.includes(e.data?.target)&&STATES.includes(e.data?.state))previewMosaicState(e.data.target,e.data.state);};
+ window.addEventListener("storage",e=>{
+  if(e.key===STATE_KEY){const next=shaderSignature(readStates());if(next!==signature){location.reload();return;}signature=next;}
+  else if(e.key==="dofinances.studio.mosaic.shader.v1"||e.key===null)location.reload();
+ });
+ window.addEventListener("pagehide",e=>{if(!e.persisted)channel?.close();});
+ window.addEventListener("pageshow",e=>{if(e.persisted){if(shaderSignature(readStates())!==signature)location.reload();else refreshMosaicStates();}});
 }

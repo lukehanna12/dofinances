@@ -10,7 +10,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
   try{
     packageStudio(dir);
-    assert.deepEqual(readdirSync(dir).sort(),["404.html","_headers","_redirects","_routes.json","assets","favicon.svg","index.html","landing-page.html","project-example.html"]);
+    assert.deepEqual(readdirSync(dir).sort(),["404.html","_headers","_redirects","_routes.json","assets","canvas.html","favicon.svg","index.html","landing-page.html","project-example.html"]);
     for(const page of ["landing-page","project-example"]){
       const html=readFileSync(join(dir,page+".html"),"utf8");
       assert.ok(html.includes('data-studio-preview="'+page+'"'));
@@ -463,8 +463,11 @@ test("Studio top bar study is local to landing, lightweight and Custom-only",asy
     const home=readFileSync(join(dir,"landing-page.html"),"utf8");
     assert.doesNotMatch(home,/name="studio-topbar"|id="studio-topbar-lab"/);
     assert.match(home,/data-studio-topbar="custom"/);
-    assert.match(home,/mosaic-lab\.js\?v=[a-f0-9]{16}/);
-    assert.match(home,/mosaic-lab\.css\?v=[a-f0-9]{16}/);
+    const canvas=readFileSync(join(dir,"canvas.html"),"utf8");
+    assert.match(canvas,/mosaic-lab\.js\?v=[a-f0-9]{16}/);
+    assert.match(canvas,/mosaic-lab\.css\?v=[a-f0-9]{16}/);
+    assert.doesNotMatch(home,/mosaic-lab/);
+    assert.match(home,/mosaic-interaction\.js\?v=[a-f0-9]{16}/);
     assert.doesNotMatch(readFileSync(join(dir,"project-example.html"),"utf8"),/mosaic-lab/);
     assert.match(readFileSync(join(dir,"_headers"),"utf8"),/\/landing-page\n  Cache-Control: no-store/);
     assert.equal((home.match(/class="studio-custom-text"/g)||[]).length,8);

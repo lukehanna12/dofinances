@@ -4,7 +4,7 @@
   const key="dofinances.studio.navigation.v1",size=40,edge=2,gap=8;
   let saved={};
   try{saved=JSON.parse(sessionStorage.getItem(key)||"{}")||{}}catch{}
-  let open=saved.open===true||new URLSearchParams(location.search).has("mosaic-popout"),position={x:Number.isFinite(saved.x)?saved.x:14,y:Number.isFinite(saved.y)?saved.y:Math.max(62,innerHeight-64)},drag=null,suppressClick=false;
+  let open=saved.open===true,position={x:Number.isFinite(saved.x)?saved.x:14,y:Number.isFinite(saved.y)?saved.y:Math.max(62,innerHeight-64)},drag=null,suppressClick=false;
   const persist=()=>{try{sessionStorage.setItem(key,JSON.stringify({open,...position}))}catch{}};
   const current=location.pathname.replace(/\/+$/,"")||"/";
   for(const link of sidebar.querySelectorAll("a")){
@@ -62,12 +62,13 @@
   // needs immediate optical feedback and cancellation on a drag, using
   // the existing renderer's pointer frame scheduling (no independent loop).
   const clock=document.querySelector("[data-studio-projects-clock]");
-  if(clock){
+  const drawer=document.getElementById("studio-mosaic-drawer");
+  if(clock&&drawer){
     // Local Studio preference only; no site-wide default color is invented.
     const panel=document.createElement("section");
     panel.id="studio-clock-tint";
     panel.innerHTML='<h2>Clock text tint</h2><label>Target <select data-clock-target><option value="action">Projects</option><option value="signin">Sign in</option><option value="downloads">Downloads</option><option value="settings">Settings</option><option value="brand">DoFinances</option></select></label><label>Color <input type="color" data-clock-color value="#ffffff"></label><label>RGB(A) / hex <input type="text" data-clock-hex value="#ffffffff" maxlength="100" spellcheck="false"></label><label>Alpha <output data-clock-alpha-output>100%</output><input type="range" data-clock-alpha min="0" max="1" step="0.001" value="1"></label><button type="button" data-clock-reset>Reset to untinted</button><p>Adaptive material | Requires WebGPU</p>';
-    sidebar.append(panel);
+    drawer.append(panel);
 
   }
   // Keep original pointer/click effects: prevent only navigation default

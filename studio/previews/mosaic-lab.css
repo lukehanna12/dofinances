@@ -1,4 +1,3 @@
-body[data-studio-preview="landing-page"] #studio-preview-sidebar{width:min(430px,calc(100vw - 54px));overflow-y:auto;overflow-x:hidden}
 #studio-mosaic-lab{display:grid;gap:10px;padding:14px 18px 32px;border-top:1px solid #333;font:500 12px/1.5 system-ui,sans-serif;color:#ddd}
 #studio-mosaic-lab h2{margin:0;font-size:20px;letter-spacing:-.04em;color:#fff}
 #studio-mosaic-lab h3{font-size:14px;margin:12px 0 0;padding-top:12px;border-top:1px solid #303030;color:white}
@@ -28,9 +27,6 @@ body[data-studio-preview="landing-page"] :is(#dashboard-title,[data-studio-proje
 #studio-mosaic-lab select.mosaic-axis{display:block;width:100%}
 #studio-mosaic-lab .mosaic-feedback{display:block;color:#e7ac99;white-space:pre-wrap;overflow-wrap:anywhere}
 /* Collections-style disclosure track and chevron, with independent reset. */
-body[data-studio-preview="landing-page"] #studio-preview-sidebar{width:min(460px,calc(100vw - 48px));background:#0b0c0e;scrollbar-color:#41444b transparent}
-body[data-studio-preview="landing-page"] #studio-preview-sidebar nav{padding:12px;flex-direction:row;flex-wrap:wrap;gap:3px;border-bottom:1px solid #27292d}
-body[data-studio-preview="landing-page"] #studio-preview-sidebar nav a{font-size:12px;padding:8px 10px}
 #studio-mosaic-lab{display:flex;flex-direction:column;gap:0;padding:0 14px 24px;border:0;font:500 13px/1.5 system-ui,sans-serif}
 #studio-mosaic-lab .mosaic-toolbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:15px 0 12px;background:#0b0c0e;border-bottom:1px solid #2c2e34}
 #studio-mosaic-lab .mosaic-heading h2{font-size:23px;line-height:1.1;letter-spacing:-.045em}
@@ -74,14 +70,11 @@ body[data-studio-preview="landing-page"] #studio-preview-sidebar nav a{font-size
 #studio-mosaic-lab #studio-clock-tint{margin:0;padding:0;border:0;gap:10px}
 #studio-mosaic-lab #studio-clock-tint input[type=text]{width:170px}
 #studio-mosaic-lab :focus-visible{outline:2px solid #a8c6ff;outline-offset:2px}
-body[data-mosaic-popout=true] #studio-preview-sidebar{inset:0;width:100%;transform:none;visibility:visible}
-body[data-mosaic-popout=true] #studio-preview-sidebar nav,body[data-mosaic-popout=true] #studio-preview-toggle{display:none}
 @media(prefers-reduced-motion:reduce){#studio-mosaic-lab .mosaic-drawer-track,#studio-mosaic-lab .mosaic-chevron{transition:none}}
 #studio-mosaic-lab .mosaic-scope{font-size:10px;color:#888f99;line-height:1.45;padding:0 0 5px}
 #studio-mosaic-lab[aria-busy=true] .mosaic-drawer{pointer-events:none;opacity:.7}
 
 /* Collections design tokens and disclosure treatment, scoped to Studio. */
-body[data-studio-preview="landing-page"] #studio-preview-sidebar{background:#0a0a0a;scrollbar-color:#404040 transparent}
 #studio-mosaic-lab{padding-inline:16px;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fafafa}
 #studio-mosaic-lab .mosaic-toolbar{background:#0a0a0a;border-color:#262626}
 #studio-mosaic-lab .mosaic-heading span,#studio-mosaic-lab .mosaic-scope,#studio-mosaic-lab .mosaic-drawer-label small{color:#a3a3a3}
@@ -113,3 +106,33 @@ body[data-studio-preview="landing-page"] #studio-preview-sidebar{background:#0a0
 #studio-mosaic-lab .mosaic-reset-all{color:#f87171;background:#2b1518;border-color:#87373b}
 #studio-mosaic-lab .mosaic-drawer-index{width:18px;flex:none;font-size:11px;color:#525252;font-variant-numeric:tabular-nums}
 #studio-mosaic-lab .mosaic-drawer-label{flex:1}
+
+/* The canvas editor is a separate non-modal bottom drawer. Navigation keeps
+   its own original width, drag behavior, focus and stacking order. */
+#studio-mosaic-drawer{
+ position:fixed;z-index:2147483643;inset:auto 0 0;box-sizing:border-box;
+ height:min(48dvh,560px);max-height:calc(100dvh - 64px);
+ background:#0a0a0a;color:#eee;border-top:1px solid #333;
+ border-radius:16px 16px 0 0;box-shadow:0 -8px 32px #0006;
+ padding:0 0 calc(52px + env(safe-area-inset-bottom,0px));
+ overflow:auto;overscroll-behavior:contain;scrollbar-color:#404040 transparent;
+ transform:translateY(100%);visibility:hidden;
+ transition:transform .28s cubic-bezier(.22,.75,.25,1),visibility 0s linear .28s;
+ font:500 13px/1.5 system-ui,sans-serif;
+}
+#studio-mosaic-drawer[data-open="true"]{transform:translateY(0);visibility:visible;transition:transform .28s cubic-bezier(.22,.75,.25,1),visibility 0s}
+#studio-mosaic-drawer #studio-mosaic-lab{max-width:1040px;margin-inline:auto}
+#studio-mosaic-toggle{
+ position:fixed;z-index:2147483644;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;max-width:calc(100vw - 24px);
+ padding:8px 16px;border:1px solid #414141;border-radius:999px;color:#fafafa;background:#171717;
+ box-shadow:0 3px 16px #0006;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap;
+}
+#studio-mosaic-toggle svg{flex:none;transition:transform .2s}
+#studio-mosaic-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+#studio-mosaic-toggle:hover{background:#262626}
+#studio-mosaic-toggle:focus-visible{outline:2px solid white;outline-offset:3px}
+body[data-mosaic-popout="true"] #studio-mosaic-drawer{z-index:2147483647;inset:0;width:100%;height:100dvh;max-height:none;border:0;border-radius:0;transform:none;visibility:visible;padding-bottom:env(safe-area-inset-bottom,0px)}
+body[data-mosaic-popout="true"] :is(#studio-mosaic-toggle,#studio-preview-sidebar,#studio-preview-toggle){display:none!important}
+@media(max-width:600px){#studio-mosaic-drawer{height:52dvh;border-radius:12px 12px 0 0}}
+@media(prefers-reduced-motion:reduce){#studio-mosaic-drawer,#studio-mosaic-toggle svg{transition:none!important}}

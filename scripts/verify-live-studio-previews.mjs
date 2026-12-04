@@ -144,10 +144,19 @@ try{
 
     // Do not bypass the real canonical URL or reuse the older saved style.
     await cmd("Page.navigate",{url:origin+"/landing-page"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
-    await until('document.readyState==="complete"&&!!document.getElementById("studio-mosaic-lab")&&document.body.dataset.studioTopbar==="custom"',"Custom-only landing and Mosaic lab");
+    await until('document.readyState==="complete"&&document.body.dataset.studioTopbar==="custom"&&document.querySelector("[data-studio-projects-clock]")?.hasAttribute("data-mosaic-state")',"clean interactive landing");
+    assert.equal(await evalJS('!!document.getElementById("studio-mosaic-lab")||!!document.getElementById("studio-mosaic-drawer")'),false);
+    await cmd("Page.navigate",{url:origin+"/canvas"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
+    await until('document.readyState==="complete"&&!!document.getElementById("studio-mosaic-lab")&&document.body.dataset.studioCanvas==="true"',"Canvas Mosaic lab");
     assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")'),false);
-    await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
-    await until('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="true"',"open Studio control panel");
+    await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
+    await until('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")==="true"',"open Canvas control drawer");
+    assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-lab").closest("#studio-mosaic-drawer")!==null'),true);
+    await evalJS('document.getElementById("studio-preview-toggle").click()');
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")'),"true");
+    await evalJS('document.getElementById("studio-preview-toggle").click()');
+    await until('Math.abs(document.getElementById("studio-mosaic-drawer").getBoundingClientRect().bottom-innerHeight)<1',"bottom anchored drawer");
     await until('document.querySelectorAll("#studio-mosaic-lab details").length===29',"29 editable shader functions");
     assert.equal(await evalJS('document.querySelectorAll("#studio-mosaic-lab .mosaic-drawer").length'),8);
     assert.equal(await evalJS('document.querySelectorAll("#studio-mosaic-lab .mosaic-section-reset").length'),8);
@@ -163,7 +172,15 @@ try{
     await evalJS(`(()=>{const row=[...document.querySelectorAll("#studio-mosaic-lab .mosaic-field")].find(r=>r.textContent.startsWith("Scale /"));row.querySelector("button").click();})()`);
     assert.notEqual(await evalJS('getComputedStyle(document.querySelector("[data-studio-projects-clock]")).fontSize'),"82.5px");
 
-    await evalJS('document.getElementById("studio-preview-toggle").click()');
+    await evalJS('document.getElementById("studio-mosaic-toggle").click()');
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").inert'),true);
+    await cmd("Page.navigate",{url:origin+"/canvas?mosaic-popout=1&mosaic-target=signin&mosaic-state=hover"});
+    await until('document.body.dataset.mosaicPopout==="true"&&document.getElementById("studio-mosaic-lab")?.dataset.mounted==="true"',"detached Canvas editor");
+    assert.equal(await evalJS('getComputedStyle(document.getElementById("studio-preview-sidebar")).display'),"none");
+    assert.equal(await evalJS('document.querySelector("[data-clock-target]").value'),"signin");
+    assert.equal(await evalJS('document.querySelector(".mosaic-state-tabs [aria-pressed=true]").dataset.state'),"hover");
+    await cmd("Page.navigate",{url:origin+"/landing-page"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
+    await until('document.body.dataset.studioTopbar==="custom"&&!!document.getElementById("studio-custom-github")',"return to clean landing");
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
     await pause(400);
     const customRead=`(()=>{const bar=document.getElementById("global-menu"),labels=[...document.querySelectorAll("#global-menu-links button")],g=document.getElementById("studio-custom-github"),p=document.getElementById("studio-custom-github-position"),r=p.getBoundingClientRect(),hit=g.getBoundingClientRect(),svg=g.querySelector("svg"),logo=svg.getBoundingClientRect(),e=labels[0]||document.querySelector("#public-menu-panel button"),t=e.querySelector(".studio-custom-text"),m=new DOMMatrix(getComputedStyle(t).transform),s=getComputedStyle(e),ps=getComputedStyle(p),a=getComputedStyle(g,"::after");return {mountain:!!bar.querySelector(".studio-custom-mountain svg"),githubOutside:!bar.contains(g),href:g.href,top:r.top-44,right:innerWidth-r.right,scale:new DOMMatrix(ps.transform).a,opacity:Number(ps.opacity),logoW:logo.width,buttonW:hit.width,radius:getComputedStyle(g).borderRadius,filter:Number(a.opacity),filterColor:a.backgroundColor,interactionScale:new DOMMatrix(getComputedStyle(svg).transform).a,logoHit:hit.toJSON(),ringX:hit.right-.5,ringY:hit.y+hit.height/2,ring:document.elementFromPoint(hit.right-.5,hit.y+hit.height/2)?.closest("#studio-custom-github")===g,corner:document.elementFromPoint(hit.x+.2,hit.y+.2)?.closest("#studio-custom-github")===g,size:s.fontSize,color:s.color,bg:s.backgroundColor,stretchX:m.a,stretchY:m.d,dividers:labels.map(x=>getComputedStyle(x,"::after").content),iconDividers:[...bar.querySelectorAll(".global-menu-inner > .global-menu-control,.global-menu-actions .global-menu-control")].map(x=>getComputedStyle(x,"::after").content),hit:e.getBoundingClientRect().toJSON(),panel:!!document.getElementById("studio-custom-controls")}})()`;
@@ -786,7 +803,7 @@ try{
   await pause(350);
   const initial=await evalJS('(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {width:r.width,height:r.height,outline:s.outlineWidth,color:s.outlineColor,open:b.getAttribute("aria-expanded"),links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()');
   assert.equal(initial.width,40);assert.equal(initial.height,40);assert.equal(initial.outline,"1px");assert.match(initial.color,/rgba\(0, 0, 0, 0\.2\)/);
-  assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Project Example"]);
+  assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Project Example","Canvas"]);
   await evalJS('document.querySelector(".cta6-bottom-action [data-public-target]").click();document.querySelector(".cta6-bottom-action a").click();document.querySelector(".public-github").click()');
   await pause(550);
   assert.equal(await evalJS("location.pathname"),"/landing-page");
@@ -851,7 +868,7 @@ try{
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
   await evalJS('document.getElementById("studio-preview-toggle").click()');
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
-  console.log("PASS: two public Studio pages, inactive preview routing, exact circle, drag/push, sticky sidebar, and mobile bounds");
+  console.log("PASS: Studio navigation, inactive preview routing, exact circle, drag/push, sticky sidebar, and mobile bounds");
 
   }else{
   // The same optical assets are now public on the real homepage. Confirm
