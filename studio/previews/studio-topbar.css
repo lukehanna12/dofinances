@@ -1,6 +1,6 @@
 /* Studio landing only. Preserve the shared bar's exact physical boundary,
  * control semantics, responsive menu and GPU viewport. Every study is
- * ordinary CSS paint: no new blur, images, shaders or animation loops. */
+ * CSS paint and one static glyph-only SVG inset filter; no animation loops. */
 @media(max-width:748px){
   body[data-studio-preview="landing-page"][data-studio-topbar] #global-menu .global-menu-links{display:none}
 }
@@ -11,14 +11,14 @@
 /* Custom: stretched typography and inner separators, Original icon geometry and
  * transparent color-only text interactions. Original bar inset and action
  * spacing are inherited directly, including the compact-width rules. */
-/* Paint both requested edge borders without changing the established icon,
- * button and separator centers within the 44px navigation bar. */
+/* Remove the upper highlight while preserving the original icon, text and
+ * separator centers and the 44px navigation boundary. */
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu{
-  border-top:1px solid rgba(255,255,255,.20);
+  border-top:0;
   border-bottom:1px solid rgba(0,0,0,.10);
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-inner{
-  height:calc(100% + 1px);margin-top:-1px;
+  height:100%;margin-top:0;
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-links{
   display:flex;flex:1 1 0;min-width:0;max-width:none;height:100%;gap:0;justify-content:safe center;
@@ -36,6 +36,7 @@ body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-me
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-links .global-menu-control{margin:0 5px;flex:none;padding-block:5px;min-height:30px;height:min(42px,calc(22px + 10px))}
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .studio-custom-text{
   display:inline-block;flex:none;transform:scale(1.06,1.1);transform-origin:center;
+  filter:url(#studio-topbar-lower-inset);
 }
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .global-menu-links .studio-custom-text{
   margin-inline:calc((1.06 - 1) * var(--studio-glyph-width,0px) / 2);

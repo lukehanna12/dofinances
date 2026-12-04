@@ -107,6 +107,17 @@ const customCurves=Object.entries(CUSTOM_GITHUB_SAMPLES).map(([key,values])=>[ke
 export function customGithubValues(width){
   return Object.fromEntries(customCurves.map(([key,curve])=>[key,curve(width)]));
 }
+// Match the approved preview: offset the source alpha upwards, blur it,
+ // subtract it from the original glyph mask, then composite black over the
+ // source. The static definition is shared by all text labels, not icons.
+function mountLowerInset(bar){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("width","0");svg.setAttribute("height","0");
+  svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+  svg.style.cssText="position:absolute;pointer-events:none";
+  svg.innerHTML='<defs><filter id="studio-topbar-lower-inset" x="-20%" y="-50%" width="140%" height="200%" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx="0" dy="-0.55" result="offset"/><feGaussianBlur in="offset" stdDeviation="0.65" result="blurred"/><feComposite in="SourceAlpha" in2="blurred" operator="out" result="mask"/><feFlood flood-color="#000000" flood-opacity="0.54" result="ink"/><feComposite in="ink" in2="mask" operator="in" result="shade"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/></feMerge></filter></defs>';
+  bar.append(svg);
+}
 function createCustomStudy(){
   const bar=document.getElementById("global-menu"),inner=bar.querySelector(".global-menu-inner");
   const github=inner.querySelector(".public-github");
@@ -129,6 +140,7 @@ function createCustomStudy(){
   return {
     enable(){
       if(active)return;active=true;lastWidth=-1;
+      mountLowerInset(bar);
       inner.insertBefore(mountain,github);github.id="studio-custom-github";
       position.append(github);resize();document.body.append(position);
       window.addEventListener("resize",resize,{passive:true});
