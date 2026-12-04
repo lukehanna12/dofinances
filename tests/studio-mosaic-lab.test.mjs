@@ -31,6 +31,7 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
   assert.doesNotMatch(canvas,/src="\/assets\/studio-topbar\.js/);assert.match(landing,/src="\/assets\/studio-topbar\.js/);
   const compact=readFileSync(join(dir,"assets/mosaic-canvas-study.css"),"utf8");assert.match(compact,/#global-menu,#studio-custom-github-position,\.workspace-footer\)\{display:none!important\}/);assert.match(compact,/--global-menu-height:0px/);assert.match(readFileSync(join(dir,"assets/mosaic-lab.css"),"utf8"),/mosaic-simple-tabs/);
   assert.match(canvas,/data-studio-preview="landing-page" data-studio-canvas="true"/);
+  assert.match(canvas,/data-studio-projects-clock data-canvas-specimen[^>]*>Mosaic<\/button>/);
   assert.match(canvas,/id="studio-mosaic-drawer"[^>]*inert/);
   assert.ok(canvas.indexOf('id="studio-mosaic-drawer"')<canvas.indexOf('src="/assets/studio-preview.js?'));
   assert.ok(canvas.indexOf('id="studio-mosaic-toggle"')<canvas.indexOf('src="/assets/studio-preview.js?'));

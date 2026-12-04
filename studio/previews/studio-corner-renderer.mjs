@@ -2,12 +2,12 @@ function once(s,a,b){if(s.split(a).length!==2)throw Error("Studio corner contrac
 export function cornerRenderer(gpu){
  gpu='import {liveMosaicShader,materialLanes} from "../mosaic-states.js";\n'+gpu;
  gpu=once(gpu,'applyMosaicMaterial(applyMosaicEdits(sources[2],readMosaicEdits()),readMosaicMaterial())','liveMosaicShader(sources[2])');
- gpu=once(gpu,'const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].slice(0,3);','const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].filter(n=>getComputedStyle(n).display!=="none").slice(0,3);');
+ gpu=once(gpu,'const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].slice(0,3);','if(document.body.dataset.studioCanvas==="true")return [...document.querySelectorAll("[data-canvas-specimen]")];\n    const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].filter(n=>getComputedStyle(n).display!=="none").slice(0,3);');
  gpu=once(gpu,'if(action)ctas.push(action);','if(action)ctas.push(action);\n      if(document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioCanvas!=="true"&&document.body.dataset.homeLayout==="corner")ctas.push(...document.querySelectorAll("[data-studio-extra-clock]"));');
  gpu=once(gpu,'if(node?.hasAttribute("data-studio-projects-clock")||','if(node?.hasAttribute("data-studio-extra-clock")||node?.hasAttribute("data-studio-projects-clock")||');
  gpu=once(gpu,'||tile.hasAttribute("data-studio-projects-clock");','||tile.hasAttribute("data-studio-projects-clock")||tile.hasAttribute("data-studio-extra-clock");');
  gpu=once(gpu,'selectedMaterial==="clock-text"&&(node===glyphMaskOwner||node===studioClock?.owner)','selectedMaterial==="clock-text"&&(node===glyphMaskOwner||node===studioClock?.owner||extraClocks.has(node))');
- gpu=once(gpu,'const homeCtas=panes[0]?.hasAttribute("data-home-cta-glass")===true;','const homeCtas=panes[0]?.hasAttribute("data-home-cta-glass")===true||document.body.dataset.studioPreview==="landing-page"&&panes.some(n=>n.id==="dashboard-title");');
+ gpu=once(gpu,'const homeCtas=panes[0]?.hasAttribute("data-home-cta-glass")===true;','const homeCtas=panes[0]?.hasAttribute("data-home-cta-glass")===true||document.body.dataset.studioPreview==="landing-page"&&panes.some(n=>n.id==="dashboard-title"||n.hasAttribute("data-canvas-specimen"));');
  gpu=once(gpu,'Number.parseFloat(getComputedStyle(panes[0].parentElement).opacity)||0','Number.parseFloat(getComputedStyle(document.querySelector(".cta6-bottom-action")).opacity)||0');
  gpu=once(gpu,'let studioScreenBrand=null;','let studioScreenBrand=null;const extraClocks=new Map();let extraGroups=new Map();');
  gpu=once(gpu,'  function syncStudioProjectsClock(panes){',`  function syncExtraClocks(panes){
@@ -43,6 +43,7 @@ export function cornerRenderer(gpu){
     }
   }
   function render(){`);
+ gpu=once(gpu,'    let studioClip=studioBrand', '    if(canvasStudy&&audit.canvasStudy)audit.canvasStudy.specimenVisible=Boolean(actionVisible);\n    let studioClip=studioBrand');
  gpu=once(gpu,'    if(studioClip&&actionVisible){','    if(extraClocks.size)studioClip=null;\n    if(studioClip&&actionVisible){');
  gpu=once(gpu,'      audit.authGlass=null;audit.projectGlass=null;','      audit.studioCornerClocks=Object.fromEntries([...extraClocks].map(([owner,clock])=>[owner.dataset.studioExtraClock,{...clock.receipt}]));\n      audit.authGlass=null;audit.projectGlass=null;');
  gpu=once(gpu,'studioClock?.texture?.destroy();','studioClock?.texture?.destroy();for(const clock of extraClocks.values())clock.texture.destroy();extraClocks.clear();');

@@ -156,7 +156,7 @@ try{
     await evalJS('(()=>{const n=document.querySelector("#mosaic-canvas-study select[aria-label=Backdrop]");n.value="checker";n.dispatchEvent(new Event("change"));})()');
     await until('document.body.dataset.canvasBackdrop==="checker"&&document.querySelector("#mosaic-canvas-backdrop[data-glass-paint=scene]")',"Canvas checkerboard scene");
     assert.equal(await evalJS('document.querySelector("[data-canvas-specimen]").textContent'),"Mosaic");
-    await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.canvasStudy?.active&&window.__dashboardWebGPU?.canvasStudy?.drawnSquares===0&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"Actual GPU specimen without landing squares");
+    await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.canvasStudy?.active&&window.__dashboardWebGPU?.canvasStudy?.drawnSquares===0&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"Actual GPU specimen without landing squares");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),1);
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);
     await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
