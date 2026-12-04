@@ -40,8 +40,8 @@ const names={action:"Projects",signin:"Sign in",downloads:"Downloads",settings:"
 export const targetName=name=>names[name];
 export const variantId=(name,state)=>1+TARGETS.indexOf(name)*4+STATES.indexOf(state);
 export const timing=(config,name,state)=>{
- const ms=middleTarget(name)&&state==="hover"?90:180;
- return {enabled:state!=="click"||middleTarget(name),start:ms,end:ms,...config[name]?.timings?.[state]};
+ const defaults=middleTarget(name)?({hover:{start:90,end:90},hold:{start:45,end:85},click:{start:35,end:85}}[state]||{start:180,end:180}):{start:180,end:180};
+ return {enabled:state!=="click"||middleTarget(name),...defaults,...config[name]?.timings?.[state]};
 };
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const num=(v,fallback)=>typeof v==="number"&&Number.isFinite(v)?v:fallback;

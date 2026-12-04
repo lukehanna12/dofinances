@@ -6,6 +6,9 @@ const records=new Map();let frame=0;
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const ease=t=>t*t*(3-2*t);
+export const middleEase=t=>1-(1-t)**3;
+export const middlePressScale=(current,target,multiplier=.97)=>Math.min(target,current*multiplier);
+const middle=r=>r.name!=="brand";
 function duration(name,state,key){return reduced()?0:clamp(Number(timing(config,name,state)[key])||0,0,60000);}
 function css(node,k,v){if(v==null){if(node.style.getPropertyValue(k))node.style.removeProperty(k);}else if(node.style.getPropertyValue(k)!==String(v))node.style.setProperty(k,String(v),"important");}
 function stateFor(name,state){return resolvedState(config,name,state,defaults);}
@@ -27,9 +30,12 @@ function tick(now){
  for(const r of records.values()){
   if(!r.transition)continue;
   const {from,to,at,ms}=r.transition,t=ms?clamp((now-at)/ms,0,1):1;
-  if(r.transition.first){urgent=true;r.transition.first=false;}
-  r.value=interpolateState(from,to,ease(t));display(r,r.value);changed=true;
-  if(t>=1){r.transition=null;if(r.mode==="click"&&r.clickPulse){r.clickPulse=false;choose(r,r.hover?"hover":"rest",duration(r.name,"click","end"));}}
+  // Prioritize each short, local CTA transition frame, not idle pointer motion.
+  // The shared renderer still enforces its single in-flight GPU submission.
+  if(r.transition.first||middle(r)&&r.node.getClientRects().length)urgent=true;
+  r.transition.first=false;
+  r.value=interpolateState(from,to,middle(r)?middleEase(t):ease(t));display(r,r.value);changed=true;
+  if(t>=1){r.transition=null;if(r.mode==="click"&&r.clickPulse){r.clickPulse=false;r.pressedScale=null;choose(r,r.hover?"hover":"rest",duration(r.name,"click","end"));}}
   if(r.transition)moving=true;
  }
  if(changed)window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent}}));
@@ -37,27 +43,46 @@ function tick(now){
 }
 function choose(r,mode,explicitDuration){
  if(mode!=="rest"&&!timing(config,r.name,mode).enabled)mode=r.hover&&timing(config,r.name,"hover").enabled?"hover":"rest";
- if(mode===r.mode&&!r.transition)return;
+ if(mode===r.mode)return;
  const from=r.value||stateFor(r.name,"rest"),to=stateFor(r.name,mode);
  if((mode==="hold"&&r.touch||mode==="click"&&r.name!=="brand"&&(r.touch||!r.hover))&&!Object.hasOwn(config[r.name]?.[mode]?.fields||{},"scale"))to.fields.scale=stateFor(r.name,"rest").fields.scale*(defaults.legacy[r.name]?.press===false?1:defaults.legacy[r.name]?.pressScale??.97);
+ // A fast press can precede completion of the hover. Compress from the
+ // currently displayed scale rather than growing toward a hovered target.
+ if(middle(r)&&(mode==="hold"||mode==="click")&&!Object.hasOwn(config[r.name]?.[mode]?.fields||{},"scale")){
+  const legacy=defaults.legacy[r.name]||{},multiplier=legacy.press===false?1:legacy.pressScale??.97;
+  if(mode==="hold"||r.pressedScale==null)r.pressedScale=middlePressScale(from.fields.scale,to.fields.scale,multiplier);
+  to.fields.scale=r.pressedScale;
+ }
  const ms=explicitDuration??(mode==="rest"?duration(r.name,r.mode,"end"):duration(r.name,mode,"start"));
  r.mode=mode;r.transition={from,to,at:performance.now(),ms,first:true};
  if(ms===0&&!r.clickPulse){r.transition=null;r.value=to;display(r,to);window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));return;}
  if(!frame)frame=requestAnimationFrame(tick);
 }
-function cancel(r){r.pointer=null;r.clickPulse=false;choose(r,r.hover?"hover":"rest",duration(r.name,"hold","end"));}
+function cancel(r){r.pointer=null;r.clickPulse=false;r.pressedScale=null;r.heldComplete=false;choose(r,r.hover?"hover":"rest",duration(r.name,"hold","end"));}
+function beginPress(r){r.clickPulse=false;r.pressedScale=null;r.heldComplete=false;choose(r,"hold");}
+function releasePress(r){r.heldComplete=r.mode==="hold"&&!r.transition;choose(r,r.hover?"hover":"rest",duration(r.name,"hold","end"));}
 function bind(name,node){
  const r={name,node,mode:"rest",hover:false,pointer:null,clickPulse:false,value:stateFor(name,"rest")};records.set(name,r);display(r,r.value);
  node.addEventListener("pointerenter",e=>{if(e.pointerType==="touch")return;r.hover=true;if(!r.pointer&&r.mode!=="click")choose(r,"hover");});
  node.addEventListener("pointerleave",e=>{if(e.pointerType==="touch")return;r.hover=false;if(!r.pointer&&r.mode!=="click")choose(r,"rest");});
  node.addEventListener("focus",()=>{if(node.matches(":focus-visible")){r.hover=true;choose(r,"hover");}});
  node.addEventListener("blur",()=>{r.hover=false;cancel(r);});
- node.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;r.pointer=e.pointerId;r.touch=e.pointerType==="touch";r.clickPulse=false;choose(r,"hold");if(e.pointerType==="touch")node.dataset.studioClockTouchPressed="";},{passive:true});
+ node.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;r.pointer=e.pointerId;r.touch=e.pointerType==="touch";beginPress(r);if(e.pointerType==="touch")node.dataset.studioClockTouchPressed="";},{passive:true});
  window.addEventListener("pointermove",e=>{if(e.pointerId!==r.pointer)return;const q=node.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom){delete node.dataset.studioClockTouchPressed;cancel(r);}},{passive:true});
- for(const type of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(type,e=>{if(r.pointer!==e.pointerId)return;delete node.dataset.studioClockTouchPressed;r.pointer=null;if(type!=="pointerup")cancel(r);else choose(r,r.hover?"hover":"rest",duration(name,"hold","end"));},{passive:true});
- node.addEventListener("keydown",e=>{if(e.repeat||![" ","Enter"].includes(e.key))return;r.touch=false;choose(r,"hold");});
- node.addEventListener("keyup",e=>{if([" ","Enter"].includes(e.key)&&r.mode==="hold")choose(r,r.hover?"hover":"rest",duration(name,"hold","end"));});
- node.addEventListener("click",()=>{if(!timing(config,name,"click").enabled)return;r.clickPulse=true;choose(r,"click");});
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(type,e=>{if(r.pointer!==e.pointerId)return;delete node.dataset.studioClockTouchPressed;r.pointer=null;if(type!=="pointerup")cancel(r);else releasePress(r);},{passive:true});
+ node.addEventListener("keydown",e=>{if(e.repeat||![" ","Enter"].includes(e.key))return;r.touch=false;beginPress(r);});
+ node.addEventListener("keyup",e=>{if([" ","Enter"].includes(e.key)&&r.mode==="hold")releasePress(r);});
+ node.addEventListener("click",()=>{
+  if(!timing(config,name,"click").enabled)return;
+  // A completed hold has already delivered the default click feedback.
+  // A short tap gets one brief compression; authored click states still run.
+  const custom=Object.keys(config[name]?.click||{}).length||config[name]?.timings?.click;
+  if(middle(r)&&!custom&&(r.heldComplete||r.mode==="hold"&&!r.transition)){
+   if(r.mode==="hold")releasePress(r);
+   r.heldComplete=false;r.pressedScale=null;return;
+  }
+  r.heldComplete=false;r.clickPulse=true;choose(r,"click");
+ });
  window.addEventListener("blur",()=>{r.hover=false;delete node.dataset.studioClockTouchPressed;cancel(r);});
 }
 export function refreshMosaicStates(){

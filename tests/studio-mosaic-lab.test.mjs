@@ -126,7 +126,8 @@ test("Middle Mosaic controls use 90ms hover and normal enabled hold and click in
  const {timing,resolvedState,normalizeMiddleInteraction}=await import("../studio/previews/mosaic-states.js");
  for(const name of ["action","signin","downloads","settings"]){
   assert.deepEqual(timing({},name,"hover"),{enabled:true,start:90,end:90});
-  for(const state of ["hold","click"])assert.deepEqual(timing({},name,state),{enabled:true,start:180,end:180});
+  assert.deepEqual(timing({},name,"hold"),{enabled:true,start:45,end:85});
+  assert.deepEqual(timing({},name,"click"),{enabled:true,start:35,end:85});
   const rest=resolvedState({},name,"rest").fields.scale;
   assert.equal(resolvedState({},name,"hover").fields.scale,rest*1.04);
   for(const state of ["hold","click"])assert.equal(resolvedState({},name,state).fields.scale,rest*1.04*.97);
@@ -145,4 +146,15 @@ test("Middle Mosaic controls use 90ms hover and normal enabled hold and click in
  assert.deepEqual(out.legacy.brand,{hover:false});
  assert.equal(timing({action:{timings:{hover:{start:150}}}},"action","hover").start,150);
  assert.equal(resolvedState({action:{click:{fields:{scale:.8}}}},"action","click").fields.scale,1.039*.8);
+});
+
+
+test("Middle CTA feedback accelerates immediately and presses from the visible scale",async()=>{
+ const {middleEase,middlePressScale}=await import("../studio/previews/mosaic-interaction.js");
+ assert.equal(middleEase(0),0);assert.equal(middleEase(1),1);
+ assert.ok(middleEase(1/6)>.4);assert.ok(middleEase(.5)>.85);
+ const rest=1.039,hover=rest*1.04,held=hover*.97;
+ assert.equal(middlePressScale(hover,held),held);
+ assert.equal(middlePressScale(rest,held),rest*.97);
+ assert.ok(middlePressScale(rest*1.01,held)<rest*1.01);
 });
