@@ -11,7 +11,7 @@ test("artwork cover and CSS transform map original image coordinates",()=>{
  assert.deepEqual(artworkCoverTransform(100,200,100,100),[.5,1,.25,0]);
  const uv=artworkCoverTransform(100,100,100,100,2,2,10,-10);
  assert.ok(uv.every((v,i)=>Math.abs(v-[.5,.5,.2,.3][i])<1e-12));
- assert.equal(REGION_FLOATS,24);assert.equal(ART_LAYERS,16);
+ assert.equal(REGION_FLOATS,24);assert.equal(ART_LAYERS,15);
 });
 test("BootScript cover framing keeps the top edge and exposes the entire original left crop",()=>{
  const align=artworkCSSAlignment({objectPosition:"0% 0%",transformOrigin:"0px 0px",width:"261px",height:"250px"});

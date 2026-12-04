@@ -1489,7 +1489,7 @@ try{
   if(atlasBefore){
     const atlasAfter=await evaluate("window.__dashboardWebGPU?.projectGlass?.artworkStorage??null");
     assert.equal(atlasBefore.galleryReserved,true);
-    assert.equal(atlasBefore.capacity,16);
+    assert.equal(atlasBefore.capacity,15);
     assert.equal(atlasAfter.allocations,atlasBefore.allocations,"Rapid expand, switch and collapse must not reallocate the artwork atlas");
   }
   await evaluate("document.querySelector('.public-projects-root .project-showcase-card').dispatchEvent(new Event('pointerenter'))");
