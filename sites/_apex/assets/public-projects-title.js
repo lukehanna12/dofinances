@@ -28,7 +28,7 @@ export function projectTitleLines(title){
  lines.push(current);
  return lines;
 }
-const SINGLE_LINE_DETAIL_SLUGS=new Set(["hidden-functions","terminal-scalars","apple-hig-reader","protocol-monitor-pruner","liquid-plexiglass-26"]);
+const SINGLE_LINE_DETAIL_SLUGS=new Set(["terminal-scalars","apple-hig-reader","protocol-monitor-pruner","liquid-plexiglass-26"]);
 export function projectDetailTitleLines(title,slug){
  return SINGLE_LINE_DETAIL_SLUGS.has(slug)?[validateProjectTitle(title)]:projectTitleLines(title);
 }
@@ -48,7 +48,7 @@ export function projectTitleRatio(lines,widths,referenceSize=100,{detail=false}=
  return referenceSize*projectTitleWidthShare(detail?Math.min(longest,MAX_PROJECT_TITLE_LINE_LENGTH):longest)/Math.max(...widths);
 }
 // Gallery sizing uses the original measured ratios of these exact references.
-export const PROJECT_TITLE_REFERENCES=Object.freeze({1:"bootscript",2:"hidden-functions"});
+export const PROJECT_TITLE_REFERENCES=Object.freeze({1:"bootscript",2:"terminal-scalars"});
 export function mountProjectTitleSizing(root){
  // Preserve native glyph advances, kerning and letter spacing. The original
  // Terminal Scalars ratio is retained solely as the glass clearance baseline.

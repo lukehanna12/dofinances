@@ -19,7 +19,7 @@ for(const name of readdirSync(dir).filter(x=>x.endsWith(".json")).sort()){
  assets[stem]={start,count,origin:model.origin,scale:model.scale,viewBox:a.viewBox,sourceSha256:createHash("sha256").update(svg).digest("hex")};
  data.push(...model.curves);
 }
-if(Object.keys(assets).length!==16)throw Error("Expected all sixteen site icons");
+if(Object.keys(assets).length!==15)throw Error("Expected all fifteen site icons");
 const bytes=Buffer.alloc(data.length*4);data.forEach((v,i)=>bytes.writeFloatLE(v,i*4));
 writeFileSync(output,JSON.stringify({schema:"dofinances-vector-controls-v1",assets,curveCount:data.length/12,curves:bytes.toString("base64")})+"\n");
 console.log(JSON.stringify({assets:Object.keys(assets).length,curveCount:data.length/12,bytes:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex")}));

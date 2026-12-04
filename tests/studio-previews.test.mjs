@@ -25,7 +25,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     }
     assert.deepEqual(readdirSync(join(dir,"assets/project-icons")).sort(),readdirSync(new URL("../sites/_apex/assets/project-icons/",import.meta.url)).sort());
     const filaments=readdirSync(join(dir,"assets/project-filaments")).sort();
-    assert.equal(filaments.length,16);
+    assert.equal(filaments.length,15);
     for(const filename of filaments){
       const original=readFileSync(join(dir,"assets/project-icons",filename),"utf8");
       assert.equal(readFileSync(join(dir,"assets/project-filaments",filename),"utf8"),
@@ -46,8 +46,8 @@ test("Studio deploy contains only the requested previews and public assets",()=>
 });
 
 test("Studio glow uses the rounded interaction perimeter and central rounded glass core",()=>{
-  assert.equal(new Set(ICON_GLOW_COLORS).size,16);
-  assert.equal(new Set(ICON_GLOW_PALETTES.map(pair=>pair.join("|"))).size,16);
+  assert.equal(new Set(ICON_GLOW_COLORS).size,15);
+  assert.equal(new Set(ICON_GLOW_PALETTES.map(pair=>pair.join("|"))).size,15);
   for(const [a,b] of ICON_GLOW_HUES){
     const delta=Math.min(Math.abs(a-b),360-Math.abs(a-b));
     assert.ok(delta>=58&&delta<=95,"wider neighboring palette");
@@ -55,9 +55,9 @@ test("Studio glow uses the rounded interaction perimeter and central rounded gla
   const css=readFileSync(new URL("../sites/_apex/assets/public-home-icon-glow.css",import.meta.url),"utf8");
   const optics=css.slice(css.indexOf("/* Shared landing optical accent:"));
   assert.doesNotMatch(optics,/drop-shadow\(|linear-gradient\(/);
-  assert.equal(new Set(ICON_GLOW_FIELDS.map(f=>f.join(","))).size,16);
+  assert.equal(new Set(ICON_GLOW_FIELDS.map(f=>f.join(","))).size,15);
   const gradients=ICON_GLOW_FIELDS.map((_,i)=>iconGlowGradient(i));
-  assert.equal(new Set(gradients).size,16);
+  assert.equal(new Set(gradients).size,15);
   for(const [i,gradient] of gradients.entries()){
     assert.equal((gradient.match(/radial-gradient\(/g)||[]).length,2);
     assert.match(gradient,/in oklch shorter hue/);
@@ -427,7 +427,7 @@ test("Production and Studio use one material-space emitter and one content-versi
       assert.ok(studio.includes("/assets/"+name+"?v="+v));
     }
     assert.ok(!apex.includes('data-studio-preview="landing-page"'));
-    assert.equal(readdirSync(join(assets,"project-filaments")).length,16);
+    assert.equal(readdirSync(join(assets,"project-filaments")).length,15);
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
 
@@ -538,7 +538,7 @@ test("Project color database replaces one property, preserves other projects and
   assert.equal(colorHex([112,169,255],.09),"#70a9ff17");
   assert.equal(colorHex([255,255,255],1),"#ffffff");
   assert.throws(()=>formatDifferences(records,new Map()),/unavailable/);
-  assert.equal(parsePalettes(readFileSync(new URL("../sites/_apex/assets/public-projects-catalog.js",import.meta.url),"utf8")).size,16);
+  assert.equal(parsePalettes(readFileSync(new URL("../sites/_apex/assets/public-projects-catalog.js",import.meta.url),"utf8")).size,15);
 });
 
 test("Studio project selection and production content feed remain independent",async()=>{

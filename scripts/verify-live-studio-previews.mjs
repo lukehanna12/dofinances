@@ -175,7 +175,7 @@ try{
     assert.equal(initial.stretchX,1.06);assert.equal(initial.stretchY,1.1);
     assert.deepEqual(initial.dividers,['""','""','""',"none"]);assert.ok(initial.iconDividers.every(x=>x==="none"));
     const near=(a,b,t=.025)=>assert.ok(Math.abs(a-b)<=t,`Expected ${b}, got ${a}`);
-    for(const [width,scale,top,right,opacity] of [[320,1.95,9,14,.9],[500,1.95,9,14,.9],[957,2.05,12,16,.95],[1640,3,15,16,.99],[3041,3,16,16,1]]){
+    for(const [width,scale,top,right,opacity] of [[320,1.95,9,14,.9],[500,1.95,9,14,.9],[957,2.05,12,15,.95],[1640,3,15,15,.99],[3041,3,15,16,1]]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:false});
       await mouse("mouseMoved",width/2,400);await pause(240);
       const q=await evalJS(customRead);
@@ -270,8 +270,8 @@ try{
     const origin=apex?(process.env.PUBLIC_HOME_ORIGIN||"https://dofinances.com"):(process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com");
     await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
     await cmd("Page.navigate",{url:origin+(apex?"/":"/landing-page")+"?webgpu-offscreen-ci=1&glass-source-proof=1&release="+(process.env.GITHUB_SHA||Date.now())});
-    await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.studioLogoBackdrop?.icons===16&&window.__dashboardGpuControls?.sourceRegionDigest',"actual GPU logo lower attachment");
-    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true]").length===16',"mounted optical worker");
+    await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.studioLogoBackdrop?.icons===15&&window.__dashboardGpuControls?.sourceRegionDigest',"actual GPU logo lower attachment");
+    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true]").length===15',"mounted optical worker");
     if(apex)await until('window.__dashboardWebGPU?.track?.introComplete&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content")?.hidden',"settled interactive apex Home");
     const point=await evalJS(`(()=>{
       const brand=document.getElementById("dashboard-title").getBoundingClientRect();
@@ -316,7 +316,7 @@ try{
     for(let i=0;i<lit.values.length;i++)if(i%4!==3)maxGain=Math.max(maxGain,lit.values[i]-dark.values[i]);
     assert.ok(maxGain>.025,"Actual completed lower attachment includes illuminated optical source");
     const audit=await evalJS("window.__dashboardWebGPU.studioLogoBackdrop");
-    assert.ok(audit.squareInstances>16&&audit.icons===16&&audit.mipCount>1&&audit.frames>before.frames);
+    assert.ok(audit.squareInstances>16&&audit.icons===15&&audit.mipCount>1&&audit.frames>before.frames);
     await mouse("mouseMoved",5,5);
     await until('window.__dashboardWebGPU?.studioLogoBackdrop?.activeEmission===0',"live glow cleared after decay");
     const cleared=await read("studio-logo");
@@ -368,8 +368,8 @@ try{
       const clockBox=await evalJS('(()=>{const r=document.querySelector("[data-studio-projects-clock]").getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()');
       const display=()=>evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(clockBox)+')');
       const setTint=async(hex,alpha=1)=>{
-        const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-        const effective=alpha*(hex.length===9?parseInt(hex.slice(7),16)/255:1);
+        const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),15)/255);
+        const effective=alpha*(hex.length===9?parseInt(hex.slice(7),15)/255:1);
         const tint=[...rgb,effective].join(" ");
         const prev=await evalJS(probe);
         await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");b.dataset.clockTint='+JSON.stringify(tint)+';return true})()');
@@ -463,19 +463,19 @@ try{
     const origin=apex?(process.env.PUBLIC_HOME_ORIGIN||"https://dofinances.com"):(process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com");
     await cmd("Page.navigate",{url:origin+(apex?"/":"/landing-page")+"?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('document.readyState==="complete"&&document.querySelector(".cta6-tile--icon img")?.complete',"live optical source and icon");
-    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===16',"all sixteen actual mounted optical surfaces");
+    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===15',"all fifteen actual mounted optical surfaces");
     const mounted=await evalJS(`(async()=>{
       const entry=document.querySelector('script[src*="public-home-icon-glow"]'),m=await import(entry.src);
       const canvases=[...document.querySelectorAll(".cta6-tile--icon .studio-surface-light")];
       return {preview:document.body.dataset.studioPreview??null,links:document.querySelectorAll("[data-home-project-link]").length,
-        allWorker:canvases.length===16&&canvases.every(c=>m.readSurfaceLight(c,{history:false})?.backend==="worker"),
+        allWorker:canvases.length===15&&canvases.every(c=>m.readSurfaceLight(c,{history:false})?.backend==="worker"),
         allMesh:canvases.every(c=>m.readSurfaceLight(c,{history:false})?.mesh.model==="continuous-adaptive-triangles"),
         allScreen:canvases.every(c=>getComputedStyle(c).mixBlendMode==="screen"&&getComputedStyle(c).transitionDuration==="0s"),
         noDuplicate:[...document.querySelectorAll(".studio-icon-glow,.studio-square-glow")].every(e=>getComputedStyle(e).display==="none"),
         versioned:/[?&]v=[a-f0-9]{16}/.test(entry.src)};
     })()`);
     assert.equal(mounted.preview,apex?null:"landing-page");
-    assert.equal(mounted.links,apex?16:0);
+    assert.equal(mounted.links,apex?15:0);
     assert.ok(mounted.allWorker&&mounted.allMesh&&mounted.allScreen&&mounted.noDuplicate&&mounted.versioned,"Actual mounted shared landing optics, without duplicate emitters");
     console.log("PASS: "+origin+" mounted shared optical renderer "+JSON.stringify(mounted));
     const result=await evalJS(`(async()=>{
@@ -540,40 +540,40 @@ try{
   await until('document.body.dataset.studioPreview==="landing-page"&&!!document.getElementById("studio-preview-toggle")',"landing preview");
   await waitGPU("Studio live GPU attachment ready");
   await until('document.readyState==="complete"',"landing page readiness");
-  await until('document.querySelectorAll(".cta6-tile--icon img").length===16&&[...document.querySelectorAll(".cta6-tile--icon img")].every(img=>img.complete&&img.naturalWidth>0)',"all 16 home mosaic icons");
-  await until('document.querySelectorAll(".studio-icon-glow").length===16',"Shared glow accents");
+  await until('document.querySelectorAll(".cta6-tile--icon img").length===15&&[...document.querySelectorAll(".cta6-tile--icon img")].every(img=>img.complete&&img.naturalWidth>0)',"all 15 home mosaic icons");
+  await until('document.querySelectorAll(".studio-icon-glow").length===15',"Shared glow accents");
   assert.equal(await evalJS('document.querySelectorAll("[data-home-project-link]").length'),0,"Studio remains a non-routing preview");
-  assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color"))).size'),16);
-  assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color")+"|"+t.style.getPropertyValue("--studio-icon-color-secondary"))).size'),16);
-  assert.equal(await evalJS('[...document.querySelectorAll(".studio-icon-glow")].filter(g=>g.querySelector(".studio-icon-glow-spill")&&g.querySelector(".studio-icon-glow-rim")&&g.querySelector(".studio-icon-glow-shape")&&g.querySelector(".studio-icon-glow-specular")).length'),16);
-  await until('(()=>{const f=[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage);return f.length===16&&new Set(f).size===16&&f.every(v=>(v.match(/radial-gradient/g)||[]).length===2&&!v.includes("linear-gradient"))})()',"all sixteen applied curved gradients");
+  assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color"))).size'),15);
+  assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color")+"|"+t.style.getPropertyValue("--studio-icon-color-secondary"))).size'),15);
+  assert.equal(await evalJS('[...document.querySelectorAll(".studio-icon-glow")].filter(g=>g.querySelector(".studio-icon-glow-spill")&&g.querySelector(".studio-icon-glow-rim")&&g.querySelector(".studio-icon-glow-shape")&&g.querySelector(".studio-icon-glow-specular")).length'),15);
+  await until('(()=>{const f=[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage);return f.length===15&&new Set(f).size===15&&f.every(v=>(v.match(/radial-gradient/g)||[]).length===2&&!v.includes("linear-gradient"))})()',"all fifteen applied curved gradients");
   assert.ok(await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].every(t=>["--studio-icon-color","--studio-icon-color-secondary"].every(k=>t.style.getPropertyValue(k).trim().startsWith("oklch(0.82 ")))'),"Equal perceptual lightness for all 32 endpoints");
-  assert.equal(await evalJS('document.querySelectorAll(".studio-square-glow").length'),16,"Glass-square illumination layers");
-  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-core").length'),16);
-  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),16);
+  assert.equal(await evalJS('document.querySelectorAll(".studio-square-glow").length'),15,"Glass-square illumination layers");
+  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-core").length'),15);
+  assert.equal(await evalJS('document.querySelectorAll(".studio-icon-glow-white-bloom").length'),15);
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-icon-glow-white-core")].every(e=>getComputedStyle(e).backgroundImage.includes("rgb(255, 255, 255)"))'),"Neutral white emitting cores");
   assert.equal(await evalJS('document.querySelectorAll(".studio-icon-filament-mask").length'),48);
   try{
-    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===16',"All sixteen actual optical fields prepared");
+    await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===15',"All fifteen actual optical fields prepared");
   }catch(error){
     console.error("Optical readiness diagnostics:",await evalJS('[...document.querySelectorAll(".cta6-tile--icon")].map(t=>({slug:t.dataset.homeProjectIcon,ready:t.dataset.studioSurfaceReady,canvas:!!t.querySelector(".studio-surface-light"),error:t.querySelector(".studio-surface-light")?.dataset.surfaceError,src:t.querySelector("img")?.src}))'));
     throw error;
   }
   assert.ok(await evalJS('[...document.querySelectorAll(".studio-surface-light")].every(c=>getComputedStyle(c).mixBlendMode==="screen"&&getComputedStyle(c).transitionDuration==="0s")'),"Visible emission is composited once without an additional easing layer");
   const bevels=await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].map(c=>m.readSurfaceLight(c,{history:false})?.bevel)})()`);
-  assert.equal(bevels.length,16);
+  assert.equal(bevels.length,15);
   assert.ok(bevels.every(b=>b?.model==="inward-quarter-circle"&&b.radius===b.faceHeight&&Math.abs(b.radius/b.strokeWidth-.375)<1e-12&&b.curvedSamples>0),"Every actual rendered icon uses the inward quarter-circle stroke profile");
-  console.log("PASS: inward quarter-circle stroke geometry on all sixteen live optical fields");
-  assert.ok(await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].every(c=>m.readSurfaceLight(c,{history:false})?.backend==="worker")})()`),"All sixteen optical surfaces render outside the animation thread");
-  console.log("PASS: all sixteen Studio surfaces use the dedicated optical worker");
+  console.log("PASS: inward quarter-circle stroke geometry on all fifteen live optical fields");
+  assert.ok(await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].every(c=>m.readSurfaceLight(c,{history:false})?.backend==="worker")})()`),"All fifteen optical surfaces render outside the animation thread");
+  console.log("PASS: all fifteen Studio surfaces use the dedicated optical worker");
   const meshes=await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);return [...document.querySelectorAll(".studio-surface-light")].map(c=>m.readSurfaceLight(c,{history:false})?.mesh)})()`);
-  assert.equal(meshes.length,16);
+  assert.equal(meshes.length,15);
   assert.ok(meshes.every(m=>m?.model==="continuous-adaptive-triangles"&&m.vertices>0&&m.triangles>0&&m.vertices<65536),"All live icons use a compact continuous material-space mesh");
   assert.ok(meshes.every(m=>m.bytes>0&&m.litVertices>0&&m.bytes<8*1024*1024),"Packed geometry has bounded material-space memory");
   console.log("PASS: display-independent adaptive vector emission meshes, vertex counts "+meshes.map(m=>m.vertices).join(",")+"; packed total bytes "+meshes.reduce((n,m)=>n+m.bytes,0));
-  await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===16&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All sixteen vector filament masks are served");
+  await until('(async()=>{const layers=[...document.querySelectorAll(".studio-icon-glow")];const urls=layers.map(l=>l.style.getPropertyValue("--studio-filament-mask").slice(5,-2));return new Set(urls).size===15&&(await Promise.all(urls.map(async u=>{const r=await fetch(u);return r.ok&&(await r.text()).includes(\'stroke-width="0.62"\')}))).every(Boolean)})()',"All fifteen vector filament masks are served");
   const fields=await evalJS('[...document.querySelectorAll(".studio-icon-glow-shape")].map(s=>getComputedStyle(s).backgroundImage)');
-  assert.equal(new Set(fields).size,16,"Unique rendered optical fields");
+  assert.equal(new Set(fields).size,15,"Unique rendered optical fields");
   assert.ok(fields.every(f=>(f.match(/radial-gradient/g)||[]).length===2&&!f.includes("linear-gradient")),"Two curved gradient lobes per icon");
   // Inspect a stable, visible icon using actual cursor input before testing
   // sidebar dragging. The native moving track is preserved in normal use.
@@ -861,11 +861,11 @@ try{
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   await cmd("Page.navigate",{url:apex+"/?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
-  await until('document.querySelectorAll("[data-home-project-link]").length===16&&window.__dofPublicRouter?.state==="home"',"live Home project links");
-  await until('document.readyState==="complete"&&document.querySelectorAll(".studio-square-glow").length===16',"live Home shared glow");
+  await until('document.querySelectorAll("[data-home-project-link]").length===15&&window.__dofPublicRouter?.state==="home"',"live Home project links");
+  await until('document.readyState==="complete"&&document.querySelectorAll(".studio-square-glow").length===15',"live Home shared glow");
   // Validate the actual GPU render target before exercising hit testing.
   await waitGPU("Apex live GPU attachment ready");
-  await until('document.querySelectorAll("[data-home-project-link]:not([inert])").length===16&&!document.getElementById("cta6-mosaic").hasAttribute("aria-hidden")',"live project links exposed after GPU startup");
+  await until('document.querySelectorAll("[data-home-project-link]:not([inert])").length===15&&!document.getElementById("cta6-mosaic").hasAttribute("aria-hidden")',"live project links exposed after GPU startup");
   await pause(650);
   const linked=await evalJS(`(async()=>{
     const catalog=await import("/assets/public-projects-catalog.js");
@@ -876,7 +876,7 @@ try{
         width:a.width/r.width,height:a.height/r.height,rounded:parseFloat(getComputedStyle(link).borderTopLeftRadius)>0};
     });
   })()`);
-  assert.equal(new Set(linked.map(p=>p.href)).size,16,"All projects have unique detail destinations");
+  assert.equal(new Set(linked.map(p=>p.href)).size,15,"All projects have unique detail destinations");
   assert.ok(linked.every(p=>p.href===p.expected&&Math.abs(p.width-.6)<.004&&Math.abs(p.height-.6)<.004&&p.rounded),"Canonical links and centered rounded 60% hit geometry");
   const chooseLink=()=>evalJS(`(()=>{
     for(const link of document.querySelectorAll("[data-home-project-link]")){
@@ -909,7 +909,7 @@ try{
   assert.ok(await evalJS('history.state?.dofinancesProjectFromHome===true'));
   assert.equal(await evalJS('document.querySelectorAll("[data-home-project-link]:not([inert])").length'),0,"No inactive Home links on the detail route");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
-  await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&document.querySelectorAll("[data-home-project-link]:not([inert])").length===16',"Home back restores links");
+  await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&document.querySelectorAll("[data-home-project-link]:not([inert])").length===15',"Home back restores links");
   await evalJS("history.forward()");
   await until(detailFor(selected.slug),"Browser Forward restores the same project");
   assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
@@ -957,8 +957,8 @@ try{
   await until(detailFor("bootscript"),"Direct project deep link");
   assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to Projects");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
-  await until('location.pathname==="/projects"&&!location.hash&&document.querySelectorAll(".project-showcase-grid .project-showcase-card").length===16',"Direct project back still opens gallery");
-  console.log("PASS: sixteen live project links, exact rounded core, desktop and touch navigation, drag exclusion, homepage return, browser history and gallery fallback");
+  await until('location.pathname==="/projects"&&!location.hash&&document.querySelectorAll(".project-showcase-grid .project-showcase-card").length===15',"Direct project back still opens gallery");
+  console.log("PASS: fifteen live project links, exact rounded core, desktop and touch navigation, drag exclusion, homepage return, browser history and gallery fallback");
   }
 }finally{
   try{socket?.close();}catch{}

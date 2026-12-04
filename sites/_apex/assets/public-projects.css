@@ -80,7 +80,7 @@ body.public-home:has(#public-route-content .public-projects-root){
   container-type:inline-size;--project-card-inset:clamp(12px,1.2vw,16px);
   --project-regular-progress:0;
   /* Preserve the original Terminal Scalars clearance baseline. The shared
-   * BootScript or Hidden Functions ratio determines each gallery title stack.
+   * BootScript or Terminal Scalars ratio determines each gallery title stack.
    * All normal grid tracks share the same width; freeze the selected track
    * width during expansion so the existing 10% endpoint is unchanged. */
   --project-resting-title-height:min(120px,
@@ -149,10 +149,6 @@ body.public-home[data-auth-gpu-scene="ready"]:not([data-auth-glass-mode="composi
 /* ReadMe GLP: anchor the painting left throughout the standard reveal. */
 .public-projects-root .project-showcase-card[data-project-slug="github-readme-chrome-extension"] .project-showcase-photo{
   object-position:0% 50%;transform-origin:0% 50%
-}
-/* Hidden Functions: move 60% of the centered crop's remaining top gap. */
-.public-projects-root .project-showcase-card[data-project-slug="hidden-functions"] .project-showcase-photo{
-  object-position:50% 20%;transform-origin:50% 20%
 }
 .public-projects-root .project-showcase-card[data-project-slug="liquid-plexiglass-26"] .project-showcase-photo{
   object-position:50% 66%

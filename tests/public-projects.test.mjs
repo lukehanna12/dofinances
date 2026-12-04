@@ -29,14 +29,13 @@ test("public Projects is a curated snapshot, not an authenticated API leak",()=>
   assert.deepEqual(PUBLIC_ICONS,PRIVATE_ICONS);
   assert.deepEqual(PUBLIC_IMAGES,PRIVATE_IMAGES);
   assert.deepEqual(sortProjectShowcase(PUBLIC_PROJECTS),sortPrivate(PRIVATE_PROJECTS));
-  assert.equal(PUBLIC_PROJECTS.length,16);
+  assert.equal(PUBLIC_PROJECTS.length,15);
   assert.equal(publicProjectImage({slug:"terminal-scalars"},6),
     "/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp",
     "The attached Manfred Mohr artwork is served locally on the public site");
   assert.equal(publicProjectImage({slug:"chatgpt-chat-save-chrome-extension"},3),"/assets/project-art/chatstore-hiroshige-writing-table.v2.webp");
   assert.equal(publicProjectImage({slug:"thin-airbrush"},10),"/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp");
   assert.equal(publicProjectImage({slug:"app-caviar"},12),"/assets/project-art/app-caviar-source.v2.webp");
-  assert.equal(publicProjectImage({slug:"hidden-functions"},14),"/assets/project-art/hidden-functions-rockwell-shadow-artist.v3.jpg");
   assert.equal(publicProjectImage({slug:"latexcel"},15),"https://upload.wikimedia.org/wikipedia/commons/2/21/Night_Windows_Hopper_MOMA_1928.jpg");
   const fallback=publicProjectImage({slug:"__unassigned__"},12);
   assert.match(fallback,/^\/wallpapers\/[a-f0-9]{64}\.[a-z]+$/);
@@ -109,20 +108,18 @@ test("ReadMe GLP artwork stays anchored to the left in both views",async()=>{
   assert.match(css,/\[data-project-slug="github-readme-chrome-extension"\] \.project-showcase-photo\{\s*object-position:0% 50%;transform-origin:0% 50%/);
  }
 });
-test("Named art sources match and Hidden Functions moves 60% toward top alignment in both routes",async()=>{
+test("Named art sources match in both routes",async()=>{
   const [publicCSS,privateCSS]=await Promise.all([
     load("../sites/_apex/assets/public-projects.css"),
     load("../sites/_apex/app/assets/project-showcase.css")
   ]);
   for(const css of [publicCSS,privateCSS]){
-    assert.match(css,/\[data-project-slug="hidden-functions"\] \.project-showcase-photo\{\s*object-position:50% 20%;transform-origin:50% 20%/);
     assert.ok(!css.includes('[data-project-slug="thin-airbrush"]'),"Use the default crop for the borderless river print");
   }
   assert.deepEqual(PUBLIC_IMAGES,PRIVATE_IMAGES);
 });
-test("Hidden Functions and LaTeXceL cards and their exact supplied SVGs appear in both Projects views",async()=>{
+test("LaTeXceL card and its exact supplied SVG appear in both Projects views",async()=>{
   const incoming=[
-    ["hidden-functions","Hidden Functions","M 14 2 A2.4 2.4 0 0 1 15.704 2.706"],
     ["latexcel","LaTeXceL","M14 17h2l2 5 2-10h2.5"]
   ];
   const sorted=sortProjectShowcase(PUBLIC_PROJECTS);
@@ -132,10 +129,10 @@ test("Hidden Functions and LaTeXceL cards and their exact supplied SVGs appear i
     assert.ok(match,"Missing project "+slug);
     assert.equal(match.name,name);
     assert.equal(match.kind,"Project");
-    assert.equal(match.status,slug==="hidden-functions"?"coming-soon":"review");
+    assert.equal(match.status,"review");
     assert.equal(match.repository,null);
-    assert.equal(publicStatus(match),slug==="hidden-functions"?"Coming Soon":"Review");
-    assert.equal(privateStatus(PRIVATE_PROJECTS.find(project=>project.slug===slug)),slug==="hidden-functions"?"Coming Soon":"Review");
+    assert.equal(publicStatus(match),"Review");
+    assert.equal(privateStatus(PRIVATE_PROJECTS.find(project=>project.slug===slug)),"Review");
     assert.equal(PUBLIC_ICONS[slug],slug);
     assert.equal(PRIVATE_ICONS[slug],slug);
     const [pub,priv]=await Promise.all([
@@ -166,7 +163,6 @@ test("Projects search and eight multiselect filters use exact slug memberships",
       "Colosseum"
     ],
     "Add-ons": [
-      "Hidden Functions",
       "LaTeXceL"
     ],
     "CLIs": [
@@ -188,13 +184,13 @@ test("Projects search and eight multiselect filters use exact slug memberships",
     "Packages": ["COE"]
   };
   assert.deepEqual(PROJECT_FILTER_CATEGORIES,Object.keys(expected));
-  assert.equal(PUBLIC_PROJECTS.length,16);
+  assert.equal(PUBLIC_PROJECTS.length,15);
   assert.deepEqual(Object.keys(PROJECT_CATEGORIES_BY_SLUG).sort(),PUBLIC_PROJECTS.map(p=>p.slug).sort());
   for(const [category,names] of Object.entries(expected)){
     const matches=PUBLIC_PROJECTS.filter(p=>projectMatchesFilters(p,"",new Set([category])));
     assert.deepEqual(matches.map(p=>p.name).sort(),[...names].sort(),category);
   }
-  assert.equal(PUBLIC_PROJECTS.filter(p=>projectMatchesFilters(p)).length,16);
+  assert.equal(PUBLIC_PROJECTS.filter(p=>projectMatchesFilters(p)).length,15);
   const cliAndExt=PUBLIC_PROJECTS.filter(p=>projectMatchesFilters(p,"",new Set(["CLIs","Extensions"])));
   assert.equal(cliAndExt.length,7);
   assert.equal(cliAndExt.filter(p=>p.slug==="protocol-monitor-pruner").length,1);
@@ -439,7 +435,6 @@ test("every public project has a single substantive, source-conscious paragraph"
   assert.equal(PROJECT_DESCRIPTIONS["colosseum"],"Colosseum is a modern development platform with a web application, command-line interface (CLI) and ChatGPT plugin framework for exposing an organized library of utilities and references to your (externally-hosted, enterprise-grade) AI model. Through one secure connection, the implementation brings together local software, cloud services, research, documents and specialized capabilities, supported by a searchable catalog, organized collections, extensible integrations and fine-grained permissions. The framework allows the user to store a wide-ranging supply of resources available to the model while safeguarding unapproved modifications or removals.");
   assert.equal(PROJECT_DESCRIPTIONS["bootscript"],"BootScript is a comprehensive browser-based IDE adaptation for Google Apps Script. Its rich feature set dramatically exceeds those of the 21 next foremost capable Google Apps Script Chrome extensions. The enhancement equips Google's native editor with 57 built-in editor themes (plus a persistent store for custom themes), project-wide navigation, TypeScript intelligence, encrypted recovery, GitHub review workflows, Gemini assistance, collaborative draft editing, HTML previews, execution and deployment tools, and Sheets integration.");
   assert.equal(PROJECT_DESCRIPTIONS["app-caviar"],"App Caviar is an iOS app that provides users with an exceedingly simple interface for developing and deploying iOS apps directly from their phone, without involving a computer or the need for programming experience. The app includes a basic, but highly capable, framework for the user to select and customize fully functional, visually appealing, and aesthetically cohesive screens. It also features an in-app homegrown AI assistant used to intelligently analyze, modify, and implement the structures, components and properties that make up an app, guiding creators from an initial idea through building a working app, all the way through its publication on the App Store. From the platform’s principled and low-level sub-surface foundation, App Caviar allows people to translate ideas into wholly customizable, production-grade apps within minutes, all without ever writing a single line of code.");
-  assert.equal(PROJECT_DESCRIPTIONS["hidden-functions"],"Hidden Functions is a Google Sheets add-on project that provides an intuitive way to discover, understand and incorporate spreadsheet functions, including the hidden functions that Google does not openly document. In fact, this add-on exposes the largest collection of hidden Google Sheets functions on the internet. Such functions are integrated together with familiar spreadsheet functions into one accessible interface, so users can quickly realize and implement efficient designs relevant to the functions of their spreadsheet, saving them from the cumbersome efforts of optimization.");
   assert.match(PROJECT_DESCRIPTIONS["chatgpt-chat-save-chrome-extension"],/26 alternatives/);
   assert.equal(PROJECT_DESCRIPTIONS["3d-liquid-glass-26-swift-package"],"COE (Coefficient of Expansion¹) is a Swift package designed to give developers greater, more reliable control over the three-dimensional visual character of Liquid Glass. Its design draws on a high-fidelity reconstruction of Liquid Glass and a carefully selected set of rigorously grounded principles of spatial optics. By bringing these foundations together, COE seeks to provide a coherent means of shaping the depth, geometry and optical behavior of digital glass, enabling developers to explore sophisticated spatial effects while preserving the material's distinctive visual character.");
   assert.match(PROJECT_DESCRIPTIONS.latexcel,/^LaTeXceL is an Excel add-in and Google Sheets add-on project/);
@@ -501,7 +496,7 @@ test("project detail descriptions remain intact without diagram markup",async()=
 test("every project has a unique readable hash URL and legacy alias",async()=>{
  const {PROJECT_SHOWCASE,publicProjectHref,projectFromPublicHash}=await import("../sites/_apex/assets/public-projects-catalog.js");
  const urls=PROJECT_SHOWCASE.map(publicProjectHref);
- assert.equal(new Set(urls).size,16);
+ assert.equal(new Set(urls).size,15);
  assert.ok(urls.includes("/projects#bootscript")&&urls.includes("/projects#lightworks")&&urls.includes("/projects#readme-glp"));
  for(const p of PROJECT_SHOWCASE){
   assert.equal(projectFromPublicHash(publicProjectHref(p).split("#")[1]),p);
@@ -552,7 +547,7 @@ test("dedicated hero aligns its original silhouette on compact screens and cente
  assert.match(renderer,/\|\|node\.hasAttribute\("data-project-detail-back"\)/);
 });
 
-test("all sixteen public icon URLs are revisioned by actual SVG bytes and agree with GPU vector inputs",async()=>{
+test("all fifteen public icon URLs are revisioned by actual SVG bytes and agree with GPU vector inputs",async()=>{
  const packed=JSON.parse(await load("../sites/_apex/assets/home-dashboard/continuous-icon-vectors.json"));
  assert.deepEqual(Object.keys(PROJECT_ICON_REVISIONS).sort(),Object.values(PUBLIC_ICONS).sort());
  for(const project of PUBLIC_PROJECTS){
@@ -566,12 +561,12 @@ test("all sixteen public icon URLs are revisioned by actual SVG bytes and agree 
 });
 
 test("Public and private badge semantics and ordering agree for every project",async()=>{
-  const expected={Ready:[],Review:["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","apple-hig-reader","terminal-scalars","unicode-plus","liquid-plexiglass-26","thin-airbrush","protocol-monitor-pruner","ozoning-board","latexcel"],"In Progress":["3d-liquid-glass-26-swift-package","app-caviar"],"Coming Soon":["colosseum","hidden-functions"]};
+  const expected={Ready:[],Review:["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","apple-hig-reader","terminal-scalars","unicode-plus","liquid-plexiglass-26","thin-airbrush","protocol-monitor-pruner","ozoning-board","latexcel"],"In Progress":["3d-liquid-glass-26-swift-package","app-caviar"],"Coming Soon":["colosseum"]};
   for(const [label,slugs] of Object.entries(expected)){
     assert.deepEqual(PUBLIC_PROJECTS.filter(p=>publicStatus(p)===label).map(p=>p.slug),slugs);
     assert.deepEqual(PRIVATE_PROJECTS.filter(p=>privateStatus(p)===label).map(p=>p.slug),slugs);
   }
-  const requested=["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"];
+  const requested=["colosseum","bootscript","app-caviar","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"];
   assert.deepEqual(sortProjectShowcase(PUBLIC_PROJECTS).map(p=>p.slug),requested);
   assert.deepEqual(sortPrivate([...PRIVATE_PROJECTS].reverse()).map(p=>p.slug),requested);
   assert.deepEqual(sortProjectShowcase([...PUBLIC_PROJECTS].reverse()).map(p=>p.slug),requested);

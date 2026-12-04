@@ -18,7 +18,6 @@ export const PROJECT_SHOWCASE=Object.freeze([
  {slug:"protocol-monitor-pruner",name:"Protocol Monitor Pruner",kind:"Chrome extension and CLI",repository:"lukehanna12/protocol-monitor-pruner",status:"review"},
  {slug:"app-caviar",name:"App Caviar",kind:"Application",repository:null,status:"in-progress"},
  {slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"},
- {slug:"hidden-functions",name:"Hidden Functions",kind:"Project",repository:null,status:"coming-soon"},
  {slug:"latexcel",name:"LaTeXceL",kind:"Project",repository:null,status:"review"}
 ]);
 // Public-facing editorial copy lives alongside the curated card catalog.
@@ -28,7 +27,6 @@ export const PROJECT_DETAIL_PALETTES=Object.freeze({
   "colosseum":Object.freeze({bg:"#111915",text:"#FFEEE9"}),
   "bootscript":Object.freeze({bg:"#262521",text:"#fffeeb"}),
   "app-caviar":Object.freeze({bg:"#1F2125",text:"#c4bfb6"}),
-  "hidden-functions":Object.freeze({bg:"#0c0c0c",text:"#ffffff"}),
   "terminal-scalars":Object.freeze({bg:"#060307",text:"#fcfdfc"}),
   "latexcel":Object.freeze({bg:"#151b21",text:"#dddbd5"}),
   "apple-hig-reader":Object.freeze({bg:"#3c6056",text:"#eef1ef"}),
@@ -86,17 +84,6 @@ const detailMetadata=([
    [
     "iOS App",
     "app"
-   ]
-  ],
-  null,
-  []
- ],
- [
-  "hidden-functions",
-  [
-   [
-    "Google Sheets Add-on",
-    "addon"
    ]
   ],
   null,
@@ -294,7 +281,6 @@ export const PROJECT_DESCRIPTIONS=Object.freeze({
   "protocol-monitor-pruner": "Protocol Monitor Pruner is a project for Chrome's comparatively new and little-known Protocol Monitor, with a polished Chrome extension in development for direct in-browser control and an independent command-line interface (CLI) for local control. Few specialized tools exist for this area. The CLI already isolates selected messages, preserves their exact original JSON bytes and converts large exports into compact, searchable archives on your computer. Both implementations will live in one repository, sharing code where appropriate while remaining independently usable alternatives for investigation and long-term preservation.",
   "app-caviar": "App Caviar is an iOS app that provides users with an exceedingly simple interface for developing and deploying iOS apps directly from their phone, without involving a computer or the need for programming experience. The app includes a basic, but highly capable, framework for the user to select and customize fully functional, visually appealing, and aesthetically cohesive screens. It also features an in-app homegrown AI assistant used to intelligently analyze, modify, and implement the structures, components and properties that make up an app, guiding creators from an initial idea through building a working app, all the way through its publication on the App Store. From the platform’s principled and low-level sub-surface foundation, App Caviar allows people to translate ideas into wholly customizable, production-grade apps within minutes, all without ever writing a single line of code.",
   "ozoning-board": "Ozoning Board is a lightweight MCP for building Vite and React applications entirely in-memory, hosted entirely for free on Google servers. Its architecture leverages Google Apps Script's generous usage allowances, backwards-compatible Agent2Agent (A2A) protocols, and recently expanded¹ support for self-contained WASM loader functions to optimize highly efficient Server-Side Rendering (SSR) and cheaply provide AI assistants with both extensive access to build tools and the option of remembered collaborative environments. It rivals the vast majority of cloud-compute tools, since nearly all require payment or impose restrictive free-tier limits; this implementation only requires a user to have a Google Drive account.",
-  "hidden-functions": "Hidden Functions is a Google Sheets add-on project that provides an intuitive way to discover, understand and incorporate spreadsheet functions, including the hidden functions that Google does not openly document. In fact, this add-on exposes the largest collection of hidden Google Sheets functions on the internet. Such functions are integrated together with familiar spreadsheet functions into one accessible interface, so users can quickly realize and implement efficient designs relevant to the functions of their spreadsheet, saving them from the cumbersome efforts of optimization.",
   "latexcel": "LaTeXceL is an Excel add-in and Google Sheets add-on project for incorporating rendered LaTeX directly into workbooks and spreadsheets. In Excel, it makes sophisticated mathematical notation accessible alongside financial models, engineering calculations, scientific analyses and reports: equations, fractions, symbols and complex expressions can be entered in familiar LaTeX syntax rather than assembled manually from characters or images. The same convenient rendered LaTeX integration extends to Google Sheets."
 });
 // Footnotes are separate from the selectable editorial paragraph.
@@ -319,7 +305,7 @@ export function projectShowcaseStatus(project){
 }
 const STATUS_ORDER=Object.freeze({"Ready":0,"Review":1,"In Progress":2,"Coming Soon":3});
 // Home icon slots are independent of editorial badge changes.
-const HOME_RANK=new Map(["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel","colosseum","terminal-scalars","thin-airbrush","app-caviar"].map((slug,index)=>[slug,index]));
+const HOME_RANK=new Map(["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","latexcel","colosseum","terminal-scalars","thin-airbrush","app-caviar"].map((slug,index)=>[slug,index]));
 export function sortHomeProjectShowcase(projects){
  return [...projects].sort((a,b)=>{
   const ar=HOME_RANK.get(a.slug),br=HOME_RANK.get(b.slug);
@@ -332,7 +318,6 @@ const SHOWCASE_RANK=new Map([
   ["colosseum",0],
   ["bootscript",1],
   ["app-caviar",2],
-  ["hidden-functions",3],
   ["terminal-scalars",4],
   ["latexcel",5],
   ["apple-hig-reader",6],
@@ -370,7 +355,6 @@ export const PROJECT_CARD_ICONS=Object.freeze({
   "protocol-monitor-pruner":"protocol-monitor-pruner.v2",
   "app-caviar":"opacity",
   "ozoning-board":"treehouse-ozoning.v4",
-  "hidden-functions":"hidden-functions",
   "latexcel":"latexcel"
 });
 /* One public source for project icon asset URLs. Both the Projects cards
@@ -397,8 +381,6 @@ export const PROJECT_CARD_IMAGES=Object.freeze({
   // Source: https://dam-media.fra1.digitaloceanspaces.com/Mohr2020_22_P3010_8_b0152949c4.jpg
   "terminal-scalars":"/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp",
   "app-caviar":"/assets/project-art/app-caviar-source.v2.webp",
-  // Norman Rockwell, Shadow Artist, 1920. Smithsonian American Art Museum exhibition.
-  "hidden-functions":"/assets/project-art/hidden-functions-rockwell-shadow-artist.v3.jpg",
   "latexcel":"https://upload.wikimedia.org/wikipedia/commons/2/21/Night_Windows_Hopper_MOMA_1928.jpg",
   "unicode-plus":"https://d3d00swyhr67nd.cloudfront.net/w1200h1200/collection/NTI/DYP/NTI_DYP_453771-001.jpg",
   "protocol-monitor-pruner":"https://most-famous-paintings.com/media-resize/960/artworks/images-full/76/18/76183ece8e74b1c3404d66a0bc2e70a6.jpg.webp",

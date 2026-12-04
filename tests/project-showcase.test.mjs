@@ -10,9 +10,9 @@ test("Projects roster applies requested names and progress states without retire
   "Colosseum","Apple HIGs Reader","Terminal Scalars","Unicode Plus",
   "Liquid Plexiglass 26","COE","Thin Airbrush",
   "Protocol Monitor Pruner","App Caviar","Ozoning Board",
-  "Hidden Functions","LaTeXceL"
+  "LaTeXceL"
  ]);
- assert.equal(new Set(PROJECT_SHOWCASE.map(p=>p.slug)).size,16);
+ assert.equal(new Set(PROJECT_SHOWCASE.map(p=>p.slug)).size,15);
  assert.ok(!PROJECT_SHOWCASE.some(p=>p.slug==="bootscribe"),"Retired BootScribe must not be rendered");
  assert.ok(!PROJECT_SHOWCASE.some(p=>p.slug==="3d-liquid-glass-27-swift-package"));
  assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug==="3d-liquid-glass-26-swift-package"),{
@@ -21,7 +21,7 @@ test("Projects roster applies requested names and progress states without retire
  assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug==="ozoning-board"),{
   slug:"ozoning-board",name:"Ozoning Board",kind:"Project",repository:null,status:"review"
  });
- for(const [slug,name,status,label] of [["hidden-functions","Hidden Functions","coming-soon","Coming Soon"],["latexcel","LaTeXceL","review","Review"]]){
+ for(const [slug,name,status,label] of [["latexcel","LaTeXceL","review","Review"]]){
   assert.deepEqual(PROJECT_SHOWCASE.find(p=>p.slug===slug),{
    slug,name,kind:"Project",repository:null,status
   });
@@ -38,7 +38,7 @@ test("Curated projects link their verified GitHub repositories",()=>{
   ["unicode-plus","lukehanna12/unicode-plus"],
   ["protocol-monitor-pruner","lukehanna12/protocol-monitor-pruner"]
  ]);
- assert.equal(PROJECT_SHOWCASE.filter(p=>!p.repository).length,8);
+ assert.equal(PROJECT_SHOWCASE.filter(p=>!p.repository).length,7);
  assert.deepEqual(PROJECT_SHOWCASE.filter(p=>p.status==="review").map(p=>p.slug),[
   "bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension",
   "apple-hig-reader","terminal-scalars","unicode-plus","liquid-plexiglass-26","thin-airbrush","protocol-monitor-pruner","ozoning-board","latexcel"
@@ -141,8 +141,8 @@ test("Verified repository associations backfill once and respect account overrid
 });
 
 test("Curated project display order overrides badges; custom projects retain status sorting",()=>{
- assert.deepEqual(sortProjectShowcase([...PROJECT_SHOWCASE].reverse()).map(p=>p.name),["Colosseum","BootScript","App Caviar","Hidden Functions","Terminal Scalars","LaTeXceL","Apple HIGs Reader","Ozoning Board","Unicode Plus","ReadMe GLP","Protocol Monitor Pruner","ChatStore","Liquid Plexiglass 26","Thin Airbrush","Lightworks","COE"]);
- assert.deepEqual(sortProjectShowcase([{slug:"custom-ready",repository:"owner/repo"},...PROJECT_SHOWCASE]).map(p=>p.slug),[...["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"],"custom-ready"]);
+ assert.deepEqual(sortProjectShowcase([...PROJECT_SHOWCASE].reverse()).map(p=>p.name),["Colosseum","BootScript","App Caviar","Terminal Scalars","LaTeXceL","Apple HIGs Reader","Ozoning Board","Unicode Plus","ReadMe GLP","Protocol Monitor Pruner","ChatStore","Liquid Plexiglass 26","Thin Airbrush","Lightworks","COE"]);
+ assert.deepEqual(sortProjectShowcase([{slug:"custom-ready",repository:"owner/repo"},...PROJECT_SHOWCASE]).map(p=>p.slug),[...["colosseum","bootscript","app-caviar","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"],"custom-ready"]);
  assert.equal(projectShowcaseStatus({repository:"owner/repo",status:"review"}),"Review");
  assert.equal(projectShowcaseStatus({repository:"owner/repo",status:"coming-soon"}),"Coming Soon");
  assert.equal(projectShowcaseStatus({repository:"owner/repo",status:"in-progress"}),"In Progress");
@@ -198,10 +198,9 @@ test("Curated icon and art assignments remain bound to permanent project slugs",
  "protocol-monitor-pruner": "protocol-monitor-pruner.v2",
  "app-caviar": "opacity",
  "ozoning-board": "treehouse-ozoning.v4",
- "hidden-functions": "hidden-functions",
  "latexcel": "latexcel"
 };
- const artworkSlugs=["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","thin-airbrush","colosseum","apple-hig-reader","terminal-scalars","app-caviar","hidden-functions","latexcel","unicode-plus","protocol-monitor-pruner","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","ozoning-board"];
+ const artworkSlugs=["bootscript","lightworks","github-readme-chrome-extension","chatgpt-chat-save-chrome-extension","thin-airbrush","colosseum","apple-hig-reader","terminal-scalars","app-caviar","latexcel","unicode-plus","protocol-monitor-pruner","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","ozoning-board"];
  assert.deepEqual(PROJECT_CARD_ICONS,iconNames);
  assert.deepEqual(Object.keys(PROJECT_CARD_IMAGES),artworkSlugs);
  const slugs=new Set(PROJECT_SHOWCASE.map(project=>project.slug));
@@ -215,8 +214,7 @@ test("Curated icon and art assignments remain bound to permanent project slugs",
   assert.equal(url,"/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp");
  }else if(slug==="app-caviar"){
   assert.equal(url,"/assets/project-art/app-caviar-source.v2.webp");
- }else if(["hidden-functions"].includes(slug)){
-  assert.ok(url.startsWith("/assets/project-art/")&&url.endsWith(".jpg"));
+
  }else if(["bootscript","chatgpt-chat-save-chrome-extension","github-readme-chrome-extension","thin-airbrush","ozoning-board","liquid-plexiglass-26","3d-liquid-glass-26-swift-package"].includes(slug)){
   assert.ok(url.startsWith("/assets/project-art/")&&url.endsWith(".webp"));
  }else assert.ok(url.startsWith("https://"),"External image must use HTTPS");
@@ -266,7 +264,6 @@ test("App Caviar uses the attached local WebP and the requested artworks are ass
  assert.ok(height>=1750&&height<=1752,"Preserve the original portrait aspect ratio");
  assert.equal(PROJECT_CARD_IMAGES["app-caviar"],"/assets/project-art/app-caviar-source.v2.webp");
  assert.equal(PROJECT_CARD_IMAGES["latexcel"],"https://upload.wikimedia.org/wikipedia/commons/2/21/Night_Windows_Hopper_MOMA_1928.jpg");
- assert.equal(PROJECT_CARD_IMAGES["hidden-functions"],"/assets/project-art/hidden-functions-rockwell-shadow-artist.v3.jpg");
 });
 test("ChatStore and Colosseum use verified images of their actual artworks",()=>{
  const mural=PROJECT_CARD_IMAGES["chatgpt-chat-save-chrome-extension"];
@@ -423,25 +420,6 @@ test("Lightworks has one canonical slug and an atomic data migration",()=>{
  assert.ok(store.includes("lightworks-custom-"));
 });
 
-// The remaining local JPEG retains its original composition within the artwork budget.
-test("Replaced project artwork has valid JPEG signatures and synchronized lightweight files",()=>{
- for(const [slug,name,width,height] of [["hidden-functions","hidden-functions-rockwell-shadow-artist.v3.jpg",545,550]]){
-  const a=readFileSync(new URL("../sites/_apex/assets/project-art/"+name,import.meta.url));
-  const b=readFileSync(new URL("../public/assets/project-art/"+name,import.meta.url));
-  assert.equal(a[0],0xff);assert.equal(a[1],0xd8);assert.equal(a[a.length-2],0xff);assert.equal(a[a.length-1],0xd9);
-  assert.ok(a.length>50000&&a.length<300000);
-  let dimensions=null;
-  for(let i=2;i+9<a.length;){
-   if(a[i++]!==0xff)break;
-   while(a[i]===0xff)i++;
-   const marker=a[i++];
-   if([0xc0,0xc1,0xc2].includes(marker)){dimensions=[a.readUInt16BE(i+5),a.readUInt16BE(i+3)];break;}
-   const n=a.readUInt16BE(i);if(n<2)break;i+=n;
-  }
-  assert.deepEqual(dimensions,[width,height]);
-  assert.deepEqual(a,b);assert.equal(PROJECT_CARD_IMAGES[slug],"/assets/project-art/"+name);
- }
-});
 
 test("ChatStore artwork is cropped inside the original scan borders",()=>{
  const bytes=readFileSync(new URL("../sites/_apex"+PROJECT_CARD_IMAGES["chatgpt-chat-save-chrome-extension"],import.meta.url));

@@ -712,7 +712,7 @@ try{
   await sleep(1050);
   await evaluate("document.querySelector('.cta6-bottom-action [data-public-target]').click()");
   await until("location.pathname==='/projects'&&"+
-    "document.querySelectorAll('.public-projects-root .project-showcase-card').length===16",190);
+    "document.querySelectorAll('.public-projects-root .project-showcase-card').length===15",190);
   assert.equal(await evaluate("document.title"),"Projects | DoFinances");
   // The glass back arrow enters at 0ms, then the glyph-shaped title and
   // all three right-hand glass chips together at 165ms, before any card
@@ -770,8 +770,8 @@ try{
     "transparent: getComputedStyle(first).backgroundColor};})()");
   assert.equal(projectState.state,"projects");
   assert.equal(projectState.route,"/projects");
-  assert.equal(projectState.count,16);
-  assert.equal(projectState.icons,16);
+  assert.equal(projectState.count,15);
+  assert.equal(projectState.icons,15);
   // Read real layout and glyph advances at settled desktop and mobile
   // widths. No screenshots and no font-size estimates from viewport alone.
   const readCardTitles=()=>evaluate(`(()=>{
@@ -791,7 +791,7 @@ try{
     });
   })()`);
   const assertCardTitles=rows=>{
-    assert.equal(rows.length,16);
+    assert.equal(rows.length,15);
     for(const row of rows){
       assert.equal(row.oldRows,0);
       assert.equal(row.weight,700);
@@ -802,7 +802,7 @@ try{
       assert.equal(new Set(row.fontSizes).size,1);
       assert.equal(row.overflow,false,JSON.stringify(row));
     }
-    for(const [name,count] of [["BootScript",1],["Hidden Functions",2]]){
+    for(const [name,count] of [["BootScript",1],["Terminal Scalars",2]]){
       const ref=rows.find(x=>x.name===name);
       for(const row of rows.filter(x=>x.lineNames.length===count))
         assert.ok(Math.abs(parseFloat(row.fontSizes[0])-parseFloat(ref.fontSizes[0]))<.05,JSON.stringify(row));
@@ -835,8 +835,8 @@ try{
     })};
   })()`);
   const assertRegionGeometry=regionGeometry=>{
-  assert.equal(regionGeometry.cards.length,16);
-  const refs={1:regionGeometry.cards.find(c=>c.slug==="bootscript"),2:regionGeometry.cards.find(c=>c.slug==="hidden-functions")};
+  assert.equal(regionGeometry.cards.length,15);
+  const refs={1:regionGeometry.cards.find(c=>c.slug==="bootscript"),2:regionGeometry.cards.find(c=>c.slug==="terminal-scalars")};
   assert.notEqual(Math.round(refs[1].height),Math.round(refs[2].height),"The two line-count bands remain distinct");
   for(const c of regionGeometry.cards){
     assert.ok(Math.abs(c.height-c.expected)<1.2,JSON.stringify(c));
@@ -856,7 +856,7 @@ try{
     ".map(photo=>{const css=getComputedStyle(photo);return {willChange:css.willChange,"+
     "backface:css.backfaceVisibility,origin:css.transformOrigin,"+
     "transition:css.transitionDuration};}))()");
-  assert.equal(photoComposite.length,16);
+  assert.equal(photoComposite.length,15);
   for(const item of photoComposite){
     assert.ok(item.willChange.includes("transform")&&
       item.willChange.includes("opacity"),
@@ -867,14 +867,14 @@ try{
   }
 
   const iconDeclarations=await evaluate(`[...document.querySelectorAll(".project-showcase-lucide")].map(img=>({tint:img.dataset.glassSilhouetteTint,opacity:img.dataset.glassSilhouetteOpacity,registered:img.hasAttribute("data-glass-silhouette-source")}))`);
-  assert.equal(iconDeclarations.length,16);
+  assert.equal(iconDeclarations.length,15);
   const projectIconURLs=await evaluate(`[...document.querySelectorAll(".project-showcase-card")].map(card=>[card.dataset.projectSlug,card.querySelector(".project-showcase-lucide").getAttribute("src")])`);
   assert.deepEqual(Object.fromEntries(projectIconURLs),Object.fromEntries(PROJECT_SHOWCASE.map(p=>[p.slug,publicProjectIconSource(p.slug)])),
     "Every project card must use the same content-revision URL as its homepage icon");
   assert.ok(iconDeclarations.every(i=>i.registered&&i.tint==="white"&&i.opacity==="0.2"),"Every project icon registers white Clear tint at 20%");
   const badges=await evaluate("[...document.querySelectorAll('.public-projects-root .project-showcase-card')].map(c=>{const b=c.querySelector('.project-showcase-badge');return {slug:c.dataset.projectSlug,label:b.textContent,color:getComputedStyle(b).color};})");
-  assert.deepEqual(badges.map(b=>b.slug),["colosseum","bootscript","app-caviar","hidden-functions","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"]);
-  assert.deepEqual(badges.map(b=>b.label),["Coming Soon","Review","In Progress","Coming Soon","Review","Review","Review","Review","Review","Review","Review","Review","Review","Review","Review","In Progress"]);
+  assert.deepEqual(badges.map(b=>b.slug),["colosseum","bootscript","app-caviar","terminal-scalars","latexcel","apple-hig-reader","ozoning-board","unicode-plus","github-readme-chrome-extension","protocol-monitor-pruner","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","thin-airbrush","lightworks","3d-liquid-glass-26-swift-package"]);
+  assert.deepEqual(badges.map(b=>b.label),["Coming Soon","Review","In Progress","Review","Review","Review","Review","Review","Review","Review","Review","Review","Review","Review","In Progress"]);
   assert.deepEqual(badges[0],{slug:"colosseum",label:"Coming Soon",color:"rgb(44, 103, 197)"});
   assert.ok(badges.filter(b=>b.label==="Review").every(b=>b.color==="rgb(230, 180, 51)"));
   assert.deepEqual(badges[5],{slug:"latexcel",label:"Review",color:"rgb(230, 180, 51)"});
@@ -913,8 +913,8 @@ try{
   assert.equal((await badgeProbe()).clip,restingBadge.clip);
 
   // Legacy is-coming-soon class indicates absent private project navigation,
-  // not the editorial badge status. These two projects still have no linked repo.
-  const newCards=await evaluate("(()=>['hidden-functions','latexcel'].map(slug=>{"+
+  // not the editorial badge status. LaTeXceL still has no linked repo.
+  const newCards=await evaluate("(()=>['latexcel'].map(slug=>{"+
     "const card=document.querySelector('.public-projects-root [data-project-slug=\"'+slug+'\"]');"+
     "const icon=card?.querySelector('.project-showcase-lucide');"+
     "return {slug,name:card?.querySelector('.project-showcase-title')?.textContent,"+
@@ -922,19 +922,17 @@ try{
     "unlinked:card?.classList.contains('is-coming-soon'),"+
     "src:icon?.getAttribute('src')};}))()");
   assert.deepEqual(newCards,[
-    {slug:"hidden-functions",name:"Hidden Functions",badge:"Coming Soon",
-      unlinked:true,src:publicProjectIconSource("hidden-functions")},
     {slug:"latexcel",name:"LaTeXceL",badge:"Review",
       unlinked:true,src:publicProjectIconSource("latexcel")}
-  ],"Both cards retain their original SVG paths and unlinked navigation state");
+  ],"The card retains their original SVG paths and unlinked navigation state");
   const newIconAssets=await evaluate("(async()=>Promise.all("+
-    "['hidden-functions','latexcel'].map(async slug=>{"+
+    "['latexcel'].map(async slug=>{"+
     "const response=await fetch('/assets/project-icons/'+slug+'.svg');"+
     "return {slug,ok:response.ok,contentType:response.headers.get('content-type'),"+
     "body:(await response.text()).includes('stroke-width=\"2\"')};})))()");
   assert.ok(newIconAssets.every(asset=>asset.ok&&
     asset.contentType?.startsWith("image/svg+xml")&&asset.body),
-    "Both new icons must be served as real SVG image assets");
+    "The remaining icon must be served as real SVG image assets");
   const updatedArt=await evaluate("(()=>{"+
     "const terminal=document.querySelector('[data-project-slug=\"terminal-scalars\"]');"+
     "terminal.dispatchEvent(new Event('pointerenter'));"+
@@ -1038,7 +1036,7 @@ try{
   assert.ok(Math.abs(projectsScrollMotion.canvasDelta)<1,
     "The actual WebGPU canvas remains fixed against elastic scroll");
   if(await evaluate("document.body.dataset.authGpuScene==='ready'")){
-    await until("window.__dashboardWebGPU?.projectGlass?.scrollGeometry?.presentation==='fixed-viewport-synchronized'&&window.__dashboardWebGPU?.projectGlass?.regions?.length===16",70);
+    await until("window.__dashboardWebGPU?.projectGlass?.scrollGeometry?.presentation==='fixed-viewport-synchronized'&&window.__dashboardWebGPU?.projectGlass?.regions?.length===15",70);
     const fast=await evaluate(`(()=>{
       const route=document.querySelector("#public-route-content"),canvas=document.querySelector("#dashboard-auth-glass-scene");
       const oldHeight=route.style.height,oldScroll=route.scrollTop;
@@ -1498,11 +1496,11 @@ try{
   assert.equal(await evaluate("document.querySelector('.public-projects-root .project-showcase-photo').hasAttribute('src')"),true,
     "Hover retains the exact curated project artwork source");
   if(await evaluate("document.body.dataset.authGpuScene==='ready'")){
-    await until("window.__dashboardWebGPU?.projectGlass?.count===24",70);
+    await until("window.__dashboardWebGPU?.projectGlass?.count===23",70);
     const gpu=await evaluate("window.__dashboardWebGPU.projectGlass");
     assert.equal(gpu.renderer,"shared-webgpu-glassPipeline");
     assert.equal(gpu.tint,"none");
-    assert.ok(gpu.regions?.length===16&&gpu.regions.every(r=>r.material==="clear"&&r.scheme==="dark"&&r.interactive===false&&r.clearUnderlay===false),
+    assert.ok(gpu.regions?.length===15&&gpu.regions.every(r=>r.material==="clear"&&r.scheme==="dark"&&r.interactive===false&&r.clearUnderlay===false),
       "Only the bottom region is inactive dark Clear; no glass underlay");
     assert.equal(gpu.titleGlyphGlass,true,
       "Projects heading must share the actual WebGPU glassPipeline as a glyph pane");
@@ -1698,7 +1696,7 @@ try{
   assert.equal(await evaluate("document.querySelector('.public-projects-filter-option[data-category=CLIs]').classList.contains('is-selected')"),true);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=Extensions]').click()");
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=CLIs]').click()");
-  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),16);
+  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),15);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=MCPs]').click()");
   assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),4);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=Libraries]').click()");
@@ -1706,7 +1704,7 @@ try{
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=MCPs]').click()");
   assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),2);
   await evaluate("document.querySelector('.public-projects-filter-option[data-category=Libraries]').click()");
-  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),16);
+  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),15);
   if(await evaluate("document.body.dataset.authGpuScene==='ready'")){
     await until("window.__dashboardWebGPU?.sourceComposition?.nativeOccluded>0",80,40);
     const native=await evaluate("(()=>{const a=[...document.querySelectorAll('.project-showcase-content[data-native-glass-occluded]')];"+
@@ -1741,7 +1739,7 @@ try{
     "The reversed search capsule must be visually fully collapsed");
   await until("document.querySelector('.public-projects-search-field').getBoundingClientRect().width===0&&getComputedStyle(window.__searchMorphProbe.ring).d===window.__searchMorphProbe.before.ring&&getComputedStyle(window.__searchMorphProbe.handle).d===window.__searchMorphProbe.before.handle",40,30);
   assert.equal(await evaluate("document.querySelector('.public-projects-search-input').disabled"),true);
-  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),16);
+  assert.equal(await evaluate("document.querySelectorAll('.project-showcase-card:not([hidden])').length"),15);
   if(await evaluate("document.body.dataset.authGpuScene==='ready'")){
     const controlAudit=await evaluate("window.__dashboardWebGPU.projectGlass");
     assert.equal(controlAudit.materialReference,"shared-per-surface-Clear");
@@ -1819,7 +1817,7 @@ try{
   // wallpaper, logo, upper GPU canvas or global navigation).
   await send("Page.navigate",{url:origin+"/projects"});
   await until("location.pathname==='/projects'&&"+
-    "document.querySelectorAll('.public-projects-root .project-showcase-card').length===16",190);
+    "document.querySelectorAll('.public-projects-root .project-showcase-card').length===15",190);
   assert.equal(await evaluate("document.body.dataset.directLogin"),"true");
   const descriptionViewport=await evaluate("({width:innerWidth,height:innerHeight})");
   await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
@@ -1890,12 +1888,12 @@ try{
   await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
   await until("innerWidth===390&&Math.abs(parseFloat(document.querySelector('.project-showcase-number').style.getPropertyValue('--project-detail-icon-y'))||0)<.01",100,30);
   await evaluate("document.querySelector('.public-projects-back').click()");
-  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===16",100,30);
+  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
   assert.equal(await evaluate("getComputedStyle(document.querySelector('#dashboard-title')).visibility"),"hidden");
   await evaluate("history.forward()");
   await until("location.hash==='#chatstore'&&!!document.querySelector('.public-project-detail')",100,30);
   await evaluate("history.back()");
-  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===16",100,30);
+  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
   await send("Page.navigate",{url:origin+"/projects#lightworks"});
   await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
   await send("Page.reload",{ignoreCache:true});
@@ -1911,9 +1909,9 @@ try{
   await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
   await until("innerWidth===390",60,30);
   await evaluate("document.querySelector('.public-projects-back').click()");
-  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===16",100,30);
+  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
   // The dedicated title overrides must fit alongside the original icon.
-  for(const [slug,name] of [["hidden-functions","Hidden Functions"],["terminal-scalars","Terminal Scalars"],["apple-hig-reader","Apple HIGs Reader"],["protocol-monitor-pruner","Protocol Monitor Pruner"],["liquid-plexiglass-26","Liquid Plexiglass 26"]]){
+  for(const [slug,name] of [["terminal-scalars","Terminal Scalars"],["apple-hig-reader","Apple HIGs Reader"],["protocol-monitor-pruner","Protocol Monitor Pruner"],["liquid-plexiglass-26","Liquid Plexiglass 26"]]){
     await evaluate("location.hash="+JSON.stringify(slug));
     await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==="+JSON.stringify(slug),100,30);
     for(const width of [320,1000]){
@@ -1925,7 +1923,7 @@ try{
     }
   }
   await evaluate("location.hash=''");
-  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===16",100,30);
+  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
   await send("Emulation.setDeviceMetricsOverride",{...descriptionViewport,deviceScaleFactor:1,mobile:false});
   await until("innerWidth==="+descriptionViewport.width,60,30);
   await evaluate("document.querySelector('.public-projects-back').click()");

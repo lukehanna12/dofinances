@@ -3,7 +3,6 @@ export const PROJECT_ICON_REVISIONS=Object.freeze({
   "apple-higs-reader.v4": "520a704fc4ff26ce349ed0aecaeaf17416d8026457a0ac429f574bdfbb43babd",
   "colosseum-lucide.v2": "0b8f6d2f538ff58de790a97e40a436b8f9b202a6f48851fe3fd847d51489b012",
   "folder-bookmark": "840807c449a0e656a9933b57ba9c08aaf7d9aa286016161542ec7bf91e860f76",
-  "hidden-functions": "15f86eff7c936dc01affdfa63080e387abcd1d29712436421a077310833187a8",
   "latexcel": "af19d6e4edd091ca4a449b97d57fbe14795194f5462c26b44b816209d944fb7e",
   "lens": "ef4fce8dd648eaa6a6533e6b1dd08729377424707851cbeabdfc2659b30b583b",
   "lightworks.v3": "26b7271b9841727560e3d4d8b5165020c9c3dc4726f3a636a6c50695717d082a",

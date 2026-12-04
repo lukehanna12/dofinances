@@ -10,7 +10,7 @@ export {readSurfaceLight,advanceSurfaceEmission,tubeSurfaceNormal,roundedTileSur
 export const ICON_GLOW_HUES=Object.freeze([
   [350,278],[32,92],[156,219],[264,333],
   [192,267],[307,17],[78,151],[218,291],
-  [12,71],[126,196],[282,344],[177,249],
+  [12,71],[126,196],[177,249],
   [50,350],[329,52],[239,174],[145,65]
 ].map(pair=>Object.freeze(pair)));
 // Match perceived base lightness, not HSL's hue-dependent lightness.
@@ -67,7 +67,6 @@ export const ICON_GLOW_FIELDS=Object.freeze([
   [95,88,112,83,9,14,50,77,59,84],
   [6,12,92,109,77,73,75,45,46,73],
   [24,48,77,91,96,44,36,89,55,90],
-  [63,96,54,111,19,9,82,46,50,78],
   [91,9,111,65,18,81,49,84,43,87],
   [35,12,79,105,90,63,45,63,61,80],
   [12,87,94,78,64,4,77,42,49,85],

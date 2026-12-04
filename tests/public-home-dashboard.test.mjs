@@ -189,22 +189,22 @@ test("Viewport side fades alter square alpha only, while the photo and logo stay
     "The private Dashboard renderer must remain untouched");
   assert.doesNotMatch(style,/\.cta6\{[^}]*width:\s*(?!1080px)\d+px;/);
 });
-test("sixteen Home mosaic icons share Projects' canonical SVG sources and stay black",()=>{
+test("fifteen Home mosaic icons share Projects' canonical SVG sources and stay black",()=>{
  const mosaic=asset("assets/home-dashboard/dashboard-mosaic.js");
  const publicProject=asset("assets/public-projects-entry.js");
  const projectCSS=asset("assets/public-projects.css");
  const homeCSS=asset("assets/public-home.css");
- assert.equal(PROJECT_SHOWCASE.length,16);
- assert.equal(Object.keys(PROJECT_CARD_ICONS).length,16);
+ assert.equal(PROJECT_SHOWCASE.length,15);
+ assert.equal(Object.keys(PROJECT_CARD_ICONS).length,15);
  const match=mosaic.match(/const HOME_ICON_POSITIONS=Object\.freeze\((\[[^\n]*\])\)/);
- assert.ok(match,"Preserve the 16 original mosaic slot positions");
+ assert.ok(match,"Preserve the 15 remaining original mosaic slot positions");
  const positions=JSON.parse(match[1]);
- assert.equal(positions.length,16);
- assert.equal(new Set(positions).size,16);
+ assert.equal(positions.length,15);
+ assert.equal(new Set(positions).size,15);
  assert.deepEqual(positions,["0:1","0:5","0:8","1:0","1:6","1:9",
-   "2:1","2:9","3:0","3:10","4:2","4:5","4:8","5:1","5:6","5:9"]);
+   "2:1","2:9","3:0","3:10","4:5","4:8","5:1","5:6","5:9"]);
  const ordered=sortHomeProjectShowcase(PROJECT_SHOWCASE);
- assert.deepEqual(ordered.map(p=>p.slug),["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","hidden-functions","latexcel","colosseum","terminal-scalars","thin-airbrush","app-caviar"]);
+ assert.deepEqual(ordered.map(p=>p.slug),["bootscript","lightworks","github-readme-chrome-extension","apple-hig-reader","unicode-plus","protocol-monitor-pruner","ozoning-board","chatgpt-chat-save-chrome-extension","liquid-plexiglass-26","3d-liquid-glass-26-swift-package","latexcel","colosseum","terminal-scalars","thin-airbrush","app-caviar"]);
  assert.ok(ordered.every(p=>publicProjectIconSource(p.slug)===
    "/assets/project-icons/"+PROJECT_CARD_ICONS[p.slug]+".svg?v="+PROJECT_ICON_REVISIONS[PROJECT_CARD_ICONS[p.slug]]));
  for(const project of ordered)assert.ok(

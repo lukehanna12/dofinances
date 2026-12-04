@@ -285,13 +285,13 @@ try{
   assert.ok(g.items.every(item=>item.glass),"All three CTAs share the WebGPU glass contract");
   assert.deepEqual(g.iconRefs.map(({slug,src})=>[slug,src]),
     sortHomeProjectShowcase(PROJECT_SHOWCASE).map(p=>[p.slug,publicProjectIconSource(p.slug)]),
-    "Home's 16 icon squares must reference the exact same project assets as Projects");
+    "Home's 15 icon squares must reference the exact same project assets as Projects");
   assert.ok(g.iconRefs.every(icon=>!icon.collidesWithProjectCards),
     "Home icon attributes must never shadow Projects card slug selectors");
   assert.ok(g.iconRefs.every(icon=>icon.tag==="IMG"&&icon.black&&icon.loaded),
     "Every Home icon must load its shared SVG asset in black, including GPU mode");
   assert.ok(g.iconRefs.every(icon=>!icon.selectable&&!icon.draggable),"Home icons never participate in native selection or image dragging");
-  assert.ok(g.iconRefs.every(icon=>icon.registered&&icon.tint==="white"&&icon.tintOpacity===.2),"All sixteen Home icons use the Projects Clear silhouette tint");
+  assert.ok(g.iconRefs.every(icon=>icon.registered&&icon.tint==="white"&&icon.tintOpacity===.2),"All fifteen Home icons use the Projects Clear silhouette tint");
   assert.ok(g.items.every(item=>parseFloat(item.radius)===12&&parseFloat(item.radius)<Math.min(item.rect.width,item.rect.height)/2),"All three CTAs are rounded rectangles");
   assert.ok(g.items.every(item=>item.background==="rgb(0, 0, 0)"&&item.tint===0),
     "Every button must be solid opaque black at rest, including with GPU ready");
@@ -571,8 +571,8 @@ try{
    await evaluate("new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))");
    assert.equal(await evaluate('getComputedStyle(document.getElementById("dashboard-title")).visibility'),"hidden");
    const cards=await evaluate('(()=>[...document.querySelectorAll(".project-showcase-grid .project-showcase-card")].map(c=>{const t=c.querySelector(".project-showcase-title"),b=c.querySelector(".project-showcase-regular-boundary"),r=c.getBoundingClientRect();return {slug:c.dataset.projectSlug,lines:t.querySelectorAll(".project-showcase-title-line").length,size:parseFloat(getComputedStyle(t).fontSize),band:b.getBoundingClientRect().height,width:r.width,overflow:[...t.querySelectorAll(".project-showcase-title-line")].some(l=>l.getBoundingClientRect().right>r.right+.5)};}))()');
-   assert.equal(cards.length,16);
-   for(const [slug,lines] of [["bootscript",1],["hidden-functions",2]]){
+   assert.equal(cards.length,15);
+   for(const [slug,lines] of [["bootscript",1],["terminal-scalars",2]]){
     const ref=cards.find(c=>c.slug===slug);
     for(const c of cards.filter(c=>c.lines===lines)){
      near(c.width,ref.width,"Card width "+c.slug,width);

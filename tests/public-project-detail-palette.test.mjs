@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES} from "../sites/_apex/assets/public-projects-catalog.js";
 import {rgbFromHex} from "../sites/_apex/assets/home-dashboard/dashboard-tint.js";
 
-test("dedicated project page palette covers all sixteen stable project slugs",()=>{
+test("dedicated project page palette covers all fifteen stable project slugs",()=>{
   const expected={
   "colosseum": {
     "bg": "#111915",
@@ -17,10 +17,6 @@ test("dedicated project page palette covers all sixteen stable project slugs",()
   "app-caviar": {
     "bg": "#1F2125",
     "text": "#c4bfb6"
-  },
-  "hidden-functions": {
-    "bg": "#0c0c0c",
-    "text": "#ffffff"
   },
   "terminal-scalars": {
     "bg": "#060307",

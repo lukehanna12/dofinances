@@ -7,18 +7,18 @@ import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource}
   from "../public-projects-catalog.js";
 import {registerGlassSilhouette} from "./dashboard-glass-silhouette.js";
 
-// Preserve all sixteen ORIGINAL 11x6 icon slots. Each slot receives the
+// Preserve the fifteen remaining ORIGINAL 11x6 icon slots. Each slot receives the
 // corresponding project from the existing Home-specific ordering.
 // Updating an icon in PROJECT_CARD_ICONS (or its SVG file) updates BOTH
 // public screens without touching this module. The /app mosaic is untouched.
-const HOME_ICON_POSITIONS=Object.freeze(["0:1","0:5","0:8","1:0","1:6","1:9","2:1","2:9","3:0","3:10","4:2","4:5","4:8","5:1","5:6","5:9"]);
+const HOME_ICON_POSITIONS=Object.freeze(["0:1","0:5","0:8","1:0","1:6","1:9","2:1","2:9","3:0","3:10","4:5","4:8","5:1","5:6","5:9"]);
 const sortedProjects=sortHomeProjectShowcase(PROJECT_SHOWCASE);
 const positionProjects=new Map(HOME_ICON_POSITIONS.map((position,index)=>
   [position,sortedProjects[index]]).filter(([,project])=>
     Boolean(project&&publicProjectIconSource(project.slug))));
-// Explicit additions keep the 16 icon SLOTS and original lattice intact.
+// Explicit additions keep the remaining icon SLOTS and original lattice intact.
 // One new clear square in row 3, column 3: three columns right of Palette (3:0).
-const centerGlass=new Set(["2:4","2:6","3:5","3:3","4:3"]);
+const centerGlass=new Set(["4:2","2:4","2:6","3:5","3:3","4:3"]);
 // Seventh row, left to right: 1 = icon-less glass; 0 = empty slot.
 // Exact requested pattern: 11010100101 (six glass squares).
 const entryGlassColumns=new Set([0,1,3,5,8,10]);
