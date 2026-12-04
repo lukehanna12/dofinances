@@ -156,6 +156,8 @@ try{
     await evalJS('(()=>{const n=document.querySelector("#mosaic-canvas-study select[aria-label=Backdrop]");n.value="checker";n.dispatchEvent(new Event("change"));})()');
     await until('document.body.dataset.canvasBackdrop==="checker"&&document.querySelector("#mosaic-canvas-backdrop[data-glass-paint=scene]")',"Canvas checkerboard scene");
     assert.equal(await evalJS('document.querySelector("[data-canvas-specimen]").textContent'),"Mosaic");
+    assert.equal(await evalJS('document.querySelector(".cta6-bottom-action").children.length'),1,"Canvas ships only its specimen, even in corner layout");
+    assert.equal(await evalJS('!!document.querySelector("[data-studio-extra-clock],[data-studio-utility]")'),false,"No inherited corner labels or utility controls");
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.canvasStudy?.active&&window.__dashboardWebGPU?.canvasStudy?.drawnSquares===0&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"Actual GPU specimen without landing squares");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),1);
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);

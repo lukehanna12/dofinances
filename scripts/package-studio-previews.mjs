@@ -148,7 +148,12 @@ export function packageStudio(output){
       const drawer='<aside id="studio-mosaic-drawer" aria-label="Mosaic material controls" data-open="false" inert></aside>\n<button id="studio-mosaic-toggle" type="button" aria-controls="studio-mosaic-drawer" aria-expanded="false"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg><span>Mosaic controls</span></button>\n';
       // The synchronous navigation bootstrap creates the tint controls,
       // so both drawer nodes must precede that script in document order.
-      const specimen=once(canvas,'data-studio-projects-clock data-glass-text="clock-text" data-glass-material="clock-text" data-public-target="/projects">Projects','data-studio-projects-clock data-canvas-specimen data-glass-text="clock-text" data-glass-material="clock-text" tabindex="-1" aria-hidden="true">Mosaic');
+      // Do not ship the landing actions into Canvas at all. Retain the shared
+      // glyph carrier and parent geometry, not the responsive corner controls.
+      const specimenGroup=/<div class="cta6-bottom-action"[^>]*>[\s\S]*?<\/div>/g;
+      const groups=[...canvas.matchAll(specimenGroup)];
+      if(groups.length!==1)throw Error("Canvas specimen group contract changed");
+      const specimen=once(canvas,groups[0][0],'<div class="cta6-bottom-action" role="group" aria-label="Mosaic specimen"><button class="cta6-action" type="button" data-studio-projects-clock data-canvas-specimen data-glass-text="clock-text" data-glass-material="clock-text" tabindex="-1" aria-hidden="true">Mosaic</button></div>');
       const withDrawer=once(specimen,'<aside id="studio-preview-sidebar"',drawer+'<aside id="studio-preview-sidebar"');
       const editor=once(once(withDrawer,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>'),"</body>",'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
       const study=once(once(editor,"</head>",'<link rel="stylesheet" href="/assets/mosaic-canvas-study.css?v='+version("mosaic-canvas-study.css")+'">\n</head>'),"<title>DoFinances</title>","<title>Mosaic Canvas | DoFinances</title>");
