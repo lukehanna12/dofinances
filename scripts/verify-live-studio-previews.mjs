@@ -528,7 +528,7 @@ try{
         const center=(Math.floor(off.size/2)*off.size+Math.floor(off.size/2))*3;
         const centerError=Math.abs(peak.emitted[center]*.97-off.emitted[center]);
         let directional=null;
-        if(document.body.dataset.studioPreview==="landing-page"){
+        if(document.body.dataset.studioPreview==="landing-page"||document.body.dataset.publicLandingDesign==="mosaic"){
           const left={proximity:1,sourceX:.23,sourceY:.5,core:1},right={...left,sourceX:.77};
           await step(3400,1,1,left);const a=await step(3490,1,1,left);
           const b=await step(3580,1,1,right);
@@ -544,9 +544,8 @@ try{
       }finally{m.disposeSurfaceLight(state);tile.remove();}
     })()`);
     assert.equal(result.backend,"worker");assert.equal(result.mesh,"continuous-adaptive-triangles");
-    if(apex){assert.equal(result.fade,90);assert.ok(result.rise[2]===1);assert.deepEqual(result.fall,[1,.5,0]);}
-    else {assert.equal(result.fade,3000);assert.ok(result.rise[1]>0&&result.rise[2]>=result.rise[1]);assert.ok(result.fall[1]>.9*result.fall[0]&&result.fall[2]>.9*result.fall[0]);}
-    if(!apex){const d=result.directional;assert.ok(d.rightGain>.015&&d.leftGain>-.015,"Actual rendered perimeter follows position without instant erasure "+JSON.stringify(d));assert.ok(d.release[0]>0&&d.release[1]>0&&d.release[2]===0,"Perimeter retains a full three-second release "+JSON.stringify(d));}
+    assert.equal(result.fade,3000);assert.ok(result.rise[1]>0&&result.rise[2]>=result.rise[1]);assert.ok(result.fall[1]>.9*result.fall[0]&&result.fall[2]>.9*result.fall[0]);
+    {const d=result.directional;assert.ok(d.rightGain>.015&&d.leftGain>-.015,"Actual rendered perimeter follows position without instant erasure "+JSON.stringify(d));assert.ok(d.release[0]>0&&d.release[1]>0&&d.release[2]===0,"Perimeter retains a full three-second release "+JSON.stringify(d));}
     assert.ok(result.otherGlow>0&&result.reverseError<.00001&&result.cleared===0,"Actual icon light follows the same optical field at equal rising and falling power and clears");
     assert.ok(result.maxCanvasError<.012,"Actual displayed light matches the audited optical field");
     console.log("PASS: "+origin+" live independent perimeter fade, native worker/canvas and unchanged icon decay "+JSON.stringify(result));
@@ -882,6 +881,11 @@ try{
   await until('document.readyState==="complete"&&document.querySelectorAll(".studio-square-glow").length===15',"live Home shared glow");
   // Validate the actual GPU render target before exercising hit testing.
   await waitGPU("Apex live GPU attachment ready");
+  await until('document.body.dataset.publicLandingDesign==="mosaic"&&document.body.dataset.studioTopbar==="custom"&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"promoted real Mosaic landing");
+  assert.equal(await evalJS('document.querySelector("#studio-preview-sidebar,#studio-mosaic-drawer")===null'),true);
+  assert.equal(await evalJS('document.querySelector("[data-studio-extra-clock=signin]").dataset.publicTarget'),"/login");
+  assert.deepEqual((await evalJS('[...document.querySelectorAll("#global-menu-links button,#public-menu-panel button")].map(n=>n.textContent)')).sort(),["Home","About","Work","Contact"].sort());
+  await until('document.body.dataset.homeLayout==="centered"||window.__dashboardWebGPU?.studioCornerClocks?.signin?.coverage>0',"real responsive Mosaic controls");
   await until('document.querySelectorAll("[data-home-project-link]:not([inert])").length===15&&!document.getElementById("cta6-mosaic").hasAttribute("aria-hidden")',"live project links exposed after GPU startup");
   await pause(650);
   const linked=await evalJS(`(async()=>{
@@ -976,6 +980,12 @@ try{
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/projects"&&!location.hash&&document.querySelectorAll(".project-showcase-grid .project-showcase-card").length===15',"Direct project back still opens gallery");
   console.log("PASS: fifteen live project links, exact rounded core, desktop and touch navigation, drag exclusion, homepage return, browser history and gallery fallback");
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1600,height:940,deviceScaleFactor:1,mobile:false});
+  await cmd("Page.navigate",{url:apex+"/?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
+  await until('window.__dofPublicRouter?.state==="home"&&document.body.dataset.homeLayout==="corner"&&getComputedStyle(document.querySelector("[data-studio-extra-clock=signin]")).display!=="none"',"wide production sign-in control");
+  await until('window.__dashboardWebGPU?.studioCornerClocks?.signin?.coverage>0',"wide production sign-in glyph");
+  await evalJS('document.querySelector("[data-studio-extra-clock=signin]").click()');
+  await until('location.pathname==="/login"&&window.__dofPublicRouter?.state==="login"&&!!document.querySelector(".auth3-root")',"wide Mosaic sign-in routes to actual login");
   }
 }finally{
   try{socket?.close();}catch{}

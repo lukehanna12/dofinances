@@ -155,9 +155,9 @@ jobs:
           set -euo pipefail
           mkdir -p sites/_apex/login sites/_apex/projects sites/_apex/assets
           cp -R dist/assets/. sites/_apex/assets/
-          node scripts/package-public-home-optics.mjs sites/_apex
-          sed -e 's/<body class="public-home">/<body class="public-home" data-public-route="leaving" data-direct-login="true">/' -e 's/<title>DoFinances<\/title>/<title>Sign in | DoFinances<\/title>/' sites/_apex/index.html > sites/_apex/login/index.html
-          sed -e 's/<body class="public-home">/<body class="public-home" data-public-route="leaving" data-direct-login="true">/' -e 's/<title>DoFinances<\/title>/<title>Projects | DoFinances<\/title>/' sites/_apex/index.html > sites/_apex/projects/index.html
+          node scripts/promote-studio-landing.mjs sites/_apex
+          sed -e 's/<body class="public-home" /<body class="public-home" data-public-route="leaving" data-direct-login="true" /' -e 's/<title>DoFinances<\/title>/<title>Sign in | DoFinances<\/title>/' sites/_apex/index.html > sites/_apex/login/index.html
+          sed -e 's/<body class="public-home" /<body class="public-home" data-public-route="leaving" data-direct-login="true" /' -e 's/<title>DoFinances<\/title>/<title>Projects | DoFinances<\/title>/' sites/_apex/index.html > sites/_apex/projects/index.html
           test -s sites/_apex/login/index.html
           test -s sites/_apex/projects/index.html
           test -s sites/_apex/assets/public-login-manifest.json
@@ -265,7 +265,11 @@ jobs:
           curl --retry 3 --retry-delay 2 -fsSL --max-time 20 https://dofinances.com/ -o "$home"
           grep -Fq 'id="cta6-mosaic"' "$home"
           grep -Fq 'id="dashboard-title" data-glass-text="clock-text" data-glass-material="clock-text">DoFinances' "$home"
-          grep -Fq 'Quick Downloads' "$home"
+          grep -Fq 'data-public-landing-design="mosaic"' "$home"
+          grep -Fq 'data-studio-extra-clock="signin" data-public-target="/login"' "$home"
+          grep -Fq 'public-landing-design.css?v=' "$home"
+          ! grep -Fq 'id="studio-preview-sidebar"' "$home"
+          ! grep -Fq 'id="studio-mosaic-drawer"' "$home"
           grep -Fq 'href="/login">Sign in' "$home"
           for path in \
             /assets/public-home.css \
