@@ -566,7 +566,9 @@ test("Original full WebGPU glass is the default; the scroll-composited hybrid re
   assert.match(css,/body\.public-home\[data-auth-glass-mode="compositor"\] \.auth3-root \[data-auth-glass-card\]/);
   assert.match(css,/-webkit-backdrop-filter:blur\(var\(--glass-fallback-blur,8px\)\)/);
   assert.match(homeCss,/z-index:2;\s*opacity:1!important;\s*visibility:visible!important/);
-  assert.match(renderer,/if\(authContext\)\{/);
+  assert.match(renderer,/if\(authContext\|\|OFFSCREEN_CI\)\{\s*authUniform\.set\(uniform\)/);
+  assert.match(renderer,/const authContext=OFFSCREEN_CI\?null:authCanvas\.getContext\("webgpu"\)/);
+  assert.match(renderer,/if\(!OFFSCREEN_CI&&!authContext\)throw new Error/);
   assert.match(renderer,/if\(!authContext\|\|!instanceCount\|\|stopped\)return false/);
   assert.match(renderer,/audit\.authPresentation=authUsesCompositor\(\)\?/);
   assert.match(renderer,/drawHomeRuns\(pass,homeRuns\)/,"Homepage square WebGPU rendering retains the original pipeline and instance order");
