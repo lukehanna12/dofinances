@@ -185,3 +185,14 @@ test("Canvas evaluation backdrops are deterministic authored sources",async()=>{
 });
 
 test("Standalone Canvas material starts independently of landing target states",async()=>{const {freshSpecimen,CANVAS_MATERIAL_KEY}=await import("../studio/previews/mosaic-lab.js");const a=freshSpecimen(),b=freshSpecimen();assert.equal(a.fields.text,"Mosaic");assert.equal(a.fields.scale,1);assert.equal(a.fields.size,96);a.material.edge[0]=0;assert.equal(b.material.edge[0],1);assert.notEqual(CANVAS_MATERIAL_KEY,"dofinances.studio.mosaic.states.v1");});
+
+test("Adaptive Canvas uses simultaneous curves and removes redundant control copy",()=>{
+ const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
+ const lab=read("mosaic-lab.js"),css=read("mosaic-lab.css"),study=read("mosaic-canvas-study.js");
+ assert.doesNotMatch(lab,/mosaic-description|Changes apply directly to the specimen|el\("details"/);
+ assert.match(lab,/mosaic-curve-grid/);
+ assert.match(lab,/index===null\?label:index\*25\+"%"/);
+ assert.match(css,/repeat\(5,minmax\(0,1fr\)\)/);
+ assert.match(css,/grid-template-columns:28px minmax\(0,1fr\) 54px/);
+ assert.doesNotMatch(study,/Reset backdrop|mosaic-study-receipt/);
+});

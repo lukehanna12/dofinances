@@ -170,6 +170,17 @@ try{
     await until('Math.abs(document.getElementById("studio-mosaic-drawer").getBoundingClientRect().bottom-innerHeight)<1',"bottom anchored drawer");
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-tabs button").length'),5);
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),1);
+    // All five Adaptive curves must be visible, with aligned rows and editable values.
+    assert.equal(await evalJS('!!document.querySelector(".mosaic-description,.mosaic-study-receipt,#mosaic-canvas-study button")'),false);
+    assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab > p[role=status]").hidden'),true);
+    await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+    await evalJS('document.querySelector(".mosaic-simple-tabs button:nth-child(5)").click()');
+    await until('document.querySelector("[data-section=adaptive].mosaic-simple-page:not([hidden])")!==null',"Adaptive controls visible");
+    const adaptiveLayout=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.querySelector(".mosaic-simple-page[data-section=adaptive]"),g=p.firstElementChild,c=[...g.children],r=c.map(x=>x.getBoundingClientRect());return {groups:c.length,points:c.map(x=>x.querySelectorAll("input[type=range]").length),row:r.every(x=>Math.abs(x.top-r[0].top)<1),aligned:c.every(x=>{const rows=[...x.querySelectorAll(".mosaic-simple-control")];return rows.every(y=>{const a=y.querySelector(".mosaic-control-title").getBoundingClientRect(),b=y.querySelector("input[type=range]").getBoundingClientRect(),n=y.querySelector("input[type=number]").getBoundingClientRect();return a.right<=b.left+1&&b.right<=n.left+1&&Math.abs(a.y+a.height/2-n.y-n.height/2)<2})}),fits:d.scrollHeight<=d.clientHeight+1&&d.scrollWidth<=d.clientWidth+1};})()');
+    assert.deepEqual(adaptiveLayout,{groups:5,points:[5,5,5,5,5],row:true,aligned:true,fits:true},"All Adaptive points fit in one desktop drawer without scrolling");
+    await evalJS('(()=>{const i=document.querySelector("[data-section=adaptive] input[data-material-key=edge]");i.value=".75";i.dispatchEvent(new Event("change"));})()');
+    await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.material.edge[0]===.75',"Adaptive material lane applied");
+    await evalJS('document.querySelector(".mosaic-reset-all").click();document.querySelector(".mosaic-simple-tabs button:first-child").click()');
     const oldLanding=await evalJS('localStorage.getItem("dofinances.studio.mosaic.states.v1")');
     await evalJS('(()=>{const i=document.querySelector("[data-material-key=size]");i.value="82";i.dispatchEvent(new Event("change"));})()');
     await until('getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontSize==="82px"',"Standalone font size applied");

@@ -27,9 +27,28 @@
 #studio-mosaic-lab input[type=range]{width:100%;padding:0;accent-color:#eee;cursor:pointer}
 #studio-mosaic-lab input[type=color]{height:28px;width:100%;padding:2px}
 #studio-mosaic-lab input[type=checkbox]{justify-self:start;accent-color:#eee}
-#studio-mosaic-lab .mosaic-advanced-curve{grid-column:1/-1;border:1px solid #292929;border-radius:6px;padding:6px}
-#studio-mosaic-lab summary{cursor:pointer;font-weight:600;margin:2px 0}
-#studio-mosaic-lab details[open] summary{margin-bottom:6px}
+/* Adaptive: five simultaneous curves, with the same three aligned columns in each. */
+#studio-mosaic-drawer[data-section=adaptive]{height:auto}
+#studio-mosaic-drawer[data-section=adaptive] #studio-mosaic-lab{max-width:1600px}
+#studio-mosaic-lab [data-section=adaptive]>.mosaic-simple-grid{
+  grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-items:start
+}
+#studio-mosaic-lab .mosaic-advanced-curve{
+  min-width:0;display:grid;grid-template-rows:32px 14px auto;gap:2px;padding:6px;
+  background:#111;border:1px solid #292929;border-radius:6px
+}
+#studio-mosaic-lab .mosaic-advanced-curve h3{font-size:11px;line-height:1.2;font-weight:650;margin:0;align-self:end}
+#studio-mosaic-lab .mosaic-curve-axis{line-height:1.1;white-space:nowrap}
+#studio-mosaic-lab .mosaic-curve-grid{display:grid;grid-template-columns:28px minmax(0,1fr) 54px;gap:3px 4px;align-items:center}
+#studio-mosaic-lab .mosaic-curve-grid .mosaic-simple-control,
+#studio-mosaic-lab .mosaic-curve-grid .mosaic-slider-pair{display:contents}
+#studio-mosaic-lab .mosaic-curve-grid .mosaic-control-title{font-size:10px;font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+#studio-mosaic-lab .mosaic-curve-grid input[type=number]{width:100%;min-height:26px;padding:2px 3px;font-size:11px;font-variant-numeric:tabular-nums}
+#studio-mosaic-lab .mosaic-curve-grid input[type=range]{min-width:0;margin:0}
+@media(max-width:999px){#studio-mosaic-lab [data-section=adaptive]>.mosaic-simple-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:639px){#studio-mosaic-lab [data-section=adaptive]>.mosaic-simple-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:359px){#studio-mosaic-lab .mosaic-curve-grid{grid-template-columns:26px minmax(0,1fr) 46px;gap:3px}}
+@media(pointer:coarse){#studio-mosaic-lab .mosaic-curve-grid input[type=number]{min-height:32px}}
 #studio-mosaic-lab :focus-visible,#studio-mosaic-toggle:focus-visible,#mosaic-canvas-study :focus-visible{outline:2px solid #fff;outline-offset:2px}
 body[data-mosaic-popout=true] #studio-mosaic-drawer{z-index:2147483647;inset:0;width:100%;height:100dvh;max-height:none;border:0;border-radius:0;transform:none;visibility:visible;padding-bottom:env(safe-area-inset-bottom,0px)}
 body[data-mosaic-popout=true] :is(#studio-mosaic-toggle,#studio-preview-sidebar,#studio-preview-toggle){display:none!important}

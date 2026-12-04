@@ -33,9 +33,7 @@ export function mountCanvasStudy(){
  for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Original photograph",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Custom color",gradient:"Luminance ramp",bands:"Grayscale steps",checker:"Checkerboard",detail:"Dense detail",spectrum:"Color boundaries"})[k]}));
  const label=make("label");label.append(make("span",{textContent:"Backdrop"}),backdrop);
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
- const reset=make("button",{type:"button",textContent:"Reset backdrop"});reset.onclick=()=>{Object.assign(cfg,defaults);sync();};
- const receipt=make("span",{className:"mosaic-study-receipt",role:"status"});
- root.append(title,label,color,reset,receipt);
+ root.append(title,label,color);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null;
@@ -52,8 +50,6 @@ export function mountCanvasStudy(){
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}
  }
  backdrop.onchange=()=>{cfg.backdrop=backdrop.value;sync();};color.onchange=()=>{cfg.color=color.value;sync();};sync();
- const updateStatus=()=>{const status=document.body.dataset.gpuScene;root.dataset.gpu=status||"pending";receipt.textContent=status==="ready"?"WebGPU":status==="fallback"?"GPU unavailable":"Starting renderer";};
- new MutationObserver(updateStatus).observe(document.body,{attributes:true,attributeFilter:["data-gpu-scene"]});updateStatus();
  const drawer=document.getElementById("studio-mosaic-drawer");
  function positionSpecimen(){const top=root.getBoundingClientRect().bottom+8,bottom=drawer?.dataset.open==="true"?innerHeight-drawer.offsetHeight:innerHeight-46;document.body.style.setProperty("--canvas-live-center",Math.max(top,(top+bottom)/2)+"px");}
  const observer=new ResizeObserver(positionSpecimen);observer.observe(root);if(drawer){observer.observe(drawer);new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open"]});}
