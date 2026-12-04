@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseProviderHealth,initColosseumProviders}
+import {parseProviderHealth,initColosseumProviders,pendingProviderGrants,applyProviderGrants}
   from "../sites/_apex/app/assets/providers.js";
 
 const read=path=>readFile(new URL(path,import.meta.url),"utf8");
@@ -135,4 +135,39 @@ test("provider health parses real gateway check shape without overstating author
  assert.equal(data.overall,"healthy");
  assert.throws(()=>parseProviderHealth({name:"system.status",sections:{}}),/not available/);
  assert.throws(()=>parseProviderHealth({name:"random",sections:{}}),/unexpected format/);
+});
+
+test("Enable all tools plans only appropriate missing grants for the selected connected provider",()=>{
+ const d={uid:"a5c121",status:"connected",tools:[{name:"read_range",readOnly:true,approved_effect:null},{name:"write_range",readOnly:false,approved_effect:null},{name:"ping",readOnly:true,approved_effect:"read"}]};
+ const grants=pendingProviderGrants(d);
+ assert.deepEqual(grants,[{action:"grant",uid:d.uid,tool:"read_range",effect:"read"},{action:"grant",uid:d.uid,tool:"write_range",effect:"write"}]);
+ assert.deepEqual(pendingProviderGrants({...d,status:"disconnected"}),[]);
+ assert.deepEqual(pendingProviderGrants({...d,tool_error:"unavailable"}),[]);
+ assert.deepEqual(pendingProviderGrants({...d,tools:[{name:"unknown"}]}),[]);
+ assert.deepEqual(pendingProviderGrants({...d,tools:[d.tools[0],d.tools[0]]}),[]);
+ assert.deepEqual(pendingProviderGrants({...d,tools:d.tools.map(t=>({...t,approved_effect:t.readOnly?"read":"write"}))}),[]);
+});
+test("bulk enable confirms every existing grant endpoint response and stops safely on failure",async()=>{
+ const grants=[{action:"grant",uid:"a5c121",tool:"read_range",effect:"read"},{action:"grant",uid:"a5c121",tool:"write_range",effect:"write"},{action:"grant",uid:"a5c121",tool:"ping",effect:"read"}];
+ const calls=[],progress=[];
+ const approve=async g=>{calls.push(g);return {...g,status:"approved"};};
+ assert.equal((await applyProviderGrants(grants,approve,(done,total)=>progress.push([done,total]))).status,"approved");
+ assert.deepEqual(calls,grants);assert.deepEqual(progress,[[1,3],[2,3],[3,3]]);
+ calls.length=0;
+ const partial=await applyProviderGrants(grants,async g=>{calls.push(g);if(g.tool==="write_range")throw Error("connection changed");return {...g,status:"approved"};});
+ assert.equal(partial.status,"partial");assert.deepEqual(calls,grants.slice(0,2));assert.match(partial.summary,/Confirmed 1 of 3/);
+ const mismatch=await applyProviderGrants(grants,async g=>({...g,uid:"a5c122",status:"approved"}));
+ assert.equal(mismatch.status,"partial");assert.match(mismatch.summary,/Confirmed 0 of 3/);
+});
+test("bulk action appears above tool rows, uses one explicit confirmation, retains individual controls",async()=>{
+ const js=await read("../sites/_apex/app/assets/providers.js");
+ const start=js.indexOf("const pendingGrants=pendingProviderGrants(d);");
+ const end=js.indexOf("for(const tool of d.tools||[])",start);
+ assert.ok(start>0&&end>start);
+ const block=js.slice(start,end);
+ assert.match(block,/Enable all tools/);assert.match(block,/All tools enabled/);
+ assert.equal((block.match(/confirm\(/g)||[]).length,1);
+ assert.match(block,/writeCount/);assert.match(block,/active\(\)!==d.uid/);
+ assert.match(block,/applyProviderGrants/);
+ assert.match(js.slice(end),/Revoke tool/);
 });
