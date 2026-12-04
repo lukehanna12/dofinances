@@ -19,7 +19,8 @@ test("Production promotes Studio visuals without its preview routing or editor s
   assert.match(html,/data-studio-extra-clock="signin" data-public-target="\/login"/);
   assert.match(html,/href="\/login">Sign in/);
   assert.match(html,/data-studio-nav="home"/);
-  assert.match(html,/public-home-desert\.js/);
+  assert.doesNotMatch(html,/public-home-desert\.(?:js|css)/);
+  assert.doesNotMatch(read("assets/studio-topbar.js"),/studio-custom-mountain|public-desert-button/);
   assert.doesNotMatch(html,/data-studio-preview=|id="studio-preview-sidebar"|id="studio-mosaic-drawer"|mosaic-lab/);
   for(const file of ["studio-preview.js","mosaic-lab.js","mosaic-lab.css","project-example/live-project-catalog.js"])assert.equal(existsSync(join(root,"assets",file)),false);
   const renderer=read("assets/home-dashboard/dashboard-gpu-renderer.js");

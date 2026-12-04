@@ -117,8 +117,7 @@ export function packageStudio(output){
   projects=projects.slice(0,start)+"    const showGallery=()=>{};\n"+projects.slice(end);
   writeFileSync(entry,projects);
   const apexShell=readFileSync(join(apex,"index.html"),"utf8");
-  const publicOnlyRemoved=once(once(apexShell,"  <link rel=\"stylesheet\" href=\"/assets/public-home-desert.css\">\n",""),"  <script type=\"module\" src=\"/assets/public-home-desert.js\"></script>\n","");
-  const shell=once(publicOnlyRemoved,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
+  const shell=once(apexShell,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page","project-example"]){
     const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+(page==="project-example"?' data-public-route="leaving" data-direct-login="true"':'')+'>');
     const preview=versionLandingOptics(html,optics,page==="landing-page");

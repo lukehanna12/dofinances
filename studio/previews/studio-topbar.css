@@ -46,11 +46,6 @@ body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-me
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu :is(.global-menu-links,#public-menu-panel) .global-menu-control:is(:hover,:active){
   background:transparent;color:#fff;box-shadow:none;transform:none;
 }
-body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .studio-custom-mountain{
-  width:32px;height:32px;padding:5px;flex:none;border-radius:7px;
-}
-body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .studio-custom-mountain:hover{background:rgba(255,255,255,.09)}
-body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #global-menu .studio-custom-mountain svg{width:21px;height:21px;display:block;flex:none}
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"] #public-menu-panel:not([hidden]){
   position:absolute;top:calc(100% + 8px);right:clamp(10px,3vw,30px);display:grid;gap:3px;box-sizing:border-box;
   width:max-content;max-width:calc(100vw - 20px);padding:8px;z-index:80;border:1px solid #c8c8c8;border-radius:8px;

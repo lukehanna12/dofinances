@@ -110,10 +110,6 @@ export function customGithubValues(width){
 function createCustomStudy(){
   const bar=document.getElementById("global-menu"),inner=bar.querySelector(".global-menu-inner");
   const github=inner.querySelector(".public-github");
-  const mountain=document.createElement("button");
-  mountain.type="button";mountain.className="global-menu-control studio-custom-mountain";
-  mountain.setAttribute("aria-label","Mountain");mountain.title="Mountain";
-  mountain.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 20 6.5-11 3.5 5 3-4 5 10H3Z"/><path d="m9.5 9 2 3-2 1-1.5-1"/></svg>';
   // Retain the calibrated 32px reference frame from the old control panel.
   // Only its centered circular logo plus the 5% ring accepts pointer events.
   const position=document.createElement("div");
@@ -129,7 +125,7 @@ function createCustomStudy(){
   return {
     enable(){
       if(active)return;active=true;lastWidth=-1;
-      inner.insertBefore(mountain,github);github.id="studio-custom-github";
+      github.id="studio-custom-github";
       position.append(github);resize();document.body.append(position);
       window.addEventListener("resize",resize,{passive:true});
     }

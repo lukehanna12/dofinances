@@ -30,7 +30,6 @@ export function promoteLanding(root){
    let s=productionGate(read(p));
    if(p==="studio-topbar.js"){
     s=once(s,'  try{localStorage.removeItem("dofinances.studio.landing.custom.v1");sessionStorage.removeItem("dofinances.studio.landing.topbar.v2")}catch{}','  // The promoted top bar is fixed; no experimental settings.');
-    s=once(s,'mountain.title="Mountain";','mountain.title="Toggle desert day / night";mountain.setAttribute("aria-label","Toggle desert day or night");mountain.addEventListener("click",()=>document.getElementById("public-desert-button")?.click());');
    }
    write(p,s);
   }

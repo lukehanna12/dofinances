@@ -757,3 +757,15 @@ body.public-home[data-gpu-scene="ready"][data-home-cta-paint="gpu"]
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   -webkit-tap-highlight-color:transparent;
 }
+
+/* Preserve the established production wordmark and compact CTA placement after
+ * retiring the decorative corner scene. Studio's independent layout is unchanged. */
+body.public-home:not([data-studio-preview])[data-home-layout="corner"] .dashboard-home .cta6-center{
+  padding-bottom:calc((1080px - 10 * 13px) / 11 * .75 + 24px + env(safe-area-inset-bottom,0px));
+}
+@media(max-width:440px){
+  body.public-home:not([data-studio-preview])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action,
+  body.public-home:not([data-studio-preview]):not([data-home-layout]) .dashboard-home .cta6-bottom-action{
+    bottom:calc(48px + (1080px - 10 * 13px) / 11 * .75 + env(safe-area-inset-bottom,0px));
+  }
+}
