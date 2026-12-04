@@ -103,7 +103,7 @@ function syncProjectScrollPresentation(){
 // wallpaper; only the live pane rectangles follow the native scroll. This
 // prevents a compositor-scrolled stale photo. Pane geometry continues to
 // update using native scrolling positions when each WebGPU frame is submitted.
-const authOriginTop=()=>authCanvasFixed()
+const authOriginTop=()=>OFFSCREEN_CI?actualSceneViewport().top:authCanvasFixed()
   ? (authCanvas.isConnected?authCanvas.getBoundingClientRect().top:44)
   : (routeMount?.getBoundingClientRect().top ?? 44);
 const homeActive=()=>!!root&&!root.closest(".dashboard-home")?.hidden;
@@ -769,7 +769,7 @@ async function initialize(){
   const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";
   let secondRouteScene=null,secondRouteMips=[],secondRouteCopyGroup=null;
   let tileBuffer=null,tintTileBuffer=null,materialBuffer=null,scene=null,sceneView=null,mipGroups=[],copyGroup=null,
-    glassGroup=null,authGlassGroup=null,backgroundGroup=null,offscreenFrame=null,
+    glassGroup=null,authGlassGroup=null,backgroundGroup=null,offscreenFrame=null,offscreenRouteFrame=null,
     // Home-only background texture: same GPU-owned photograph + each
     // PRESENTED moving square, composited in the current frame before
     // capsules refract it. Never captures browser/DOM/screen pixels.
@@ -823,6 +823,7 @@ async function initialize(){
   const routeSizeKey=()=>routeMount?
     [routeMount.clientWidth,routeMount.clientHeight,routeMount.scrollHeight,routeOutlet?.clientHeight||0].join("|"):null;
   function syncAuthCanvasSize(){
+    if(OFFSCREEN_CI){physicalAuthHeight=physicalHeight;return;}
     if(!authContext)return;
     // The GLASS framebuffer spans the form's full scrollable height. Its
     // immutable document coordinates cannot be clipped to the viewport when
@@ -871,7 +872,7 @@ async function initialize(){
     uniform.set(homeAperture,continuous?24:20);
     audit.homeAperture=Array.from(homeAperture);
     device.queue.writeBuffer(globalsBuffer,0,uniform);
-    if(authContext){
+    if(authContext||OFFSCREEN_CI){
       authUniform.set(uniform);
       authUniform[1]=physicalAuthHeight;
       if(continuous){authUniform[20]=physicalWidth;authUniform[21]=physicalAuthHeight;}
@@ -879,7 +880,7 @@ async function initialize(){
       // A scrollTop subtraction can be WRONG during elastic rubberbanding:
       // the compositor can translate the canvas without changing scrollTop.
       // Always project using the actual on-screen canvas bounds.
-      const actualCanvasTop=authCanvas.getBoundingClientRect().top;
+      const actualCanvasTop=OFFSCREEN_CI?sceneTop:authCanvas.getBoundingClientRect().top;
       const offsetCSS=authBackdropOffsetCSS(sceneTop,actualCanvasTop);
       authUniform[7]=physicalHeight;
       authUniform[9]=(pointer.y-authOriginTop())*dpr;
@@ -1898,7 +1899,7 @@ async function initialize(){
       if(sourceSized)scene?.destroy();
       compositeScene?.destroy();projectRegionScene?.destroy();
       secondRouteScene?.destroy();secondRouteScene=null;secondRouteMips=[];secondRouteCopyGroup=null;
-      offscreenFrame?.destroy();
+      offscreenFrame?.destroy();offscreenRouteFrame?.destroy();offscreenRouteFrame=null;
       if(OFFSCREEN_CI){
         // CI-only: Linux SwiftShader GPU can compute/render correctly yet
         // cannot create a headless WebGPU swapchain SharedImage. Exercise
@@ -2413,16 +2414,18 @@ async function initialize(){
     // Draw only the route panes above the persistent homepage DOM. This is
     // the very same glassPipeline, bind group, per-pane tint and spring data
     // as the mosaic squares, not a second approximation or CSS overlay.
-    if(authContext&&!routeOutlet?.hidden){
+    if((authContext||OFFSCREEN_CI&&glyphMaskOwner?.hasAttribute("data-project-detail-clock"))&&!routeOutlet?.hidden){
       retainedRouteSnapshot=null;
+      if(OFFSCREEN_CI&&!offscreenRouteFrame)offscreenRouteFrame=device.createTexture({label:"CI real public route framebuffer",size:[physicalWidth,physicalAuthHeight,1],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
       const authPass=encoder.beginRenderPass({
-        colorAttachments:[{view:authContext.getCurrentTexture().createView(),
+        colorAttachments:[{view:(OFFSCREEN_CI?offscreenRouteFrame:authContext.getCurrentTexture()).createView(),
           loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]
       });
       authPass.setPipeline(glassPipeline);authPass.setBindGroup(0,authGlassGroup);
       if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))drawRoutePanes(authPass);
       else authPass.draw(6,AUTH_PANE_CAPACITY,0,tileCount);
       authPass.end();
+      if(OFFSCREEN_CI)audit.offscreenRouteFrames=(audit.offscreenRouteFrames||0)+1;
     }
     device.queue.submit([encoder.finish()]);
     audit.frameCount++;
@@ -2593,7 +2596,7 @@ async function initialize(){
     tileBuffer?.destroy();tintTileBuffer?.destroy();materialBuffer?.destroy();regionBuffer?.destroy();artworkAtlas.dispose();iconBuffer?.destroy();referenceIconBuffer?.destroy();referenceCoverage?.dispose();referenceGlyphTexture?.destroy();silhouetteAtlas.dispose();continuous?.dispose();
     studioClock?.owner?.removeAttribute("data-glass-text-ready");studioClock?.texture?.destroy();glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
     scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
-    offscreenFrame?.destroy();photo.destroy();studioEmission?.dispose();
+    offscreenFrame?.destroy();offscreenRouteFrame?.destroy();photo.destroy();studioEmission?.dispose();
     globalsBuffer.destroy();authGlobalsBuffer.destroy();routeCompositeGlobalsBuffer.destroy();if(continuous)homeCompositeGlobalsBuffer.destroy();routeCompositeDetailGroups.clear();
   }
   await iconsReady;
@@ -2882,6 +2885,22 @@ async function initialize(){
       }
     }:{}),
     ...(OFFSCREEN_CI&&new URLSearchParams(location.search).has("glass-source-proof")?{
+      async routeTitlePixelProof(){
+        if(!OFFSCREEN_CI||!offscreenRouteFrame||!glyphMaskOwner?.hasAttribute("data-project-detail-clock"))throw Error("No rendered route title");
+        const i=authPaneElements().indexOf(glyphMaskOwner),slot=tileCount+i;if(i<0)throw Error("No route title slot");
+        const p=slot*TILE_FLOATS,x=Math.max(0,Math.floor(tileData[p])),y=Math.max(0,Math.floor(tileData[p+1]));
+        const w=Math.min(physicalWidth-x,Math.ceil(tileData[p+2])),h=Math.min(physicalAuthHeight-y,Math.ceil(tileData[p+3]));
+        if(w<1||h<1)throw Error("No visible route title pixels");
+        // Isolate the real title draw on a transparent attachment using its
+        // submitted GPU bindings, artwork source and geometry, then read back.
+        const t=device.createTexture({label:"Isolated route title GPU readback",size:[physicalWidth,physicalAuthHeight],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+        const stride=Math.ceil(w*4/256)*256,b=device.createBuffer({size:stride*h,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+        try{const enc=device.createCommandEncoder({label:"Route title exact pixel proof"}),pass=enc.beginRenderPass({colorAttachments:[{view:t.createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
+          pass.setPipeline(glassPipeline);pass.setBindGroup(0,authGlassGroup);pass.draw(6,1,0,slot);pass.end();enc.copyTextureToBuffer({texture:t,origin:[x,y,0]},{buffer:b,bytesPerRow:stride,rowsPerImage:h},[w,h,1]);device.queue.submit([enc.finish()]);await b.mapAsync(GPUMapMode.READ);
+          const bytes=new Uint8Array(b.getMappedRange());let coverage=0,partial=0;for(let row=0;row<h;row++)for(let col=0;col<w;col++){const alpha=bytes[row*stride+col*4+3];if(alpha>0)coverage++;if(alpha>0&&alpha<255)partial++;}
+          return {width:w,height:h,coverage,partial,dpr};
+        }finally{b.destroy();t.destroy();}
+      },
       async clockDisplayProof(rect,mode="digest"){
         if(!offscreenFrame||!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))throw TypeError("Clock proof region required");
         const x=Math.max(0,Math.floor(rect[0]*dpr)),y=Math.max(0,Math.floor((rect[1]-sceneTop)*dpr));
