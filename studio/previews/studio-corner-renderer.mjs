@@ -3,7 +3,7 @@ export function cornerRenderer(gpu){
  gpu='import {liveMosaicShader,materialLanes} from "../mosaic-states.js";\n'+gpu;
  gpu=once(gpu,'applyMosaicMaterial(applyMosaicEdits(sources[2],readMosaicEdits()),readMosaicMaterial())','liveMosaicShader(sources[2])');
  gpu=once(gpu,'const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].slice(0,3);','const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].filter(n=>getComputedStyle(n).display!=="none").slice(0,3);');
- gpu=once(gpu,'if(action)ctas.push(action);','if(action)ctas.push(action);\n      if(document.body.dataset.studioPreview==="landing-page"&&(document.body.dataset.homeLayout==="corner"||document.body.dataset.canvasStudy==="specimen"))ctas.push(...document.querySelectorAll("[data-studio-extra-clock]"));');
+ gpu=once(gpu,'if(action)ctas.push(action);','if(action)ctas.push(action);\n      if(document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioCanvas!=="true"&&document.body.dataset.homeLayout==="corner")ctas.push(...document.querySelectorAll("[data-studio-extra-clock]"));');
  gpu=once(gpu,'if(node?.hasAttribute("data-studio-projects-clock")||','if(node?.hasAttribute("data-studio-extra-clock")||node?.hasAttribute("data-studio-projects-clock")||');
  gpu=once(gpu,'||tile.hasAttribute("data-studio-projects-clock");','||tile.hasAttribute("data-studio-projects-clock")||tile.hasAttribute("data-studio-extra-clock");');
  gpu=once(gpu,'selectedMaterial==="clock-text"&&(node===glyphMaskOwner||node===studioClock?.owner)','selectedMaterial==="clock-text"&&(node===glyphMaskOwner||node===studioClock?.owner||extraClocks.has(node))');
