@@ -88,7 +88,7 @@ export function studioClockTextureExtent(width,height,format,previous,limit,reus
  return [grow(width),grow(height)];
 }
 export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,physicalWidth,physicalHeight,continuous}){
- const style=getComputedStyle(owner),rect=owner.getBoundingClientRect(),text=owner.textContent;
+ const style=getComputedStyle(owner),rect=owner.getBoundingClientRect(),detail=owner.hasAttribute("data-project-detail-clock"),text=detail?[...owner.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):owner.textContent;
  const naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);
  if(!text.trim()||!(naturalWidth>0&&naturalHeight>0))return null;
  const logicalKey=JSON.stringify([text,naturalWidth,naturalHeight,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),document.fonts?.status]);
@@ -99,7 +99,7 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
  // The existing optical vector adapter is valid only in its qualified font
  // domain. Do not magnify a finite contour approximation beyond its evidence:
  // beyond subpixel deviation, obtain a fresh full-precision destination field.
- const candidate=style.getPropertyValue("--studio-embolden")==="1"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr);
+ const candidate=style.getPropertyValue("--studio-embolden")==="1"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
  const projectedError=(candidate?.deviation??Infinity)*parseFloat(style.fontSize)/(candidate?.referenceSize||1)*region.density;
  const vector=candidate?.index&&!candidate.pending&&projectedError<=.5?candidate:null;
  const format=vector?"r8unorm":"rgba32float";
@@ -107,7 +107,7 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
  // A translation by whole output pixels changes only placement, not samples.
  if(previous?.key===key){previous.owner=owner;previous.region=region;previous.receipt.visibleRegion=[...region.offset,region.width,region.height];return previous;}
  const start=performance.now(),raster=rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,!!vector);
- const reusable=owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock");
+ const reusable=detail||owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock");
  const [allocWidth,allocHeight]=studioClockTextureExtent(region.width,region.height,format,previous,device.limits.maxTextureDimension2D,reusable);
  const reuse=previous?.format===format&&previous.texture.width===allocWidth&&previous.texture.height===allocHeight;
  const texture=reuse?previous.texture:device.createTexture({label:"Studio current-pixel glyph samples",size:[allocWidth,allocHeight],format,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
@@ -117,4 +117,14 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
   width:region.width,height:region.height,textureWidth:allocWidth,textureHeight:allocHeight,textureAllocations:(previous?.receipt.textureAllocations??0)+(reuse?0:1),fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,sampleDensity:region.density,coverage:raster.filled,prepMs:performance.now()-start,scale,glow:0,
   coverageMode:"destination-pixel",edgeCoverage:(owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock"))&&vector?"analytic-vector":"browser-destination",highlightFootprint:(owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock"))?"local-normal":"legacy-derivative",distanceMode:vector?"continuous-vector":"destination-f32",visibleRegion:[...region.offset,region.width,region.height],projectedContourError:Number.isFinite(projectedError)?projectedError:null
  }};
+}
+
+ // Independently sampled route display and optical-underlay lattices.
+export function routeScreenLanes(display,sample,dpr){
+ const r=sample.region;
+ const lanes=new Float32Array(20);
+ lanes.set([...r.offset,display.width,display.height,dpr,4,sample.receipt.maskDpr/dpr],0);
+ lanes.set([...r.pixelOrigin,...display.region.shift],12);
+ lanes[17]=r.width;lanes[18]=r.height;lanes[19]=sample.vector?.index??0;
+ return lanes;
 }

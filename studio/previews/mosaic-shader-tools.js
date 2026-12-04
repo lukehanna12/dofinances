@@ -60,7 +60,7 @@ export function prepareMosaicShader(raw){
  ["let raw=nativeHalf3(clockBackdrop(buv,studioBlur(glassLOD(8.0,1.0)+profile.optics.w),rawArtwork));","let raw=nativeHalf3(studioExposure(clockBackdrop(buv,studioBlur(glassLOD(8.0,1.0)+profile.optics.w),rawArtwork)));"]
  ];
  for(const [a,b] of pairs)s=replaceOnce(s,a,b);
- return s+"\n"+helpers+`
+ return prepareRouteScreenShader(s+"\n"+helpers+`
 fn studioScreenGlyphField(position:vec2<f32>,local:vec2<f32>,tileIndex:u32,scale:f32)->vec4<f32>{
  let title=silhouettes[tileIndex];
  let p=vec2<i32>(floor(position-title.coverageRect.xy));
@@ -70,6 +70,26 @@ fn studioScreenGlyphField(position:vec2<f32>,local:vec2<f32>,tileIndex:u32,scale
  if(any(p<vec2<i32>(0))||any(p>=dims)){return vec4<f32>(1000.0,0.0,0.0,0.0);}
  let g=textureLoad(titleGlyphAlpha,p,0);
  return vec4<f32>(g.x/scale,g.yzw);
+}
+`);
+}
+// Shared destination coverage for public route headings, without enabling
+// Studio material overrides in the project-example shader.
+export function prepareRouteScreenShader(s){
+ const prefix=s.includes("fn studioScreenGlyphField(")?"    if(silhouettes[in.tileIndex].params.y>=2.0)":"    if(abs(titleScale-1.0)>0.00001)";
+ s=replaceOnce(s,prefix,"    if(silhouettes[in.tileIndex].params.y==4.0){glyph=publicRouteScreenGlyphField(in.position.xy,in.local,in.tileIndex,titleScale);}else "+prefix.trimStart());
+ return s+"\n"+`
+fn publicRouteScreenGlyphField(position:vec2<f32>,local:vec2<f32>,tileIndex:u32,scale:f32)->vec4<f32>{
+ let title=silhouettes[tileIndex];
+ let ratio=max(title.params.z,0.000001);
+ // Both passes address their own destination pixels, not a scaled mask.
+ var samplePosition=position-title.coverageRect.xy;
+ if(tiles[tileIndex].motion.w>0.0){samplePosition=(local+title.coverageRect.zw)*ratio-title.rect.xy;}
+ let p=vec2<i32>(floor(samplePosition));
+ let dims=min(vec2<i32>(textureDimensions(titleGlyphAlpha,0)),vec2<i32>(title.coverageMeta.yz));
+ if(any(p<vec2<i32>(0))||any(p>=dims)){return vec4<f32>(1000.0,0.0,0.0,0.0);}
+ let routeGlyph=textureLoad(titleGlyphAlpha,p,0);
+ return vec4<f32>(routeGlyph.x/(scale*ratio),routeGlyph.yzw);
 }
 `;
 }

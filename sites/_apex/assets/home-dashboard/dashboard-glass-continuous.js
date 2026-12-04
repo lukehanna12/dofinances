@@ -434,6 +434,17 @@ export function specializeContinuousGlass(s,code){
  s=once(s,"let buv=nativeHalf2(baseUV+nativeHalf2(normal*bleed*pointScale/extent));","let buv=baseUV+normal*bleed*pointScale/extent;");
  s=once(s,"-signed/11.0","-signed/(11.0*referenceDensity())");
  s=once(s,"exp(-abs(signed)*0.18)","exp(-abs(signed)/referenceDensity()*0.18)");
+ if(s.includes("fn publicRouteScreenGlyphField(")){
+  s=once(s," let routeGlyph=textureLoad(titleGlyphAlpha,p,0);\n return vec4<f32>(routeGlyph.x/(scale*ratio),routeGlyph.yzw);",` let routeGlyph=textureLoad(titleGlyphAlpha,p,0);
+ if(title.coverageMeta.w>0.0){
+  let q=(local+title.coverageRect.zw)/scale;
+  if(routeGlyph.r<=0.0&&tiles[tileIndex].motion.w<=0.0){return vec4<f32>(1000.0,0.0,0.0,0.0);}
+  let d=homeClockDistance(title,q);
+  if(d>8.0*state.viewport.w){return vec4<f32>(d,0.0,0.0,0.0);}
+  return vec4<f32>(homeClockField(title,q,d),routeGlyph.r);
+ }
+ return vec4<f32>(routeGlyph.x/(scale*ratio),routeGlyph.yzw);`);
+ }
  const density="fn geometryPosition(p:vec2<f32>)->vec2<f32>{return p*(state.viewport.xy/max(state.raster.xy,vec2<f32>(1.0)));}\nfn referenceDensity()->f32{return max(state.viewport.w,0.001)*0.5;}\nfn nativeCornerCompare(x:f32)->f32{return unpack2x16float(pack2x16float(vec2<f32>(x,0.0))).x;}\n";
  return s+"\n"+density+envelope+code+HOME_CLOCK_WGSL;
 }

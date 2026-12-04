@@ -959,6 +959,10 @@ try{
   assert.equal(await evalJS("location.pathname+location.hash"),selected.href);
   assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
   assert.ok(await evalJS('history.state?.dofinancesProjectFromHome===true'));
+  const titleProof=()=>evalJS('(()=>{const n=document.querySelector("[data-project-detail-clock]"),m=window.__dashboardWebGPU?.projectTitleMask;return !!n?.hasAttribute("data-glass-text-ready")&&m?.owner==="route-heading"&&m.coverageMode==="destination-pixel"&&m.coverage>0&&m.maskDpr===devicePixelRatio&&m.sdfBits===32&&(!m.reference||m.reference.maskDpr>=devicePixelRatio)})()');
+  await until('window.__dashboardWebGPU?.projectTitleMask?.owner==="route-heading"&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"live route heading GPU samples");assert.ok(await titleProof(),"Route heading uses destination samples");
+  for(const density of [1.5,2,3]){await cmd("Emulation.setDeviceMetricsOverride",{width:1000,height:760,deviceScaleFactor:density,mobile:false});await until('window.__dashboardWebGPU?.projectTitleMask?.maskDpr==='+density+'&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"route heading density "+density);assert.ok(await titleProof(),"Current-density route samples "+density);}
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   assert.equal(await evalJS('document.querySelectorAll("[data-home-project-link]:not([inert])").length'),0,"No inactive Home links on the detail route");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&document.querySelectorAll("[data-home-project-link]:not([inert])").length===15',"Home back restores links");

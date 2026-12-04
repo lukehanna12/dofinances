@@ -52,6 +52,7 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
   assert.match(renderer,/dataset\.studioPreview==="landing-page"\?liveMosaicShader/);
   assert.match(renderer,/dataset\.studioPreview==="landing-page"\?"studio-mosaic-glass\.wgsl"/);
   assert.match(renderer,/owner===studioClock\?\.owner\?3:owner.hasAttribute/);
+  assert.match(renderer,/routeScreenLanes\(routeScreen,routeReferenceScreen,dpr\)/);assert.match(renderer,/sourceScale=continuous\?Math.max\(2,dpr\):dpr/);assert.match(renderer,/title.id!=="dashboard-title"/);
   const shader=readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8");
   assert.match(shader,/let clockEdgeWidth=select\(nativeWidth,actionFootprint,glassTitle&&silhouettes\[in\.tileIndex\]\.params\.y==3\.0\)/);
   assert.match(shader,/clockTextVibrancy\(base,signed,field\.yz,pointScale,clockEdgeWidth\)/);
@@ -77,11 +78,14 @@ test("destination glyph region clips extreme scales to the visible optical halo"
  const dir=mkdtempSync(join(tmpdir(),"studio-clock-screen-"));
  try{
   packageStudio(dir);
-  const {clockScreenRegion,screenClockField}=await import(new URL("file://"+join(dir,"assets/mosaic-screen-clock.js")));
+  const {clockScreenRegion,screenClockField,routeScreenLanes}=await import(new URL("file://"+join(dir,"assets/mosaic-screen-clock.js")));
   const r=clockScreenRegion({left:-10000,top:-2000},20000,4000,[-5,-3,20010,4002],2,1.2,44,2560,1800,4096);
   assert.ok(r.width<=2560+110&&r.height<=1800+110);
   assert.deepEqual(r.pixelOrigin,[-55,-55]);assert.equal(r.density,2.4);
   assert.ok(r.offset[0]>10000);
+  const display={region:r,width:300,height:80,receipt:{maskDpr:2}};
+  const ref={region:{...r,offset:[17,23],pixelOrigin:[5,7],width:321,height:99},receipt:{maskDpr:3}};
+  const lanes=routeScreenLanes(display,ref,2);assert.deepEqual([...lanes.slice(0,7)],[17,23,300,80,2,4,1.5]);assert.deepEqual([...lanes.slice(12,16)],[5,7,...r.shift.map(Math.fround)]);assert.deepEqual([...lanes.slice(17)],[321,99,0]);
   assert.equal(clockScreenRegion({left:9000,top:0},100,100,[0,0,100,100],1,1,44,1280,900,4096),null);
   const alpha=new Uint8Array([0,0,0,0,128,255,0,255,255]);
   const f=screenClockField(alpha,3,3,2);

@@ -48,10 +48,10 @@ export function packageStudio(output){
   writeFileSync(join(dash,"studio-mosaic-glass.wgsl"),prepareMosaicShader(readFileSync(shader,"utf8")));
   const renderer=join(dash,"dashboard-gpu-renderer.js");
   let gpu=readFileSync(renderer,"utf8");
-  gpu='import {makeStudioScreenClock} from "../mosaic-screen-clock.js";\nimport {applyMosaicEdits,readMosaicEdits,applyMosaicMaterial,readMosaicMaterial} from "../mosaic-shader-tools.js";\n'+gpu;
+  gpu='import {makeStudioScreenClock,routeScreenLanes} from "../mosaic-screen-clock.js";\nimport {applyMosaicEdits,readMosaicEdits,applyMosaicMaterial,readMosaicMaterial,prepareRouteScreenShader} from "../mosaic-shader-tools.js";\n'+gpu;
   gpu=once(gpu,'    "dashboard-gpu-glass.wgsl"','    document.body.dataset.studioPreview==="landing-page"?"studio-mosaic-glass.wgsl":"dashboard-gpu-glass.wgsl"');
   gpu=once(gpu,'(candidate?specializeContinuousGlass(sources[2],candidate.code):sources[2])','(candidate?specializeContinuousGlass(shaderText,candidate.code):shaderText)');
-  gpu=once(gpu,'  mark("compile-wgsl");','  mark("compile-wgsl");\n  const shaderText=document.body.dataset.studioPreview==="landing-page"?applyMosaicMaterial(applyMosaicEdits(sources[2],readMosaicEdits()),readMosaicMaterial()):sources[2];');
+  gpu=once(gpu,'  mark("compile-wgsl");','  mark("compile-wgsl");\n  const shaderText=document.body.dataset.studioPreview==="landing-page"?applyMosaicMaterial(applyMosaicEdits(sources[2],readMosaicEdits()),readMosaicMaterial()):prepareRouteScreenShader(sources[2]);');
   gpu=once(gpu,'  window.addEventListener("dofinances:glass-dropdown-change",requestRender);','  window.addEventListener("dofinances:studio-mosaic-change",event=>{if(event.detail?.urgent)pointerPressFramePending=true;requestRender();});\n  window.addEventListener("dofinances:glass-dropdown-change",requestRender);');
   gpu=once(gpu,'      if(node.hasAttribute("data-studio-projects-clock")){\n        const gain=', '      if(node.hasAttribute("data-studio-projects-clock")||node.id==="dashboard-title"&&node.hasAttribute("data-mosaic-interaction")){\n        const gain=');
   gpu=once(gpu,'        if(audit.studioProjectsClock){\n          audit.studioProjectsClock.glow=gain;', '        if(node.hasAttribute("data-studio-projects-clock")&&audit.studioProjectsClock){\n          audit.studioProjectsClock.glow=gain;');
@@ -78,8 +78,8 @@ export function packageStudio(output){
   gpu=once(gpu,'      const paneOpacity=node.hasAttribute("data-glass-text")','      const screenClock=node===studioClock?.owner?studioClock:node===glyphMaskOwner?studioScreenBrand:null;\n      if(document.body.dataset.studioPreview==="landing-page"&&screenClock?.region){tileData[p]+=screenClock.region.shift[0];tileData[p+1]+=screenClock.region.shift[1];}\n      const paneOpacity=node.hasAttribute("data-glass-text")');
   // Density follows the display above the native 2x source floor. Existing
   // mip LOD normalization preserves optical scale rather than blur pixels.
-  gpu=once(gpu,'const sourceScale=continuous?2:dpr;','const sourceScale=continuous?(document.body.dataset.studioPreview==="landing-page"?Math.max(2,dpr):2):dpr;');
-  gpu=once(gpu,'scope:"fixed logical base and reference optical attachments"','scope:document.body.dataset.studioPreview==="landing-page"?"display-adaptive optical source":"fixed logical base and reference optical attachments"');
+  gpu=once(gpu,'const sourceScale=continuous?2:dpr;','const sourceScale=continuous?Math.max(2,dpr):dpr;');
+  gpu=once(gpu,'scope:"fixed logical base and reference optical attachments"','scope:"display-adaptive optical source"');
   // The Studio shader has a separate coverage path; let the continuous
   // specialization use the original qualified vector geometry for optics
   // when its error remains subpixel. Alpha comes from the destination sample.
@@ -88,7 +88,48 @@ export function packageStudio(output){
   continuousSource=once(continuousSource,' return s+"\\n"+density+envelope+code+HOME_CLOCK_WGSL;',' if(s.includes("fn studioScreenGlyphField(")){s=s.replace("floor(position-title.coverageRect.xy)","floor(geometryPosition(position)-title.coverageRect.xy)");s=s.replace(" let g=textureLoad(titleGlyphAlpha,p,0);\\n return vec4<f32>(g.x/scale,g.yzw);"," let g=textureLoad(titleGlyphAlpha,p,0);\\n if(title.coverageMeta.w>0.0){let q=(local+title.coverageRect.zw)/scale;if(title.params.y==3.0){var near=false;for(var y=-1;y<=1;y++){for(var x=-1;x<=1;x++){let np=p+vec2<i32>(x,y);if(all(np>=vec2<i32>(0))&&all(np<dims)){near=near||textureLoad(titleGlyphAlpha,np,0).r>0.0;}}}if(!near){return vec4<f32>(1000.0,0.0,0.0,0.0);}let d=homeClockDistance(title,q);if(d*scale>2.0){return vec4<f32>(d,0.0,0.0,0.0);}return vec4<f32>(homeClockField(title,q,d),-1.0);}if(g.r<=0.0){return vec4<f32>(1000.0,0.0,0.0,0.0);}let d=homeClockDistance(title,q);return vec4<f32>(homeClockField(title,q,d),g.r);}\\n return vec4<f32>(g.x/scale,g.yzw);");}\n return s+"\\n"+density+envelope+code+HOME_CLOCK_WGSL;');
   writeFileSync(continuousPath,continuousSource);
   gpu=once(gpu,"homeIcons.push({slug:owner.dataset.homeProjectIcon,bounds:icon.bounds,","homeIcons.push({slug:owner.dataset.homeProjectIcon,squareRect:rect,bounds:icon.bounds,");
-  writeFileSync(renderer,cornerRenderer(gpu));
+  gpu=cornerRenderer(gpu);
+  // Route title transport uses the correct origin and independent lattices.
+  gpu=once(gpu,'let studioScreenBrand=null;','let studioScreenBrand=null,routeScreen=null,routeReferenceScreen=null;');
+  gpu=once(gpu,'    if(document.body.dataset.studioPreview==="landing-page"&&title.id==="dashboard-title"){',`    if(title.id!=="dashboard-title"){
+      try{
+        const options={dpr,scale:projectHeadingScale(title),sceneTop:authOriginTop(),physicalWidth,physicalHeight:physicalAuthHeight,continuous};
+        const next=makeStudioScreenClock(device,title,routeScreen?.texture===glyphMaskTexture?routeScreen:null,options);
+        if(!next){title.removeAttribute("data-glass-text-ready");audit.projectTitleMask=null;return;}
+        const ref=continuous?makeStudioScreenClock(device,title,routeReferenceScreen,{...options,dpr:sourceDpr,sceneTop,physicalWidth:sourceWidth,physicalHeight:sourceHeight,continuous:null}):null;
+        const old=glyphMaskTexture,oldRef=referenceGlyphTexture;
+        routeScreen=next;routeReferenceScreen=ref;
+        glyphMaskTexture=next.texture;referenceGlyphTexture=ref?.texture??null;
+        glyphMaskOwner=title;glyphMaskKey=next.key;glyphMaskGeometryKey="";
+        glyphMaskDimensions=[next.width,next.height];glyphVectorIndex=next.vector?.index??0;glyphHomeContinuous=false;
+        title.dataset.glassTextReady="";
+        audit.projectTitleMask={...next.receipt,text:title.hasAttribute("data-project-detail-clock")?[...title.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\\n"):title.textContent,owner:"route-heading",source:"destination-pixel browser coverage",vectorOptics:!!next.vector,sdfBits:32,reference:ref?{...ref.receipt}:null};
+        if(old!==next.texture||oldRef!==referenceGlyphTexture){
+          rebindGlassGroups();
+          if(old!==next.texture){if(studioScreenBrand?.texture===old)studioScreenBrand=null;old?.destroy();}
+          if(oldRef&&oldRef!==referenceGlyphTexture)oldRef.destroy();
+        }
+        return;
+      }catch(error){title.removeAttribute("data-glass-text-ready");audit.projectTitleMask=null;console.warn("Public destination title:",String(error));return;}
+    }
+    if(document.body.dataset.studioPreview==="landing-page"&&title.id==="dashboard-title"){`);
+  gpu=once(gpu,'        if(screen?.region){',`        if(owner===glyphMaskOwner&&owner===routeScreen?.owner){
+          iconData.set(routeScreenLanes(routeScreen,routeScreen,dpr),slot*GLASS_ICON_FLOATS);
+          if(referenceActive&&routeReferenceScreen)referenceIconData.set(routeScreenLanes(routeScreen,routeReferenceScreen,dpr),slot*GLASS_ICON_FLOATS);
+        }else if(screen?.region){`);
+  gpu=once(gpu,'      if(document.body.dataset.studioPreview==="landing-page"&&screenClock?.region){',`      if(node===glyphMaskOwner&&node===routeScreen?.owner){
+        const r=routeScreen.region,z=projectHeadingScale(node);
+        tileData[p]+=r.shift[0];tileData[p+1]+=r.shift[1];
+        tileData[p+2]=routeScreen.width*z;tileData[p+3]=routeScreen.height*z;
+      }
+      if(document.body.dataset.studioPreview==="landing-page"&&screenClock?.region&&node!==routeScreen?.owner){`);
+  gpu=once(gpu,'      if(sharedReference)referenceIconData.set(iconData);',`      if(sharedReference)referenceIconData.set(iconData);
+      if(glyphMaskOwner&&glyphMaskOwner===routeScreen?.owner&&routeReferenceScreen){
+        const index=panes.indexOf(glyphMaskOwner);
+        if(index>=0)referenceIconData.set(routeScreenLanes(routeScreen,routeReferenceScreen,dpr),(tileCount+index)*GLASS_ICON_FLOATS);
+      }`);
+  gpu=once(gpu,'const shareGlyph=sharedReference&&glyphVectorIndex>0;','const shareGlyph=sharedReference&&glyphVectorIndex>0&&glyphMaskOwner!==routeScreen?.owner;');
+  writeFileSync(renderer,gpu);
   const textPath=join(dash,"dashboard-glass-text.js");
   let text=readFileSync(textPath,"utf8");
   text=once(text,'   ctx.fillText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);','   if(style.getPropertyValue?.("--studio-embolden")==="1"){ctx.strokeStyle="#fff";ctx.lineJoin="round";ctx.lineWidth=parseFloat(style.fontSize)*.035;ctx.strokeText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);}\n   ctx.fillText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);');
