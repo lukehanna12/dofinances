@@ -416,7 +416,7 @@ export function initColosseumProviders(){
     if(!confirm("Enable all remaining tools for "+d.name+"? "+readCount+" read-only, "+writeCount+" write. Write tools may modify or delete external data. Grants take effect immediately."))return;
     enableAll.disabled=true;
     void reloadAfter(()=>applyProviderGrants(pendingGrants,request,(done,total)=>setStatus("Approving tools: "+done+" of "+total+" confirmed."))).finally(()=>{enableAll.disabled=false;});
-   },{disabled:!pendingGrants.length||state.busy});
+   },{disabled:!pendingGrants.length});
    section.append(enableAll);
   }
   for(const tool of d.tools||[]){
