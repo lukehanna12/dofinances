@@ -74,6 +74,36 @@ function pairs(target,rows){
  for(const [key,value] of rows){const r=e("div");append(r,"dt","",key);append(r,"dd","",value??"-");dl.append(r);}
  target.append(dl);
 }
+// Snapshot only the tools actually displayed for this connected provider.
+// Every grant still passes the existing owner-only server-side verification.
+export function pendingProviderGrants(provider){
+ if(provider?.status!=="connected"||provider.tool_error||!Array.isArray(provider.tools))return [];
+ const uid=provider.uid;
+ if(typeof uid!=="string"||!/^[a-f0-9]{6}$/.test(uid))return [];
+ const seen=new Set(),pending=[];
+ for(const tool of provider.tools){
+  if(typeof tool?.name!=="string"||!/^[A-Za-z0-9._:/-]{1,128}$/.test(tool.name)||seen.has(tool.name)||typeof tool.readOnly!=="boolean")return [];
+  seen.add(tool.name);
+  const effect=tool.readOnly?"read":"write";
+  if(tool.approved_effect!==effect)pending.push({action:"grant",uid,tool:tool.name,effect});
+ }
+ return pending;
+}
+export async function applyProviderGrants(grants,request,onProgress=()=>{}){
+ let completed=0;
+ for(const grant of grants){
+  try{
+   const result=await request(grant);
+   if(result?.status!=="approved"||result.uid!==grant.uid||result.tool!==grant.tool||result.effect!==grant.effect)
+    throw Error(result?.error||"The server did not confirm the expected grant.");
+  }catch(err){
+   return {status:"partial",summary:"Confirmed "+completed+" of "+grants.length+" tool approvals. Stopped at "+grant.tool+": "+(err?.name==="AbortError"?"Request timed out.":String(err?.message||err))+" Refreshing the actual grants; retry Enable all tools for any remaining tools."};
+  }
+  completed++;
+  onProgress(completed,grants.length);
+ }
+ return {status:"approved",summary:"All "+completed+" remaining tools approved."};
+}
 export function initColosseumProviders(){
  const root=document.getElementById("pv-root");if(!root||root.dataset.ready==="true")return;
  root.dataset.ready="true";
@@ -233,7 +263,7 @@ export function initColosseumProviders(){
  function reloadAfter(actionName){
   return busy(async()=>{
    const mode=state.mode,uid=active();
-   const data=await request(actionName);
+   const data=typeof actionName==="function"?await actionName():await request(actionName);
    if(data?.status==="rejected"||data?.status==="error")throw Error(data.error||data.summary||"Permission operation rejected");
    if(mode!=="local"){
     state.details.delete(uid);
@@ -241,7 +271,7 @@ export function initColosseumProviders(){
     state.busy=false;await load("federated");state.busy=true;
     if(active()===uid)await details(uid);
    }
-   setStatus("Colosseum confirmed the change. Current grants and connection states were refreshed.");
+   setStatus(data?.summary||"Colosseum confirmed the change. Current grants and connection states were refreshed.",data?.status==="partial"?"error":undefined);
   });
  }
  function renderDetails(){
@@ -377,6 +407,18 @@ export function initColosseumProviders(){
   append(section,"p","","Each approval changes the actual Colosseum invocation grant. Unapproved tools remain unavailable to clients.");
   if(d.tool_error)append(section,"p","pv-form-error","Discovery unavailable: "+d.tool_error);
   if(!(d.tools||[]).length)append(section,"p","",d.status==="connected"?"No discoverable tools were returned.":"Connect or verify the provider to discover its tools.");
+  const pendingGrants=pendingProviderGrants(d);
+  if(d.status==="connected"&&!d.tool_error&&(d.tools||[]).length){
+   const enableAll=action(pendingGrants.length?"Enable all tools":"All tools enabled",()=>{
+    if(state.busy||state.mode!=="federated"||active()!==d.uid||!pendingGrants.length)return;
+    const writeCount=pendingGrants.filter(g=>g.effect==="write").length;
+    const readCount=pendingGrants.length-writeCount;
+    if(!confirm("Enable all remaining tools for "+d.name+"? "+readCount+" read-only, "+writeCount+" write. Write tools may modify or delete external data. Grants take effect immediately."))return;
+    enableAll.disabled=true;
+    void reloadAfter(()=>applyProviderGrants(pendingGrants,request,(done,total)=>setStatus("Approving tools: "+done+" of "+total+" confirmed."))).finally(()=>{enableAll.disabled=false;});
+   },{disabled:!pendingGrants.length||state.busy});
+   section.append(enableAll);
+  }
   for(const tool of d.tools||[]){
    const entry=e("div","pv-tool-entry"),row=e("div","pv-tool-heading");
    const title=e("div");append(title,"strong","",tool.name);
