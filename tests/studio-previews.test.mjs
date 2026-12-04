@@ -414,7 +414,8 @@ test("Production and Studio use one material-space emitter and one content-versi
   assert.ok(js.includes("const navigable=!preview"));
   assert.ok(js.includes("if(linearDecay){"));
   assert.match(css,/body\.public-home:is\(:not\(\[data-studio-preview\]\),\[data-studio-preview="landing-page"\]\) \.cta6-tile--icon \.studio-surface-light\{/);
-  assert.match(workflow,/node scripts\/package-public-home-optics\.mjs sites\/_apex/);
+  assert.match(workflow,/node scripts\/promote-studio-landing\.mjs sites\/_apex/);
+  assert.match(read("../scripts/promote-studio-landing.mjs"),/versionLandingOptics\(html,prepareLandingOptics\(assets\)\)/);
   const dir=mkdtempSync(join(tmpdir(),"shared-optics-"));
   try{
     packageStudio(dir);
