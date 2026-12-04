@@ -111,3 +111,28 @@ test("Studio destination texture capacity is independent of the exact uploaded g
   assert.match(renderer,/event.detail\?\.urgent\)pointerPressFramePending=true/);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test("Middle Mosaic controls use 90ms hover and normal enabled hold and click interactions",async()=>{
+ const {timing,resolvedState,normalizeMiddleInteraction}=await import("../studio/previews/mosaic-states.js");
+ for(const name of ["action","signin","downloads","settings"]){
+  assert.deepEqual(timing({},name,"hover"),{enabled:true,start:90,end:90});
+  for(const state of ["hold","click"])assert.deepEqual(timing({},name,state),{enabled:true,start:180,end:180});
+  const rest=resolvedState({},name,"rest").fields.scale;
+  assert.equal(resolvedState({},name,"hover").fields.scale,rest*1.04);
+  for(const state of ["hold","click"])assert.equal(resolvedState({},name,state).fields.scale,rest*1.04*.97);
+ }
+ assert.deepEqual(timing({},"brand","hover"),{enabled:true,start:180,end:180});
+ assert.deepEqual(timing({},"brand","click"),{enabled:false,start:180,end:180});
+ const config={action:{rest:{fields:{scale:1.1}},hover:{fields:{scale:1,gain:.8},material:{intensity:.7}},hold:{fields:{scale:1}},click:{fields:{scale:1},tint:{hex:"#ffaa00"}},timings:{hover:{start:0},hold:{enabled:false},click:{enabled:false}}},brand:{timings:{hover:{start:10}}}};
+ const legacy={action:{hover:false,press:false,hoverScale:1,pressScale:1,hoverGain:1.2,font:"Custom"},brand:{hover:false}};
+ const out=normalizeMiddleInteraction(config,legacy);
+ assert.deepEqual(out.config.action.timings,{});
+ assert.deepEqual(out.config.action.hover,{fields:{gain:.8},material:{intensity:.7}});
+ assert.deepEqual(out.config.action.rest,{fields:{scale:1.1}});
+ assert.deepEqual(out.config.action.click,{fields:{},tint:{hex:"#ffaa00"}});
+ assert.deepEqual(out.legacy.action,{hoverGain:1.2,font:"Custom"});
+ assert.deepEqual(out.config.brand,{timings:{hover:{start:10}}});
+ assert.deepEqual(out.legacy.brand,{hover:false});
+ assert.equal(timing({action:{timings:{hover:{start:150}}}},"action","hover").start,150);
+ assert.equal(resolvedState({action:{click:{fields:{scale:.8}}}},"action","click").fields.scale,1.039*.8);
+});

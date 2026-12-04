@@ -3,12 +3,46 @@ export const STATE_KEY="dofinances.studio.mosaic.states.v1";
 export const TARGETS=["action","signin","downloads","settings","brand"];
 export const STATES=["rest","hover","hold","click"];
 const read=key=>{try{return JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{return {};}};
-export const readStates=()=>read(STATE_KEY);
+const middleTarget=name=>name!=="brand"&&TARGETS.includes(name);
+const LEGACY_UI_KEY="dofinances.studio.mosaic.ui.v1";
+const MIDDLE_INTERACTION_REVISION="dofinances.studio.mosaic.middle-interaction.v1";
+// Adopt the requested interaction defaults once for existing Studio users.
+// Preserve all authored material, tint, typography, rest scale and gains;
+// subsequent edits in the Mosaic lab remain independent and persistent.
+export function normalizeMiddleInteraction(config,legacy){
+ for(const name of TARGETS.filter(middleTarget)){
+  const target=config[name];
+  if(target){
+   for(const state of ["hover","hold","click"]){
+    if(target.timings)delete target.timings[state];
+    if(target[state]?.fields)delete target[state].fields.scale;
+   }
+  }
+  if(legacy[name])for(const key of ["hover","press","hoverScale","pressScale"])delete legacy[name][key];
+ }
+ return {config,legacy};
+}
+export function readStates(){
+ const config=read(STATE_KEY);
+ try{
+  if(!localStorage.getItem(MIDDLE_INTERACTION_REVISION)){
+   const legacy=read(LEGACY_UI_KEY);
+   normalizeMiddleInteraction(config,legacy);
+   localStorage.setItem(STATE_KEY,JSON.stringify(config));
+   localStorage.setItem(LEGACY_UI_KEY,JSON.stringify(legacy));
+   localStorage.setItem(MIDDLE_INTERACTION_REVISION,"1");
+  }
+ }catch{}
+ return config;
+}
 export const shaderSignature=config=>JSON.stringify(TARGETS.flatMap(t=>STATES.flatMap(k=>Object.entries(config[t]?.[k]?.edits||{}).sort(([a],[b])=>a.localeCompare(b)).map(([name,body])=>[t,k,name,body]))));
 const names={action:"Projects",signin:"Sign in",downloads:"Downloads",settings:"Settings",brand:"DoFinances"};
 export const targetName=name=>names[name];
 export const variantId=(name,state)=>1+TARGETS.indexOf(name)*4+STATES.indexOf(state);
-export const timing=(config,name,state)=>({enabled:state!=="click",start:180,end:180,...config[name]?.timings?.[state]});
+export const timing=(config,name,state)=>{
+ const ms=middleTarget(name)&&state==="hover"?90:180;
+ return {enabled:state!=="click"||middleTarget(name),start:ms,end:ms,...config[name]?.timings?.[state]};
+};
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const num=(v,fallback)=>typeof v==="number"&&Number.isFinite(v)?v:fallback;
 export function resolvedState(config,name,state,{legacy={},material={},edits={},tint={}}={}){
@@ -19,7 +53,7 @@ export function resolvedState(config,name,state,{legacy={},material={},edits={},
  // Legacy "See Projects" default was a label, not a user-defined font.
  if(name==="action"&&base.text==="See Projects")base.text="Projects";
  const h=old.hover===false?1:num(old.hoverScale,1.04),p=old.press===false?1:num(old.pressScale,.97);
- const inherited=state==="hover"?{scale:base.scale*h,gain:old.hover===false?base.gain:num(old.hoverGain,1.4)}:state==="hold"?{scale:base.scale*h*p,gain:old.press===false?base.gain:num(old.pressGain,1.8)}:{};
+ const inherited=state==="hover"?{scale:base.scale*h,gain:old.hover===false?base.gain:num(old.hoverGain,1.4)}:(state==="hold"||state==="click"&&middleTarget(name))?{scale:base.scale*h*p,gain:old.press===false?base.gain:num(old.pressGain,1.8)}:{};
  const fields={...base,...inherited,...layer.fields};
  if(state!=="rest"&&Number.isFinite(layer.fields?.scale))fields.scale=base.scale*layer.fields.scale;
  const mat={...MATERIAL_DEFAULTS,...material,...rest.material,...layer.material};

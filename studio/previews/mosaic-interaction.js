@@ -39,7 +39,7 @@ function choose(r,mode,explicitDuration){
  if(mode!=="rest"&&!timing(config,r.name,mode).enabled)mode=r.hover&&timing(config,r.name,"hover").enabled?"hover":"rest";
  if(mode===r.mode&&!r.transition)return;
  const from=r.value||stateFor(r.name,"rest"),to=stateFor(r.name,mode);
- if(mode==="hold"&&r.touch&&!Object.hasOwn(config[r.name]?.hold?.fields||{},"scale"))to.fields.scale=stateFor(r.name,"rest").fields.scale*(defaults.legacy[r.name]?.press===false?1:defaults.legacy[r.name]?.pressScale??.97);
+ if((mode==="hold"&&r.touch||mode==="click"&&r.name!=="brand"&&(r.touch||!r.hover))&&!Object.hasOwn(config[r.name]?.[mode]?.fields||{},"scale"))to.fields.scale=stateFor(r.name,"rest").fields.scale*(defaults.legacy[r.name]?.press===false?1:defaults.legacy[r.name]?.pressScale??.97);
  const ms=explicitDuration??(mode==="rest"?duration(r.name,r.mode,"end"):duration(r.name,mode,"start"));
  r.mode=mode;r.transition={from,to,at:performance.now(),ms,first:true};
  if(ms===0&&!r.clickPulse){r.transition=null;r.value=to;display(r,to);window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));return;}
