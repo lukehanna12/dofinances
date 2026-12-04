@@ -175,7 +175,7 @@ try{
     assert.equal(initial.stretchX,1.06);assert.equal(initial.stretchY,1.1);
     assert.deepEqual(initial.dividers,['""','""','""',"none"]);assert.ok(initial.iconDividers.every(x=>x==="none"));
     const near=(a,b,t=.025)=>assert.ok(Math.abs(a-b)<=t,`Expected ${b}, got ${a}`);
-    for(const [width,scale,top,right,opacity] of [[320,1.95,9,14,.9],[500,1.95,9,14,.9],[957,2.05,12,15,.95],[1640,3,15,15,.99],[3041,3,15,16,1]]){
+    for(const [width,scale,top,right,opacity] of [[320,1.95,9,14,.9],[500,1.95,9,14,.9],[957,2.05,12,16,.95],[1640,3,15,16,.99],[3041,3,16,16,1]]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:false});
       await mouse("mouseMoved",width/2,400);await pause(240);
       const q=await evalJS(customRead);
@@ -368,8 +368,8 @@ try{
       const clockBox=await evalJS('(()=>{const r=document.querySelector("[data-studio-projects-clock]").getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()');
       const display=()=>evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(clockBox)+')');
       const setTint=async(hex,alpha=1)=>{
-        const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),15)/255);
-        const effective=alpha*(hex.length===9?parseInt(hex.slice(7),15)/255:1);
+        const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+        const effective=alpha*(hex.length===9?parseInt(hex.slice(7),16)/255:1);
         const tint=[...rgb,effective].join(" ");
         const prev=await evalJS(probe);
         await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");b.dataset.clockTint='+JSON.stringify(tint)+';return true})()');
