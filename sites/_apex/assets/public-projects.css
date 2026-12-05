@@ -1058,3 +1058,10 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
  .oz-layer>svg,.oz-layer>code{display:none}
 }
 @media(prefers-reduced-motion:reduce){.oz-editorial button,.oz-graph svg path{transition:none}}
+
+/* Ozoning Board paired server-runtime measurements. */
+.oz-benchmark{display:grid;gap:15px;padding:16px;border:1px solid var(--oz-line);border-radius:9px;background:#171020}
+.oz-benchmark-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--oz-muted)}
+.oz-benchmark-legend span{display:flex;align-items:center;gap:6px}.oz-benchmark-legend i{width:10px;height:10px;border-radius:2px;background:#9e8eae}.oz-benchmark-legend span:nth-child(2) i{background:#a4c9b5}
+.oz-benchmark-row{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}.oz-benchmark-row strong{font-size:13px;font-weight:600}.oz-benchmark-row small{font-size:11px;color:var(--oz-muted)}
+.oz-benchmark-bars{display:grid;gap:4px}.oz-benchmark-bars>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:9px}.oz-benchmark-bars i{display:block;width:var(--oz-bar);height:9px;border-radius:2px;background:#9e8eae}.oz-benchmark-bars>div:nth-child(2) i{background:#a4c9b5}.oz-benchmark-bars span{font-size:11px;color:#e1d8e8;font-variant-numeric:tabular-nums;text-align:right}

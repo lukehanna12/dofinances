@@ -12,3 +12,10 @@ test("Ozoning editorial is isolated, source-grounded and retains Overview",()=>{
  assert.doesNotMatch(source,/new Function\(|\beval\(|fetch\(/);
  assert.match(read("public-projects.css"),/\.public-project-detail\[data-project-detail="ozoning-board"\]/);
 });
+
+test("Ozoning editorial reflects current hosted claims and measured evidence",()=>{
+ const s=read("public-projects-ozoning-content.js");
+ for(const value of ["60918d97","33-43%","84 comparisons","8 ms","1-2 ms","0.2.5","0.3.0","SendMessage","ozBuildVite","13 Google property-store checks","Playwright 1.65.1","MCP SDK 1.32.2","rendered text and CSS parity","Virtual Vite build arguments"])assert.ok(s.includes(value),value);
+ assert.doesNotMatch(s,/v1\.0 baseline|qualification remains open|still requires full browser regression/);
+ assert.match(read("public-projects.css"),/\.oz-benchmark-bars/);
+});
