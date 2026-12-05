@@ -288,7 +288,7 @@ test("projects glass uses the exact existing WebGPU pane pipeline, not CSS optic
   assert.match(renderer,/device\.queue\.writeTexture\(\{texture\},pixels/);
   assert.match(renderer,/titleGlyphGlass:roles\.includes\("title"\)/);
   assert.match(renderer,/const PROJECT_HEADER_DISMISS_ROLES=new Set\(\[/);
-  assert.match(renderer,/tileDismissProgress\(projectDismissElapsed,0,col\)/);
+  assert.match(renderer,/tileDismissProgress\(paneDismissElapsed,0,col\)/);
   assert.match(renderer,/tileDismissDrift\(progress,0,col,/);
   assert.match(renderer,/tileDismissIconOpacity\(progress\)/);
   assert.match(renderer,/tileDismissBlur\(progress\)/);
