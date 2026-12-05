@@ -1,3 +1,4 @@
+import {mountOzoningContent} from "./public-projects-ozoning-content.js";
 /* Shared public detail section navigation. Path owns the project; hash owns its section. */
 export const PROJECT_DETAIL_SECTIONS=Object.freeze(["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
 export const sectionSlug=label=>label.toLowerCase().replace(/[^a-z0-9]+/g,"-");
@@ -62,7 +63,8 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
     const heading=el("h2","project-detail-section-title",label);
     heading.id=id+"-title";section.append(heading);
     if(index===0)section.append(description);
-    else section.append(el("p","project-showcase-description project-detail-placeholder",placeholder));
+    if(root.dataset.projectDetail==="ozoning-board")mountOzoningContent(section,index,signal);
+    else if(index!==0)section.append(el("p","project-showcase-description project-detail-placeholder",placeholder));
     content.append(section);sections.push(section);
     const button=el("button","project-detail-nav-button");button.type="button";
     button.setAttribute("aria-controls",id);

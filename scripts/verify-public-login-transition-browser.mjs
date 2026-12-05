@@ -1917,6 +1917,30 @@ try{
   await send("Page.reload",{ignoreCache:true});
   await until("document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Getting Started'",190);
   await until("window.__sectionScrollReceipts.some(r=>r.behavior==='smooth'&&r.to>r.from&&r.positions.some(y=>y>r.from&&y<r.to))",190);
+  // Authored Ozoning content is independent of the untouched overview and
+  // exercises the accessible file/graph controls at desktop and phone widths.
+  await send("Page.navigate",{url:origin+"/projects/ozoning-board#how-it-works"});
+  await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='ozoning-board'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='How It Works'",190);
+  assert.equal(await evaluate("document.querySelectorAll('.project-detail-section .project-detail-placeholder').length"),0);
+  assert.equal(await evaluate("document.querySelectorAll('.project-detail-section').length"),6);
+  assert.ok(await evaluate("(async()=>{const c=await import('/assets/public-projects-catalog.js');const p=document.querySelector('#project-section-overview .project-showcase-description');return p.firstChild.textContent===c.PROJECT_DESCRIPTIONS['ozoning-board'];})()"));
+  await evaluate("document.querySelector('[data-oz-node=unused]').click()");
+  assert.equal(await evaluate("document.querySelector('[data-oz-node-name]').textContent"),"unused.txt");
+  assert.match(await evaluate("document.querySelector('[data-oz-node-detail]').textContent"),/not compiled/);
+  assert.equal(await evaluate("document.querySelectorAll('.oz-graph path.is-active').length"),0);
+  await evaluate("document.querySelector('[data-oz-node=main]').click()");
+  assert.equal(await evaluate("document.querySelectorAll('.oz-graph path.is-active').length"),3);
+  await evaluate("document.querySelector('[data-oz-file=\"src/data.json\"]').click();document.querySelector('[data-oz-increment]').click();document.querySelector('[data-oz-increment]').click()");
+  assert.equal(await evaluate("document.querySelector('[data-oz-count]').textContent"),"2");
+  assert.equal(await evaluate("document.querySelector('[data-oz-example-code]').textContent"),'{ "start": 0 }');
+  await evaluate("document.querySelector('[data-oz-reset]').click()");
+  assert.equal(await evaluate("document.querySelector('[data-oz-count]').textContent"),"0");
+  for(const width of [1000,390,320]){
+    await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
+    await until("innerWidth==="+width,90);
+    assert.ok(await evaluate("(()=>{const root=document.querySelector('.project-detail-sections'),r=root.getBoundingClientRect();return [...root.querySelectorAll('.oz-editorial,.oz-figure,.oz-overview,.oz-code,.oz-example,.oz-node')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;});})()"),"Ozoning editorial overflow at "+width);
+  }
+  await send("Emulation.setDeviceMetricsOverride",{width:1000,height:740,deviceScaleFactor:1,mobile:false});
   await send("Page.navigate",{url:origin+"/projects#lightworks"});
   await until("location.pathname==='/projects/lightworks'&&document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
 
