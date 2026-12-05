@@ -19,3 +19,11 @@ test("Ozoning editorial reflects current hosted claims and measured evidence",()
  assert.doesNotMatch(s,/v1\.0 baseline|qualification remains open|still requires full browser regression/);
  assert.match(read("public-projects.css"),/\.oz-benchmark-bars/);
 });
+
+test("Ozoning chart treatment retains exact data and removes decorative cutaway",()=>{
+ const s=read("public-projects-ozoning-content.js"),css=read("public-projects.css");
+ assert.doesNotMatch(s,/const layers=|class="oz-layers"/);
+ assert.match(s,/What actually lives inside the HTML\?/);
+ assert.match(s,/oz-benchmark-ring/);assert.match(s,/\(r.before-r.after\)\/r.before\*100/);
+ for(const value of ["--oz-before:#4c2478","--oz-after:#304a95","height:19px","color:#be9875","background:#38204f"])assert.ok(css.includes(value),value);
+});
