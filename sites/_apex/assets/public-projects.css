@@ -1116,4 +1116,4 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .oz-transport small{font-size:10px;line-height:1.4;color:#bba8cf}
 @container(max-width:430px){.oz-graph-topology{gap:22px 7px}.oz-topology-node{padding:7px 5px;min-height:48px}.oz-topology-node[data-oz-edge]{padding-right:5px;padding-bottom:16px}.oz-topology-node small{font-size:9px}.oz-link-glyph{width:10px;height:10px;right:5px;bottom:4px}.oz-topology-node code{font-size:10px}.oz-graph-output>div{flex-basis:70px}}
 
-.oz-artifacts p[data-oz-balanced]{text-align:start}.oz-caption-line{display:block;text-align:start;line-height:inherit}.oz-caption-line.is-justified{text-align:justify;text-align-last:justify}
+.oz-artifacts p[data-oz-balanced]{text-align:start}.oz-caption-line{display:block;text-align:start;line-height:inherit;white-space:nowrap}.oz-caption-probe{position:absolute;visibility:hidden;pointer-events:none;white-space:nowrap;width:max-content;max-width:none;display:inline-block;text-align:start}.oz-caption-line.is-justified{text-align:justify;text-align-last:justify}

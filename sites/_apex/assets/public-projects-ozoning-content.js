@@ -104,20 +104,21 @@ export function ozCaptionLines(text,width,measure,lineCount){
 function balanceOzCaptions(body,signal){
  const pair=[...body.querySelectorAll(".oz-artifacts p")];
  if(pair.length!==2)return;
- const originals=pair.map(p=>p.textContent),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
- if(!ctx)return;
+ const originals=pair.map(p=>p.textContent);
  let lastKey="",frame=0;
  const balance=()=>{
    frame=0;if(signal.aborted)return;
    const geometry=pair.map(p=>{const style=getComputedStyle(p);return{width:p.getBoundingClientRect().width-1,font:style.fontWeight+" "+style.fontSize+" "+style.fontFamily};});
    if(geometry.some(g=>g.width<1))return;
    const key=JSON.stringify(geometry);if(key===lastKey)return;lastKey=key;
-   const measures=geometry.map(g=>{const cache=new Map();return text=>{if(!cache.has(text)){ctx.font=g.font;cache.set(text,ctx.measureText(text).width);}return cache.get(text);};});
+   const probes=pair.map(p=>{const probe=document.createElement("span");probe.className="oz-caption-probe";probe.setAttribute("aria-hidden","true");p.append(probe);return probe;});
+   const measures=probes.map(probe=>{const cache=new Map();return text=>{if(!cache.has(text)){probe.textContent=text;cache.set(text,probe.getBoundingClientRect().width);}return cache.get(text);};});
    let chosen=null;
    for(let count=1;count<=Math.min(...originals.map(t=>t.trim().split(/\s+/).length));count++){
      const lines=originals.map((t,i)=>ozCaptionLines(t,geometry[i].width,measures[i],count));
      if(lines.every(Boolean)){chosen=lines;break;}
    }
+   probes.forEach(probe=>probe.remove());
    if(!chosen){pair.forEach((p,i)=>{p.textContent=originals[i];delete p.dataset.ozBalanced;});return;}
    pair.forEach((p,i)=>{
      const lines=chosen[i],fragment=document.createDocumentFragment();
