@@ -950,7 +950,16 @@ try{
   assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-nav-button")].map(n=>n.textContent)'),detailLabels);
 
   if(offscreen){await until("window.__dashboardWebGPU?.offscreenRouteFrames>0","actual public route attachment");const proof=await evalJS("window.__dashboardGpuControls.routeTitlePixelProof()");assert.ok(proof.coverage>0&&proof.partial>0,JSON.stringify(proof));}
-  for(const density of [1.5,2,3]){await cmd("Emulation.setDeviceMetricsOverride",{width:1000,height:760,deviceScaleFactor:density,mobile:false});try{await until('window.__dashboardWebGPU?.projectTitleMask?.maskDpr==='+density+'&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"route heading density "+density);}catch(error){console.error("Route density diagnostic",await evalJS('(()=>{const a=window.__dashboardWebGPU,n=document.querySelector("[data-project-detail-clock]");return {dpr:devicePixelRatio,ready:a?.status,resizeEvents:a?.resizeEvents,pixelBoxEvents:a?.resizePixelBoxNotifications,pending:a?.resizePending,submissions:a?.resizeSubmissions,completions:a?.resizeCompletions,mask:a?.projectTitleMask,errors:a?.errors,rect:n?.getBoundingClientRect().toJSON(),source:a?.sourceLattice}})()'));throw error;}assert.ok(await titleProof(),"Current-density route samples "+density);if(offscreen){const proof=await evalJS("window.__dashboardGpuControls.routeTitlePixelProof()");assert.ok(proof.coverage>0&&proof.partial>0&&proof.dpr===density,JSON.stringify(proof));}}
+  // CDP's synthetic density-only override can change devicePixelRatio
+  // without notifying window, visualViewport, matchMedia or pixel-box
+  // observers (verified by the resize diagnostics on hosted Chromium).
+  // Deliver the missing viewport notification through the production event
+  // entry point, not a renderer control or a fabricated audit receipt.
+  for(const density of [1.5,2,3]){
+    await cmd("Emulation.setDeviceMetricsOverride",{width:1000,height:760,deviceScaleFactor:density,mobile:false});
+    await until("devicePixelRatio==="+density,"emulated browser density "+density);
+    await evalJS('window.dispatchEvent(new Event("resize"))');
+    try{await until('window.__dashboardWebGPU?.projectTitleMask?.maskDpr==='+density+'&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"route heading density "+density);}catch(error){console.error("Route density diagnostic",await evalJS('(()=>{const a=window.__dashboardWebGPU,n=document.querySelector("[data-project-detail-clock]");return {dpr:devicePixelRatio,ready:a?.status,resizeEvents:a?.resizeEvents,pixelBoxEvents:a?.resizePixelBoxNotifications,pending:a?.resizePending,submissions:a?.resizeSubmissions,completions:a?.resizeCompletions,mask:a?.projectTitleMask,errors:a?.errors,rect:n?.getBoundingClientRect().toJSON(),source:a?.sourceLattice}})()'));throw error;}assert.ok(await titleProof(),"Current-density route samples "+density);if(offscreen){const proof=await evalJS("window.__dashboardGpuControls.routeTitlePixelProof()");assert.ok(proof.coverage>0&&proof.partial>0&&proof.dpr===density,JSON.stringify(proof));}}
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   assert.equal(await evalJS('document.querySelectorAll("[data-home-project-link]:not([inert])").length'),0,"No inactive Home links on the detail route");
   await evalJS('document.querySelectorAll(".project-detail-nav-button")[3].click()');
