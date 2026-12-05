@@ -561,7 +561,7 @@ async function initialize(){
   if(context)context.configure({device,format,alphaMode:"opaque"});
   if(authContext)authContext.configure({device,format,alphaMode:"premultiplied",usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_DST});
   const studioNavButton=document.body.dataset.studioPreview==="landing-page"?document.querySelector("[data-studio-sidebar-toggle]"):null;
-  let studioNavCanvas=null,studioNavContext=null;
+  let studioNavCanvas=null,studioNavContext=null,studioNavOffscreen=null;
   if(studioNavButton&&!OFFSCREEN_CI){
     studioNavCanvas=document.createElement("canvas");studioNavCanvas.id="studio-sidebar-glass";
     studioNavCanvas.setAttribute("aria-hidden","true");studioNavCanvas.hidden=true;
@@ -763,10 +763,10 @@ async function initialize(){
   const globalsBuffer=device.createBuffer({
     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
   });
-  const studioNavGlobals=studioNavContext?device.createBuffer({size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}):null;
+  const studioNavGlobals=(studioNavContext||OFFSCREEN_CI&&studioNavButton)?device.createBuffer({size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}):null;
   // The landing top bar is an authored flat color, not wallpaper. A uniform
   // one-texel texture is exact at every mip and avoids any DOM capture.
-  const studioNavTopbar=studioNavContext?device.createTexture({size:[1,1],format:"rgba8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST}):null;
+  const studioNavTopbar=studioNavGlobals?device.createTexture({size:[1,1],format:"rgba8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST}):null;
   const studioNavTopbarView=studioNavTopbar?.createView();
   let studioNavGroup=null,studioNavBarGroup=null,studioNavColor="";
   const authGlobalsBuffer=device.createBuffer({
@@ -2268,17 +2268,23 @@ async function initialize(){
   // landing the flat slate top bar sits outside the wallpaper framebuffer.
   // Only this small strip is added, and it never reads the display pixels.
   function drawStudioSidebar(encoder,panes){
-    if(!studioNavContext||!studioNavCanvas||!studioNavButton)return false;
+    if(!studioNavButton||!studioNavGlobals||!OFFSCREEN_CI&&!studioNavContext)return false;
     const i=panes.indexOf(studioNavButton);
     if(i<0||studioNavButton.hidden||getComputedStyle(studioNavButton).display==="none"){
-      studioNavCanvas.hidden=true;audit.studioSidebarButton=null;return false;
+      if(studioNavCanvas)studioNavCanvas.hidden=true;audit.studioSidebarButton=null;return false;
     }
     const isCanvas=document.body.dataset.studioCanvas==="true";
     const rect=studioNavButton.getBoundingClientRect(),heightCSS=Math.min(innerHeight,Math.max(44,Math.ceil(rect.bottom+6)));
     const w=physicalWidth,h=Math.max(1,Math.ceil(heightCSS*dpr));
-    if(studioNavCanvas.width!==w)studioNavCanvas.width=w;
-    if(studioNavCanvas.height!==h)studioNavCanvas.height=h;
-    studioNavCanvas.style.width=innerWidth+"px";studioNavCanvas.style.height=h/dpr+"px";
+    if(OFFSCREEN_CI){
+      if(!studioNavOffscreen||studioNavOffscreen.width!==w||studioNavOffscreen.height!==h){
+        studioNavOffscreen?.destroy();studioNavOffscreen=device.createTexture({label:"CI actual shared Studio back chip attachment",size:[w,h],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+      }
+    }else{
+      if(studioNavCanvas.width!==w)studioNavCanvas.width=w;
+      if(studioNavCanvas.height!==h)studioNavCanvas.height=h;
+      studioNavCanvas.style.width=innerWidth+"px";studioNavCanvas.style.height=h/dpr+"px";
+    }
     if(!isCanvas){
       const color=getComputedStyle(document.getElementById("global-menu")).backgroundColor;
       if(color!==studioNavColor){
@@ -2294,12 +2300,12 @@ async function initialize(){
     u.fill(0,continuous?24:20);
     device.queue.writeBuffer(studioNavGlobals,0,u);
     const slot=tileCount+i,p=slot*TILE_FLOATS;
-    const pass=encoder.beginRenderPass({label:"Studio shared Projects back chip",colorAttachments:[{view:studioNavContext.getCurrentTexture().createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
+    const pass=encoder.beginRenderPass({label:"Studio shared Projects back chip",colorAttachments:[{view:(OFFSCREEN_CI?studioNavOffscreen:studioNavContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
     pass.setPipeline(glassPipeline);pass.setBindGroup(0,group);
     if(tileData[p+18]>0&&tileData[p+19]<1)pass.draw(6,1,0,slot);
     pass.end();
-    studioNavCanvas.hidden=false;studioNavButton.dataset.studioGlassReady="";
-    audit.studioSidebarButton={materialTag:tileData[p+5],width:tileData[p+2]/dpr,height:tileData[p+3]/dpr,radius:tileData[p+4]/dpr,hover:tileData[p+12],press:tileData[p+13],dismiss:tileData[p+19],source:isCanvas?"authored scene":"authored top-bar color",pipeline:"shared-webgpu-glassPipeline"};
+    if(studioNavCanvas)studioNavCanvas.hidden=false;studioNavButton.dataset.studioGlassReady="";
+    audit.studioSidebarButton={materialTag:tileData[p+5],width:tileData[p+2]/dpr,height:tileData[p+3]/dpr,radius:tileData[p+4]/dpr,hover:tileData[p+12],press:tileData[p+13],dismiss:tileData[p+19],source:isCanvas?"authored scene":"authored top-bar color",target:OFFSCREEN_CI?"offscreen-attachment":"visible-canvas",pipeline:"shared-webgpu-glassPipeline"};
     return studioNavButton.hasAttribute("data-studio-nav-dismiss-at")&&tileData[p+19]>=1;
   }
   function render(){
@@ -2668,7 +2674,7 @@ async function initialize(){
     studioClock?.owner?.removeAttribute("data-glass-text-ready");studioClock?.texture?.destroy();glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
     scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
     offscreenFrame?.destroy();offscreenRouteFrame?.destroy();photo.destroy();studioEmission?.dispose();
-    studioNavGlobals?.destroy();studioNavTopbar?.destroy();studioNavCanvas?.remove();studioNavButton?.removeAttribute("data-studio-glass-ready");
+    studioNavOffscreen?.destroy();studioNavGlobals?.destroy();studioNavTopbar?.destroy();studioNavCanvas?.remove();studioNavButton?.removeAttribute("data-studio-glass-ready");
     globalsBuffer.destroy();authGlobalsBuffer.destroy();routeCompositeGlobalsBuffer.destroy();if(continuous)homeCompositeGlobalsBuffer.destroy();routeCompositeDetailGroups.clear();
   }
   await iconsReady;
