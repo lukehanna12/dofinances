@@ -16,7 +16,7 @@ test("Ozoning editorial is isolated, source-grounded and retains Overview",()=>{
 
 test("Ozoning editorial reflects current hosted claims and measured evidence",()=>{
  const s=read("public-projects-ozoning-content.js");
- for(const value of ["60918d97","33-43%","84 comparisons","8 ms","1-2 ms","0.2.5","0.3.0","SendMessage","ozBuildVite","13 Google property-store checks","Playwright 1.65.1","MCP SDK 1.32.2","rendered text and CSS parity","Virtual Vite build arguments"])assert.ok(s.includes(value),value);
+ for(const value of ["cf531b1","60918d97","33-43%","84 comparisons","8 ms","1-2 ms","0.2.5","0.3.0","SendMessage","ozBuildVite","13 Google property-store checks","Playwright 1.65.1","MCP SDK 1.32.2","rendered text and CSS parity","Virtual Vite build arguments"])assert.ok(s.includes(value),value);
  assert.doesNotMatch(s,/v1\.0 baseline|qualification remains open|still requires full browser regression/);
  assert.match(read("public-projects.css"),/\.oz-benchmark-bars/);
 });
@@ -86,4 +86,11 @@ test("Build ledger replaces the topology and limitations are independently style
  assert.match(source,/oz-build-ledger/);
  assert.match(source,/oz-aside oz-limitations/);
  assert.match(css,/\.oz-aside\.oz-limitations\{border-left:4px/);
+});
+
+test("Ozoning 1.4 release distinguishes implemented features, measured results and authorization",()=>{
+ const s=read("public-projects-ozoning-content.js"),css=read("public-projects.css");
+ for(const value of ["1.4.0","42/42","445,372","959","99.8%","SHA-512","React Fast Refresh","OZ_NETWORK_ALLOWLIST","plan digest","Google authorization","not single-response HTTP streaming","Compatibility boundary","cf531b1"])assert.ok(s.includes(value),value);
+ assert.doesNotMatch(s,/Deliberately not supported:.*arbitrary npm packages|Implementation note \(v1\.1\.0\)/);
+ assert.match(css,/\.oz-capability summary:focus-visible/);
 });
