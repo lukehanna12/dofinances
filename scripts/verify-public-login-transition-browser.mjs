@@ -1946,6 +1946,11 @@ try{
   assert.ok(await evaluate("window.__ozCopied===document.querySelector('.oz-code pre').textContent"));
   await evaluate("delete navigator.clipboard");
 
+  assert.ok(await evaluate("document.querySelector('.oz-build-ledger') && !document.querySelector('.oz-graph-topology')"));
+  assert.ok(await evaluate("Array.from(document.querySelectorAll('.oz-code pre code')).every(n=>n.querySelector('[class^=oz-token-]'))"));
+  assert.ok(await evaluate("document.querySelector('[data-oz-example-code] .oz-token-property')"));
+  assert.ok(await evaluate("document.querySelector('[data-oz-artifact-code] .oz-token-tag')"));
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.oz-limitations')).borderLeftWidth"),"4px");
   assert.equal(await evaluate("document.querySelectorAll('.oz-benchmark-ring').length"),4);
   assert.equal(await evaluate("document.querySelectorAll('.oz-layers').length"),0);
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.oz-benchmark-reduction strong')].map(n=>n.textContent)"),["33.3%","38.5%","38.5%","42.9%"]);
@@ -1953,7 +1958,7 @@ try{
     await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
     await until("innerWidth==="+width,90);
     await until("(()=>{const [a,b]=document.querySelectorAll('.oz-artifacts p');return a?.dataset.ozBalanced&&a.dataset.ozBalanced===b?.dataset.ozBalanced&&Math.abs(a.getBoundingClientRect().height-b.getBoundingClientRect().height)<1;})()",90);
-    assert.ok(await evaluate("(()=>{const root=document.querySelector('.project-detail-sections'),r=root.getBoundingClientRect();return [...root.querySelectorAll('.oz-editorial,.oz-figure,.oz-overview,.oz-code,.oz-example,.oz-reachability,.oz-graph-file,.oz-benchmark-row,.oz-benchmark-comparison,.oz-benchmark-reduction')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;});})()"),"Ozoning editorial overflow at "+width);
+    assert.ok(await evaluate("(()=>{const root=document.querySelector('.project-detail-sections'),r=root.getBoundingClientRect();return [...root.querySelectorAll('.oz-editorial,.oz-figure,.oz-overview,.oz-code,.oz-example,.oz-build-ledger,.oz-ledger-row,.oz-benchmark-row,.oz-benchmark-comparison,.oz-benchmark-reduction')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;});})()"),"Ozoning editorial overflow at "+width);
   }
   await send("Emulation.setDeviceMetricsOverride",{width:1000,height:740,deviceScaleFactor:1,mobile:false});
   await send("Page.navigate",{url:origin+"/projects#lightworks"});

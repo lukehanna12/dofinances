@@ -1,5 +1,5 @@
 import test from "node:test";
-import {ozReachable,ozSlices,ozCaptionLines} from "../sites/_apex/assets/public-projects-ozoning-content.js";
+import {ozReachable,ozSlices,ozCaptionLines,ozHighlight} from "../sites/_apex/assets/public-projects-ozoning-content.js";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {PROJECT_DESCRIPTIONS} from "../sites/_apex/assets/public-projects-catalog.js";
@@ -26,7 +26,7 @@ test("Ozoning chart treatment retains exact data and removes decorative cutaway"
  assert.doesNotMatch(s,/const layers=|class="oz-layers"/);
  assert.match(s,/What actually lives inside the HTML\?/);
  assert.match(s,/oz-benchmark-ring/);assert.match(s,/\(r.before-r.after\)\/r.before\*100/);
- for(const value of ["--oz-before:#592a91","--oz-after:#294bb3","height:24px","color:#c29873","background:#44245c"])assert.ok(css.includes(value),value);
+ for(const value of ["--oz-before:#592a91","--oz-after:#294bb3","height:24px","color:#c29873","background:#2b244c"])assert.ok(css.includes(value),value);
 });
 
 test("Reachability recomputes the export for every optional-edge combination",()=>{
@@ -60,4 +60,30 @@ test("Paired captions find a fixed, feasible line count without losing words",()
   assert.ok(lines.every(l=>l.natural<=18));
  }
  assert.equal(ozCaptionLines("oversizedword",4,measure,1),null);
+});
+
+test("Syntax coloration preserves exact source and escapes markup",()=>{
+ const decode=html=>html.replace(/<\/?span[^>]*>/g,"").replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");
+ const cases=[
+ ["javascript","const a = { key: 'x<&', value: 2 }; // comment\nreturn <App />;"],
+ ["json",'{"key": true, "n": 42}'],
+ ["html",'<script type="module">…</script><!-- comment -->'],
+ ["shell",'secret=$(openssl rand -hex 32)\n# comment\nprintf "%s" "$secret"'],
+ ["css",'body { color: #aabbcc; padding: 2px; }']
+ ];
+ for(const [language,source] of cases){
+  const html=ozHighlight(source,language);
+  assert.equal(decode(html),source);assert.match(html,/oz-token-/);
+  assert.doesNotMatch(html,/<script\b/);
+ }
+ assert.match(ozHighlight("const x = 42;","javascript"),/oz-token-keyword/);
+ assert.match(ozHighlight('{"key": true}',"json"),/oz-token-property/);
+ assert.match(ozHighlight('<div id="root">',"html"),/oz-token-tag/);
+});
+test("Build ledger replaces the topology and limitations are independently styled",()=>{
+ const source=read("public-projects-ozoning-content.js"),css=read("public-projects.css");
+ assert.doesNotMatch(source,/Dependency traversal|oz-topology|oz-graph-topology/);
+ assert.match(source,/oz-build-ledger/);
+ assert.match(source,/oz-aside oz-limitations/);
+ assert.match(css,/\.oz-aside\.oz-limitations\{border-left:4px/);
 });
