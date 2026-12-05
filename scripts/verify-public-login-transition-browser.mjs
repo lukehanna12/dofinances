@@ -1924,24 +1924,36 @@ try{
   assert.equal(await evaluate("document.querySelectorAll('.project-detail-section .project-detail-placeholder').length"),0);
   assert.equal(await evaluate("document.querySelectorAll('.project-detail-section').length"),6);
   assert.ok(await evaluate("(async()=>{const c=await import('/assets/public-projects-catalog.js');const p=document.querySelector('#project-section-overview .project-showcase-description');return p.firstChild.textContent===c.PROJECT_DESCRIPTIONS['ozoning-board'];})()"));
-  await evaluate("document.querySelector('[data-oz-node=unused]').click()");
-  assert.equal(await evaluate("document.querySelector('[data-oz-node-name]').textContent"),"unused.txt");
+  assert.equal(await evaluate("document.querySelector('[data-oz-reachable]').textContent"),"4 / 5");
+  await evaluate("document.querySelector('[data-oz-edge=\"2\"]').click()");
+  assert.equal(await evaluate("document.querySelector('[data-oz-reachable]').textContent"),"5 / 5");
+  assert.equal(await evaluate("document.querySelectorAll('[data-oz-output] > .is-included').length"),5);
+  await evaluate("document.querySelector('[data-oz-edge=\"0\"]').click();document.querySelector('[data-oz-edge=\"1\"]').click()");
+  assert.equal(await evaluate("document.querySelector('[data-oz-reachable]').textContent"),"3 / 5");
   assert.match(await evaluate("document.querySelector('[data-oz-node-detail]').textContent"),/not compiled/);
-  assert.equal(await evaluate("document.querySelectorAll('.oz-graph path.is-active').length"),0);
-  await evaluate("document.querySelector('[data-oz-node=main]').click()");
-  assert.equal(await evaluate("document.querySelectorAll('.oz-graph path.is-active').length"),3);
-  await evaluate("document.querySelector('[data-oz-file=\"src/data.json\"]').click();document.querySelector('[data-oz-increment]').click();document.querySelector('[data-oz-increment]').click()");
-  assert.equal(await evaluate("document.querySelector('[data-oz-count]').textContent"),"2");
+  await evaluate("document.querySelector('[data-oz-file=\"src/data.json\"]').click();document.querySelector('[data-oz-artifact=vite]').click()");
   assert.equal(await evaluate("document.querySelector('[data-oz-example-code]').textContent"),'{ "start": 0 }');
-  await evaluate("document.querySelector('[data-oz-reset]').click()");
-  assert.equal(await evaluate("document.querySelector('[data-oz-count]').textContent"),"0");
+  assert.match(await evaluate("document.querySelector('[data-oz-artifact-code]').textContent"),/vite.config.mjs/);
+  await evaluate("document.querySelector('[data-oz-artifact=manifest]').click()");
+  assert.match(await evaluate("document.querySelector('[data-oz-artifact-code]').textContent"),/SHA-256/);
+  await evaluate("document.querySelector('[data-oz-artifact=html]').click();const size=document.querySelector('[data-oz-size]');size.value=16;size.dispatchEvent(new Event('input',{bubbles:true}));");
+  assert.match(await evaluate("document.querySelector('[data-oz-reconstructed]').textContent"),/reconstructed exactly/);
+  await evaluate("document.querySelector('[data-oz-chunk=\"1\"]').click()");
+  assert.match(await evaluate("document.querySelector('[data-oz-offset]').textContent"),/Offsets 16/);
+  assert.ok(await evaluate("document.querySelector('[data-oz-chunk=\"1\"]').getAttribute('aria-pressed')==='true'"));
+  await evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__ozCopied=text;}}});document.querySelector('[data-oz-copy]').click()");
+  await until("document.querySelector('[data-oz-copy]').dataset.copied==='true'",40);
+  assert.ok(await evaluate("window.__ozCopied===document.querySelector('.oz-code pre').textContent"));
+  await evaluate("delete navigator.clipboard");
+
   assert.equal(await evaluate("document.querySelectorAll('.oz-benchmark-ring').length"),4);
   assert.equal(await evaluate("document.querySelectorAll('.oz-layers').length"),0);
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.oz-benchmark-reduction strong')].map(n=>n.textContent)"),["33.3%","38.5%","38.5%","42.9%"]);
-  for(const width of [1000,390,320]){
+  for(const width of [1000,600,390,360,320]){
     await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
     await until("innerWidth==="+width,90);
-    assert.ok(await evaluate("(()=>{const root=document.querySelector('.project-detail-sections'),r=root.getBoundingClientRect();return [...root.querySelectorAll('.oz-editorial,.oz-figure,.oz-overview,.oz-code,.oz-example,.oz-node,.oz-benchmark-row,.oz-benchmark-comparison,.oz-benchmark-reduction')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;});})()"),"Ozoning editorial overflow at "+width);
+    await until("(()=>{const [a,b]=document.querySelectorAll('.oz-artifacts p');return a?.dataset.ozBalanced&&a.dataset.ozBalanced===b?.dataset.ozBalanced&&Math.abs(a.getBoundingClientRect().height-b.getBoundingClientRect().height)<1;})()",90);
+    assert.ok(await evaluate("(()=>{const root=document.querySelector('.project-detail-sections'),r=root.getBoundingClientRect();return [...root.querySelectorAll('.oz-editorial,.oz-figure,.oz-overview,.oz-code,.oz-example,.oz-reachability,.oz-graph-file,.oz-benchmark-row,.oz-benchmark-comparison,.oz-benchmark-reduction')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;});})()"),"Ozoning editorial overflow at "+width);
   }
   await send("Emulation.setDeviceMetricsOverride",{width:1000,height:740,deviceScaleFactor:1,mobile:false});
   await send("Page.navigate",{url:origin+"/projects#lightworks"});

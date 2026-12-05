@@ -1,4 +1,5 @@
 import test from "node:test";
+import {ozReachable,ozSlices,ozCaptionLines} from "../sites/_apex/assets/public-projects-ozoning-content.js";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {PROJECT_DESCRIPTIONS} from "../sites/_apex/assets/public-projects-catalog.js";
@@ -25,5 +26,38 @@ test("Ozoning chart treatment retains exact data and removes decorative cutaway"
  assert.doesNotMatch(s,/const layers=|class="oz-layers"/);
  assert.match(s,/What actually lives inside the HTML\?/);
  assert.match(s,/oz-benchmark-ring/);assert.match(s,/\(r.before-r.after\)\/r.before\*100/);
- for(const value of ["--oz-before:#4c2478","--oz-after:#304a95","height:19px","color:#be9875","background:#38204f"])assert.ok(css.includes(value),value);
+ for(const value of ["--oz-before:#592a91","--oz-after:#294bb3","height:24px","color:#c29873","background:#44245c"])assert.ok(css.includes(value),value);
+});
+
+test("Reachability recomputes the export for every optional-edge combination",()=>{
+ for(let mask=0;mask<8;mask++){
+  const enabled=[0,1,2].map(i=>Boolean(mask&(1<<i)));
+  const actual=new Set(ozReachable(enabled));
+  assert.deepEqual(actual,new Set(["main","app",...["style","data","unused"].filter((_,i)=>enabled[i])]));
+ }
+});
+
+test("Transport slices reconstruct the exact text without splitting surrogate pairs",()=>{
+ const html="<main>🪐 test 🌍</main>";
+ for(let size=1;size<=html.length+2;size++){
+  const slices=ozSlices(html,size);
+  assert.equal(slices.map(p=>p.text).join(""),html);
+  assert.equal(slices[0].start,0);assert.equal(slices.at(-1).end,html.length);
+  for(let i=0;i<slices.length;i++){
+   assert.equal(slices[i].text,html.slice(slices[i].start,slices[i].end));
+   assert.doesNotMatch(slices[i].text,/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/u);
+   if(i)assert.equal(slices[i-1].end,slices[i].start);
+  }
+ }
+});
+
+test("Paired captions find a fixed, feasible line count without losing words",()=>{
+ const measure=t=>t.length;
+ for(const text of ["React modules and CSS in one document","Source and pinned dependencies in one project"]){
+  const lines=ozCaptionLines(text,18,measure,3);
+  assert.ok(lines);assert.equal(lines.length,3);
+  assert.equal(lines.map(l=>l.text).join(" "),text);
+  assert.ok(lines.every(l=>l.natural<=18));
+ }
+ assert.equal(ozCaptionLines("oversizedword",4,measure,1),null);
 });
