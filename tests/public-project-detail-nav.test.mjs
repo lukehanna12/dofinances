@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {PROJECT_DETAIL_SECTIONS,sectionRailState,sectionNavContrast,sectionNavOpacity} from "../sites/_apex/assets/public-project-detail-nav.js";
+import {PROJECT_DETAIL_SECTIONS,sectionSlug,sectionRailState,sectionNavContrast,sectionNavOpacity} from "../sites/_apex/assets/public-project-detail-nav.js";
 import {PROJECT_DETAIL_PALETTES} from "../sites/_apex/assets/public-projects-catalog.js";
 test("detail rail order and scroll interpolation",()=>{
   assert.deepEqual(PROJECT_DETAIL_SECTIONS,["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
+  assert.deepEqual(PROJECT_DETAIL_SECTIONS.map(sectionSlug),["overview","features","how-it-works","getting-started","performance","examples"]);
   assert.deepEqual(sectionRailState([300,600,900],160),{active:0,progress:0});
   assert.deepEqual(sectionRailState([-150,150,450],0),{active:0,progress:.25});
   assert.deepEqual(sectionRailState([-300,0,300],0),{active:1,progress:.5});
@@ -24,7 +25,10 @@ test("detail rail preserves existing description, palette, history and GPU synch
   assert.ok(nav.includes("project-scroll-presented"));
   assert.ok(nav.includes("aria-current"));
   assert.ok(nav.includes("Lorem ipsum"));
-  assert.doesNotMatch(nav,/history\.(?:pushState|replaceState)|location\.hash\s*=/);
+  assert.ok(nav.includes("url.hash=sectionSlug(label)"));
+  assert.ok(nav.includes("history.replaceState(history.state"));
+  assert.ok(nav.includes("syncHash"));
+  assert.doesNotMatch(nav,/history\.pushState/);
   assert.ok(css.includes("position:sticky;top:24px"));
   assert.ok(css.includes('data-project-scroll-sync="true"] .public-project-detail .project-detail-nav'));
   assert.ok(css.includes("color:var(--project-text-col,#f8f8f8)"));

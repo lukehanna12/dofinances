@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync,mkdtempSync,rmSync} from "node:fs";
+import {readFileSync,mkdtempSync,rmSync,existsSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {prepareMosaicShader,EDITABLE_NAMES,functionBody,applyMosaicEdits,applyMosaicMaterial,materialCurve} from "../studio/previews/mosaic-shader-tools.js";
@@ -25,7 +25,7 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
  const dir=mkdtempSync(join(tmpdir(),"studio-mosaic-test-"));
  try{
   packageStudio(dir);
-  const landing=readFileSync(join(dir,"landing-page.html"),"utf8"),example=readFileSync(join(dir,"project-example.html"),"utf8");
+  const landing=readFileSync(join(dir,"landing-page.html"),"utf8");
   const canvas=readFileSync(join(dir,"canvas.html"),"utf8");
   assert.match(canvas,/mosaic-lab\.js\?v=/);assert.match(canvas,/mosaic-lab\.css\?v=/);
   assert.doesNotMatch(canvas,/src="\/assets\/studio-topbar\.js/);assert.match(landing,/src="\/assets\/studio-topbar\.js/);
@@ -43,9 +43,9 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
   assert.doesNotMatch(landing,/mosaic-lab|id="studio-mosaic-drawer"/);
   assert.match(landing,/mosaic-interaction\.js\?v=/);
   assert.match(landing,/href="\/canvas"/);
-  assert.doesNotMatch(example,/id="studio-mosaic-drawer"/);
+  assert.ok(!existsSync(join(dir,"project-example.html")));
   assert.doesNotMatch(landing,/studio-topbar-lab|name="studio-topbar"/);
-  assert.doesNotMatch(example,/mosaic-lab/);
+  assert.match(canvas,/canvas-controls\.css\?v=/);
   assert.equal(readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-glass.wgsl"),"utf8"),source);
   assert.equal(readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),prepareMosaicShader(source));
   const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
@@ -173,7 +173,7 @@ test("Middle CTA feedback accelerates immediately and presses from the visible s
 
 test("Canvas evaluation backdrops are deterministic authored sources",async()=>{
  const {BACKDROPS,backdropSVG}=await import("../studio/previews/mosaic-canvas-study.js");
- assert.equal(backdropSVG("photo"),null);assert.equal(new Set(BACKDROPS).size,10);assert.ok(!BACKDROPS.includes("detail"));assert.equal(backdropSVG("detail"),null);
+ assert.equal(backdropSVG("photo"),null);assert.deepEqual(BACKDROPS,["photo","color","gradient","bands","checker","spectrum"]);assert.ok(!BACKDROPS.some(n=>["detail","white","black","charcoal","gray"].includes(n)));assert.equal(backdropSVG("detail"),null);
  for(const name of BACKDROPS.filter(n=>n!=="photo")){const image=backdropSVG(name);assert.match(image,/^<svg xmlns=/);assert.equal(image,backdropSVG(name));assert.match(image,/<\/svg>$/);}
  assert.match(backdropSVG("white"),/#ffffff/);assert.match(backdropSVG("black"),/#000000/);
  assert.match(backdropSVG("color","#123456"),/#123456/);assert.doesNotMatch(backdropSVG("color",'<script>'),/<script>/);
@@ -212,4 +212,15 @@ test("Canvas drawer keeps its height and only shows its opener when closed",()=>
  assert.match(css,/\.mosaic-adaptive-heading\{[^}]*padding:0 2px 12px/);
  assert.match(study,/background-position:right 10px center/);
  assert.match(study,/appearance:none;-webkit-appearance:none;padding-right:29px/);
+});
+
+test("Canvas compact controls expose exact grid counts and discrete weight values",async()=>{
+ const {GRID_COUNTS,FONT_WEIGHTS,rgbToHSV,hsvToRGB}=await import("../studio/previews/canvas-controls.js");
+ assert.deepEqual(GRID_COUNTS.map(n=>n*n),[1,9,25,64]);
+ assert.deepEqual(FONT_WEIGHTS,[100,200,300,400,500,600,700,800,900,950]);
+ for(const c of [[0,0,0],[255,255,255],[18,58,188],[255,0,0],[60,99,122]])assert.deepEqual(hsvToRGB(...rgbToHSV(c)),c);
+ const {freshSpecimen}=await import("../studio/previews/mosaic-lab.js");
+ assert.equal(freshSpecimen().fields.grid,1);
+ assert.equal(freshSpecimen().fields.italic,false);
+ assert.equal(freshSpecimen().fields.underline,false);
 });

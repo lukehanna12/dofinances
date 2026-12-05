@@ -1,7 +1,6 @@
-/* Shared public detail section navigation. The URL hash belongs to the project
- * slug, so real buttons navigate within the existing scrollport without
- * replacing the gallery's history state. */
+/* Shared public detail section navigation. Path owns the project; hash owns its section. */
 export const PROJECT_DETAIL_SECTIONS=Object.freeze(["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
+export const sectionSlug=label=>label.toLowerCase().replace(/[^a-z0-9]+/g,"-");
 const placeholder="Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.";
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const rgb=hex=>hex.trim().slice(1).match(/../g).map(v=>parseInt(v,16));
@@ -57,7 +56,7 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
   const content=el("div","project-detail-sections");
   const sections=[],buttons=[];
   PROJECT_DETAIL_SECTIONS.forEach((label,index)=>{
-    const id="project-section-"+root.dataset.projectDetail+"-"+index;
+    const id="project-section-"+sectionSlug(label);
     const section=el("section","project-detail-section");
     section.id=id;section.setAttribute("aria-labelledby",id+"-title");
     const heading=el("h2","project-detail-section-title",label);
@@ -73,15 +72,26 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
     nav.append(button);buttons.push(button);
     button.addEventListener("click",()=>{
       if(!scroll||!root.isConnected)return;
+      const url=new URL(location.href);url.hash=sectionSlug(label);
+      history.replaceState(history.state,"",url);
+      goTo(index,matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth");
+    },{signal});
+  });
+  function goTo(index,behavior){
+      if(!scroll||!root.isConnected)return;
+      const section=sections[index];
       // Relative coordinates cancel the renderer's root translation and are
       // stable even if a native scroll occurs before the next GPU frame.
       const target=section.getBoundingClientRect().top-root.getBoundingClientRect().top;
       const offset=stacked()?nav.offsetHeight+16:24;
-      scroll.scrollTo({top:Math.max(0,target-offset),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
-    },{signal});
-  });
+      scroll.scrollTo({top:Math.max(0,target-offset),behavior});
+  }
   details.append(nav,content);
-  if(!scroll)return ()=>{};
+  const syncHash=()=>{
+    const index=PROJECT_DETAIL_SECTIONS.findIndex(label=>"#"+sectionSlug(label)===location.hash.toLowerCase());
+    if(index>=0&&scroll)requestAnimationFrame(()=>{if(!signal.aborted)goTo(index,"instant");});
+  };
+  if(!scroll)return Object.assign(()=>{},{syncHash});
   let current=0,frame=0;
   function update(){
     frame=0;if(signal.aborted||!root.isConnected)return;
@@ -118,5 +128,5 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
   observer?.observe(root);observer?.observe(scroll);
   window.addEventListener("resize",schedule,{passive:true,signal});
   schedule();
-  return ()=>{observer?.disconnect();if(frame)cancelAnimationFrame(frame);};
+  return Object.assign(()=>{observer?.disconnect();if(frame)cancelAnimationFrame(frame);},{syncHash});
 }

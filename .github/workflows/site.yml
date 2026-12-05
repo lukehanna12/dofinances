@@ -118,7 +118,7 @@ jobs:
           node scripts/package-studio-previews.mjs dist
           test ! -e dist/svg-editor
           test -s dist/landing-page.html
-          test -s dist/project-example.html
+          test ! -e dist/project-example.html
           test -s dist/canvas.html
           test ! -e dist/app
           test ! -e dist/gallery
@@ -247,11 +247,11 @@ jobs:
             cmp sites/_apex/favicon.svg "$icon"
             curl -fsSI --max-time 20 "https://$host/favicon.svg" | grep -i '^content-type: image/svg+xml'
           done
-          for path in / /login /projects /reset/ /verify/; do
+          for path in / /login /projects /projects/bootscript /projects/apple-higs-reader /reset/ /verify/; do
             curl -fsSL --max-time 20 "https://dofinances.com$path" -o "$page"
             grep -Fq 'href="/favicon.svg"' "$page"
           done
-          for path in /landing-page /project-example /canvas; do
+          for path in /landing-page /canvas; do
             curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "https://stu.dofinances.com$path?release=${GITHUB_SHA}" -o "$page"
             grep -Fq 'href="/favicon.svg"' "$page"
           done
@@ -312,7 +312,7 @@ jobs:
           set -euo pipefail
           origin=https://stu.dofinances.com
           body="$(mktemp)"
-          for page in landing-page project-example; do
+          for page in landing-page; do
             curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 -H 'Cache-Control: no-cache' "$origin/$page?release=${GITHUB_SHA}" -o "$body"
             grep -Fq 'data-studio-preview="'$page'"' "$body"
             grep -Fq 'id="studio-preview-toggle"' "$body"
@@ -325,10 +325,11 @@ jobs:
           grep -Fq 'id="studio-mosaic-drawer"' "$body"
           grep -Fq 'id="studio-mosaic-toggle"' "$body"
           grep -Fq '/assets/mosaic-lab.js' "$body"
+          grep -Fq '/assets/canvas-controls.css' "$body"
           curl -fsSL --max-time 25 "$origin/landing-page?release=${GITHUB_SHA}" -o "$body"
           ! grep -Fq 'id="studio-mosaic-drawer"' "$body"
           ! grep -Fq '/assets/mosaic-lab.js' "$body"
-          for route in /app/ /gallery/ /gallery/assets/gallery.js /projects /jo-nah/ /unknown-studio-page /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/config.js /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js /svg-editor/LICENSE.md; do
+          for route in /project-example /project-example/ /project-example.html /app/ /gallery/ /gallery/assets/gallery.js /projects /jo-nah/ /unknown-studio-page /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/config.js /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js /svg-editor/LICENSE.md; do
             # Pages may retain a canonical slash/index redirect. Verify the
             # final resource is absent, not merely its first redirect status.
             code="$(curl --location --max-redirs 3 --retry 3 --retry-delay 2 -sS --max-time 20 -w '%{http_code}' -o /dev/null "$origin$route?release=${GITHUB_SHA}")"

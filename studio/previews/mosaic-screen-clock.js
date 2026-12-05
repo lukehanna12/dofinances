@@ -49,6 +49,17 @@ function configureFont(ctx,style){
  if("fontKerning" in ctx)ctx.fontKerning=style.fontKerning||"auto";
 }
 function linePositions(ctx,text,style,naturalWidth,naturalHeight){
+ const grid=Number(style.getPropertyValue("--canvas-grid"))||1;
+ if(grid>1){
+  const m=ctx.measureText(text),a=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0,b=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0;
+  const gx=parseFloat(style.columnGap)||0,gy=parseFloat(style.rowGap)||0;
+  const w=(naturalWidth-gx*(grid-1))/grid,h=(naturalHeight-gy*(grid-1))/grid;
+  return Array.from({length:grid*grid},(_,i)=>({
+   line:text,m,x:(i%grid)*(w+gx)+(w-m.width)/2+(style.direction==="rtl"?m.width:0),
+   y:Math.floor(i/grid)*(h+gy)+(h-a-b)/2+a
+  }));
+ }
+
  const lines=text.split("\n"),lineHeight=naturalHeight/lines.length;
  return lines.map((line,i)=>{const m=ctx.measureText(line),a=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0,b=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0;
  return {line,m,x:style.direction==="rtl"?naturalWidth:0,y:(lineHeight-a-b)*.5+a+i*lineHeight};});
@@ -71,6 +82,10 @@ export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,d
   for(const {line,x,y} of linePositions(ctx,text,style,naturalWidth,naturalHeight)){
    if(style.getPropertyValue("--studio-embolden")==="1"){ctx.lineWidth=parseFloat(style.fontSize)*.035;ctx.strokeText(line,x,y);}
    ctx.fillText(line,x,y);
+   if(style.getPropertyValue("--canvas-underline")==="1"){
+    const metrics=ctx.measureText(line),size=parseFloat(style.fontSize),left=style.direction==="rtl"?x-metrics.width:x;
+    ctx.fillRect(left,y+size*.10,metrics.width,Math.max(.5,size*.055));
+   }
   }
   const rgba=ctx.getImageData(0,0,width,height).data,alpha=new Uint8Array(width*height);let filled=0;
   for(let i=0;i<alpha.length;i++){alpha[i]=rgba[i*4+3];if(alpha[i])filled++;}
@@ -88,10 +103,10 @@ export function studioClockTextureExtent(width,height,format,previous,limit,reus
  return [grow(width),grow(height)];
 }
 export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,physicalWidth,physicalHeight,continuous}){
- const style=getComputedStyle(owner),rect=owner.getBoundingClientRect(),detail=owner.hasAttribute("data-project-detail-clock"),text=detail?[...owner.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):owner.textContent;
+ const style=getComputedStyle(owner),rect=owner.getBoundingClientRect(),detail=owner.hasAttribute("data-project-detail-clock"),text=detail?[...owner.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):owner.dataset.canvasText??owner.textContent;
  const naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);
  if(!text.trim()||!(naturalWidth>0&&naturalHeight>0))return null;
- const logicalKey=JSON.stringify([text,naturalWidth,naturalHeight,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),document.fonts?.status]);
+ const logicalKey=JSON.stringify([text,naturalWidth,naturalHeight,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),style.getPropertyValue("--canvas-grid"),style.getPropertyValue("--canvas-underline"),style.columnGap,style.rowGap,document.fonts?.status]);
  const ink=previous?.logicalKey===logicalKey?previous.ink:clockInkBounds(text,style,naturalWidth,naturalHeight);
  const region=clockScreenRegion(rect,naturalWidth,naturalHeight,ink,dpr,scale,sceneTop,physicalWidth,physicalHeight,device.limits.maxTextureDimension2D);
  if(!region)return null;
@@ -99,7 +114,7 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
  // The existing optical vector adapter is valid only in its qualified font
  // domain. Do not magnify a finite contour approximation beyond its evidence:
  // beyond subpixel deviation, obtain a fresh full-precision destination field.
- const candidate=style.getPropertyValue("--studio-embolden")==="1"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
+ const candidate=style.getPropertyValue("--studio-embolden")==="1"||Number(style.getPropertyValue("--canvas-grid"))>1||style.getPropertyValue("--canvas-underline")==="1"||owner.hasAttribute("data-canvas-specimen")&&style.fontStyle!=="normal"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
  const projectedError=(candidate?.deviation??Infinity)*parseFloat(style.fontSize)/(candidate?.referenceSize||1)*region.density;
  const vector=candidate?.index&&!candidate.pending&&projectedError<=.5?candidate:null;
  const format=vector?"r8unorm":"rgba32float";

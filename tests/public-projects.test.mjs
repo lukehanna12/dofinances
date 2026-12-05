@@ -493,22 +493,25 @@ test("project detail descriptions remain intact without diagram markup",async()=
   assert.doesNotMatch(PROJECT_DESCRIPTIONS["apple-hig-reader"],/final form|planned/);
 });
 
-test("every project has a unique readable hash URL and legacy alias",async()=>{
- const {PROJECT_SHOWCASE,publicProjectHref,projectFromPublicHash}=await import("../sites/_apex/assets/public-projects-catalog.js");
+test("every project has a unique readable path and legacy alias",async()=>{
+ const {PROJECT_SHOWCASE,publicProjectHref,projectFromPublicHash,projectFromPublicLocation}=await import("../sites/_apex/assets/public-projects-catalog.js");
  const urls=PROJECT_SHOWCASE.map(publicProjectHref);
  assert.equal(new Set(urls).size,15);
- assert.ok(urls.includes("/projects#bootscript")&&urls.includes("/projects#lightworks")&&urls.includes("/projects#readme-glp"));
+ assert.ok(urls.includes("/projects/bootscript")&&urls.includes("/projects/lightworks")&&urls.includes("/projects/readme-glp"));
  for(const p of PROJECT_SHOWCASE){
-  assert.equal(projectFromPublicHash(publicProjectHref(p).split("#")[1]),p);
+  assert.equal(projectFromPublicLocation(publicProjectHref(p),"#how-it-works"),p);
+  assert.equal(projectFromPublicLocation("/projects","#"+p.slug),p);
   assert.equal(projectFromPublicHash("#"+p.slug),p);
  }
  const coe=projectFromPublicHash("#coe");
  assert.equal(coe.name,"COE");
- assert.equal(publicProjectHref(coe),"/projects#coe");
+ assert.equal(publicProjectHref(coe),"/projects/coe");
  assert.equal(projectFromPublicHash("#3d-liquid-glass"),coe);
  assert.match(PROJECT_DESCRIPTIONS[coe.slug],/^COE \(Coefficient of Expansion¹\) is a Swift package/);
  assert.equal(projectFromPublicHash("#unknown"),null);
  assert.equal(projectFromPublicHash("#%"),null);
+ assert.equal(projectFromPublicLocation("/projects/unknown","#bootscript"),null);
+ assert.equal(projectFromPublicLocation("/projects/bootscript/deeper","#overview"),null);
 });
 
 test("Terminal Scalars uses a centered 3% crop without altering the reveal ratio",async()=>{

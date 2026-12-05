@@ -40,7 +40,7 @@ export function packageStudio(output){
   fade=once(fade,'    const key=JSON.stringify([next,grid.clientHeight]);','    if(studioClock&&centered){const t=clamp01((760-width)/280);next[1]+=.60*(950/11)*t*t*(3-2*t);}\n    const key=JSON.stringify([next,grid.clientHeight]);');
   writeFileSync(fadePath,fade);
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css","canvas-controls.js","canvas-controls.css"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
@@ -141,26 +141,13 @@ export function packageStudio(output){
     'if(!compact.matches)return;','if(!compact.matches&&document.body.dataset.studioTopbar!=="custom")return;'));
   const router=join(assets,"public-home-transition.js");
   let routing=readFileSync(router,"utf8");
-  routing=once(routing,'const routePath=()=>location.pathname.replace(/\\/+$/,"")||"/";','const routePath=()=>document.body.dataset.studioPreview==="project-example"?"/projects":"/";');
+  routing=routing.replace(/^const routePath=.*$/m,'const routePath=()=>"/";');
   routing=once(routing,'  if(!registry.has(path)||busy||current)return;','  if(push||path!=="/projects"||routePath()!=="/projects"||!registry.has(path)||busy||current)return;');
   writeFileSync(router,routing);
-  const entry=join(assets,"public-projects-entry.js");
-  let projects=readFileSync(entry,"utf8");
-  // The shared detail renderer consumes the live Studio adapter, not the bundled catalog.
-  projects=once(projects,'projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash} from "./public-projects-catalog.js";','projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash,selectedProject} from "./project-example/live-project-catalog.js";');
-  projects=once(projects,'const selected=projectFromPublicHash(location.hash);','const selected=selectedProject();');
-  projects=once(projects,'const project=projectFromPublicHash(location.hash);','const project=selectedProject();');
-  projects=once(projects,'image.src=src;preparedArtwork.set(src,image);','image.crossOrigin="anonymous";image.src=src;preparedArtwork.set(src,image);');
-  projects=once(projects,'  photo.className="project-showcase-photo";','  photo.crossOrigin="anonymous";photo.className="project-showcase-photo";');
-  projects=once(projects,'    icon.src=iconSource;','    icon.crossOrigin="anonymous";icon.src=iconSource;');
-  const start=projects.indexOf("    const showGallery=()=>{"),end=projects.indexOf("    mounted=project?",start);
-  if(start<0||end<0)throw Error("Studio project back contract changed");
-  projects=projects.slice(0,start)+"    const showGallery=()=>{};\n"+projects.slice(end);
-  writeFileSync(entry,projects);
   const apexShell=readFileSync(join(apex,"index.html"),"utf8");
   const shell=once(apexShell,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
-  for(const page of ["landing-page","project-example"]){
-    const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+(page==="project-example"?' data-public-route="leaving" data-direct-login="true"':'')+'>');
+  for(const page of ["landing-page"]){
+    const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+'>');
     const preview=versionLandingOptics(html,optics,page==="landing-page");
     let decorated=decorate(preview);
     if(page==="landing-page"){
@@ -172,15 +159,6 @@ export function packageStudio(output){
       decorated=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-topbar="custom"');
       decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar.css?v='+version("studio-topbar.css")+'">\n</head>');
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar.js?v='+version("studio-topbar.js")+'"></script>\n</body>');
-    }
-    if(page==="project-example"){
-      const picker="project-example/color-picker.js";
-      mkdirSync(join(assets,"project-example"),{recursive:true});
-      cpSync(join(src,picker),join(assets,picker));
-      for(const file of ["color-database.js","selection-state.js","live-project-catalog.js","project-selector.js"])cpSync(join(src,"project-example",file),join(assets,"project-example",file));
-      const selector="project-example/project-selector.js";
-      decorated=once(decorated,"</body>",'<script type="module" src="/assets/'+selector+'?v='+version(selector)+'"></script>\n</body>');
-      decorated=once(decorated,"</body>",'<script type="module" src="/assets/'+picker+'?v='+version(picker)+'"></script>\n</body>');
     }
     if(page==="landing-page"){
       // Canvas is the same real preview and GPU pipeline with an independent
@@ -198,7 +176,7 @@ export function packageStudio(output){
       const withDrawer=once(specimen,'<aside id="studio-preview-sidebar"',drawer+'<aside id="studio-preview-sidebar"');
       const editor=once(once(withDrawer,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>'),"</body>",'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
       const study=once(once(editor,"</head>",'<link rel="stylesheet" href="/assets/mosaic-canvas-study.css?v='+version("mosaic-canvas-study.css")+'">\n</head>'),"<title>DoFinances</title>","<title>Mosaic Canvas | DoFinances</title>");
-      writeFileSync(join(dest,"canvas.html"),study);
+      writeFileSync(join(dest,"canvas.html"),once(study,"</head>",'<link rel="stylesheet" href="/assets/canvas-controls.css?v='+version("canvas-controls.css")+'">\n</head>'));
       // Mount after Canvas is generated; production has an independent asset allowlist.
       for(const file of ["studio-topbar-editor.css","studio-topbar-editor.js"])cpSync(join(src,file),join(assets,file));
       decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar-editor.css?v='+version("studio-topbar-editor.css")+'">\n</head>');
@@ -212,7 +190,7 @@ export function packageStudio(output){
   writeFileSync(join(dest,"404.html"),decorate('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not found | Studio</title></head><body style="background:#111;color:white;font:16px system-ui;padding:32px"><h1>Not found</h1><p>This Studio page has been removed.</p></body></html>'));
   writeFileSync(join(dest,"_headers"),"/landing-page\n  Cache-Control: no-store, max-age=0, must-revalidate\n/landing-page.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/canvas\n  Cache-Control: no-store, max-age=0, must-revalidate\n/canvas.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-cache\n");
   writeFileSync(join(dest,"_routes.json"),JSON.stringify({version:1,include:["/login","/login/"],exclude:[]}));
-  for(const forbidden of ["app","gallery","svg-editor","assets/public-login-manifest.json"])if(existsSync(join(dest,forbidden)))throw Error("Unexpected Studio artifact: "+forbidden);
+  for(const forbidden of ["app","gallery","svg-editor","project-example.html","assets/public-login-manifest.json"])if(existsSync(join(dest,forbidden)))throw Error("Unexpected Studio artifact: "+forbidden);
   return dest;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

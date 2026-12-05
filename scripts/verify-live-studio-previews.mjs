@@ -83,64 +83,16 @@ try{
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
   if(process.env.DOFINANCES_SMOKE_TARGET==="topbar"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
-    // Direct picker verification runs independently of landing optical assertions.
-    await cmd("Page.navigate",{url:origin+"/project-example?release="+(process.env.GITHUB_SHA||Date.now())});
-    await until('document.getElementById("studio-project-color-picker")?.shadowRoot?.getElementById("cp-root").dataset.ready==="true"',"Studio project colors");
-    const result=await evalJS(`(async()=>{
-      const s=document.getElementById("studio-project-color-picker").shadowRoot;
-      const p=document.querySelector(".public-project-detail"),field=s.getElementById("cp-hex");
-      const db=await import("/assets/project-example/color-database.js");
-      const slug=p.dataset.projectDetail, name=p.getAttribute("aria-label");
-      const mode=m=>s.querySelector(".cp-segment[data-mode="+m+"]").click();
-      const enter=value=>{field.focus();field.value=value;field.dispatchEvent(new Event("input",{bubbles:true}));field.blur();};
-      const save=()=>s.getElementById("cp-save").click();
-      const initial=getComputedStyle(p.querySelector(".project-detail-section-title")).color;
-      mode("subtitle");enter("123abc");save();
-      const subtitles=[...p.querySelectorAll(".project-detail-section-title")].every(e=>getComputedStyle(e).color==="rgb(18, 58, 188)");
-      mode("badge-bg");enter("#abcdef");const alpha=s.getElementById("cp-i-a");alpha.focus();alpha.value=".5";alpha.dispatchEvent(new Event("input"));alpha.blur();save();
-      const tone=s.getElementById("cp-badge").value,badge=p.querySelector(".project-detail-badge--"+tone);
-      const background=getComputedStyle(badge).backgroundColor;
-      mode("badge-text");enter("#112233");save();enter("#223344");save();
-      const badgeText=getComputedStyle(badge).color;
-      const records=db.readColors();
-      const reportButton=s.getElementById("cp-report");
-      let copied="";
-      Object.defineProperty(navigator.clipboard,"writeText",{configurable:true,value:async value=>{copied=value;}});
-      reportButton.click();
-      for(let i=0;i<100&&reportButton.disabled;i++)await new Promise(r=>setTimeout(r,100));
-      const status=s.getElementById("cp-status").textContent;
-      return {subtitles,initial,background,badgeText,records,copied,status,slug,name,tone};
-    })()`);
-    assert.equal(result.subtitles,true);
-    assert.equal(result.background,"rgba(171, 205, 239, 0.5)");
-    assert.equal(result.badgeText,"rgb(34, 51, 68)");
-    assert.equal(result.records.length,3);
-    assert.ok(result.copied.includes(result.name+" project-detail-section-title#color: #123ABC"),result.status);
-    assert.ok(result.copied.includes("project-detail-badge--"+result.tone+"#background-color: #ABCDEF80"),result.status);
-    assert.ok(result.copied.includes("project-detail-badge--"+result.tone+"#color: #223344"),result.status);
+    // Canvas owns the compact picker and persists the same material model.
+    await cmd("Page.navigate",{url:origin+"/canvas?release="+(process.env.GITHUB_SHA||Date.now())});
+    await until('!!document.getElementById("canvas-theme-panel")&&!!document.getElementById("canvas-text-panel")',"Canvas compact controls");
+    assert.ok(await evalJS("(()=>{const p=document.getElementById(\"canvas-theme-panel\"),f=p.querySelector('input[aria-label=\"Hexadecimal color\"]');f.focus();f.value=\"123abc\";f.dispatchEvent(new Event(\"input\"));f.blur();const a=p.querySelector('input[aria-label=\"A slider\"]');a.value=\".5\";a.dispatchEvent(new Event(\"input\"));const family=p.querySelector(\"select\");family.value=\"Georgia\";family.dispatchEvent(new Event(\"change\"));p.querySelector(\".canvas-color-actions button\").click();return true;})()"));
+    await until('document.querySelector("[data-canvas-specimen]").__studioMosaic?.rgba[3]===.5&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Georgia"',"Tint, opacity and font family reach specimen");
+    assert.deepEqual(await evalJS('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba.slice(0,3)'),[18/255,58/255,188/255]);
     await cmd("Page.reload",{ignoreCache:true});
-    await until('document.getElementById("studio-project-color-picker")?.shadowRoot?.getElementById("cp-root").dataset.ready==="true"',"reloaded Studio color database");
-    assert.equal(await evalJS('getComputedStyle(document.querySelector(".project-detail-section-title")).color'),"rgb(18, 58, 188)");
-    await evalJS('localStorage.removeItem("dofinances.studio.project-colors.v1")');
-    console.log("PASS: saved subtitle and individual badge colors, alpha, overwrite, production diff, and reload persistence");
-    await until('document.getElementById("studio-project-selector")?.dataset.source==="live"',"live project selector");
-    const expected=await evalJS(`(async()=>{const r=await fetch("https://dofinances.com/api/public/project-preview",{cache:"no-store"});if(!r.ok)throw Error("live feed "+r.status);return (await r.json()).projects;})()`);
-    assert.equal(await evalJS('document.getElementById("studio-project-selector").shadowRoot.querySelectorAll(".option").length'),expected.length);
-    for(const slug of ["github-readme-chrome-extension","lightworks"]){
-      const project=expected.find(p=>p.slug===slug);assert.ok(project);
-      await evalJS(`(()=>{const s=document.getElementById("studio-project-selector").shadowRoot;s.getElementById("toggle").click();s.querySelector('[data-slug="'+${JSON.stringify(slug)}+'"]').click();return true;})()`);
-      await until(`document.querySelector(".public-project-detail")?.dataset.projectDetail===${JSON.stringify(slug)}&&document.getElementById("studio-project-selector")?.dataset.source==="live"`,"live "+slug);
-      const mounted=await evalJS(`(async()=>{const p=document.querySelector(".public-project-detail"),image=p.querySelector(".project-showcase-photo"),icon=p.querySelector(".project-showcase-lucide");await Promise.all([image.decode(),icon.decode()]);return {name:p.getAttribute("aria-label"),summary:p.querySelector(".project-showcase-description").textContent,background:p.style.getPropertyValue("--project-bg"),badgeLabels:[...p.querySelectorAll(".project-detail-badge")].map(e=>e.textContent),artwork:image.src,icon:icon.src,width:image.naturalWidth,stored:localStorage.getItem("dofinances.studio.project-example.selection.v1")};})()`);
-      assert.equal(mounted.name,project.name);assert.equal(mounted.summary,project.description+(project.footnote||""));
-      assert.equal(mounted.background,project.palette.bg);assert.deepEqual(mounted.badgeLabels,project.badges.map(b=>b.label));
-      assert.equal(mounted.artwork,"https://dofinances.com"+project.artwork);assert.equal(mounted.icon,"https://dofinances.com"+project.icon);
-      assert.ok(mounted.width>0);assert.equal(mounted.stored,slug);
-    }
-    await cmd("Page.navigate",{url:origin+"/project-example"});
-    await until('document.querySelector(".public-project-detail")?.dataset.projectDetail==="lightworks"',"remembered project on fresh navigation");
-    await evalJS('localStorage.removeItem("dofinances.studio.project-example.selection.v1")');
-    console.log("PASS: live project catalog, all selector options, production descriptions/badges/artwork, and persistent project selection");
-
+    await until('document.querySelector("[data-canvas-specimen]")?.__studioMosaic?.rgba[3]===.5&&document.querySelector("#canvas-theme-panel select")?.value==="Georgia"',"Canvas persisted tint and font");
+    await evalJS('document.querySelector(".mosaic-reset-all").click()');
+    console.log("PASS: compact theme control, tint RGB/alpha, synchronized font family and reload persistence");
 
     // Do not bypass the real canonical URL or reuse the older saved style.
     await cmd("Page.navigate",{url:origin+"/landing-page"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
@@ -160,7 +112,7 @@ try{
     assert.equal(await evalJS('!!document.querySelector("[data-studio-extra-clock],[data-studio-utility]")'),false,"No inherited corner labels or utility controls");
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.canvasStudy?.active&&window.__dashboardWebGPU?.canvasStudy?.drawnSquares===0&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"Actual GPU specimen without landing squares");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),1);
-    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study select option"),o=>o.value)'),["photo","black","charcoal","gray","white","color","gradient","bands","checker","spectrum"],"Dense detail removed from Canvas backdrop choices");
+    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study select option"),o=>o.value)'),["photo","color","gradient","bands","checker","spectrum"],"Redundant pure colors removed from Canvas backdrop choices");
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);
     await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")==="true"',"open Canvas controls");
@@ -172,7 +124,7 @@ try{
     assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")'),"true");
     await evalJS('document.getElementById("studio-preview-toggle").click()');
     await until('Math.abs(document.getElementById("studio-mosaic-drawer").getBoundingClientRect().bottom-innerHeight)<1',"bottom anchored drawer");
-    assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-tabs button").length'),5);
+    assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-tabs button").length'),4);
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),1);
     // Adaptive graph is a direct editor for the same five material lanes.
     assert.equal(await evalJS('!!document.querySelector(".mosaic-description,.mosaic-study-receipt,#mosaic-canvas-study button")'),false);
@@ -180,7 +132,7 @@ try{
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
     await until('innerHeight===844',"Canvas desktop viewport");
     const initialDrawerHeight=await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height');
-    await evalJS('document.querySelector(".mosaic-simple-tabs button:nth-child(5)").click()');
+    await evalJS('document.querySelector(".mosaic-simple-tabs button:nth-child(4)").click()');
     await until('document.querySelector(".mosaic-adaptive-graph").getBoundingClientRect().width>0&&document.querySelector(".mosaic-adaptive-handle").getScreenCTM()!==null',"Adaptive graph visible");
     await pause(180);
     const readAdaptive='(()=>{const root=document.querySelector(".mosaic-adaptive-editor"),d=document.getElementById("studio-mosaic-drawer"),nav=root.querySelector(".mosaic-adaptive-nav").getBoundingClientRect(),plot=root.querySelector(".mosaic-adaptive-plot").getBoundingClientRect(),inputs=[...root.querySelectorAll("input")],handles=[...root.querySelectorAll(".mosaic-adaptive-handle")],points=handles.map(n=>{const m=n.getScreenCTM();return {x:m.e,y:m.f}});return {curve:root.dataset.curve,buttons:root.querySelectorAll(".mosaic-adaptive-nav button").length,values:inputs.map(n=>Number(n.value)),points,aligned:inputs.every((n,i)=>{const r=n.getBoundingClientRect();return Math.abs(r.x+r.width/2-points[i].x)<1&&r.bottom<points[i].y}),left:nav.right<=plot.left,fits:d.scrollHeight<=d.clientHeight+1&&d.scrollWidth<=d.clientWidth+1};})()';
@@ -215,7 +167,24 @@ try{
     await until('getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontSize==="82px"',"Standalone font size applied");
     await evalJS('(()=>{const i=document.querySelector("input[aria-label=Text]");i.value="Optics";i.dispatchEvent(new Event("input"));})()');
     await until('document.querySelector("[data-canvas-specimen]").textContent==="Optics"',"Standalone specimen text applied");
-    await evalJS('document.querySelector(".mosaic-simple-tabs button:nth-child(3)").click()');
+    for(const [grid,count] of [[3,9],[5,25],[8,64],[1,1]]){
+      // Select by its semantic grid value; the four DOM controls remain stable.
+      await evalJS('Array.from(document.querySelectorAll("#canvas-text-panel button[data-grid]")).find(b=>Number(b.dataset.grid)==='+grid+').click()');
+      await until('document.querySelector("[data-canvas-specimen]").children.length==='+count,"Canvas grid "+grid);
+      assert.ok(await evalJS('[...document.querySelector("[data-canvas-specimen]").children].every(e=>e.textContent==="Optics")'));
+      if(grid>1){
+        const geometry=await evalJS('(()=>{const a=[...document.querySelector("[data-canvas-specimen]").children].map(n=>n.getBoundingClientRect());return {rows:new Set(a.map(r=>r.top.toFixed(2))).size,columns:new Set(a.map(r=>r.left.toFixed(2))).size}})()');
+        assert.deepEqual(geometry,{rows:grid,columns:grid});
+      }
+    }
+    await evalJS('document.querySelector("#canvas-format-panel button[aria-label=Italic]").click();document.querySelector("#canvas-format-panel button[aria-label=Underline]").click();document.querySelector("#canvas-format-panel button[aria-label=Bold]").click()');
+    await until('(()=>{const n=document.querySelector("[data-canvas-specimen]"),s=getComputedStyle(n);return s.fontStyle==="italic"&&s.textDecorationLine==="underline"&&Number(s.fontWeight)>=700})()',"Canvas typography controls");
+    await evalJS('document.querySelector("#canvas-text-panel .canvas-font-wrap>button").click()');
+    assert.ok(await evalJS('(()=>{const menu=document.querySelector(".canvas-font-menu"),button=document.querySelector(".canvas-font-wrap>button");return !menu.hidden&&menu.getBoundingClientRect().bottom<=button.getBoundingClientRect().top})()'),"Font-family menu opens upwards");
+    await evalJS('document.querySelector(".canvas-font-menu button:nth-child(4)").click()');
+    await until('document.querySelector("#canvas-theme-panel select").value==="Arial"&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Arial"',"Both font controls stay synchronized");
+
+    await evalJS('document.querySelector(".mosaic-simple-tabs button:nth-child(2)").click()');
     await evalJS('(()=>{const i=document.querySelector("[data-material-key=intensity]");i.value=".55";i.dispatchEvent(new Event("change"));})()');
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.material.intensity===.55',"Standalone material lanes updated");
     assert.equal(await evalJS('localStorage.getItem("dofinances.studio.mosaic.states.v1")'),oldLanding);
@@ -339,9 +308,9 @@ try{
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
     await cmd("Page.reload",{ignoreCache:true});
     await until('document.body.dataset.studioTopbar==="custom"&&document.readyState==="complete"',"saved style on reload");
-    await cmd("Page.navigate",{url:origin+"/project-example?release="+(process.env.GITHUB_SHA||Date.now())});
-    await until('document.body.dataset.studioPreview==="project-example"&&document.readyState==="complete"',"retained project example");
-    assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.body.dataset.studioTopbar||!!document.querySelector("link[href*=studio-topbar]")'),false);
+    await cmd("Page.navigate",{url:origin+"/canvas?release="+(process.env.GITHUB_SHA||Date.now())});
+    await until('document.body.dataset.studioCanvas==="true"&&document.readyState==="complete"',"Canvas independent controls");
+    assert.equal(await evalJS('!!document.getElementById("studio-topbar-lab")||!!document.getElementById("studio-topbar-editor")'),false);
     await cmd("Page.navigate",{url:"https://dofinances.com/?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('document.readyState==="complete"&&document.body.dataset.publicLandingDesign==="mosaic"&&!!document.getElementById("studio-custom-github")',"promoted production navigation");
     assert.equal(await evalJS('!!document.querySelector("#studio-topbar-lab,#studio-preview-sidebar,#studio-mosaic-drawer,#studio-mosaic-lab,#studio-topbar-editor")||!!document.body.dataset.studioPreview'),false);
@@ -882,7 +851,7 @@ try{
   await pause(350);
   const initial=await evalJS('(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {width:r.width,height:r.height,outline:s.outlineWidth,color:s.outlineColor,open:b.getAttribute("aria-expanded"),links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()');
   assert.equal(initial.width,40);assert.equal(initial.height,40);assert.equal(initial.outline,"1px");assert.match(initial.color,/rgba\(0, 0, 0, 0\.2\)/);
-  assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Project Example","Canvas"]);
+  assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Canvas"]);
   await evalJS('document.querySelector(".cta6-bottom-action [data-public-target]").click();document.querySelector(".cta6-bottom-action a").click();document.querySelector(".public-github").click()');
   await pause(550);
   assert.equal(await evalJS("location.pathname"),"/landing-page");
@@ -902,51 +871,11 @@ try{
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
   assert.ok(await evalJS('document.getElementById("studio-preview-toggle").getBoundingClientRect().left>=document.getElementById("studio-preview-sidebar").getBoundingClientRect().right'));
     await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
-  await until('location.pathname==="/project-example"&&document.querySelector(".public-project-detail[data-project-detail=bootscript]")',"BootScript preview");
+  await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")',"Canvas preview");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
-  await evalJS('document.querySelector("[data-project-detail-back]").click();document.querySelector("#global-menu [data-public-target]").click()');
-  await pause(550);
-  assert.equal(await evalJS("location.pathname"),"/project-example");
-  assert.equal(await evalJS('document.querySelector(".public-project-detail h1").textContent'),"BootScript");
-  await until('document.getElementById("studio-project-color-picker")?.shadowRoot?.getElementById("cp-root").dataset.ready==="true"',"Studio color picker");
-  const pickerReport=await evalJS(`(()=>{
-    const s=document.getElementById("studio-project-color-picker").shadowRoot;
-    const p=document.querySelector(".public-project-detail");
-    const d=p.querySelector(".project-showcase-description:not(.project-detail-placeholder)");
-    const field=s.getElementById("cp-hex");
-    const background=field.value,initialText=getComputedStyle(d).color;
-    const enter=value=>{field.focus();field.value=value;field.dispatchEvent(new Event("input",{bubbles:true}));field.blur();};
-    const expected=rgb=>"#"+rgb.match(/\\d+/g).slice(0,3).map(v=>Number(v).toString(16).padStart(2,"0")).join("");
-    s.querySelector("[data-mode=text].cp-segment").click();
-    const startText=field.value;
-    enter("123abc");
-    const textChanged=getComputedStyle(d).color==="rgb(18, 58, 188)";
-    const backgroundUnchanged=getComputedStyle(p).getPropertyValue("--project-bg").trim();
-    enter(startText);
-    s.querySelector("[data-mode=background].cp-segment").click();
-    const backgroundRestored=field.value===background;
-    enter("#abcdef");
-    const backgroundChanged=getComputedStyle(p).getPropertyValue("--project-bg").includes("171, 205, 239");
-    const scrollChanged=getComputedStyle(p.closest("#public-route-content")).getPropertyValue("--project-bg").includes("171, 205, 239");
-    const textRestored=getComputedStyle(d).color===initialText;
-    enter(background);
-    return {startText,expectedText:expected(initialText),textChanged,backgroundUnchanged,backgroundRestored,backgroundChanged,scrollChanged,textRestored};
-  })()`);
-  assert.equal(pickerReport.startText,pickerReport.expectedText);
-  for(const key of ["textChanged","backgroundRestored","backgroundChanged","scrollChanged","textRestored"])assert.equal(pickerReport[key],true,key);
-  console.log("PASS: independent Studio project color picker, computed initial colors, text and background overrides");
-
-  // Section navigation remains active because it is in-page navigation.
-  const detailLabels=["Overview","Features","How It Works","Getting Started","Performance","Examples"];
-  assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(n=>n.textContent)'),detailLabels);
-  assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-nav-button")].map(n=>n.textContent)'),detailLabels);
-  await evalJS('document.querySelectorAll(".project-detail-nav-button")[3].click()');
-  await until('document.querySelector(".project-detail-nav-button[aria-current]")?.textContent==="Getting Started"',"BootScript section navigation");
-  await evalJS('document.querySelectorAll(".project-detail-nav-button")[5].click()');
-  await until('document.querySelector(".project-detail-nav-button[aria-current]")?.textContent==="Examples"',"BootScript final section navigation");
+  assert.ok(await evalJS('document.querySelectorAll("#studio-preview-sidebar a").length===2'));
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await pause(350);
-  assert.ok(await evalJS('[...document.querySelectorAll(".project-detail-nav-button")].every(n=>{const r=n.getBoundingClientRect(),label=n.querySelector(".project-detail-nav-label");return r.left>=-.5&&r.right<=innerWidth+.5&&label.scrollWidth<=label.clientWidth+1&&label.scrollHeight<=n.clientHeight-20})'),"All six compact section labels fit");
   assert.ok(await evalJS('document.getElementById("studio-preview-toggle").getBoundingClientRect().right<=innerWidth&&document.getElementById("studio-preview-toggle").getBoundingClientRect().left>=document.getElementById("studio-preview-sidebar").getBoundingClientRect().right'));
   await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[0].click()');
   await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"',"return to landing preview");
@@ -1016,10 +945,24 @@ try{
   assert.ok(await evalJS('history.state?.dofinancesProjectFromHome===true'));
   const titleProof=()=>evalJS('(()=>{const n=document.querySelector("[data-project-detail-clock]"),m=window.__dashboardWebGPU?.projectTitleMask;return !!n?.hasAttribute("data-glass-text-ready")&&m?.owner==="route-heading"&&m.coverageMode==="destination-pixel"&&m.coverage>0&&m.maskDpr===devicePixelRatio&&m.sdfBits===32&&(!m.reference||m.reference.maskDpr>=devicePixelRatio)})()');
   await until('window.__dashboardWebGPU?.projectTitleMask?.owner==="route-heading"&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"live route heading GPU samples");assert.ok(await titleProof(),"Route heading uses destination samples");
+  const detailLabels=["Overview","Features","How It Works","Getting Started","Performance","Examples"];
+  assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(n=>n.textContent)'),detailLabels);
+  assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-nav-button")].map(n=>n.textContent)'),detailLabels);
+
   if(offscreen){await until("window.__dashboardWebGPU?.offscreenRouteFrames>0","actual public route attachment");const proof=await evalJS("window.__dashboardGpuControls.routeTitlePixelProof()");assert.ok(proof.coverage>0&&proof.partial>0,JSON.stringify(proof));}
   for(const density of [1.5,2,3]){await cmd("Emulation.setDeviceMetricsOverride",{width:1000,height:760,deviceScaleFactor:density,mobile:false});await until('window.__dashboardWebGPU?.projectTitleMask?.maskDpr==='+density+'&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"route heading density "+density);assert.ok(await titleProof(),"Current-density route samples "+density);if(offscreen){const proof=await evalJS("window.__dashboardGpuControls.routeTitlePixelProof()");assert.ok(proof.coverage>0&&proof.partial>0&&proof.dpr===density,JSON.stringify(proof));}}
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   assert.equal(await evalJS('document.querySelectorAll("[data-home-project-link]:not([inert])").length'),0,"No inactive Home links on the detail route");
+  await evalJS('document.querySelectorAll(".project-detail-nav-button")[3].click()');
+  await until('location.hash==="#getting-started"&&document.querySelector(".project-detail-nav-button[aria-current]")?.textContent==="Getting Started"',"Section hash and active navigation");
+  await evalJS('document.querySelectorAll(".project-detail-nav-button")[5].click()');
+  await until('location.hash==="#examples"&&document.querySelector(".project-detail-nav-button[aria-current]")?.textContent==="Examples"',"Last section hash");
+  await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await pause(350);
+  assert.ok(await evalJS('[...document.querySelectorAll(".project-detail-nav-button")].every(n=>{const r=n.getBoundingClientRect(),label=n.querySelector(".project-detail-nav-label");return r.left>=-.5&&r.right<=innerWidth+.5&&label.scrollWidth<=label.clientWidth+1&&label.scrollHeight<=n.clientHeight-20})'),"All six compact section labels fit");
+  await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
+  await evalJS('document.querySelector("#public-route-content").scrollTop=0');
+
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&document.querySelectorAll("[data-home-project-link]:not([inert])").length===15',"Home back restores links");
   await evalJS("history.forward()");
@@ -1029,7 +972,7 @@ try{
   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"',"Browser Back restores Home");
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:3,mobile:true});
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
-  await until('matchMedia("(hover: none) and (pointer: coarse)").matches&&[...document.querySelectorAll("[data-home-project-link]")].every(l=>!l.hasAttribute("href")&&l.getAttribute("role")==="link"&&l.dataset.projectHref.startsWith("/projects#"))',"Touch-first media and semantic links");
+  await until('matchMedia("(hover: none) and (pointer: coarse)").matches&&[...document.querySelectorAll("[data-home-project-link]")].every(l=>!l.hasAttribute("href")&&l.getAttribute("role")==="link"&&l.dataset.projectHref.startsWith("/projects/"))',"Touch-first media and semantic links");
   await pause(650);
   const phone=await chooseLink();
   assert.ok(phone,"Visible phone project link");

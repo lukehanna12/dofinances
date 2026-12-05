@@ -12,6 +12,7 @@ const mock = {
       "/_apex/app/index.html":"<h1>Dashboard - DoFinances</h1>",
       "/_apex/app/assets/dashboard.js":"dashboard-script",
       "/_apex/login/index.html":"<h1>Sign in - DoFinances</h1>",
+      "/_apex/projects/index.html":"<h1>Projects - DoFinances</h1>",
       "/_apex/assets/app-compiled.js":"compiled-preview",
       "/_apex/assets/site-foundation.css":"--ui-canvas: #000000",
       "/_apex/assets/account-security.css":".panel{background:var(--ui-elevated)}",
@@ -271,4 +272,15 @@ test("Only content-matched public project icon revisions receive immutable cachi
  }
  const html=await handleRequest(new Request("https://dofinances.com/"),env);
  assert.equal(html.headers.get("Cache-Control"),"no-store");
+});
+
+test("allowlisted public project paths serve the shared shell, not unknown or cross-host routes",async()=>{
+ for(const path of ["/projects/bootscript","/projects/apple-higs-reader","/projects/coe/"]){
+  const response=await handleRequest(new Request("https://dofinances.com"+path),mock);
+  assert.equal(response.status,200,path);assert.match(await response.text(),/Projects - DoFinances/);
+ }
+ for(const path of ["/projects/unknown","/projects/bootscript/private","/projects/bootscript.js"]){
+  assert.equal((await handleRequest(new Request("https://dofinances.com"+path),mock)).status,404,path);
+ }
+ assert.equal((await handleRequest(new Request("https://ci-probe.dofinances.com/projects/bootscript"),mock)).status,404);
 });

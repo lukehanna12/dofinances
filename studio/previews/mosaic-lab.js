@@ -2,9 +2,10 @@
 // specimen, never a landing-page target, timing state or shared preference.
 import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
+import {mountCanvasControls,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
-export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false});
+export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
 export const freshSpecimen=()=>({fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
 export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}return {fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};}
@@ -132,8 +133,19 @@ function mount(){
  function apply(){
   const v=resolvedState({action:{rest:model}},"action","rest",{});
   const paint=interpolateState(v,v,1);
-  if(specimen.textContent!==v.fields.text)specimen.textContent=v.fields.text;
-  for(const [key,value] of Object.entries({"font-size":v.fields.size+"px","font-family":v.fields.font,"font-weight":v.fields.weight,transform:"scale("+v.fields.scale+")","--studio-clock-glow":v.fields.gain,"--studio-embolden":v.fields.bold?"1":"0"}))specimen.style.setProperty(key,String(value),"important");
+  const grid=GRID_COUNTS.includes(Number(v.fields.grid))?Number(v.fields.grid):1;
+  const text=String(v.fields.text);
+  if(specimen.dataset.canvasText!==text||Number(specimen.dataset.canvasGrid)!==grid){
+   specimen.dataset.canvasText=text;specimen.dataset.canvasGrid=String(grid);
+   specimen.replaceChildren(...Array.from({length:grid*grid},()=>el("span",{textContent:text})));
+  }
+  specimen.style.setProperty("--canvas-grid",String(grid));
+  for(const [key,value] of Object.entries({"font-size":v.fields.size+"px","font-family":v.fields.font,"font-weight":v.fields.bold?Math.min(950,Math.max(700,Number(v.fields.weight)+200)):v.fields.weight,"font-style":v.fields.italic?"italic":"normal","text-decoration-line":v.fields.underline?"underline":"none","--canvas-underline":v.fields.underline?"1":"0","--studio-clock-glow":v.fields.gain,"--studio-embolden":"0"}))specimen.style.setProperty(key,String(value),"important");
+  const bodyStyle=getComputedStyle(document.body);
+  const stageWidth=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-width"))||innerWidth;
+  const stageHeight=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-height"))||innerHeight;
+  const fit=grid===1?1:Math.min(1,stageWidth/Math.max(1,specimen.offsetWidth),stageHeight/Math.max(1,specimen.offsetHeight));
+  specimen.style.setProperty("transform","scale("+v.fields.scale*fit+")","important");
   specimen.dataset.mosaicState="rest";specimen.__studioMosaic=paint;
   if(paint.rgba[3]>0)specimen.dataset.clockTint=paint.rgba.join(" ");else delete specimen.dataset.clockTint;
   window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
@@ -168,15 +180,23 @@ function mount(){
   const wrap=el("div",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),box);if(description)wrap.append(el("small",{textContent:description}));grid.append(wrap);
   range.oninput=()=>set(Number(range.value));number.onchange=()=>{if(number.value.trim()===""){number.value=get();return;}set(Number(number.value));};painters.push(()=>{range.value=number.value=String(get());});
  }
- const text=group("text","Text");
- textField(text,"Text","text","text");slider(text,"Font size (px)","size",8,240,1,"Logical glyph size.","fields");
- textField(text,"Font family","font","select",["system-ui","-apple-system","Helvetica Neue","Arial","Avenir Next","SF Pro Display","SF Pro Text","Georgia","Times New Roman","Menlo","Monaco","Courier New","serif","sans-serif","monospace"]);
- textField(text,"Font weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
- textField(text,"Embolden contour","bold","checkbox");slider(text,"Scale","scale",.25,3,.01,"Geometry scale multiplier.","fields");
+ // Typography and pigment live in the dedicated compact panels. Detached
+ // material controls retain a local typography tab for editing the same model.
+ if(popped){
+  const text=group("text","Text");
+  textField(text,"Text","text","text");slider(text,"Font size (px)","size",8,240,1,"Logical glyph size.","fields");
+  textField(text,"Font family","font","select",FONT_FAMILIES);
+  textField(text,"Font weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
+  textField(text,"Bold","bold","checkbox");textField(text,"Italic","italic","checkbox");textField(text,"Underline","underline","checkbox");
+  slider(text,"Scale","scale",.25,3,.01,"Geometry scale multiplier.","fields");
+ }
  const tint=group("tint","Tint");
- const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color"});row(tint,"Enable tint","",tintOn);row(tint,"Tint color","",color);
- tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};painters.push(()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;});
- slider(tint,"Tint opacity","alpha",0,1,.01,"0 is clear; 1 is full tint.","tint");slider(tint,"Tint strength","tintStrength",0,2,.01,"Effective tint alpha multiplier.");slider(tint,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
+ if(popped){
+  const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color"});row(tint,"Enable tint","",tintOn);row(tint,"Tint color","",color);
+  tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};painters.push(()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;});
+  slider(tint,"Tint opacity","alpha",0,1,.01,"0 is clear; 1 is full tint.","tint");
+ }
+ slider(tint,"Tint strength","tintStrength",0,2,.01,"Effective tint alpha multiplier.");slider(tint,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
  const edge=group("edge","Edges");
  slider(edge,"Intensity","intensity",0,2,.01,"Brightness of the highlight.");slider(edge,"Thickness","thickness",.05,4,.01,"Width of the highlight band.");slider(edge,"Falloff","falloff",.1,4,.01,"How sharply the highlight fades.");slider(edge,"Light gain","gain",0,1.8,.01,"Fixed illumination strength.","fields");
  const optics=group("optics","Optics");
@@ -184,7 +204,11 @@ function mount(){
  const adaptive=group("adaptive","Adaptive");
  painters.push(mountAdaptive(adaptive,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
  function sync(){for(const paint of painters)paint();}
- sync();activate("text");apply();
+ if(!popped){
+  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},save:()=>{try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}commit();}}));
+  window.addEventListener("dofinances:canvas-layout",apply);
+ }
+ sync();activate(popped?"text":"tint");apply();
  panel.dataset.mounted="true";
  if(!popped)mountCanvasStudy();
  window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY){model=readSpecimen();sync();apply();}});

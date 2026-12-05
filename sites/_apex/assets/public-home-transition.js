@@ -29,7 +29,7 @@ body.dataset.authGlassMode=new URLSearchParams(location.search).get("auth-glass"
 body.dataset.authScrollMode=new URLSearchParams(location.search).get("auth-scroll")==="native"
   ?"native":"fixed";
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const routePath=()=>location.pathname.replace(/\/+$/,"")||"/";
+const routePath=()=>{const path=location.pathname.replace(/\/+$/,"")||"/";return /^\/projects\/[a-z0-9-]+$/.test(path)?"/projects":path;};
 let current=null,busy=false,fromHome=false,state="home",revision=0,pendingNavigate=false;
 let activeRoute=null,reopenPath=null;
 // Older embedded WebKit scroll views may still rubber-band despite CSS
@@ -187,7 +187,7 @@ for(const trigger of document.querySelectorAll('[data-public-target="/projects"]
 addEventListener("dofinances:home-project",event=>{
   if(body.dataset.studioPreview||routePath()!=="/"||busy||current||state!=="home")return;
   const href=event.detail?.href;
-  if(typeof href!=="string"||!/^\/projects#[a-z0-9-]+$/.test(href))return;
+  if(typeof href!=="string"||!/^\/projects\/[a-z0-9-]+$/.test(href))return;
   void openRoute("/projects",{push:true,detailHash:href.slice("/projects".length)});
 });
 addEventListener("popstate",()=>{

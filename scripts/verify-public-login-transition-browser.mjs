@@ -9,7 +9,7 @@ import {tmpdir} from "node:os";
 import {join,resolve,extname} from "node:path";
 import {fileURLToPath} from "node:url";
 
-import {PROJECT_SHOWCASE,publicProjectIconSource} from "../sites/_apex/assets/public-projects-catalog.js";
+import {PROJECT_SHOWCASE,publicProjectIconSource,projectFromPublicLocation,publicProjectHref} from "../sites/_apex/assets/public-projects-catalog.js";
 const repo=resolve(fileURLToPath(new URL("../",import.meta.url)));
 const apex=join(repo,"sites/_apex");
 const dist=join(repo,"dist");
@@ -21,6 +21,7 @@ const misses=[];
 const server=createServer((req,res)=>{
   const pathname=new URL(req.url||"/","http://localhost").pathname;
   let target;
+  const projectDetail=Boolean(projectFromPublicLocation(pathname));
   // Deterministic same-origin artwork fixture for local browser tests.
   // Wallpaper fallbacks are served by the production library Worker, not
   // files in the site repository. Only the known allowlisted artwork
@@ -39,7 +40,7 @@ const server=createServer((req,res)=>{
     res.writeHead(200,{"Content-Type":"image/webp"});
     res.end(readFileSync(join(apex,"assets/project-art/terminal-scalars-liquid-symmetry.v2.webp")));return;
   }
-  if(pathname==="/login"||pathname==="/login/"||pathname==="/projects"||pathname==="/projects/"||pathname==="/"){
+  if(pathname==="/login"||pathname==="/login/"||pathname==="/projects"||pathname==="/projects/"||projectDetail||pathname==="/"){
     target=join(apex,"index.html");
   }else{
     const apexCandidate=resolve(apex,"."+pathname);
@@ -51,7 +52,7 @@ const server=createServer((req,res)=>{
   }
   try{
     let body=readFileSync(target);
-    if(pathname==="/login"||pathname==="/login/"||pathname==="/projects"||pathname==="/projects/")body=Buffer.from(body.toString("utf8").replace('<body class="public-home">','<body class="public-home" data-public-route="leaving" data-direct-login="true">'));
+    if(pathname==="/login"||pathname==="/login/"||pathname==="/projects"||pathname==="/projects/"||projectDetail)body=Buffer.from(body.toString("utf8").replace('<body class="public-home">','<body class="public-home" data-public-route="leaving" data-direct-login="true">'));
     res.writeHead(200,{"Content-Type":mime[extname(target)]||"application/octet-stream",
       "Cache-Control":"no-store"});
     res.end(body);
@@ -1841,12 +1842,12 @@ try{
     return {tag:a.tagName,href:a.getAttribute("href"),label:a.textContent,left:b.left-r.left,bottom:r.bottom-b.bottom,
       visibility:style.visibility,pointer:style.pointerEvents,radius:parseFloat(style.borderRadius),nested:!!a.closest("button")};
   })()`);
-  assert.equal(action.tag,"A");assert.equal(action.href,"/projects#chatstore");assert.equal(action.label,"See project");
+  assert.equal(action.tag,"A");assert.equal(action.href,"/projects/chatstore");assert.equal(action.label,"See project");
   assert.ok(action.left>=0&&action.left<25&&action.bottom>=0&&action.bottom<30,JSON.stringify(action));
   assert.equal(action.visibility,"visible");assert.equal(action.pointer,"auto");assert.ok(action.radius>100&&!action.nested);
   const shellBefore=await evaluate("window.__projectShellIdentity=document.querySelector('#global-menu');true");
   await evaluate("document.querySelector('.project-showcase-card.is-expanded .project-showcase-action').click()");
-  await until("location.hash==='#chatstore'&&!!document.querySelector('.public-project-detail.is-settled')",100,30);
+  await until("location.pathname==='/projects/chatstore'&&location.hash===''&&!!document.querySelector('.public-project-detail.is-settled')",100,30);
   const detailBadges=await evaluate(`(()=>{const row=document.querySelector('.project-detail-badges'),title=document.querySelector('.project-detail-heading'),r=row.getBoundingClientRect();return {labels:[...row.children].map(n=>n.textContent),visible:[...row.children].every(n=>getComputedStyle(n).opacity==="1"&&getComputedStyle(n.firstElementChild).opacity==="1"),below:r.top>=title.getBoundingClientRect().bottom,inside:r.right<=innerWidth};})()`);
   assert.deepEqual(detailBadges.labels,["Chrome Extension","1.81 MB","Chrome >=116"]);
   assert.ok(detailBadges.visible&&detailBadges.below&&detailBadges.inside,JSON.stringify(detailBadges));
@@ -1888,17 +1889,26 @@ try{
   await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
   await until("innerWidth===390&&Math.abs(parseFloat(document.querySelector('.project-showcase-number').style.getPropertyValue('--project-detail-icon-y'))||0)<.01",100,30);
   await evaluate("document.querySelector('.public-projects-back').click()");
-  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
+  await until("location.pathname==='/projects'&&location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
   assert.equal(await evaluate("getComputedStyle(document.querySelector('#dashboard-title')).visibility"),"hidden");
   await evaluate("history.forward()");
-  await until("location.hash==='#chatstore'&&!!document.querySelector('.public-project-detail')",100,30);
+  await until("location.pathname==='/projects/chatstore'&&location.hash===''&&!!document.querySelector('.public-project-detail')",100,30);
   await evaluate("history.back()");
-  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
-  await send("Page.navigate",{url:origin+"/projects#lightworks"});
+  await until("location.pathname==='/projects'&&location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
+  await send("Page.navigate",{url:origin+"/projects/lightworks"});
   await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
   await send("Page.reload",{ignoreCache:true});
   await until("document.body?.dataset.directLogin==='true'&&document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
   assert.equal(await evaluate("document.querySelector('.project-showcase-title').textContent"),"Lightworks");
+  await send("Page.navigate",{url:origin+"/projects/bootscript#how-it-works"});
+  await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='bootscript'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='How It Works'",190);
+  await evaluate("document.querySelectorAll('.project-detail-nav-button')[3].click()");
+  await until("location.hash==='#getting-started'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Getting Started'",190);
+  await send("Page.reload",{ignoreCache:true});
+  await until("document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Getting Started'",190);
+  await send("Page.navigate",{url:origin+"/projects#lightworks"});
+  await until("location.pathname==='/projects/lightworks'&&document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
+
   // Check full browser glyph coverage, including Lightworks' descender.
   for(const width of [390,1000]){
     await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
@@ -1909,10 +1919,10 @@ try{
   await send("Emulation.setDeviceMetricsOverride",{width:390,height:740,deviceScaleFactor:1,mobile:false});
   await until("innerWidth===390",60,30);
   await evaluate("document.querySelector('.public-projects-back').click()");
-  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
+  await until("location.pathname==='/projects'&&location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
   // The dedicated title overrides must fit alongside the original icon.
   for(const [slug,name] of [["terminal-scalars","Terminal Scalars"],["apple-hig-reader","Apple HIGs Reader"],["protocol-monitor-pruner","Protocol Monitor Pruner"],["liquid-plexiglass-26","Liquid Plexiglass 26"]]){
-    await evaluate("location.hash="+JSON.stringify(slug));
+    await evaluate("history.replaceState(history.state,'',"+JSON.stringify("/projects/"+slug)+");window.dispatchEvent(new PopStateEvent('popstate'))");
     await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==="+JSON.stringify(slug),100,30);
     for(const width of [320,1000]){
       await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
@@ -1922,8 +1932,8 @@ try{
       assert.ok(layout.iconLeft-layout.right>=11,JSON.stringify(layout));
     }
   }
-  await evaluate("location.hash=''");
-  await until("location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
+  await evaluate("history.replaceState(history.state,'','/projects');window.dispatchEvent(new PopStateEvent('popstate'))");
+  await until("location.pathname==='/projects'&&location.hash===''&&document.querySelectorAll('.project-showcase-card').length===15",100,30);
   await send("Emulation.setDeviceMetricsOverride",{...descriptionViewport,deviceScaleFactor:1,mobile:false});
   await until("innerWidth==="+descriptionViewport.width,60,30);
   await evaluate("document.querySelector('.public-projects-back').click()");

@@ -2,6 +2,7 @@ import {WORKSPACE_WALLPAPERS} from "../sites/_apex/app/assets/workspace-wallpape
 import {projectApi} from "./project-api.mjs";
 import {serveProjectArtwork} from "./project-artwork.mjs";
 import {publicProjectPreviewCatalog} from "./project-preview-catalog.mjs";
+import {projectFromPublicLocation} from "../sites/_apex/assets/public-projects-catalog.js";
 import {PROJECT_ICON_REVISIONS} from "../sites/_apex/assets/project-icon-revisions.js";
 // Host-isolated static assets and D1-free, server-enforced session routing.
 import {parseCookie, sessionCookie, expireCookie, sha256} from "./auth-core.mjs";
@@ -609,7 +610,8 @@ export async function handleRequest(request,env={}) {
       return asset||new Response("Not found",{status:404,headers:NO_STORE});
     } catch{return new Response("Authentication service unavailable",{status:503,headers:NO_STORE});}
   }
-  const asset=await serveAsset(request,env,folder,url.pathname);
+  const projectPath=folder==="_apex"&&/^\/projects\/[a-z0-9-]+\/?$/.test(url.pathname)&&projectFromPublicLocation(url.pathname);
+  const asset=await serveAsset(request,env,folder,projectPath?"/projects":url.pathname);
   if(asset) return asset;
   if(folder==="_www"){url.hostname=ROOT;return redirect(url.href,301);}
   return new Response("Not found",{status:404,headers:NO_STORE});

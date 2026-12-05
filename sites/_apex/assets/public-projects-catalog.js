@@ -419,7 +419,7 @@ export function publicProjectArtworkSource(project,index){
 export function publicProjectSlug(project){
  return project.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 }
-export function publicProjectHref(project){return "/projects#"+publicProjectSlug(project);}
+export function publicProjectHref(project){return "/projects/"+publicProjectSlug(project);}
 export function projectFromPublicHash(hash){
  let slug;
  try{slug=decodeURIComponent(String(hash||"").replace(/^#/,"")).toLowerCase();}
@@ -428,4 +428,12 @@ export function projectFromPublicHash(hash){
  // Preserve the previous public detail URL after the display-name change.
  if(slug==="3d-liquid-glass")slug="coe";
  return PROJECT_SHOWCASE.find(project=>publicProjectSlug(project)===slug||project.slug===slug)||null;
+}
+
+// Project pathname and section fragment have independent ownership.
+export function projectFromPublicLocation(pathname,hash=""){
+ const path=String(pathname||"").replace(/\/+$/,"");
+ const match=/^\/projects\/([a-z0-9-]+)$/.exec(path);
+ if(match)return projectFromPublicHash(match[1]);
+ return path==="/projects"?projectFromPublicHash(hash):null;
 }

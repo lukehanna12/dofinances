@@ -10,8 +10,8 @@ test("Studio deploy contains only the requested previews and public assets",()=>
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
   try{
     packageStudio(dir);
-    assert.deepEqual(readdirSync(dir).sort(),["404.html","_headers","_redirects","_routes.json","assets","canvas.html","favicon.svg","index.html","landing-page.html","project-example.html"]);
-    for(const page of ["landing-page","project-example"]){
+    assert.deepEqual(readdirSync(dir).sort(),["404.html","_headers","_redirects","_routes.json","assets","canvas.html","favicon.svg","index.html","landing-page.html"]);
+    for(const page of ["landing-page"]){
       const html=readFileSync(join(dir,page+".html"),"utf8");
       assert.ok(html.includes('data-studio-preview="'+page+'"'));
       assert.ok(html.includes('id="cta6-mosaic"'));
@@ -33,10 +33,9 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     }
     const router=readFileSync(join(dir,"assets/public-home-transition.js"),"utf8");
     assert.ok(router.includes('if(push||path!=="/projects"'));
-    const entry=readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8");
-    assert.ok(entry.includes('const project=selectedProject()'));
-    assert.ok(entry.includes('from "./project-example/live-project-catalog.js"'));
-    assert.ok(entry.includes('const showGallery=()=>{}'));
+    assert.ok(!existsSync(join(dir,"project-example.html")));
+    assert.ok(!existsSync(join(dir,"assets/project-example")));
+    assert.ok(!readFileSync(join(dir,"landing-page.html"),"utf8").includes('href="/project-example"'));
     assert.deepEqual(JSON.parse(readFileSync(join(dir,"_routes.json"),"utf8")).include,["/login","/login/"]);
     assert.ok(!existsSync(join(dir,"svg-editor")));
     assert.ok(!readFileSync(join(dir,"404.html"),"utf8").includes('href="/svg-editor/'));
@@ -469,7 +468,7 @@ test("Studio top bar study is local to landing, lightweight and Custom-only",asy
     assert.match(canvas,/mosaic-lab\.css\?v=[a-f0-9]{16}/);
     assert.doesNotMatch(home,/mosaic-lab/);
     assert.match(home,/mosaic-interaction\.js\?v=[a-f0-9]{16}/);
-    assert.doesNotMatch(readFileSync(join(dir,"project-example.html"),"utf8"),/mosaic-lab/);
+    assert.ok(!existsSync(join(dir,"project-example.html")));
     assert.match(readFileSync(join(dir,"_headers"),"utf8"),/\/landing-page\n  Cache-Control: no-store/);
     assert.equal((home.match(/class="studio-custom-text"/g)||[]).length,8);
     assert.match(home,/studio-topbar\.css\?v=[a-f0-9]{16}/);
@@ -481,7 +480,7 @@ test("Studio top bar study is local to landing, lightweight and Custom-only",asy
     assert.deepEqual(TOPBAR_EDITOR_DEFAULTS,{weight:700,rest:"#4B4B4B",hover:"#FFFFFF",background:"#676B71"});
     assert.equal(normalizeTopbarHex(" #123abc80 "),"#123ABC80");
     assert.equal(normalizeTopbarHex("#bad"),null);
-    for(const file of ["project-example.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/studio-topbar/);
+    for(const file of ["404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/studio-topbar/);
     const css=readFileSync(join(dir,"assets/studio-topbar.css"),"utf8");
     assert.match(css,/color:#4b4b4b;background:transparent/);
     assert.match(css,/border-top:0;/);
@@ -525,19 +524,18 @@ test("Custom overflow packs only whole labels and reserves the menu only when ne
   assert.deepEqual(fitCustomLabels([180,90,50,100],40,0),[false,false,false,false]);
 });
 
-test("Studio project example color picker is an independent, preview-only module",()=>{
-  const dir=mkdtempSync(join(tmpdir(),"studio-color-picker-"));
-  try{
-    packageStudio(dir);
-    const source=readFileSync(new URL("../studio/previews/project-example/color-picker.js",import.meta.url),"utf8");
-    assert.equal(readFileSync(join(dir,"assets/project-example/color-picker.js"),"utf8"),source);
-    assert.match(readFileSync(join(dir,"project-example.html"),"utf8"),/\/assets\/project-example\/color-picker\.js\?v=[a-f0-9]{16}/);
-    for(const file of ["landing-page.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/project-example\/color-picker/);
-    assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/project-example\/color-picker/);
-    assert.doesNotMatch(source,/bootscript|github-readme-chrome-extension/);
-    assert.doesNotThrow(()=>new Function(source.replace(/^import .*;\n/,"")));
-    assert.equal(readFileSync(join(dir,"assets/project-example/color-database.js"),"utf8"),readFileSync(new URL("../studio/previews/project-example/color-database.js",import.meta.url),"utf8"));
-  }finally{rmSync(dir,{recursive:true,force:true})}
+test("Canvas compact theme picker is independent and Canvas-only",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"studio-canvas-color-"));
+ try{
+  packageStudio(dir);
+  const source=readFileSync(new URL("../studio/previews/canvas-controls.js",import.meta.url),"utf8");
+  assert.equal(readFileSync(join(dir,"assets/canvas-controls.js"),"utf8"),source);
+  assert.match(readFileSync(join(dir,"canvas.html"),"utf8"),/canvas-controls\.css\?v=[a-f0-9]{16}/);
+  assert.match(readFileSync(join(dir,"assets/mosaic-lab.js"),"utf8"),/import \{mountCanvasControls/);
+  for(const file of ["landing-page.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/canvas-controls/);
+  assert.ok(!existsSync(join(dir,"project-example.html")));
+  assert.ok(!existsSync(join(dir,"assets/project-example")));
+ }finally{rmSync(dir,{recursive:true,force:true})}
 });
 
 test("Project color database replaces one property, preserves other projects and reports only differences",async()=>{
@@ -575,11 +573,9 @@ test("Studio project selection and production content feed remain independent",a
   const dir=mkdtempSync(join(tmpdir(),"studio-project-selector-"));
   try{
     packageStudio(dir);
-    const html=readFileSync(join(dir,"project-example.html"),"utf8");
-    assert.match(html,/\/assets\/project-example\/project-selector\.js\?v=[a-f0-9]{16}/);
-    for(const file of ["landing-page.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/project-selector/);
-    for(const file of ["selection-state.js","live-project-catalog.js","project-selector.js"])assert.ok(existsSync(join(dir,"assets/project-example",file)));
-    assert.doesNotMatch(readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8"),/projectFromPublicHash\("#bootscript"\)/);
+    assert.ok(!existsSync(join(dir,"project-example.html")));
+    assert.ok(!existsSync(join(dir,"assets/project-example")));
+    for(const file of ["landing-page.html","canvas.html","404.html","index.html"])assert.doesNotMatch(readFileSync(join(dir,file),"utf8"),/project-selector/);
   }finally{rmSync(dir,{recursive:true,force:true})}
 });
 
@@ -761,7 +757,7 @@ test("Studio See Projects uses a separate natural-size clock glyph on landing on
     packageStudio(dir);
     const home=readFileSync(join(dir,"landing-page.html"),"utf8");
     assert.match(home,/data-studio-projects-clock data-glass-text="clock-text" data-glass-material="clock-text" data-public-target="\/projects">Projects/);
-    assert.doesNotMatch(readFileSync(join(dir,"project-example.html"),"utf8"),/data-studio-projects-clock/);
+    assert.ok(!existsSync(join(dir,"project-example.html")));
     assert.doesNotMatch(readFileSync(new URL("../sites/_apex/index.html",import.meta.url),"utf8"),/data-studio-projects-clock/);
     const css=readFileSync(join(dir,"assets/studio-preview.css"),"utf8");
     assert.match(css,/font-size:var\(--studio-clock-size-curve,clamp\(/);

@@ -28,8 +28,9 @@ jobs:
           test "$(status 'https://dofinances.com/path/not/deployed')" = 404
           test "$(status 'https://stu.dofinances.com/')" = 302
           contains 'https://stu.dofinances.com/landing-page' 'data-studio-preview="landing-page"'
-          contains 'https://stu.dofinances.com/project-example' 'data-studio-preview="project-example"'
-          for path in /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js; do
+          contains 'https://stu.dofinances.com/canvas' 'data-studio-canvas="true"'
+          contains 'https://dofinances.com/projects/bootscript' 'Projects | DoFinances'
+          for path in /project-example /project-example/ /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js; do
             code="$(curl --location --max-redirs 3 --silent --show-error --max-time 25 -o /dev/null -w '%{http_code}' "https://stu.dofinances.com$path?release=${GITHUB_SHA}")"
             echo "Retired Studio $path -> HTTP $code"
             test "$code" = 404

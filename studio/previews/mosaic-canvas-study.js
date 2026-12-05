@@ -1,7 +1,7 @@
 // Canvas-only visual qualification. The source image is registered in the
 // actual WebGPU scene, never painted over a finished glass result.
 const KEY="dofinances.studio.canvas.backdrop.v2";
-export const BACKDROPS=Object.freeze(["photo","black","charcoal","gray","white","color","gradient","bands","checker","spectrum"]);
+export const BACKDROPS=Object.freeze(["photo","color","gradient","bands","checker","spectrum"]);
 const W=1600,H=900;
 const hex=value=>/^#[0-9a-f]{6}$/i.test(value)?value:"#61758c";
 export function backdropSVG(name,color="#61758c"){
@@ -24,7 +24,7 @@ export function mountCanvasStudy(){
  const defaults={backdrop:"gradient",color:"#61758c"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
  const cfg={...defaults,...saved};
- if(!BACKDROPS.includes(cfg.backdrop))cfg.backdrop=defaults.backdrop;
+ if(!BACKDROPS.includes(cfg.backdrop)){const old={black:"#000000",charcoal:"#202020",gray:"#808080",white:"#ffffff"};if(old[cfg.backdrop]){cfg.color=old[cfg.backdrop];cfg.backdrop="color";}else cfg.backdrop=defaults.backdrop;}
  cfg.color=hex(cfg.color);
  const root=make("section",{id:"mosaic-canvas-study"});root.setAttribute("aria-label","Mosaic evaluation backdrop");
  const title=make("strong",{textContent:"Mosaic | Canvas"});
@@ -49,8 +49,21 @@ export function mountCanvasStudy(){
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}
  }
  backdrop.onchange=()=>{cfg.backdrop=backdrop.value;sync();};color.onchange=()=>{cfg.color=color.value;sync();};sync();
- const drawer=document.getElementById("studio-mosaic-drawer");
- function positionSpecimen(){const top=root.getBoundingClientRect().bottom+8,bottom=drawer?.dataset.open==="true"?innerHeight-drawer.offsetHeight:innerHeight-46;document.body.style.setProperty("--canvas-live-center",Math.max(top,(top+bottom)/2)+"px");}
- const observer=new ResizeObserver(positionSpecimen);observer.observe(root);if(drawer){observer.observe(drawer);new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open"]});}
+ const drawer=document.getElementById("studio-mosaic-drawer"),toolbar=document.getElementById("canvas-text-panel"),theme=document.getElementById("canvas-theme-panel"),side=document.getElementById("canvas-scale-panel");
+ let last="";
+ function positionSpecimen(){
+  const top=root.getBoundingClientRect().bottom+10,bottom=drawer?.dataset.open==="true"?innerHeight-drawer.offsetHeight:innerHeight-44;
+  document.body.style.setProperty("--canvas-tools-bottom",Math.max(8,innerHeight-bottom+6)+"px");
+  const stageBottom=(toolbar?.getBoundingClientRect().top||bottom)-10;
+  const left=side?side.getBoundingClientRect().right+12:12;
+  const right=theme&&innerWidth>930?Math.min(innerWidth-12,theme.getBoundingClientRect().left-12):innerWidth-12;
+  const values=[Math.max(40,right-left),Math.max(40,stageBottom-top),Math.max(top,(top+stageBottom)/2),(left+right)/2];
+  const next=values.join(",");if(last===next)return;last=next;
+  for(const [key,value] of Object.entries({"--canvas-stage-width":values[0],"--canvas-stage-height":values[1],"--canvas-live-center":values[2],"--canvas-specimen-x":values[3]+"px"}))document.body.style.setProperty(key,typeof value==="number"?value+"px":value);
+  window.dispatchEvent(new Event("dofinances:canvas-layout"));
+ }
+ const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,toolbar,theme,side])if(n)observer.observe(n);
+ if(drawer)new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open"]});
+ window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen);
  window.addEventListener("resize",positionSpecimen,{passive:true});positionSpecimen();
 }

@@ -6,7 +6,7 @@ import {registerGlassText} from "./home-dashboard/dashboard-glass-text.js";
  * Cards expand locally; the expanded See project link opens a public detail view.
  */
 import {PROJECT_SHOWCASE,PROJECT_DETAIL_PALETTES,projectDetailBadges,PROJECT_DESCRIPTIONS,PROJECT_DESCRIPTION_FOOTNOTES,PROJECT_CARD_IMAGES,publicProjectIconSource,
-  projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicHash} from "./public-projects-catalog.js";
+  projectShowcaseStatus,sortProjectShowcase,publicProjectImage,publicProjectArtworkSource,publicProjectHref,projectFromPublicLocation} from "./public-projects-catalog.js";
 import {projectTitleLines,projectDetailTitleLines,mountProjectTitleSizing,mountProjectDetailGeometry} from "./public-projects-title.js";
 import {mountProjectControls} from "./public-projects-controls.js";
 import {mountProjectExpansion} from "./public-projects-expand.js";
@@ -43,7 +43,7 @@ const preparedArtwork=new Map();
 export function prepareMobileProjectArtwork(){
   if(!mobileArtwork.matches)return;
   const projects=sortProjectShowcase(PROJECT_SHOWCASE);
-  const selected=projectFromPublicHash(location.hash);
+  const selected=projectFromPublicLocation(location.pathname,location.hash);
   const targets=selected?[selected]:projects.slice(0,4);
   targets.forEach((project,index)=>{
     const src=publicProjectArtworkSource(project,projects.indexOf(project));
@@ -271,7 +271,7 @@ function mountProjectGallery(host,{onBack,onExitComplete,onProject}){
   };
 }
 
-/* One persistent /projects route, with a gallery and hash-addressable details.
+/* One persistent /projects route, with a gallery and path-addressable details.
  * Internal catalog slugs never change, so artwork and optical
  * vectors continue to use their original single source of truth. */
 function mountProjectDetail(host,project,{onBack,onExitComplete,backToHome=false}){
@@ -329,12 +329,14 @@ function mountProjectDetail(host,project,{onBack,onExitComplete,backToHome=false
   // The detail view starts immediately below global navigation.
   const abort=new AbortController();
   const unmountSections=mountProjectDetailSections({root,details,description,scroll,signal:abort.signal});
+  unmountSections.syncHash();
   let closed=false,exiting=false,timer=null;
   const settle=setTimeout(()=>root.classList.add("is-settled"),reduced.matches?0:680);
   back.addEventListener("click",event=>{
     if(!closed&&!exiting&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onBack();
   },{signal:abort.signal});
   return {
+    syncSection(){unmountSections.syncHash();},
     exit(){
       if(closed||exiting)return;
       exiting=true;root.classList.add("is-exiting","is-dissolving-header");
@@ -355,8 +357,12 @@ export function mountProjects(host,{onBack,onExitComplete}){
   const scroll=host.closest("#public-route-content");
   const syncLocation=()=>{
     if(closed||exiting)return;
-    const project=projectFromPublicHash(location.hash);
-    if(mounted&&selected===project)return;
+    const project=projectFromPublicLocation(location.pathname,location.hash);
+    if(project&&location.pathname!==publicProjectHref(project)){
+      const legacy=location.pathname.replace(/\/+$/,"")==="/projects";
+      history.replaceState(history.state,"",publicProjectHref(project)+location.search+(legacy?"":location.hash));
+    }
+    if(mounted&&selected===project){mounted.syncSection?.();return;}
     mounted?.unmount();
     selected=project;
     if(scroll)scroll.scrollTop=0;
@@ -364,7 +370,7 @@ export function mountProjects(host,{onBack,onExitComplete}){
     const showGallery=()=>{
       if(backToHome){onBack();return;}
       if(history.state?.dofinancesProjectDetail){history.back();return;}
-      history.replaceState(history.state,"",location.pathname+location.search);
+      history.replaceState(history.state,"","/projects"+location.search);
       syncLocation();
     };
     mounted=project?mountProjectDetail(host,project,{onBack:showGallery,onExitComplete,backToHome}):
