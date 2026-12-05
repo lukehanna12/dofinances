@@ -1910,13 +1910,35 @@ try{
     document.addEventListener("scroll",event=>{const receipt=window.__sectionScrollReceipts.at(-1);if(event.target.id==="public-route-content"&&receipt)receipt.positions.push(event.target.scrollTop);},true);
   `});
   await send("Page.navigate",{url:origin+"/projects/bootscript#how-it-works"});
-  await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='bootscript'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='How It Works'",190);
-  await until("window.__sectionScrollReceipts.some(r=>r.behavior==='smooth'&&r.to>r.from&&r.positions.some(y=>y>r.from&&y<r.to))",190);
+  await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='bootscript'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='How It Works'&&location.hash==='#how-it-works'",190);
+  assert.ok(await evaluate("window.__sectionScrollReceipts.some(r=>r.behavior==='instant'&&r.to>0)&&!window.__sectionScrollReceipts.some(r=>r.behavior==='smooth')"));
+  const sectionHistoryLength=await evaluate("history.length");
   await evaluate("document.querySelectorAll('.project-detail-nav-button')[3].click()");
-  await until("location.hash==='#getting-started'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Getting Started'",190);
+  await until("location.hash==='#getting-started'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Getting Started'&&window.__sectionScrollReceipts.some(r=>r.behavior==='smooth'&&r.to>r.from&&r.positions.some(y=>y>r.from&&y<r.to)&&Math.abs(document.querySelector('#public-route-content').scrollTop-r.to)<=2)",190);
+  assert.equal(await evaluate("history.length"),sectionHistoryLength);
+  // A reading position inside the next section, not its heading.
+  const midSection=await evaluate(`(()=>{const scroll=document.querySelector('#public-route-content'),root=document.querySelector('.public-project-detail'),section=document.querySelector('#project-section-performance'),nav=document.querySelector('.project-detail-nav');const top=section.getBoundingClientRect().top-root.getBoundingClientRect().top-nav.offsetHeight+90;scroll.scrollTo({top,behavior:'instant'});return top;})()`);
+  await until("location.hash==='#performance'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Performance'&&Math.abs(history.state?.dofinancesSectionScroll?.top-"+midSection+")<=2",190);
+  assert.equal(await evaluate("history.length"),sectionHistoryLength);
   await send("Page.reload",{ignoreCache:true});
-  await until("document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Getting Started'",190);
-  await until("window.__sectionScrollReceipts.some(r=>r.behavior==='smooth'&&r.to>r.from&&r.positions.some(y=>y>r.from&&y<r.to))",190);
+  await until("location.hash==='#performance'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Performance'&&Math.abs(document.querySelector('#public-route-content').scrollTop-"+midSection+")<=2",190);
+  assert.ok(await evaluate("window.__sectionScrollReceipts.some(r=>r.behavior==='instant'&&Math.abs(r.to-"+midSection+")<=2)&&!window.__sectionScrollReceipts.some(r=>r.behavior==='smooth')"));
+  // Same-document Back/Forward restores the correct entry rather than the
+  // previously mounted project or the section heading.
+  await evaluate("history.pushState({},'','/projects/lightworks');window.dispatchEvent(new PopStateEvent('popstate'))");
+  await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'&&location.hash===''&&document.querySelector('#public-route-content').scrollTop===0",190);
+  await evaluate("history.back()");
+  await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='bootscript'&&location.hash==='#performance'&&Math.abs(document.querySelector('#public-route-content').scrollTop-"+midSection+")<=2",190);
+  await evaluate("history.forward()");
+  await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'&&location.hash===''&&document.querySelector('#public-route-content').scrollTop===0",190);
+  await evaluate("history.back()");
+  await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='bootscript'&&location.hash==='#performance'&&Math.abs(document.querySelector('#public-route-content').scrollTop-"+midSection+")<=2",190);
+  await evaluate("document.querySelector('#public-route-content').scrollTo({top:0,behavior:'instant'})");
+  await until("location.hash===''&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Overview'",190);
+  await evaluate("document.querySelectorAll('.project-detail-nav-button')[1].click()");
+  await until("location.hash==='#features'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Features'",190);
+  await evaluate("document.querySelectorAll('.project-detail-nav-button')[0].click()");
+  await until("location.hash===''&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Overview'",190);
   // Authored Ozoning content is independent of the untouched overview and
   // exercises the accessible file/graph controls at desktop and phone widths.
   await send("Page.navigate",{url:origin+"/projects/ozoning-board#how-it-works"});

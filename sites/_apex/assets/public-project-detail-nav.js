@@ -1,7 +1,24 @@
 import {mountOzoningContent} from "./public-projects-ozoning-content.js";
-/* Shared public detail section navigation. Path owns the project; hash owns its section. */
+/* Shared public detail section navigation. Path owns the project; hash reflects its active section. */
 export const PROJECT_DETAIL_SECTIONS=Object.freeze(["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
 export const sectionSlug=label=>label.toLowerCase().replace(/[^a-z0-9]+/g,"-");
+export const sectionHash=index=>index>0?"#"+sectionSlug(PROJECT_DETAIL_SECTIONS[index]):"";
+export const sectionIndex=hash=>hash===""?0:PROJECT_DETAIL_SECTIONS.findIndex(label=>"#"+sectionSlug(label)===hash.toLowerCase());
+const scrollStateKey="dofinancesSectionScroll";
+// Session-history state survives reloads; this bounded in-document cache also
+// retains the last pixel when Back is pressed before a debounced state write.
+const scrollEntries=new Map();
+let entrySequence=0;
+const entryId=()=>globalThis.crypto?.randomUUID?.()??Date.now()+"-"+(++entrySequence);
+const routeKey=()=>location.pathname+location.search;
+export function validSectionScroll(value,path,hash){
+  return Boolean(value&&typeof value.id==="string"&&value.path===path&&value.hash===hash&&Number.isFinite(value.top)&&value.top>=0);
+}
+function rememberEntry(entry){
+  scrollEntries.delete(entry.id);
+  scrollEntries.set(entry.id,{...entry});
+  if(scrollEntries.size>128)scrollEntries.delete(scrollEntries.keys().next().value);
+}
 const placeholder="Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.";
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const rgb=hex=>hex.trim().slice(1).match(/../g).map(v=>parseInt(v,16));
@@ -74,36 +91,107 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
     nav.append(button);buttons.push(button);
     button.addEventListener("click",()=>{
       if(!scroll||!root.isConnected)return;
-      const url=new URL(location.href);url.hash=sectionSlug(label);
-      history.replaceState(history.state,"",url);
-      if(hashFrame){cancelAnimationFrame(hashFrame);hashFrame=0;}
-      goTo(index);
+      navigateSection(index);
     },{signal});
   });
-  // Both a cold section URL and the side rail own exactly the same native
-  // smooth-scroll path, including its browser timing and reduced motion.
-  let hashFrame=0;
-  function goTo(index,behavior=matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"){
-      if(!scroll||!root.isConnected)return;
-      const section=sections[index];
-      // Relative coordinates cancel the renderer's root translation and are
-      // stable even if a native scroll occurs before the next GPU frame.
-      const target=section.getBoundingClientRect().top-root.getBoundingClientRect().top;
-      const offset=stacked()?nav.offsetHeight+16:24;
-      scroll.scrollTo({top:Math.max(0,target-offset),behavior});
-  }
   details.append(nav,content);
-  const syncHash=()=>{
-    const index=PROJECT_DETAIL_SECTIONS.findIndex(label=>"#"+sectionSlug(label)===location.hash.toLowerCase());
+  if(!scroll)return Object.assign(()=>{},{syncHash(){}});
+  let current=0,frame=0,hashFrame=0,saveTimer=0,settleTimer=0;
+  let entry=null,pending=null,ready=false;
+  const alive=()=>!signal.aborted&&root.isConnected;
+  const currentRoute=()=>entry&&entry.path===routeKey();
+  const matchingEntry=()=>currentRoute()&&entry.hash===location.hash&&history.state?.[scrollStateKey]?.id===entry.id;
+  function remember(){
+    if(!entry)return;
+    entry.top=Math.max(0,scroll.scrollTop);
+    rememberEntry(entry);
+  }
+  function commitPosition(hash=entry?.hash){
+    if(!alive()||!currentRoute())return;
+    const state=history.state?.[scrollStateKey];
+    // Don't overwrite an entry selected by Back/Forward before the router mounts it.
+    if(state?.id!==entry.id&&entry.hash!==location.hash)return;
+    remember();
+    const url=new URL(location.href);url.hash=hash;
+    const next={...entry,hash:url.hash};
+    if(state?.id===next.id&&state.path===next.path&&state.hash===next.hash&&state.top===next.top&&location.hash===next.hash)return;
+    try{
+      history.replaceState({...history.state,[scrollStateKey]:next},"",url);
+      entry=next;rememberEntry(entry);
+    }catch{/* Safari can rate-limit history writes; the next settled scroll retries. */}
+  }
+  function queueSave(){
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>{if(!pending&&matchingEntry())commitPosition();},220);
+  }
+  function targetFor(index){
+    // Relative coordinates cancel the renderer's root translation even before
+    // the next GPU frame; the native scrollport remains the source of truth.
+    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;
+    const offset=stacked()?nav.offsetHeight+16:24;
+    return Math.max(0,target-offset);
+  }
+  function beginScroll(top,behavior){
+    clearTimeout(settleTimer);
+    const target=clamp(top,0,Math.max(0,scroll.scrollHeight-scroll.clientHeight));
+    pending={target,behavior,settled:false};
+    scroll.scrollTo({top:target,behavior});
+    armSettle();
+    schedule();
+  }
+  function armSettle(){
+    clearTimeout(settleTimer);
+    // Event-driven fallback for browsers without scrollend, not a polling loop.
+    settleTimer=setTimeout(settle,250);
+  }
+  function settle(){
+    if(pending){pending.settled=true;schedule();}
+    else if(matchingEntry())commitPosition();
+  }
+  function navigateSection(index){
+    if(!ready||!matchingEntry())return;
     if(hashFrame){cancelAnimationFrame(hashFrame);hashFrame=0;}
-    if(index>=0&&scroll)hashFrame=requestAnimationFrame(()=>{
-      hashFrame=0;if(!signal.aborted)goTo(index);
+    clearTimeout(saveTimer);
+    // Only the destination hash is committed during the intentional animation.
+    // Both scrollspy and rail clicks replace the current history entry.
+    commitPosition(sectionHash(index));
+    beginScroll(targetFor(index),matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth");
+  }
+  function syncHash(){
+    if(!alive()||matchingEntry())return;
+    if(hashFrame)cancelAnimationFrame(hashFrame);
+    clearTimeout(saveTimer);clearTimeout(settleTimer);
+    ready=false;pending=null;
+    const path=routeKey(),hash=location.hash,state=history.state?.[scrollStateKey];
+    const saved=validSectionScroll(state,path,hash)?(scrollEntries.get(state.id)??state):null;
+    const restore=validSectionScroll(saved,path,hash)?saved:null;
+    entry=restore?{...restore}:{id:entryId(),path,hash,top:0};
+    // The shell mounts a nested scrollport asynchronously. Its position is
+    // restored explicitly, not by the browser's document-scroll restoration.
+    history.scrollRestoration="manual";
+    hashFrame=requestAnimationFrame(()=>{
+      hashFrame=0;if(!alive()||routeKey()!==path||location.hash!==hash)return;
+      const index=sectionIndex(hash);
+      const top=restore?restore.top:hash&&index>=0?targetFor(index):0;
+      ready=true;
+      beginScroll(top,"instant");
+      commitPosition(hash);
     });
-  };
-  if(!scroll)return Object.assign(()=>{},{syncHash});
-  let current=0,frame=0;
+  }
+  function interrupt(event){
+    if(!pending||pending.behavior!=="smooth")return;
+    if(event.type==="keydown"&&(!["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(event.key)||event.target?.closest?.("input,textarea,select,button,[contenteditable]")))return;
+    pending=null;clearTimeout(settleTimer);
+    scroll.scrollTo({top:scroll.scrollTop,behavior:"instant"});
+    schedule();
+  }
+  function saveBeforeLeave(){
+    if(!ready||!entry)return;
+    remember();
+    if(matchingEntry())commitPosition();
+  }
   function update(){
-    frame=0;if(signal.aborted||!root.isConnected)return;
+    if(!alive())return;
     const synced=scroll.dataset.projectScrollSync==="true";
     const viewport=scroll.getBoundingClientRect();
     const origin=root.getBoundingClientRect();
@@ -118,6 +206,17 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
       buttons[active].setAttribute("aria-current","location");current=active;
     }
     nav.style.setProperty("--section-progress",String(progress));
+    // Wait for the renderer to present the native scroll position before
+    // deriving a URL from the visual rail, particularly on cold deep links.
+    const presented=!synced||Math.abs((parseFloat(root.style.getPropertyValue("--project-presented-scroll"))||0)-scroll.scrollTop)<=2;
+    if(ready&&matchingEntry()&&presented){
+      if(pending&&(pending.settled||Math.abs(scroll.scrollTop-pending.target)<=2)){
+        pending=null;clearTimeout(settleTimer);
+        commitPosition(sectionHash(active));
+      }else if(!pending&&entry.hash!==sectionHash(active)){
+        commitPosition(sectionHash(active));
+      }
+    }
     if(synced){
       const contentRect=content.getBoundingClientRect();
       // In the stacked layout the nav is a separate grid row above the
@@ -129,13 +228,25 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
       nav.style.setProperty("--section-nav-shift",shift+"px");
     }else nav.style.removeProperty("--section-nav-shift");
   }
-  function schedule(){if(!frame)frame=requestAnimationFrame(update);}
-  scroll.addEventListener("scroll",schedule,{passive:true,signal});
+  function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;update();});}
+  scroll.addEventListener("scroll",()=>{
+    if(ready&&matchingEntry()){
+      remember();
+      if(pending)armSettle();else queueSave();
+    }
+    schedule();
+  },{passive:true,signal});
+  scroll.addEventListener("scrollend",()=>{if(pending)armSettle();else settle();},{passive:true,signal});
+  scroll.addEventListener("wheel",interrupt,{passive:true,signal});
+  scroll.addEventListener("touchstart",interrupt,{passive:true,signal});
+  window.addEventListener("keydown",interrupt,{signal});
+  window.addEventListener("pagehide",saveBeforeLeave,{signal});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveBeforeLeave();},{signal});
   // The renderer emits this after setting the matching foreground offset.
   scroll.addEventListener("project-scroll-presented",update,{signal});
   const observer=typeof ResizeObserver==="function"?new ResizeObserver(schedule):null;
   observer?.observe(root);observer?.observe(scroll);
   window.addEventListener("resize",schedule,{passive:true,signal});
   schedule();
-  return Object.assign(()=>{observer?.disconnect();if(frame)cancelAnimationFrame(frame);if(hashFrame)cancelAnimationFrame(hashFrame);},{syncHash});
+  return Object.assign(()=>{observer?.disconnect();clearTimeout(saveTimer);clearTimeout(settleTimer);if(frame)cancelAnimationFrame(frame);if(hashFrame)cancelAnimationFrame(hashFrame);},{syncHash});
 }

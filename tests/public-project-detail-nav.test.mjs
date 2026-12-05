@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {PROJECT_DETAIL_SECTIONS,sectionSlug,sectionRailState,sectionNavContrast,sectionNavOpacity} from "../sites/_apex/assets/public-project-detail-nav.js";
+import {PROJECT_DETAIL_SECTIONS,sectionSlug,sectionRailState,sectionNavContrast,sectionNavOpacity,sectionHash,sectionIndex,validSectionScroll} from "../sites/_apex/assets/public-project-detail-nav.js";
 import {PROJECT_DETAIL_PALETTES} from "../sites/_apex/assets/public-projects-catalog.js";
 test("detail rail order and scroll interpolation",()=>{
   assert.deepEqual(PROJECT_DETAIL_SECTIONS,["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
@@ -25,11 +25,15 @@ test("detail rail preserves existing description, palette, history and GPU synch
   assert.ok(nav.includes("project-scroll-presented"));
   assert.ok(nav.includes("aria-current"));
   assert.ok(nav.includes("Lorem ipsum"));
-  assert.ok(nav.includes("url.hash=sectionSlug(label)"));
-  assert.ok(nav.includes("history.replaceState(history.state"));
+  assert.ok(nav.includes("commitPosition(sectionHash(active))"));
+  assert.ok(nav.includes("history.replaceState({...history.state"));
   assert.ok(nav.includes("syncHash"));
-  assert.equal((nav.match(/goTo\(index\);/g)||[]).length,2,"hash and rail use one native animation");
-  assert.match(nav,/function goTo\(index,behavior=matchMedia\("\(prefers-reduced-motion: reduce\)"\)\.matches\?"instant":"smooth"\)/);
+  assert.ok(nav.includes('beginScroll(top,"instant")'));
+  assert.ok(nav.includes('beginScroll(targetFor(index),matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth")'));
+  assert.ok(nav.includes('history.scrollRestoration="manual"'));
+  assert.ok(nav.includes('if(pending&&(pending.settled||Math.abs(scroll.scrollTop-pending.target)<=2))'));
+  assert.ok(nav.includes('window.addEventListener("pagehide",saveBeforeLeave'));
+  assert.ok(nav.includes('if(ready&&matchingEntry()&&presented)'));
   assert.doesNotMatch(nav,/history\.pushState/);
   assert.ok(css.includes("position:sticky;top:24px"));
   assert.ok(css.includes('data-project-scroll-sync="true"] .public-project-detail .project-detail-nav'));
@@ -58,4 +62,19 @@ test("compact rail uses full-width reading column and compensates for sticky nav
   assert.ok(css.includes("left:calc(50% / var(--section-count,6))"));
   assert.ok(css.includes("white-space:normal;overflow-wrap:anywhere;text-wrap:balance"));
   assert.ok(nav.includes("details.getBoundingClientRect().top+nav.offsetTop"));
+});
+
+test("canonical section hashes and reading positions are scoped to the matching history entry",()=>{
+  assert.equal(sectionHash(0),"");
+  assert.equal(sectionIndex(""),0);
+  assert.equal(sectionIndex("#overview"),0);
+  assert.equal(sectionIndex("#unknown"),-1);
+  for(let i=1;i<PROJECT_DETAIL_SECTIONS.length;i++)assert.equal(sectionIndex(sectionHash(i)),i);
+  assert.equal(sectionIndex("#HOW-IT-WORKS"),2);
+  const record={id:"entry-a",path:"/projects/ozoning-board?demo=1",hash:"#features",top:315.5};
+  assert.ok(validSectionScroll(record,record.path,record.hash));
+  for(const bad of [null,{}, {...record,top:NaN},{...record,top:-1},{...record,top:Infinity},{...record,id:null}])assert.equal(validSectionScroll(bad,record.path,record.hash),false);
+  assert.equal(validSectionScroll(record,"/projects/bootscript",record.hash),false);
+  assert.equal(validSectionScroll(record,"/projects/ozoning-board",record.hash),false);
+  assert.equal(validSectionScroll(record,record.path,"#performance"),false);
 });
