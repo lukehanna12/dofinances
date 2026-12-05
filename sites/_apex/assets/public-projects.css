@@ -928,7 +928,6 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .oz-caption{margin:0 0 20px}
 .oz-aside{font-size:13px;line-height:1.6;padding:12px 0 12px 14px;border-left:2px solid var(--oz-accent);color:#d9c9d8;margin:18px 0 0}
 .oz-current-scope{margin-top:22px}
-.oz-aside.oz-limitations{border-left:4px solid #ae8af5;color:#e4c9fa;background:#1e1231;padding:13px 14px 13px 16px}.oz-limitations strong{color:#e3b4ff;font-weight:650}
 .oz-editorial :is(code,pre){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-ligatures:none}
 .oz-editorial p code,.oz-definition code{color:#efd4bc;background:#2b244c;border-radius:3px;padding:1px 4px;font-size:.88em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .oz-split-text{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 36px}
@@ -978,7 +977,6 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .oz-ledger-row span{color:#aabff5}
 .oz-ledger-row.is-excluded code,.oz-ledger-row.is-excluded span{color:#a597ae}
 .oz-ledger-note,.oz-ledger-summary{font-size:11px;line-height:1.5;color:#bdb0c2;margin:12px 0 0}
-.oz-ledger-summary{max-width:none!important;margin:0;padding:10px clamp(10px,2.2cqi,20px);border-top:1px solid #493955}
 @container(max-width:480px){.oz-ledger-columns{grid-template-columns:minmax(0,1fr)}.oz-ledger-result{border-left:0;border-top:1px solid #493955}}
 .oz-editorial button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color 120ms,border-color 120ms,color 120ms,scale 85ms}
 .oz-editorial button:focus-visible,.oz-editorial pre:focus-visible{outline:2px solid #f1d5b9;outline-offset:3px}
@@ -1122,15 +1120,6 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .oz-editorial .oz-token-tag{color:#d9a7c4}
 
 /* Ozoning 1.4 editorial: responsive, content-first release and capability ledger. */
-.oz-capability-list{border-top:1px solid var(--oz-line);margin:0 0 24px}
-.oz-capability{display:grid;grid-template-columns:2.25rem minmax(0,1fr);gap:clamp(10px,2vw,22px);padding:20px 0;border-bottom:1px solid var(--oz-line)}
-.oz-capability-index{font:500 13px/1.5 ui-monospace,monospace;color:var(--oz-muted);padding-top:3px;font-variant-numeric:tabular-nums}
-.oz-capability h3{margin:4px 0 8px;color:var(--oz-ink);font-size:clamp(17px,2vw,21px)}
-.oz-capability p{margin:0}
-.oz-capability details{margin-top:9px;font-size:13px;color:var(--oz-muted)}
-.oz-capability summary{cursor:pointer;color:#e7c8ad;width:fit-content;max-width:100%;padding:6px 0}
-.oz-capability summary:focus-visible{outline:2px solid var(--oz-accent);outline-offset:3px;border-radius:3px}
-.oz-capability details p{padding:4px 0 2px 12px;border-left:1px solid var(--oz-line)}
 .oz-release-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--oz-line);border:1px solid var(--oz-line);border-radius:12px;overflow:hidden}
 .oz-release-metrics>div{display:grid;align-content:start;gap:4px;background:var(--oz-panel);padding:clamp(10px,2.6vw,22px);min-width:0}
 .oz-release-metrics strong{font-size:clamp(21px,4.5vw,38px);font-weight:600;line-height:1.2;letter-spacing:-.045em;color:var(--oz-ink);font-variant-numeric:tabular-nums}
@@ -1141,4 +1130,13 @@ body.public-home > #public-route-content:has(.public-project-detail){background:
 .oz-patch-comparison i{grid-column:1/-1;display:block;height:12px;border-radius:4px;background:#32263d;overflow:hidden;position:relative}
 .oz-patch-comparison i:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--oz-patch-width);background:#b59bda}
 .oz-patch-comparison>div+div i:before{background:#a7d4bb}
-@container (max-width:360px){.oz-release-metrics{grid-template-columns:1fr}.oz-release-metrics>div{grid-template-columns:auto 1fr;align-items:center;gap:12px}.oz-patch-comparison>div{grid-template-columns:1fr}.oz-capability{grid-template-columns:1.7rem minmax(0,1fr)}}
+@container (max-width:360px){.oz-release-metrics{grid-template-columns:1fr}.oz-release-metrics>div{grid-template-columns:auto 1fr;align-items:center;gap:12px}.oz-patch-comparison>div{grid-template-columns:1fr}}
+
+/* Rounded, responsive editorial notices, scoped to the Ozoning theme. */
+.oz-editorial .oz-bubble{display:grid;gap:5px;padding:clamp(14px,2.5cqi,20px);border:1px solid;border-radius:12px;font-size:13px;line-height:1.6}
+.oz-bubble strong{font-size:13px;font-weight:650;letter-spacing:.01em}
+.oz-editorial .oz-bubble p{margin:0;max-width:74ch}
+.oz-editorial .oz-notice{background:#251b2e;border-color:#745a82;color:#eddaee}
+.oz-editorial .oz-info{background:#192333;border-color:#455e7c;color:#d6e4f6}
+.oz-editorial .oz-notice strong{color:#e4bae9}
+.oz-editorial .oz-info strong{color:#b6d5fa}

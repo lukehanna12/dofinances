@@ -9,14 +9,14 @@ test("Ozoning editorial is isolated, source-grounded and retains Overview",()=>{
  assert.match(nav,/if\(index===0\)section.append\(description\);\s*if\(root.dataset.projectDetail==="ozoning-board"\)/);
  assert.match(source,/layout.append\(original\)/);
  assert.match(PROJECT_DESCRIPTIONS["ozoning-board"],/^Ozoning Board is a lightweight MCP/);
- for(const value of ["oz_capabilities","oz_build","oz_vite_project","Sucrase","Acorn","220k","Passed live","December 5, 2026","no live compiler trace".replace("no live","not a live"),"not a hosted compilation"])assert.ok(source.includes(value),value);
+ for(const value of ["oz_capabilities","oz_build","oz_vite_project","220k","Latest qualification | v1.4.0","no live compiler trace".replace("no live","not a live")])assert.ok(source.includes(value),value);
  assert.doesNotMatch(source,/new Function\(|\beval\(|fetch\(/);
  assert.match(read("public-projects.css"),/\.public-project-detail\[data-project-detail="ozoning-board"\]/);
 });
 
 test("Ozoning editorial reflects current hosted claims and measured evidence",()=>{
  const s=read("public-projects-ozoning-content.js");
- for(const value of ["cf531b1","60918d97","33-43%","84 comparisons","8 ms","1-2 ms","0.2.5","0.3.0","SendMessage","ozBuildVite","13 Google property-store checks","Playwright 1.65.1","MCP SDK 1.32.2","rendered text and CSS parity","Virtual Vite build arguments"])assert.ok(s.includes(value),value);
+ for(const value of ["cf531b1","60918d97","33-43%","84 comparisons","8 ms","1-2 ms","agent-card-0.2","agent-card-1.0","SendMessage","ozBuildVite","Virtual Vite build arguments"])assert.ok(s.includes(value),value);
  assert.doesNotMatch(s,/v1\.0 baseline|qualification remains open|still requires full browser regression/);
  assert.match(read("public-projects.css"),/\.oz-benchmark-bars/);
 });
@@ -80,17 +80,25 @@ test("Syntax coloration preserves exact source and escapes markup",()=>{
  assert.match(ozHighlight('{"key": true}',"json"),/oz-token-property/);
  assert.match(ozHighlight('<div id="root">',"html"),/oz-token-tag/);
 });
-test("Build ledger replaces the topology and limitations are independently styled",()=>{
+test("Build ledger replaces the topology and retains the simplified result",()=>{
  const source=read("public-projects-ozoning-content.js"),css=read("public-projects.css");
  assert.doesNotMatch(source,/Dependency traversal|oz-topology|oz-graph-topology/);
  assert.match(source,/oz-build-ledger/);
- assert.match(source,/oz-aside oz-limitations/);
- assert.match(css,/\.oz-aside\.oz-limitations\{border-left:4px/);
+ assert.doesNotMatch(source,/data-oz-node-detail|React runtime supplied separately/);
+ assert.match(css,/\.oz-ledger-row/);
 });
 
 test("Ozoning 1.4 release distinguishes implemented features, measured results and authorization",()=>{
  const s=read("public-projects-ozoning-content.js"),css=read("public-projects.css");
- for(const value of ["1.4.0","42/42","445,372","959","99.8%","SHA-512","React Fast Refresh","OZ_NETWORK_ALLOWLIST","plan digest","Google authorization","not single-response HTTP streaming","Compatibility boundary","cf531b1"])assert.ok(s.includes(value),value);
+ for(const value of ["1.4.0","42/42","445,372","959","99.8%","SHA-512","React Fast Refresh","OZ_NETWORK_ALLOWLIST","Google authorization","cf531b1"])assert.ok(s.includes(value),value);
  assert.doesNotMatch(s,/Deliberately not supported:.*arbitrary npm packages|Implementation note \(v1\.1\.0\)/);
- assert.match(css,/\.oz-capability summary:focus-visible/);
+ assert.match(css,/\.oz-editorial \.oz-bubble\{[^}]*border-radius:12px/);
+});
+
+test("Requested editorial removals, rounded notices and examples link",()=>{
+ const s=read("public-projects-ozoning-content.js");
+ for(const value of ["Development environment | 1.4.0","Compatibility, not emulation","React runtime supplied separately","All five submitted files still count","Sucrase strips TypeScript","Character counts for one production-generated","Earlier qualification | v1.1","Structural output illustrations","The MCP adapter implements application-level"])assert.ok(!s.includes(value),value);
+ assert.ok(s.includes('Verify the actual Google endpoint before relying on it.</p></div></li></ol><aside class="oz-bubble oz-info"'));
+ assert.match(s,/See more examples on <a href="https:\/\/github\.com\/lukehanna12\/ozoning-board\/tree\/main\/examples"[^>]*>GitHub<\/a>/);
+ assert.ok(s.indexOf('class="oz-bubble oz-notice"')>s.indexOf('const examples='));
 });

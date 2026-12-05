@@ -1930,7 +1930,7 @@ try{
   assert.equal(await evaluate("document.querySelectorAll('[data-oz-output] > .is-included').length"),5);
   await evaluate("document.querySelector('[data-oz-edge=\"0\"]').click();document.querySelector('[data-oz-edge=\"1\"]').click()");
   assert.equal(await evaluate("document.querySelector('[data-oz-reachable]').textContent"),"3 / 5");
-  assert.match(await evaluate("document.querySelector('[data-oz-node-detail]').textContent"),/not compiled/);
+  assert.ok(await evaluate("!document.querySelector('[data-oz-node-detail]')"));
   await evaluate("document.querySelector('[data-oz-file=\"src/data.json\"]').click();document.querySelector('[data-oz-artifact=vite]').click()");
   assert.equal(await evaluate("document.querySelector('[data-oz-example-code]').textContent"),'{ "start": 0 }');
   assert.match(await evaluate("document.querySelector('[data-oz-artifact-code]').textContent"),/vite.config.mjs/);
@@ -1950,21 +1950,22 @@ try{
   assert.ok(await evaluate("Array.from(document.querySelectorAll('.oz-code pre code')).every(n=>n.querySelector('[class^=oz-token-]'))"));
   assert.ok(await evaluate("document.querySelector('[data-oz-example-code] .oz-token-property')"));
   assert.ok(await evaluate("document.querySelector('[data-oz-artifact-code] .oz-token-tag')"));
-  assert.equal(await evaluate("getComputedStyle(document.querySelector('.oz-limitations')).borderLeftWidth"),"4px");
+  assert.ok(await evaluate("!document.querySelector('.oz-limitations')"));
   assert.equal(await evaluate("document.querySelectorAll('.oz-benchmark-ring').length"),4);
   assert.equal(await evaluate("document.querySelectorAll('.oz-layers').length"),0);
-  assert.equal(await evaluate("document.querySelectorAll('.oz-capability').length"),7);
+  assert.equal(await evaluate("document.querySelectorAll('.oz-capability').length"),0);
   assert.ok(await evaluate("document.querySelector('.oz-release-metrics').textContent.includes('42/42')"));
-  await evaluate("document.querySelector('.oz-capability summary').click()");
-  assert.ok(await evaluate("document.querySelector('.oz-capability details').open"));
-  await evaluate("document.querySelector('.oz-capability summary').click()");
+  assert.ok(await evaluate("document.querySelector('.oz-info').previousElementSibling.matches('.oz-steps')"));
+  assert.ok(await evaluate("document.querySelector('.oz-notice').parentElement.lastElementChild.matches('.oz-notice')"));
+  assert.ok(await evaluate("Array.from(document.querySelectorAll('.oz-bubble')).every(n=>getComputedStyle(n).borderRadius==='12px')"));
+  assert.equal(await evaluate("Array.from(document.querySelectorAll('a')).find(a=>a.href==='https://github.com/lukehanna12/ozoning-board/tree/main/examples').textContent"),"GitHub");
 
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.oz-benchmark-reduction strong')].map(n=>n.textContent)"),["33.3%","38.5%","38.5%","42.9%"]);
   for(const width of [1000,600,390,360,320]){
     await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
     await until("innerWidth==="+width,90);
     await until("(()=>{const [a,b]=document.querySelectorAll('.oz-artifacts p');return a?.dataset.ozBalanced&&a.dataset.ozBalanced===b?.dataset.ozBalanced&&Math.abs(a.getBoundingClientRect().height-b.getBoundingClientRect().height)<1;})()",90);
-    assert.ok(await evaluate("(()=>{const root=document.querySelector('.project-detail-sections'),r=root.getBoundingClientRect();return [...root.querySelectorAll('.oz-editorial,.oz-figure,.oz-overview,.oz-code,.oz-example,.oz-build-ledger,.oz-ledger-row,.oz-benchmark-row,.oz-benchmark-comparison,.oz-benchmark-reduction,.oz-capability,.oz-release-metrics,.oz-patch-comparison')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;});})()"),"Ozoning editorial overflow at "+width);
+    assert.ok(await evaluate("(()=>{const root=document.querySelector('.project-detail-sections'),r=root.getBoundingClientRect();return [...root.querySelectorAll('.oz-editorial,.oz-figure,.oz-overview,.oz-code,.oz-example,.oz-build-ledger,.oz-ledger-row,.oz-benchmark-row,.oz-benchmark-comparison,.oz-benchmark-reduction,.oz-bubble,.oz-release-metrics,.oz-patch-comparison')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;});})()"),"Ozoning editorial overflow at "+width);
   }
   await send("Emulation.setDeviceMetricsOverride",{width:1000,height:740,deviceScaleFactor:1,mobile:false});
   await send("Page.navigate",{url:origin+"/projects#lightworks"});
