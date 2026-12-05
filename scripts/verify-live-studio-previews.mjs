@@ -274,7 +274,16 @@ try{
     const counts=[];let priorCentered=null;
     for(const width of [1280,960,800,761,760,759,640,500,390,320]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
-      await pause(240);
+      // Responsive text fitting and optical logo geometry settle on separate
+      // layout/animation frames. A fixed sleep is not a readiness contract
+      // on a loaded software-GPU runner. Wait for the same measured bounds
+      // asserted below; do not replace or relax any geometry tolerance.
+      await until("innerWidth==="+width,"responsive viewport "+width);
+      await evalJS('window.dispatchEvent(new Event("resize"))');
+      const expectedBrandWidth=width*.5*(1+.1*Math.max(0,Math.min(1,(760-width)/440)));
+      try{
+        await until('(()=>{const q='+overflowRead+';const n=document.getElementById("dashboard-title");return q.fits&&(q.menu!=="none")===Boolean(q.overflow.length)&&(document.body.dataset.homeLayout!=="centered"||Math.abs(parseFloat(getComputedStyle(n).width)-'+expectedBrandWidth+')<2);})()',"responsive label fit and brand width "+width);
+      }catch(error){console.error("Responsive layout diagnostic",width,await evalJS(overflowRead),await evalJS('(()=>{const n=document.getElementById("dashboard-title");return {innerWidth,layout:document.body.dataset.homeLayout,brandWidth:parseFloat(getComputedStyle(n).width),gpu:window.__dashboardWebGPU?.status,errors:window.__dashboardWebGPU?.errors}})()'));throw error;}
       const q=await evalJS(overflowRead);
       assert.deepEqual([...q.visible,...q.overflow].sort(),["Home","About","Work","Contact"].sort());
       assert.ok(q.fits,"Custom visible labels fit their actual available width "+JSON.stringify(q));
