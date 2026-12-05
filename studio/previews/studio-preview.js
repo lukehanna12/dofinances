@@ -1,63 +1,72 @@
-(()=>{"use strict";
-  const button=document.getElementById("studio-preview-toggle"),sidebar=document.getElementById("studio-preview-sidebar");
-  if(!button||!sidebar)return;
-  const key="dofinances.studio.navigation.v1",size=40,edge=2,gap=8;
-  let saved={};
-  try{saved=JSON.parse(sessionStorage.getItem(key)||"{}")||{}}catch{}
-  let open=saved.open===true,position={x:Number.isFinite(saved.x)?saved.x:14,y:Number.isFinite(saved.y)?saved.y:Math.max(62,innerHeight-64)},drag=null,suppressClick=false;
-  const persist=()=>{try{sessionStorage.setItem(key,JSON.stringify({open,...position}))}catch{}};
+import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
+
+(()=>{
+  "use strict";
+  const button=document.getElementById("studio-preview-toggle"),sidebar=document.getElementById("studio-preview-sidebar"),collapse=document.getElementById("studio-preview-collapse");
+  if(!button||!sidebar||!collapse)return;
+  const key="dofinances.studio.navigation.v1",reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  let saved={};try{saved=JSON.parse(sessionStorage.getItem(key)||"{}")||{}}catch{}
+  let phase="closed",timer=0;
+  const persist=open=>{try{sessionStorage.setItem(key,JSON.stringify({open}))}catch{}};
+  const wake=()=>window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
   const current=location.pathname.replace(/\/+$/,"")||"/";
-  for(const link of sidebar.querySelectorAll("a")){
-    if(new URL(link.href).pathname.replace(/\/+$/,"")===current)link.setAttribute("aria-current","page");
+  for(const link of sidebar.querySelectorAll("a"))if(new URL(link.href).pathname.replace(/\/+$/,"")===current)link.setAttribute("aria-current","page");
+  function setPhase(next){
+    phase=next;document.body.dataset.studioNavPhase=next;
   }
-  function constrain(x,y){
-    const maxX=Math.max(edge,innerWidth-size-edge),maxY=Math.max(edge,innerHeight-size-edge);
-    const minX=open?Math.min(maxX,Math.ceil(sidebar.getBoundingClientRect().width)+gap):edge;
-    return {x:Math.max(minX,Math.min(maxX,x)),y:Math.max(edge,Math.min(maxY,y))};
+  function resetGlyph(){
+    for(const glyph of button.querySelectorAll("svg")){
+      glyph.style.removeProperty("opacity");glyph.style.removeProperty("filter");glyph.style.removeProperty("transform");delete glyph.dataset.projectDismissBaseAlpha;
+    }
   }
-  function place(x=position.x,y=position.y){
-    position=constrain(x,y);
-    button.style.setProperty("--studio-x",position.x+"px");
-    button.style.setProperty("--studio-y",position.y+"px");
+  function showButton(focus=false){
+    delete button.dataset.studioNavDismissAt;resetGlyph();
+    button.hidden=false;button.inert=false;button.setAttribute("aria-expanded","false");
+    setPhase("closed");wake();if(focus)button.focus({preventScroll:true});
   }
-  function render(){
-    sidebar.dataset.open=String(open);sidebar.inert=!open;
-    button.setAttribute("aria-expanded",String(open));
-    button.setAttribute("aria-label",(open?"Close":"Open")+" Studio navigation");
-    place();persist();
+  function hideButton(){
+    button.hidden=true;button.inert=true;
+    const glass=document.getElementById("studio-sidebar-glass");if(glass)glass.hidden=true;
+    wake();
   }
-  // Avoid firing a toggle when a pointer gesture was a drag.
-  button.addEventListener("pointerdown",event=>{
-    if(!event.isPrimary||event.button!==0)return;
-    suppressClick=false;
-    drag={id:event.pointerId,x:event.clientX,y:event.clientY,startX:position.x,startY:position.y,moved:false};
-    button.setPointerCapture(event.pointerId);
+  function showSidebar(focus=false){
+    clearTimeout(timer);timer=0;
+    // Never let the moving drawer occlude a still-visible optical chip.
+    hideButton();delete button.dataset.studioNavDismissAt;resetGlyph();
+    setPhase("open");sidebar.dataset.open="true";sidebar.inert=false;
+    button.setAttribute("aria-expanded","true");persist(true);
+    if(focus)collapse.focus({preventScroll:true});
+  }
+  function openSidebar(){
+    if(phase!=="closed")return;
+    if(reduced.matches){showSidebar(true);return;}
+    setPhase("dismissing");button.dataset.studioNavDismissAt=String(performance.now());button.inert=true;
+    wake();
+    // The renderer acknowledges its actual shared 440ms dismissal. On the
+    // CSS-only path use the same duration; a bounded fail-safe prevents a
+    // lost device from leaving navigation permanently inaccessible.
+    timer=setTimeout(()=>{if(phase==="dismissing")showSidebar(true);},button.hasAttribute("data-studio-glass-ready")?DISMISS_MS+500:DISMISS_MS);
+  }
+  function closeSidebar(){
+    if(phase==="dismissing"){clearTimeout(timer);timer=0;showButton(true);persist(false);return;}
+    if(phase!=="open")return;
+    setPhase("closing");sidebar.inert=true;sidebar.dataset.open="false";button.setAttribute("aria-expanded","false");persist(false);
+    const finish=()=>{if(phase!=="closing")return;clearTimeout(timer);timer=0;showButton(true);};
+    if(reduced.matches){finish();return;}
+    timer=setTimeout(finish,350);
+  }
+  sidebar.addEventListener("transitionend",e=>{
+    if(e.target===sidebar&&e.propertyName==="transform"&&phase==="closing"){clearTimeout(timer);timer=0;showButton(true);}
   });
-  button.addEventListener("pointermove",event=>{
-    if(!drag||drag.id!==event.pointerId)return;
-    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
-    drag.moved=true;button.dataset.dragging="";
-    place(drag.startX+dx,drag.startY+dy);
+  button.addEventListener("click",openSidebar);
+  collapse.addEventListener("click",closeSidebar);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(phase==="open"||phase==="dismissing")){e.preventDefault();closeSidebar();}});
+  window.addEventListener("dofinances:studio-sidebar-dismissed",()=>{if(phase==="dismissing")showSidebar(true);});
+  window.addEventListener("pageshow",e=>{
+    if(!e.persisted)return;clearTimeout(timer);timer=0;
+    let open=false;try{open=JSON.parse(sessionStorage.getItem(key)||"{}").open===true}catch{}
+    if(open)showSidebar();else{sidebar.dataset.open="false";sidebar.inert=true;showButton();}
   });
-  function finish(event){
-    if(!drag||drag.id!==event.pointerId)return;
-    suppressClick=drag.moved;drag=null;delete button.dataset.dragging;persist();
-    if(button.hasPointerCapture(event.pointerId))button.releasePointerCapture(event.pointerId);
-  }
-  button.addEventListener("pointerup",finish);
-  button.addEventListener("pointercancel",finish);
-  button.addEventListener("lostpointercapture",finish);
-  button.addEventListener("click",event=>{
-    if(suppressClick&&event.detail!==0){suppressClick=false;event.preventDefault();return;}
-    suppressClick=false;open=!open;render();
-  });
-  button.addEventListener("keydown",event=>{
-    const d={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key];
-    if(!d)return;event.preventDefault();place(position.x+d[0],position.y+d[1]);persist();
-  });
-  window.addEventListener("resize",()=>{place();persist()},{passive:true});
-  window.addEventListener("pageshow",event=>{if(event.persisted){try{const s=JSON.parse(sessionStorage.getItem(key)||"{}");open=s.open===true;if(Number.isFinite(s.x)&&Number.isFinite(s.y))position={x:s.x,y:s.y}}catch{}render()}});
   // Touch browsers can defer :active until a tap is recognized. The clock
   // needs immediate optical feedback and cancellation on a drag, using
   // the existing renderer's pointer frame scheduling (no independent loop).
@@ -83,5 +92,5 @@
     document.addEventListener("click",stop,true);
     document.addEventListener("auxclick",stop,true);
   }
-  render();
+  if(saved.open===true)showSidebar();else{sidebar.dataset.open="false";sidebar.inert=true;showButton();}
 })();

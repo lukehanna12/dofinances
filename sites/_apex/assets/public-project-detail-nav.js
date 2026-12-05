@@ -74,10 +74,14 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
       if(!scroll||!root.isConnected)return;
       const url=new URL(location.href);url.hash=sectionSlug(label);
       history.replaceState(history.state,"",url);
-      goTo(index,matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth");
+      if(hashFrame){cancelAnimationFrame(hashFrame);hashFrame=0;}
+      goTo(index);
     },{signal});
   });
-  function goTo(index,behavior){
+  // Both a cold section URL and the side rail own exactly the same native
+  // smooth-scroll path, including its browser timing and reduced motion.
+  let hashFrame=0;
+  function goTo(index,behavior=matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"){
       if(!scroll||!root.isConnected)return;
       const section=sections[index];
       // Relative coordinates cancel the renderer's root translation and are
@@ -89,7 +93,10 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
   details.append(nav,content);
   const syncHash=()=>{
     const index=PROJECT_DETAIL_SECTIONS.findIndex(label=>"#"+sectionSlug(label)===location.hash.toLowerCase());
-    if(index>=0&&scroll)requestAnimationFrame(()=>{if(!signal.aborted)goTo(index,"instant");});
+    if(hashFrame){cancelAnimationFrame(hashFrame);hashFrame=0;}
+    if(index>=0&&scroll)hashFrame=requestAnimationFrame(()=>{
+      hashFrame=0;if(!signal.aborted)goTo(index);
+    });
   };
   if(!scroll)return Object.assign(()=>{},{syncHash});
   let current=0,frame=0;
@@ -128,5 +135,5 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
   observer?.observe(root);observer?.observe(scroll);
   window.addEventListener("resize",schedule,{passive:true,signal});
   schedule();
-  return Object.assign(()=>{observer?.disconnect();if(frame)cancelAnimationFrame(frame);},{syncHash});
+  return Object.assign(()=>{observer?.disconnect();if(frame)cancelAnimationFrame(frame);if(hashFrame)cancelAnimationFrame(hashFrame);},{syncHash});
 }

@@ -1900,12 +1900,23 @@ try{
   await send("Page.reload",{ignoreCache:true});
   await until("document.body?.dataset.directLogin==='true'&&document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
   assert.equal(await evaluate("document.querySelector('.project-showcase-title').textContent"),"Lightworks");
+  await send("Page.addScriptToEvaluateOnNewDocument",{source:`
+    window.__sectionScrollReceipts=[];
+    const originalScrollTo=Element.prototype.scrollTo;
+    Element.prototype.scrollTo=function(options,...args){
+      if(this.id==="public-route-content"&&options&&typeof options==="object")window.__sectionScrollReceipts.push({behavior:options.behavior,from:this.scrollTop,to:options.top,positions:[]});
+      return originalScrollTo.call(this,options,...args);
+    };
+    document.addEventListener("scroll",event=>{const receipt=window.__sectionScrollReceipts.at(-1);if(event.target.id==="public-route-content"&&receipt)receipt.positions.push(event.target.scrollTop);},true);
+  `});
   await send("Page.navigate",{url:origin+"/projects/bootscript#how-it-works"});
   await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==='bootscript'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='How It Works'",190);
+  await until("window.__sectionScrollReceipts.some(r=>r.behavior==='smooth'&&r.to>r.from&&r.positions.some(y=>y>r.from&&y<r.to))",190);
   await evaluate("document.querySelectorAll('.project-detail-nav-button')[3].click()");
   await until("location.hash==='#getting-started'&&document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Getting Started'",190);
   await send("Page.reload",{ignoreCache:true});
   await until("document.querySelector('.project-detail-nav-button[aria-current]')?.textContent==='Getting Started'",190);
+  await until("window.__sectionScrollReceipts.some(r=>r.behavior==='smooth'&&r.to>r.from&&r.positions.some(y=>y>r.from&&y<r.to))",190);
   await send("Page.navigate",{url:origin+"/projects#lightworks"});
   await until("location.pathname==='/projects/lightworks'&&document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
 

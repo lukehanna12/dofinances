@@ -52,7 +52,9 @@ export function mountCanvasStudy(){
  const drawer=document.getElementById("studio-mosaic-drawer"),toolbar=document.getElementById("canvas-text-panel"),theme=document.getElementById("canvas-theme-panel"),side=document.getElementById("canvas-scale-panel");
  let last="";
  function positionSpecimen(){
-  const top=root.getBoundingClientRect().bottom+10,bottom=drawer?.dataset.open==="true"?innerHeight-drawer.offsetHeight:innerHeight-44;
+  const headerRect=root.getBoundingClientRect();
+  document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
+  const top=headerRect.bottom+10,bottom=drawer?.dataset.open==="true"?innerHeight-drawer.offsetHeight:innerHeight-44;
   document.body.style.setProperty("--canvas-tools-bottom",Math.max(8,innerHeight-bottom+6)+"px");
   const stageBottom=(toolbar?.getBoundingClientRect().top||bottom)-10;
   const left=side?side.getBoundingClientRect().right+12:12;

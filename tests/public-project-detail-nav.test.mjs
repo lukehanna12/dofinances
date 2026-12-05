@@ -28,6 +28,8 @@ test("detail rail preserves existing description, palette, history and GPU synch
   assert.ok(nav.includes("url.hash=sectionSlug(label)"));
   assert.ok(nav.includes("history.replaceState(history.state"));
   assert.ok(nav.includes("syncHash"));
+  assert.equal((nav.match(/goTo\(index\);/g)||[]).length,2,"hash and rail use one native animation");
+  assert.match(nav,/function goTo\(index,behavior=matchMedia\("\(prefers-reduced-motion: reduce\)"\)\.matches\?"instant":"smooth"\)/);
   assert.doesNotMatch(nav,/history\.pushState/);
   assert.ok(css.includes("position:sticky;top:24px"));
   assert.ok(css.includes('data-project-scroll-sync="true"] .public-project-detail .project-detail-nav'));

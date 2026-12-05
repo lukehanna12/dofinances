@@ -19,7 +19,10 @@ test("Studio deploy contains only the requested previews and public assets",()=>
       assert.equal(html.includes('/assets/public-home-icon-glow.js'),page==="landing-page");
       assert.match(html,/public-home-icon-glow\.css\?v=[a-f0-9]{16}/);
       if(page==="landing-page")assert.match(html,/public-home-icon-glow\.js\?v=[a-f0-9]{16}/);
-      assert.ok(html.includes('id="studio-preview-toggle"'));
+      assert.ok(html.includes('id="studio-preview-toggle" class="public-projects-back" data-public-project-glass="back"'));
+      assert.ok(html.includes('id="studio-preview-collapse" class="public-projects-back"'));
+      assert.equal((html.match(/M9 4v16m5-11 3 3-3 3/g)||[]).length,2);
+      assert.match(html,/public-projects\.css\?v=[a-f0-9]{16}/);
       assert.ok(!html.includes('href="/svg-editor/'));
       assert.ok(!html.includes('SVG Editor'));
     }

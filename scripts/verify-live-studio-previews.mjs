@@ -120,9 +120,12 @@ try{
     assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").textContent.trim()'),"Material controls");
     assert.equal(await evalJS('(()=>{const s=getComputedStyle(document.querySelector("#mosaic-canvas-study select"));return s.appearance==="none"&&s.paddingRight==="29px"&&s.backgroundPositionX==="calc(100% - 10px)"&&s.backgroundImage!=="none"})()'),true,"Inset backdrop chevron");
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
+    await until('window.__dashboardWebGPU?.studioSidebarButton?.materialTag===-7',"Canvas Projects back material");
     await evalJS('document.getElementById("studio-preview-toggle").click()');
     assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")'),"true");
-    await evalJS('document.getElementById("studio-preview-toggle").click()');
+    await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Canvas sidebar opens after dismissal");
+    await evalJS('document.getElementById("studio-preview-collapse").click()');
+    await until('!document.getElementById("studio-preview-toggle").hidden',"Canvas sidebar collapse");
     await until('Math.abs(document.getElementById("studio-mosaic-drawer").getBoundingClientRect().bottom-innerHeight)<1',"bottom anchored drawer");
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-tabs button").length'),4);
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),1);
@@ -265,7 +268,7 @@ try{
       await cmd("Page.reload",{ignoreCache:true});
       await until('document.body.dataset.studioTopbar==="custom"&&!document.getElementById("studio-topbar-lab")&&document.readyState==="complete"',"Retired selection ignored");
     }
-    await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="true")t.click()})()');
+    await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="true")document.getElementById("studio-preview-collapse").click()})()');
     const overflowRead=`(()=>{const bar=document.getElementById("global-menu"),links=document.getElementById("global-menu-links"),panel=document.getElementById("public-menu-panel");
       const read=node=>[...node.querySelectorAll("button")].map(e=>e.textContent.trim());
       const r=links.getBoundingClientRect();
@@ -312,9 +315,11 @@ try{
     }
     assert.equal(counts[0],4);assert.ok(counts.at(-1)<4);assert.ok(new Set(counts).size>=2);
     console.log("PASS: Custom adaptive overflow widths and visible counts "+JSON.stringify(counts));
-    await evalJS('(()=>{const t=document.getElementById("studio-preview-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
+    await until('!document.getElementById("studio-preview-toggle").hidden',"Landing opener available");
     await evalJS('document.getElementById("studio-preview-toggle").click()');
-    assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
+    await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Landing dismissal before sidebar");
+    await evalJS('document.getElementById("studio-preview-collapse").click()');
+    await until('!document.getElementById("studio-preview-toggle").hidden&&document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="false"',"Landing sidebar collapse");
     await cmd("Page.reload",{ignoreCache:true});
     await until('document.body.dataset.studioTopbar==="custom"&&document.readyState==="complete"',"saved style on reload");
     await cmd("Page.navigate",{url:origin+"/canvas?release="+(process.env.GITHUB_SHA||Date.now())});
@@ -650,7 +655,7 @@ try{
   assert.equal(new Set(fields).size,15,"Unique rendered optical fields");
   assert.ok(fields.every(f=>(f.match(/radial-gradient/g)||[]).length===2&&!f.includes("linear-gradient")),"Two curved gradient lobes per icon");
   // Inspect a stable, visible icon using actual cursor input before testing
-  // sidebar dragging. The native moving track is preserved in normal use.
+  // sidebar navigation. The native moving track is preserved in normal use.
   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   await pause(850);
   const expandedPoint=()=>evalJS(`(async()=>{
@@ -858,40 +863,42 @@ try{
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[]});
   await pause(350);
-  const initial=await evalJS('(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {width:r.width,height:r.height,outline:s.outlineWidth,color:s.outlineColor,open:b.getAttribute("aria-expanded"),links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()');
-  assert.equal(initial.width,40);assert.equal(initial.height,40);assert.equal(initial.outline,"1px");assert.match(initial.color,/rgba\(0, 0, 0, 0\.2\)/);
-  assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Canvas"]);
+  const fixedRect='(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {x:r.x,y:r.y,width:r.width,height:r.height,radius:s.borderTopLeftRadius,position:s.position,open:b.getAttribute("aria-expanded"),hidden:b.hidden,links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()';
+  const initial=await evalJS(fixedRect);
+  assert.equal(initial.width,36);assert.equal(initial.height,36);assert.equal(initial.radius,"10px");assert.equal(initial.position,"fixed");
+  assert.equal(initial.x,12);assert.equal(initial.y,4);assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Canvas"]);
   await evalJS('document.querySelector(".cta6-bottom-action [data-public-target]").click();document.querySelector(".cta6-bottom-action a").click();document.querySelector(".public-github").click()');
   await pause(550);
   assert.equal(await evalJS("location.pathname"),"/landing-page");
   assert.equal(await evalJS('document.getElementById("public-route-content").hidden'),true);
-  // Drag near the sidebar's closed footprint; a drag itself must not open it.
-  const point=await evalJS('(()=>{const r=document.getElementById("studio-preview-toggle").getBoundingClientRect();return {x:r.x+20,y:r.y+20}})()');
-  await mouse("mouseMoved",point.x,point.y);
-  await mouse("mousePressed",point.x,point.y,"left",1);
+  // A pointer gesture leaving the fixed button must neither move it nor
+  // open the sidebar. The shared hover/press spring remains in the GPU.
+  await mouse("mouseMoved",initial.x+18,initial.y+18);
+  await mouse("mousePressed",initial.x+18,initial.y+18,"left",1);
   await mouse("mouseMoved",70,150,"left",1);
   await mouse("mouseReleased",70,150,"left",0);
-  await pause(100);
-  assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
-  const dragged=await evalJS('document.getElementById("studio-preview-toggle").getBoundingClientRect().x');
-  assert.ok(dragged<100,"Drag failed");
+  assert.deepEqual(await evalJS(fixedRect),initial);
   await evalJS('document.getElementById("studio-preview-toggle").click()');
-  await pause(400);
-  assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
-  assert.ok(await evalJS('document.getElementById("studio-preview-toggle").getBoundingClientRect().left>=document.getElementById("studio-preview-sidebar").getBoundingClientRect().right'));
-    await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
+  assert.equal(await evalJS('document.body.dataset.studioNavPhase'),"dismissing");
+  assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").dataset.open'),"false","Sidebar cannot cover an unfinished disappearance");
+  await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Ordered sidebar opening");
+  await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
   await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")',"Canvas preview");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
-  assert.ok(await evalJS('document.querySelectorAll("#studio-preview-sidebar a").length===2'));
+  assert.ok(await evalJS('document.getElementById("studio-preview-toggle").hidden&&document.querySelectorAll("#studio-preview-sidebar a").length===2'));
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
-  await pause(350);
-  assert.ok(await evalJS('document.getElementById("studio-preview-toggle").getBoundingClientRect().right<=innerWidth&&document.getElementById("studio-preview-toggle").getBoundingClientRect().left>=document.getElementById("studio-preview-sidebar").getBoundingClientRect().right'));
+  await evalJS('document.getElementById("studio-preview-collapse").click()');
+  await until('!document.getElementById("studio-preview-toggle").hidden&&document.body.dataset.studioNavPhase==="closed"',"Fixed Canvas opener restored");
+  await until('(()=>{const a=document.getElementById("studio-preview-toggle").getBoundingClientRect(),b=document.getElementById("mosaic-canvas-study").getBoundingClientRect();return a.left===12&&a.right<=b.left&&Math.abs(a.top+a.height/2-b.top-b.height/2)<1})()',"Canvas fixed opener aligned with top panel");
+  await evalJS('document.getElementById("studio-preview-toggle").click()');
+  await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Mobile Canvas opens");
   await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[0].click()');
   await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"',"return to landing preview");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
-  await evalJS('document.getElementById("studio-preview-toggle").click()');
-  assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
-  console.log("PASS: Studio navigation, inactive preview routing, exact circle, drag/push, sticky sidebar, and mobile bounds");
+  await evalJS('document.getElementById("studio-preview-collapse").click()');
+  await until('!document.getElementById("studio-preview-toggle").hidden&&document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="false"',"Landing sidebar closed");
+  assert.equal((await evalJS(fixedRect)).x,initial.x);
+  console.log("PASS: Studio navigation, fixed shared back chip, ordered optical dismissal, retained sidebar state, and mobile Canvas alignment");
 
   }else{
   // The same optical assets are now public on the real homepage. Confirm

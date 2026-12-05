@@ -10,15 +10,24 @@ import {prepareMosaicShader} from "../studio/previews/mosaic-shader-tools.js";
 import {prepareLandingOptics,versionLandingOptics} from "./package-public-home-optics.mjs";
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const apex=join(repo,"sites/_apex"),src=join(repo,"studio/previews");
-const overlay=()=>readFileSync(join(src,"overlay.html"),"utf8");
+const overlay=()=>{
+  // Reuse the authenticated site's exact panel symbol, not a substitute
+  // hamburger. The collapse chip mirrors it just as workspace-theme does.
+  const authenticated=readFileSync(join(apex,"app/index.html"),"utf8");
+  const symbol=authenticated.match(/<symbol id="icon-panel"([^>]*)>([\s\S]*?)<\/symbol>/);
+  if(!symbol)throw Error("Authenticated sidebar icon missing");
+  const svg='<svg'+symbol[1]+' width="18" height="18" aria-hidden="true" focusable="false">'+symbol[2]+'</svg>';
+  return readFileSync(join(src,"overlay.html"),"utf8").replaceAll("<!--studio-sidebar-icon-->",svg);
+};
 const version=file=>createHash("sha256").update(readFileSync(join(src,file))).digest("hex").slice(0,16);
 function once(value,from,to){
   if(value.split(from).length!==2)throw Error("Studio preview source changed: "+from.slice(0,100));
   return value.replace(from,to);
 }
 function decorate(html){
-  const head='<link rel="stylesheet" href="/assets/studio-preview.css?v='+version("studio-preview.css")+'">\n<meta name="robots" content="noindex, nofollow">\n';
-  const body=overlay()+'\n<script src="/assets/studio-preview.js?v='+version("studio-preview.js")+'"></script>\n';
+  const projectCss=createHash("sha256").update(readFileSync(join(apex,"assets/public-projects.css"))).digest("hex").slice(0,16);
+  const head='<link rel="stylesheet" href="/assets/public-projects.css?v='+projectCss+'">\n<link rel="stylesheet" href="/assets/studio-preview.css?v='+version("studio-preview.css")+'">\n<meta name="robots" content="noindex, nofollow">\n';
+  const body=overlay()+'\n<script type="module" src="/assets/studio-preview.js?v='+version("studio-preview.js")+'"></script>\n';
   return once(once(html,"</head>",head+"</head>"),"</body>",body+"</body>");
 }
 export function packageStudio(output){
@@ -75,7 +84,7 @@ export function packageStudio(output){
   gpu=once(gpu,'        if(continuous&&owner===glyphMaskOwner&&glyphVectorIndex){','        const screen=document.body.dataset.studioPreview==="landing-page"?(owner===studioClock?.owner?studioClock:owner===studioScreenBrand?.owner?studioScreenBrand:null):null;\n        if(screen?.region){\n          const lanes=iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS);\n          lanes.set([0,0,screen.width,screen.height,dpr,owner===studioClock?.owner?3:2],0);lanes.set([...screen.region.pixelOrigin,...screen.region.shift],12);lanes[17]=screen.region.width;lanes[18]=screen.region.height;lanes[19]=screen.vector?.index??0;\n          if(referenceActive&&owner===glyphMaskOwner)referenceIconData.set(lanes,slot*GLASS_ICON_FLOATS);\n        }else if(continuous&&owner===glyphMaskOwner&&glyphVectorIndex){');
   gpu=once(gpu,'        if(continuous&&owner===studioClock?.owner&&studioClock.vector){','        if(!screen?.region&&continuous&&owner===studioClock?.owner&&studioClock.vector){');
   gpu=once(gpu,'        tileData[p+2]=studioClock.width*scale;tileData[p+3]=studioClock.height*scale;','        tileData[p+2]=studioClock.width*scale;tileData[p+3]=studioClock.height*scale;');
-  gpu=once(gpu,'      const paneOpacity=node.hasAttribute("data-glass-text")','      const screenClock=node===studioClock?.owner?studioClock:node===glyphMaskOwner?studioScreenBrand:null;\n      if(document.body.dataset.studioPreview==="landing-page"&&screenClock?.region){tileData[p]+=screenClock.region.shift[0];tileData[p+1]+=screenClock.region.shift[1];}\n      const paneOpacity=node.hasAttribute("data-glass-text")');
+  gpu=once(gpu,'      const studioNavPane=node.hasAttribute("data-studio-sidebar-toggle");','      const screenClock=node===studioClock?.owner?studioClock:node===glyphMaskOwner?studioScreenBrand:null;\n      if(document.body.dataset.studioPreview==="landing-page"&&screenClock?.region){tileData[p]+=screenClock.region.shift[0];tileData[p+1]+=screenClock.region.shift[1];}\n      const studioNavPane=node.hasAttribute("data-studio-sidebar-toggle");');
   // Density follows the display above the native 2x source floor. Existing
   // mip LOD normalization preserves optical scale rather than blur pixels.
   gpu=once(gpu,'const sourceScale=continuous?2:dpr;','const sourceScale=continuous?Math.max(2,dpr):dpr;');

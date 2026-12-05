@@ -165,6 +165,8 @@ function authPaneElements(){
       const action=document.querySelector(".cta6-bottom-action > [data-studio-projects-clock]");
       if(action)ctas.push(action);
     }
+    const studioNav=document.querySelector("[data-studio-sidebar-toggle]");
+    if(studioNav)ctas.push(studioNav);
     return ctas;
   }
   const all=[...new Set([...projects.querySelectorAll("[data-public-project-glass]"),...texts,...dropdowns])];
@@ -401,6 +403,8 @@ async function fallback(reason){
   resetProjectScrollPresentation();
   authCanvas.remove();
   canvas.remove();
+  document.getElementById("studio-sidebar-glass")?.remove();
+  document.querySelector("[data-studio-sidebar-toggle]")?.removeAttribute("data-studio-glass-ready");
   try{engine?.dispose()}catch{}
   // Production never presents the historical approximation as Liquid Glass.
   if(!localGlassFixture()){audit.status="unavailable";reportGlassUnavailable(reason);return;}
@@ -556,6 +560,17 @@ async function initialize(){
   const format=navigator.gpu.getPreferredCanvasFormat();
   if(context)context.configure({device,format,alphaMode:"opaque"});
   if(authContext)authContext.configure({device,format,alphaMode:"premultiplied",usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_DST});
+  const studioNavButton=document.body.dataset.studioPreview==="landing-page"?document.querySelector("[data-studio-sidebar-toggle]"):null;
+  let studioNavCanvas=null,studioNavContext=null;
+  if(studioNavButton&&!OFFSCREEN_CI){
+    studioNavCanvas=document.createElement("canvas");studioNavCanvas.id="studio-sidebar-glass";
+    studioNavCanvas.setAttribute("aria-hidden","true");studioNavCanvas.hidden=true;
+    studioNavContext=studioNavCanvas.getContext("webgpu");
+    if(studioNavContext){
+      studioNavContext.configure({device,format,alphaMode:"premultiplied"});
+      document.body.insertBefore(studioNavCanvas,studioNavButton);
+    }
+  }
   canvas.id="dashboard-webgpu-scene";
   canvas.setAttribute("aria-hidden","true");
   document.body.insertBefore(canvas,document.getElementById("workspace-shell"));
@@ -748,6 +763,12 @@ async function initialize(){
   const globalsBuffer=device.createBuffer({
     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
   });
+  const studioNavGlobals=studioNavContext?device.createBuffer({size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}):null;
+  // The landing top bar is an authored flat color, not wallpaper. A uniform
+  // one-texel texture is exact at every mip and avoids any DOM capture.
+  const studioNavTopbar=studioNavContext?device.createTexture({size:[1,1],format:"rgba8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST}):null;
+  const studioNavTopbarView=studioNavTopbar?.createView();
+  let studioNavGroup=null,studioNavBarGroup=null,studioNavColor="";
   const authGlobalsBuffer=device.createBuffer({
     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
   });
@@ -1298,6 +1319,10 @@ async function initialize(){
       {binding:14,resource:reference&&referenceBindingView?referenceBindingView:silhouetteAtlas.coverageView},
       ...(continuous?[{binding:15,resource:{buffer:continuous.buffer}},{binding:16,resource:reference&&referenceFieldBinding?referenceFieldBinding:continuous.fieldView}]:[])
     ];
+    if(studioNavGlobals){
+      studioNavGroup=device.createBindGroup({layout:glassPipeline.getBindGroupLayout(0),entries:entries(studioNavGlobals,sceneView)});
+      studioNavBarGroup=device.createBindGroup({layout:glassPipeline.getBindGroupLayout(0),entries:entries(studioNavGlobals,studioNavTopbarView)});
+    }
     authDetailEntries=detail=>entries(authGlobalsBuffer,sceneView,detail);
     routeCompositeEntries=(detail,source=sceneView)=>entries(routeCompositeGlobalsBuffer,source,detail,!!continuous);
     routeLayerEntries=(buffer,source,detail)=>entries(buffer,source,detail,!!continuous&&buffer===routeCompositeGlobalsBuffer);
@@ -1653,7 +1678,8 @@ async function initialize(){
         audit.studioProjectsClock.scale=scale;
         audit.studioProjectsClock.slot=i;
       }
-      const paneOpacity=node.hasAttribute("data-glass-text")&&node!==glyphMaskOwner&&node!==studioClock?.owner?0:(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))?Math.max(0,Math.min(1,
+      const studioNavPane=node.hasAttribute("data-studio-sidebar-toggle");
+      const paneOpacity=studioNavPane?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node).opacity)||0)):node.hasAttribute("data-glass-text")&&node!==glyphMaskOwner&&node!==studioClock?.owner?0:(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))?Math.max(0,Math.min(1,
         Number.parseFloat(getComputedStyle(node).opacity)||0)):homeCtas?
         homeGroupOpacity*Math.max(0,Math.min(1,
           Number.parseFloat(getComputedStyle(node).opacity)||0)):
@@ -1680,14 +1706,16 @@ async function initialize(){
         tileData[p+19]=progress;
       }
       const projectRole=node.dataset.publicProjectGlass;
-      if(projects&&projectDismissElapsed>=0&&
+      const studioNavDismissAt=Number.parseFloat(node.dataset.studioNavDismissAt);
+      const paneDismissElapsed=studioNavPane&&Number.isFinite(studioNavDismissAt)?Math.max(0,performance.now()-studioNavDismissAt):projectDismissElapsed;
+      if((projects||studioNavPane)&&paneDismissElapsed>=0&&
          PROJECT_HEADER_DISMISS_ROLES.has(projectRole)){
         // Reuse the HOMEPAGE SQUARES' exact finite optical dissipation
         // progress, local drift, expansion, icon fade and blur. The shader
         // consumes motion.w and its existing SDF/noise/fringe math unchanged.
-        const col=i%11;
+        const col=studioNavPane?2:i%11;
         const progress=reducedMotion.matches?1:
-          tileDismissProgress(projectDismissElapsed,0,col);
+          tileDismissProgress(paneDismissElapsed,0,col);
         const drift=tileDismissDrift(progress,0,col,
           tileData[p],tileData[p+2],physicalWidth,dpr);
         tileData[p]+=drift.x*dpr;
@@ -1815,7 +1843,9 @@ async function initialize(){
       audit.authGlass=null;audit.projectGlass=null;
       const brand=panes.find(node=>node.id==="dashboard-title");
       const brandOpacity=brand?Number.parseFloat(getComputedStyle(brand.parentElement).opacity):1;
-      return homeGroupOpacity>.001&&homeGroupOpacity<.999||brandOpacity<.999||Boolean(studioClock?.owner?.getAnimations().some(a=>a.playState==="running"));
+      const studioNavIndex=panes.findIndex(n=>n.hasAttribute("data-studio-sidebar-toggle"));
+      const studioNavAnimating=studioNavIndex>=0&&panes[studioNavIndex].hasAttribute("data-studio-nav-dismiss-at")&&!panes[studioNavIndex].hidden&&tileData[(tileCount+studioNavIndex)*TILE_FLOATS+19]<1;
+      return studioNavAnimating||homeGroupOpacity>.001&&homeGroupOpacity<.999||brandOpacity<.999||Boolean(studioClock?.owner?.getAnimations().some(a=>a.playState==="running"));
     }
     audit.homeCtaGlass=null;
     if(projects){
@@ -2233,6 +2263,45 @@ async function initialize(){
   function drawHomeRuns(pass,runs){
     for(const [first,count] of runs)pass.draw(6,count,0,first);
   }
+  // Draw the same -7 Projects back pane on an upper transparent strip.
+  // On Canvas the source is the real current authored GPU backdrop; on
+  // landing the flat slate top bar sits outside the wallpaper framebuffer.
+  // Only this small strip is added, and it never reads the display pixels.
+  function drawStudioSidebar(encoder,panes){
+    if(!studioNavContext||!studioNavCanvas||!studioNavButton)return false;
+    const i=panes.indexOf(studioNavButton);
+    if(i<0||studioNavButton.hidden||getComputedStyle(studioNavButton).display==="none"){
+      studioNavCanvas.hidden=true;audit.studioSidebarButton=null;return false;
+    }
+    const isCanvas=document.body.dataset.studioCanvas==="true";
+    const rect=studioNavButton.getBoundingClientRect(),heightCSS=Math.min(innerHeight,Math.max(44,Math.ceil(rect.bottom+6)));
+    const w=physicalWidth,h=Math.max(1,Math.ceil(heightCSS*dpr));
+    if(studioNavCanvas.width!==w)studioNavCanvas.width=w;
+    if(studioNavCanvas.height!==h)studioNavCanvas.height=h;
+    studioNavCanvas.style.width=innerWidth+"px";studioNavCanvas.style.height=h/dpr+"px";
+    if(!isCanvas){
+      const color=getComputedStyle(document.getElementById("global-menu")).backgroundColor;
+      if(color!==studioNavColor){
+        const rgb=color.match(/[\d.]+/g)?.slice(0,3).map(Number)??[103,107,113];
+        device.queue.writeTexture({texture:studioNavTopbar},new Uint8Array([...rgb.map(v=>Math.max(0,Math.min(255,Math.round(v)))),255]),{bytesPerRow:4},[1,1]);
+        studioNavColor=color;
+      }
+    }
+    const group=isCanvas?studioNavGroup:studioNavBarGroup;if(!group)return false;
+    const u=new Float32Array(uniform);
+    u[1]=h;u[7]=isCanvas?physicalHeight:h;u[11]=0;u[18]=0;u[19]=-sceneTop*dpr;
+    if(continuous){u[20]=w;u[21]=h;}
+    u.fill(0,continuous?24:20);
+    device.queue.writeBuffer(studioNavGlobals,0,u);
+    const slot=tileCount+i,p=slot*TILE_FLOATS;
+    const pass=encoder.beginRenderPass({label:"Studio shared Projects back chip",colorAttachments:[{view:studioNavContext.getCurrentTexture().createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
+    pass.setPipeline(glassPipeline);pass.setBindGroup(0,group);
+    if(tileData[p+18]>0&&tileData[p+19]<1)pass.draw(6,1,0,slot);
+    pass.end();
+    studioNavCanvas.hidden=false;studioNavButton.dataset.studioGlassReady="";
+    audit.studioSidebarButton={materialTag:tileData[p+5],width:tileData[p+2]/dpr,height:tileData[p+3]/dpr,radius:tileData[p+4]/dpr,hover:tileData[p+12],press:tileData[p+13],dismiss:tileData[p+19],source:isCanvas?"authored scene":"authored top-bar color",pipeline:"shared-webgpu-glassPipeline"};
+    return studioNavButton.hasAttribute("data-studio-nav-dismiss-at")&&tileData[p+19]>=1;
+  }
   function render(){
     if(mosaicLayoutDirty&&!mosaicCanDefer())rebuild();
     // Also sample reduced-motion preference on every active frame. Some
@@ -2427,7 +2496,9 @@ async function initialize(){
       authPass.end();
       if(OFFSCREEN_CI)audit.offscreenRouteFrames=(audit.offscreenRouteFrames||0)+1;
     }
+    const studioSidebarDismissed=drawStudioSidebar(encoder,panes);
     device.queue.submit([encoder.finish()]);
+    if(studioSidebarDismissed)window.dispatchEvent(new Event("dofinances:studio-sidebar-dismissed"));
     audit.frameCount++;
     audit.focusedTile=interaction.focusedTile;
     audit.pressed=interaction.isPressed;
@@ -2597,6 +2668,7 @@ async function initialize(){
     studioClock?.owner?.removeAttribute("data-glass-text-ready");studioClock?.texture?.destroy();glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
     scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
     offscreenFrame?.destroy();offscreenRouteFrame?.destroy();photo.destroy();studioEmission?.dispose();
+    studioNavGlobals?.destroy();studioNavTopbar?.destroy();studioNavCanvas?.remove();studioNavButton?.removeAttribute("data-studio-glass-ready");
     globalsBuffer.destroy();authGlobalsBuffer.destroy();routeCompositeGlobalsBuffer.destroy();if(continuous)homeCompositeGlobalsBuffer.destroy();routeCompositeDetailGroups.clear();
   }
   await iconsReady;
@@ -2672,7 +2744,7 @@ async function initialize(){
   });
   // Browser-only interaction model. No DOM screenshot, no scene/mip rebuild,
   // no global mutable native material. Each tile keeps independent spring state.
-  const panePointerOrigin=()=>authPaneElements()[0]?.hasAttribute("data-home-cta-glass")?
+  const panePointerOrigin=()=>studioNavButton||authPaneElements()[0]?.hasAttribute("data-home-cta-glass")?
     sceneTop:authOriginTop();
   let studioClockPointer=false;
   const movePointer=event=>{
