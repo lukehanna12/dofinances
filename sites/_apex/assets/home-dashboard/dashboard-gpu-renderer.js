@@ -2950,11 +2950,22 @@ async function initialize(){
   watchResolution();
   const resizeObserver=new ResizeObserver(onSize);
   resizeObserver.observe(root);
+  // DPR-only changes can leave the CSS content box unchanged. Subscribe to
+  // actual device-pixel box changes as well as the resolution media query,
+  // so an idle route can rebuild without a polling or animation loop.
+  const pixelResizeObserver=new ResizeObserver(()=>{
+    audit.resizePixelBoxNotifications=(audit.resizePixelBoxNotifications||0)+1;
+    onSize();
+  });
+  try{pixelResizeObserver.observe(document.documentElement,{box:"device-pixel-content-box"});}
+  catch{pixelResizeObserver.disconnect();}
+  const visualViewportResize=()=>onSize();
+  window.visualViewport?.addEventListener("resize",visualViewportResize,{passive:true});
   const homeScene=root.closest(".dashboard-home");
   if(homeScene)resizeObserver.observe(homeScene);
   device.lost.then(reason=>{
     authObserver?.disconnect();authSizeObserver?.disconnect();materialObserver.disconnect();
-    resizeObserver.disconnect();resolutionQuery?.removeEventListener("change",resolutionChanged);
+    resizeObserver.disconnect();pixelResizeObserver.disconnect();window.visualViewport?.removeEventListener("resize",visualViewportResize);resolutionQuery?.removeEventListener("change",resolutionChanged);
     fallback("GPU device lost: "+reason.message);
   });
   requestRender();
