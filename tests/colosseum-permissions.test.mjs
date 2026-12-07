@@ -196,3 +196,18 @@ test("Permissions loads when reached via sidebar hash or direct pathname and res
  assert.match(script,/location\.pathname\.replace/);
  assert.match(script,/==="\/app\/colosseum\/permissions"/);
 });
+
+
+test("Full structural control is an independent authenticated cloud switch with revision-bound changes",()=>{
+ const view=index.slice(index.indexOf('data-view="colosseum/permissions"'),index.indexOf('data-view="colosseum/diagnostics"'));
+ assert.match(view,/id="pm-structural-label">Full structural control/);
+ assert.match(view,/id="pm-structural-toggle"[^>]*role="switch"[^>]*disabled/);
+ assert.match(view,/id="pm-structural-confirm"/);
+ assert.match(script,/request\("structural_status"\)/);
+ assert.match(script,/request\("structural_set",\{enabled,expected_revision:structuralState\.revision\}\)/);
+ assert.match(script,/void loadStructural\(\);/);
+ assert.match(script,/if\(structuralState\.enabled\)void setStructural\(false\)/);
+ assert.match(script,/else \$\("pm-structural-confirm"\)\.showModal\(\)/);
+ assert.match(script,/structuralState=null;structuralBusy=false;renderStructural\(error\.message/);
+ assert.match(styles,/\.pm-structural-control/);
+});

@@ -789,6 +789,14 @@
                 <div><h2 id="pm-policy-heading" class="pm-section-title">Execution &amp; safeguards</h2>
                   <p class="pm-section-copy">Resource ceilings and provider lifecycle limits are independent of filesystem rules.</p></div>
               </div>
+              <section class="pm-structural-control" aria-labelledby="pm-structural-label">
+                <div class="pm-device-row">
+                  <label id="pm-structural-label">Full structural control</label>
+                  <button type="button" id="pm-structural-toggle" class="pm-device-switch" role="switch" aria-labelledby="pm-structural-label" aria-describedby="pm-structural-copy pm-structural-status" aria-checked="false" disabled><span></span></button>
+                </div>
+                <p id="pm-structural-copy" class="pm-quiet">Allow the authenticated client to edit and update collections, utilities and catalogs without ordinary structural restrictions. Does not grant access to local files, providers or credentials.</p>
+                <p id="pm-structural-status" class="pm-quiet" role="status" aria-live="polite">Checking cloud permission…</p>
+              </section>
               <div class="pm-policy-grid">
                 <section id="pm-exec" class="pm-exec" hidden>
                   <details class="pm-policy-details"><summary>Execution controls <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
@@ -814,6 +822,14 @@
                 <button type="button" id="pm-pin-edit" class="pm-btn">Manage PIN</button>
               </div>
             </section>
+            <dialog id="pm-structural-confirm" aria-labelledby="pm-structural-confirm-title">
+              <h3 id="pm-structural-confirm-title">Enable full structural control?</h3>
+              <p>Clients with your write authorization will be able to edit hidden collections and members, change utility metadata and content, and apply upstream updates beyond the normal source-mode restrictions. This can replace or remove existing content. Authentication and integrity checks remain in effect.</p>
+              <div class="pm-dialog-foot">
+                <button type="button" id="pm-structural-cancel" class="pm-btn">Cancel</button>
+                <button type="button" id="pm-structural-enable" class="pm-btn pm-primary">Enable</button>
+              </div>
+            </dialog>
             <dialog id="pm-rule-dialog" aria-labelledby="pm-rule-title">
               <div class="pm-dialog-head">
                 <div><h3 id="pm-rule-title">Edit filesystem rule</h3>
