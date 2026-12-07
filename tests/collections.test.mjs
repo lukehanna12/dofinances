@@ -1148,7 +1148,7 @@ test("Per-collection member hide/show is owner-only and scoped to that membershi
  assert.ok(save.includes('typeof annotation.hidden!=="boolean"'));
  assert.ok(save.includes('name:col.name,utility_uid:uid,user_rating:annotation.rating,"user_notes":annotation["user_notes"],hidden:annotation.hidden'));
  assert.ok(save.includes('expected_revision:revision'));
- assert.ok(save.includes('state.detail.utility_metadata=updated.utility_metadata'));
+ assert.ok(save.includes('state.detail.utilities=mergeCollectionUtilities(state.detail,updated)'));
  assert.ok(css.includes('#cs-root .cs-member-visibility svg{width:16px;height:16px;pointer-events:none}'));
  assert.ok(css.includes('#cs-root .cs-member-visibility[aria-pressed="true"]{color:#8c8c8c}'));
  assert.ok(css.includes('#cs-root .cs-utility-is-hidden .cs-utility-name{opacity:.54}'));
@@ -1303,7 +1303,7 @@ test("Native trash confirmation lists exact utility names, guards writes and pre
  assert.ok(css.includes('#cs-root .cs-evict-utilities{max-height:min(260px,34vh);min-height:0;overflow:auto'));
  const confirmation=js.slice(js.indexOf("function openEvictDialog(){"),js.indexOf("function sizeInlineName("));
  assert.ok(confirmation.includes('list.replaceChildren(...uids.map(uid=>{'));
- assert.ok(confirmation.includes('item.textContent=names.get(uid)||uid'));
+ assert.ok(confirmation.includes('item.textContent=state.detail.utilities[uid]?.name||uid'));
  assert.ok(confirmation.includes('pendingEvict={collectionId:col.collection_id,name:col.name,revision:state.detail.revision,uids}'));
  assert.ok(confirmation.includes('evictDialog.showModal()'));
  assert.ok(confirmation.includes('if(!pending||!evictDialog.open||state.busy||!state.selecting'));
@@ -1731,7 +1731,7 @@ test("Authenticated membership editor reads, displays and saves notes independen
  assert.ok(!editor.includes('value?.context'));
  assert.ok(save.includes('"user_notes":annotation["user_notes"]'));
  assert.ok(!save.includes('context:annotation.context'));
- assert.ok(save.includes('state.detail.utility_metadata=updated.utility_metadata'));
+ assert.ok(save.includes('state.detail.utilities=mergeCollectionUtilities(state.detail,updated)'));
  assert.ok(js.includes('value=memberAnnotation(uid)["user_notes"]'));
  assert.ok(js.includes('stageMemberAnnotation(uid,{"user_notes":notes})'));
  assert.ok(js.includes('esc(annotation["user_notes"])'));
@@ -1747,7 +1747,7 @@ test("Collection editor consumes canonical user_rating and retains zero on unrel
  assert.ok(editor.includes('rating:validRating(rating)?rating:null'));
  assert.ok(editor.includes('const originalRating=original?.user_rating??original?.["user-rating"]??original?.rating'));
  assert.ok(editor.includes('if(changes.rating===0)next.rating=null'));
- assert.ok(js.includes('state.detail.utility_metadata=updated.utility_metadata'));
+ assert.ok(js.includes('state.detail.utilities=mergeCollectionUtilities(state.detail,updated)'));
  assert.ok(!js.includes('...state.detail.utilities?.[uid],...annotation'));
 });
 
