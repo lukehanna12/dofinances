@@ -1691,7 +1691,11 @@ test("Utilities search exactly matches Collection search scale without changing 
 });
 
 test("Collections popup searches owner catalog by name or UID and saves membership with revision guard",async()=>{
- const {admissionSearchArgs}=await import("../sites/_apex/app/assets/collections-admit.js");
+ const {admissionSearchArgs,admissionContextsForSelection}=await import("../sites/_apex/app/assets/collections-admit.js");
+ assert.equal(admissionContextsForSelection(["000073"],new Map()),null);
+ assert.equal(admissionContextsForSelection(["000073"],new Map([["000073","  "]])),null);
+ assert.equal(admissionContextsForSelection(["000073"],new Map([["000073","x".repeat(251)]])),null);
+ assert.deepEqual(admissionContextsForSelection(["000073","0001aa"],new Map([["000073","Useful docs"],["0001aa","Implementation"],["000000","Ignored"]])),{"000073":"Useful docs","0001aa":"Implementation"});
  assert.deepEqual(admissionSearchArgs("000073"),
   {action:"list",uid_prefix:"000073",sort:"name_asc",page_size:25});
  assert.deepEqual(admissionSearchArgs("ASCII Box Drawing"),
@@ -1701,7 +1705,7 @@ test("Collections popup searches owner catalog by name or UID and saves membersh
  assert.equal(admissionSearchArgs("  "),null);
  assert.ok(html.includes('id="cs-admit-dialog"'));
  for(const id of ["cs-admit-collection","cs-admit-search","cs-admit-results",
-   "cs-admit-status","cs-admit-more","cs-admit-error","cs-admit-cancel","cs-admit-apply"])
+   "cs-admit-status","cs-admit-more","cs-admit-contexts","cs-admit-error","cs-admit-cancel","cs-admit-apply"])
    assert.ok(html.includes('id="'+id+'"'),id);
  const modal=src("sites/_apex/app/assets/collections-admit.js");
  assert.match(modal,/fetch\("\/api\/colosseum\/utilities"/);
@@ -1711,7 +1715,7 @@ test("Collections popup searches owner catalog by name or UID and saves membersh
  assert.match(modal,/session\.selected\.delete\(uid\)/);
  assert.match(modal,/const now=getSnapshot\(\)/);
  assert.match(modal,/now\.revision!==s\.revision/);
- assert.match(modal,/await admit\(\{id:s\.id,name:s\.name,revision:s\.revision\},ids\)/);
+ assert.match(modal,/await admit\(\{id:s\.id,name:s\.name,revision:s\.revision\},ids,contexts\)/);
  assert.match(modal,/Object\.hasOwn\(result\.utilities\?\?\{\},id\)/);
  assert.match(modal,/await onSaved\(saved,ids\)/);
  assert.match(js,/expected_revision:current\.revision/);

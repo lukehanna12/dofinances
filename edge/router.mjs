@@ -198,7 +198,7 @@ async function colosseumCatalogForward(request,env,name){
   if(!env.COLOSSEUM_ROUTER?.fetch||!env.COLOSSEUM_ADMIN_CALL_SECRET)
     return json({error:"Colosseum administration is not connected."},503);
   const body=await request.text();
-  if(body.length>(name==="system.status"?4096:name==="provider.admin"?20000:name==="permissions.manage"||name==="collection.manage"?40960:name==="utilities.catalog"?16384:11500000))return json({error:"Request too large."},413);
+  if(body.length>(name==="system.status"?4096:name==="provider.admin"?20000:name==="permissions.manage"?40960:name==="collection.manage"?350000:name==="utilities.catalog"?16384:11500000))return json({error:"Request too large."},413);
   let argumentsObject;
   try{argumentsObject=JSON.parse(body);}
   catch{return json({error:"Invalid JSON."},400);}

@@ -1342,7 +1342,7 @@ export function initColosseumCollections(){
        {id:col.collection_id,name:col.name,revision:state.detail.revision,
          utility_uids:collectionMemberIds(state.detail)}:null;
    },
-   admit:async (current,uids)=>{
+   admit:async (current,uids,contexts)=>{
      const col=activeCollection();
      if(!col||col.collection_id!==current.id||col.name!==current.name||
        state.detail?.revision!==current.revision||state.busy)
@@ -1350,7 +1350,7 @@ export function initColosseumCollections(){
      setBusy(true);
      try{
        return await request("admit",{
-         name:current.name,utility_uids:uids,expected_revision:current.revision
+         name:current.name,utility_uids:uids,contexts,expected_revision:current.revision
        });
      }finally{setBusy(false);}
    },

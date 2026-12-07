@@ -10,6 +10,11 @@ export function admissionSearchArgs(query){
     sort:"name_asc",page_size:25};
 }
 const uidOK=uid=>typeof uid==="string"&&/^[0-9a-f]{6}$/.test(uid);
+export function admissionContextsForSelection(ids,contexts){
+  if(!ids.length||ids.length>200||ids.some(uid=>!uidOK(uid)||typeof contexts.get(uid)!=="string"||
+      !contexts.get(uid).trim()||[...contexts.get(uid)].length>250))return null;
+  return Object.fromEntries(ids.map(uid=>[uid,contexts.get(uid)]));
+}
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
 }[c]));
@@ -19,19 +24,33 @@ export function initCollectionsAdmission({root,getSnapshot,admit,onSaved}){
   const dialog=$("cs-admit-dialog"),search=$("cs-admit-search"),
     results=$("cs-admit-results"),status=$("cs-admit-status"),
     add=$("cs-admit-apply"),more=$("cs-admit-more"),
-    error=$("cs-admit-error"),cancel=$("cs-admit-cancel");
+    error=$("cs-admit-error"),cancel=$("cs-admit-cancel"),contextPanel=$("cs-admit-contexts");
   let session=null,serial=0,timer=null,controller=null;
 
   function stopSearch(){
     if(timer!==null){clearTimeout(timer);timer=null;}
     controller?.abort();controller=null;++serial;
   }
+  function updateAdd(){
+    if(!session)return;
+    const selected=session.selected.size;
+    add.disabled=session.saving||!admissionContextsForSelection([...session.selected.keys()],session.contexts);
+    add.textContent=selected?"Add "+selected+" "+(selected===1?"utility":"utilities"):"Add utilities";
+  }
+  function paintContexts(){
+    if(!session)return;
+    contextPanel.hidden=session.selected.size===0;
+    contextPanel.innerHTML=[...session.selected].map(([uid,name])=>
+      '<label class="cs-admit-context-label" for="cs-admit-context-'+uid+'">'+esc(name)+
+      ' <span>Context (required)</span><textarea id="cs-admit-context-'+uid+
+      '" data-cs-admit-context="'+uid+'" required maxlength="500" rows="2" placeholder="Why does this utility belong in this collection?"'+
+      (session.saving?' disabled':'')+'>'+esc(session.contexts.get(uid)||"")+'</textarea></label>').join("");
+    updateAdd();
+  }
   function paint(){
     if(!session)return;
     const current=session;
-    const selected=current.selected.size;
-    add.disabled=current.saving||selected===0;
-    add.textContent=selected?"Add "+selected+" "+(selected===1?"utility":"utilities"):"Add utilities";
+    updateAdd();
     search.disabled=current.saving;
     more.hidden=!current.cursor;
     more.disabled=current.loading||current.saving;
@@ -101,10 +120,10 @@ export function initCollectionsAdmission({root,getSnapshot,admit,onSaved}){
     const snapshot=getSnapshot();
     if(!snapshot||!Number.isSafeInteger(snapshot.revision)||snapshot.revision<1)return;
     session={...snapshot,utility_uids:[...snapshot.utility_uids],utilities:[],
-      selected:new Map(),cursor:null,query:"",loading:false,saving:false};
+      selected:new Map(),contexts:new Map(),cursor:null,query:"",loading:false,saving:false};
     $("cs-admit-collection").textContent=snapshot.name;
     search.value="";error.textContent="";
-    dialog.showModal();paint();search.focus({preventScroll:true});
+    dialog.showModal();paint();paintContexts();search.focus({preventScroll:true});
   }
   async function save(){
     const s=session;if(!s||s.saving||!dialog.open||!s.selected.size)return;
@@ -115,9 +134,11 @@ export function initCollectionsAdmission({root,getSnapshot,admit,onSaved}){
     }
     const ids=[...s.selected.keys()].filter(id=>uidOK(id)&&!s.utility_uids.includes(id));
     if(!ids.length){error.textContent="Those utilities already belong to the collection.";return;}
-    s.saving=true;stopSearch();paint();error.textContent="";
+    const contexts=admissionContextsForSelection(ids,s.contexts);
+    if(!contexts){error.textContent="Enter a nonblank context of at most 250 characters for each utility.";return;}
+    s.saving=true;stopSearch();paint();paintContexts();error.textContent="";
     try{
-      const result=await admit({id:s.id,name:s.name,revision:s.revision},ids);
+      const result=await admit({id:s.id,name:s.name,revision:s.revision},ids,contexts);
       if(result?.collection_id!==s.id||!Number.isSafeInteger(result.revision)||
          !ids.every(id=>Object.hasOwn(result.utilities??{},id)))
         throw Error("Colosseum did not confirm the membership update. Refresh to check the collection.");
@@ -128,7 +149,7 @@ export function initCollectionsAdmission({root,getSnapshot,admit,onSaved}){
       if(s===session)error.textContent=e.message||"Could not add utilities.";
     }finally{
       s.saving=false;
-      if(session===s)paint();
+      if(session===s){paint();paintContexts();}
     }
   }
   search.addEventListener("input",()=>{
@@ -146,9 +167,17 @@ export function initCollectionsAdmission({root,getSnapshot,admit,onSaved}){
     const uid=button.dataset.csAdmitUid;
     const utility=session.utilities.find(x=>x.uid===uid);
     if(!utility||utility.enabled!==1||session.utility_uids.includes(uid))return;
-    if(session.selected.has(uid))session.selected.delete(uid);
-    else session.selected.set(uid,utility.name);
-    paint();results.querySelector('[data-cs-admit-uid="'+uid+'"]')?.focus({preventScroll:true});
+    if(session.selected.has(uid)){session.selected.delete(uid);session.contexts.delete(uid);}
+    else if(session.selected.size<200)session.selected.set(uid,utility.name);
+    else {error.textContent="Add no more than 200 utilities at a time.";return;}
+    paint();paintContexts();results.querySelector('[data-cs-admit-uid="'+uid+'"]')?.focus({preventScroll:true});
+  });
+  contextPanel.addEventListener("input",event=>{
+    const field=event.target.closest?.("[data-cs-admit-context]");
+    if(!field||!session||session.saving||!session.selected.has(field.dataset.csAdmitContext))return;
+    session.contexts.set(field.dataset.csAdmitContext,field.value);
+    field.setCustomValidity(!field.value.trim()?"Context is required.":[...field.value].length>250?"Use at most 250 characters.":"");
+    updateAdd();
   });
   more.addEventListener("click",()=>{if(session&&!session.loading)void load(true);});
   add.addEventListener("click",()=>void save());
