@@ -1146,9 +1146,9 @@ test("Per-collection member hide/show is owner-only and scoped to that membershi
  assert.ok(card.includes('cs-utility-is-hidden'));
  assert.ok(js.includes('stageMemberAnnotation(uid,{hidden:!memberAnnotation(uid).hidden})'));
  assert.ok(save.includes('typeof annotation.hidden!=="boolean"'));
- assert.ok(save.includes('name:col.name,utility_uid:uid,rating:annotation.rating,context:annotation.context,hidden:annotation.hidden'));
+ assert.ok(save.includes('name:col.name,utility_uid:uid,rating:annotation.rating,notes:annotation.notes,hidden:annotation.hidden'));
  assert.ok(save.includes('expected_revision:revision'));
- assert.ok(save.includes('state.detail.utility_metadata={...(state.detail.utility_metadata||{}),[uid]:annotation}'));
+ assert.ok(save.includes('state.detail.utility_metadata={...(state.detail.utility_metadata||{}),[uid]:{...state.detail.utility_metadata?.[uid],...annotation}}'));
  assert.ok(css.includes('#cs-root .cs-member-visibility svg{width:16px;height:16px;pointer-events:none}'));
  assert.ok(css.includes('#cs-root .cs-member-visibility[aria-pressed="true"]{color:#8c8c8c}'));
  assert.ok(css.includes('#cs-root .cs-utility-is-hidden .cs-utility-name{opacity:.54}'));
@@ -1165,7 +1165,7 @@ test("Direct-membership ratings use half-star toggling without zero or X control
    assert.ok(!js.includes(name),"Removed separate zero and X controls: "+name);
  for(const name of [".cs-star-zero",".cs-star-clear"])assert.ok(!css.includes(name));
  assert.ok(js.includes('data-cs-value'));
- assert.ok(js.includes('stageMemberAnnotation(uid,{context})'));
+ assert.ok(js.includes('stageMemberAnnotation(uid,{notes})'));
  assert.ok(js.includes('stageMemberAnnotation(uid,{rating:nextCollectionRating(memberAnnotation(uid).rating,value)})'));
  assert.ok(js.includes('if(next.rating===0)next.rating=null'));
  assert.ok(js.includes('const priorRating=validRating(original?.rating)&&original.rating>0?original.rating:null'));
@@ -1187,7 +1187,7 @@ test("Local Done persists description and member annotations with strict seriali
  assert.ok(save.includes('for(const [key,annotation] of state.memberDrafts)'));
  assert.ok(save.includes('collectionId!==id||!state.detail.utility_uids?.includes(uid)'));
  assert.ok(save.includes('request("annotate",{'));
- assert.ok(save.includes('name:col.name,utility_uid:uid,rating:annotation.rating,context:annotation.context,hidden:annotation.hidden'));
+ assert.ok(save.includes('name:col.name,utility_uid:uid,rating:annotation.rating,notes:annotation.notes,hidden:annotation.hidden'));
  assert.ok(save.includes('expected_revision:revision'));
  assert.ok(save.includes('revision=updated.revision'));
  assert.ok(save.includes('state.memberDrafts.delete(key)'));
@@ -1721,4 +1721,22 @@ test("Collections popup searches owner catalog by name or UID and saves membersh
  assert.match(js,/admission\.close\(\)/);
  assert.match(css,/#cs-root \.cs-admit-row\[aria-pressed="true"\]/);
  assert.doesNotMatch(js,/if\(action==="admit"\)return; \/\/ Intentionally dormant/);
+});
+
+test("Authenticated membership editor reads, displays and saves notes independently of context",()=>{
+ const editor=js.slice(js.indexOf("const memberAnnotation=uid=>{"),js.indexOf("function readStoredGeometry()"));
+ const save=js.slice(js.indexOf("async function finishLocalEditor(){"),js.indexOf("function openRowContext(uid){"));
+ assert.ok(editor.includes('notes:typeof value?.notes==="string"?value.notes:""'));
+ assert.ok(editor.includes('next.notes===(original?.notes??"")'));
+ assert.ok(!editor.includes('value?.context'));
+ assert.ok(save.includes('notes:annotation.notes'));
+ assert.ok(!save.includes('context:annotation.context'));
+ assert.ok(save.includes('...state.detail.utility_metadata?.[uid],...annotation'));
+ assert.ok(js.includes('value=memberAnnotation(uid).notes'));
+ assert.ok(js.includes('stageMemberAnnotation(uid,{notes})'));
+ assert.ok(js.includes('esc(annotation.notes)'));
+ assert.ok(js.includes('Notes must be 250 characters or fewer.'));
+ assert.ok(html.includes('>Notes<textarea id="cs-row-context" maxlength="250"'));
+ assert.ok(html.includes('>Save notes</button>'));
+ assert.ok(html.includes('>Remove notes</button>'));
 });
