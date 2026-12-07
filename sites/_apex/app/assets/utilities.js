@@ -69,6 +69,21 @@ export function utilityNumericFilters({min="",max="",minUnit="MiB",maxUnit="MiB"
 }
 export function utilityCanManage(utility){return !!utility&&UID.test(utility.uid)&&utility.enabled!==0&&["direct","cloud"].includes(utility.route);}
 export function utilityCanEdit(utility){return !!utility&&UID.test(utility.uid)&&["local","cloud"].includes(utility.route)&&["safe_update","manual_update","user_update"].includes(utility.source_mode);}
+// Bounded line-level diff. For very large line products use a conservative
+// common-prefix/suffix diff, never an unbounded quadratic allocation.
+export function utilityLineDiff(before,after){
+ const a=String(before??"").split("\n"),b=String(after??"").split("\n");
+ let lo=0,hi=0;while(lo<a.length&&lo<b.length&&a[lo]===b[lo])lo++;
+ while(hi<a.length-lo&&hi<b.length-lo&&a[a.length-1-hi]===b[b.length-1-hi])hi++;
+ const x=a.slice(lo,a.length-hi),y=b.slice(lo,b.length-hi),out=[];
+ const add=(kind,text)=>out.push({kind,text});for(let i=0;i<lo;i++)add("equal",a[i]);
+ if((x.length+1)*(y.length+1)<=600000){
+  const w=y.length+1,dp=new Uint32Array((x.length+1)*w);
+  for(let i=x.length-1;i>=0;i--)for(let j=y.length-1;j>=0;j--)dp[i*w+j]=x[i]===y[j]?1+dp[(i+1)*w+j+1]:Math.max(dp[(i+1)*w+j],dp[i*w+j+1]);
+  let i=0,j=0;while(i<x.length||j<y.length){if(i<x.length&&j<y.length&&x[i]===y[j]){add("equal",x[i++]);j++;}else if(i<x.length&&(j===y.length||dp[(i+1)*w+j]>=dp[i*w+j+1]))add("removed",x[i++]);else add("added",y[j++]);}
+ }else{for(const line of x)add("removed",line);for(const line of y)add("added",line);}
+ for(let i=a.length-hi;i<a.length;i++)add("equal",a[i]);return out;
+}
 export function utilityResultLabel(utility){return utility?.name||utility?.uid||"Utility";}
 export function utilitySearchIndex(utility){
  return [utility.name,utility.uid,utility.description,utility.label,utility.class,utility.author,utility.platform,utility.route,
@@ -509,7 +524,9 @@ export function initColosseumUtilities(){
    (canEdit?'<button type="button" class="ut-small-button" data-ut-edit="'+esc(utility.uid)+'">Edit utility</button>':'')+
    (canRemove?'<button type="button" class="ut-small-button" data-ut-remove="'+esc(utility.uid)+'">Remove utility</button>':'')+
    (!canEdit&&!canRemove?'<p>Source edits are available for local/cloud safe, manual and user update modes only.</p>':'')+
-   '</div></section></section>';
+   '</div>'+
+   (canEdit&&url&&new URL(url).hostname==="github.com"?'<div class="ut-exact-version"><label>Use an exact Git commit SHA<input type="text" data-ut-target-revision maxlength="40" autocomplete="off" spellcheck="false" placeholder="40-character commit SHA"></label><button type="button" class="ut-small-button" data-ut-version="'+esc(utility.uid)+'">Review version</button></div>':'')+
+   '</section></section>';
  }
  function renderDetail(){
   // Keep the outgoing card mounted during the CSS exit transition.
@@ -883,9 +900,9 @@ export function initColosseumUtilities(){
   const files=(preview.files||[]).map(f=>'<button class="ut-diff-file" type="button" data-ut-diff="'+esc(f.relative_path)+'"><span class="ut-diff-'+esc(f.status)+'">'+esc(f.status)+'</span><code>'+esc(f.relative_path)+'</code></button>').join("");
   const file=s.detail?.diff;
   const text=file?'<div class="ut-diff-text"><h3>'+esc(file.relative_path)+'</h3>'+(file.text_available?
-   '<div class="ut-diff-columns"><div><h4>Before</h4><pre>'+esc(file.before_text)+'</pre></div><div><h4>After</h4><pre>'+esc(file.after_text)+'</pre></div></div>':
+   '<div class="ut-unified-diff" role="region" aria-label="Line differences"><pre>'+utilityLineDiff(file.before_text,file.after_text).map(line=>'<span class="ut-diff-line ut-diff-'+line.kind+'">'+(line.kind==="added"?"+ ":line.kind==="removed"?"− ":"  ")+esc(line.text)+'</span>').join("")+'</pre></div>':
    '<p>Binary or large file: content identity and size differ; text preview unavailable.</p>')+'</div>':'';
-  return '<section class="ut-card ut-update-card"><div class="ut-card-header"><div><p class="ut-overline">Pinned upstream update</p><h2>'+esc(utility.name)+'</h2></div><button class="ut-small-button ut-primary" type="button" data-ut-apply="'+esc(utility.uid)+'">Update</button></div>'+
+  return '<section class="ut-card ut-update-card"><div class="ut-card-header"><div><p class="ut-overline">'+(utility.explicit_version?"Selected Git version":"Pinned upstream update")+'</p><h2>'+esc(utility.name)+'</h2></div><button class="ut-small-button ut-primary" type="button" data-ut-apply="'+esc(utility.uid)+'">Update</button></div>'+
    '<dl class="ut-meta">'+metadata("From",preview.saved_revision)+metadata("To",preview.observed_revision)+'</dl>'+
    (preview.edited?'<p class="ut-action-note">This utility has been edited. The upstream update replaces its managed snapshot.</p>':'')+
    (preview.route==="local"?'<p class="ut-action-note">Updates the catalog source revision, not the independently managed native installation.</p>':'')+
@@ -903,11 +920,33 @@ export function initColosseumUtilities(){
  }
  function updateClick(event){
   const apply=event.target.closest("[data-ut-apply]");
-  if(apply){if(!s.selectionMode)void applyUpdates([apply.dataset.utApply]);return true;}
+  if(apply){if(!s.selectionMode){const uid=apply.dataset.utApply;
+   if(s.utilities.find(u=>u.uid===uid)?.explicit_version)confirmUpdate([uid]);else void applyUpdates([uid]);}return true;}
   const file=event.target.closest("[data-ut-diff]");
   if(file){void loadDiff(file.dataset.utDiff);return true;}
   if(event.target.closest("[data-ut-more-diff]")){void moreDiff();return true;}
   return false;
+ }
+ function confirmUpdate(ids){
+  if(s.working||!ids.length)return;
+  s.pendingUpdates=ids.slice();elements.updateConfirmCopy.textContent="Update "+ids.length+" selected utilit"+(ids.length===1?"y":"ies")+" to the pinned Git revisions? Managed snapshots will be replaced.";
+  elements.updateConfirm.showModal();
+ }
+ async function reviewExactVersion(button){
+  if(s.working||s.updateMode||s.editMode||s.selectionMode)return;
+  const utility=s.detail?.utility;if(!utilityCanEdit(utility)||utility.uid!==button.dataset.utVersion)return;
+  const target=clean(button.closest(".ut-exact-version")?.querySelector("[data-ut-target-revision]")?.value).toLowerCase();
+  if(!/^[a-f0-9]{40}$/.test(target)||target===utility.revision){report("Enter a different, full 40-character Git commit SHA.",true);return;}
+  busy(true);
+  try{
+   const candidate=await api({action:"update_version",uid:utility.uid,target_revision:target,expected_revision:utility.revision,expected_updated_at:utility.updated_at});
+   if(candidate.uid!==utility.uid||candidate.observed_revision!==target||typeof candidate.update_ticket!=="string"||candidate.explicit_version!==true)throw Error("Invalid exact-version response.");
+   clearUpdateDetail();s.updateMode=true;s.selectionMode=false;s.selection.clear();
+   s.updateTickets.clear();s.updateContinuations.clear();s.updateFailures.clear();
+   s.updateTickets.set(candidate.uid,candidate.update_ticket);s.utilities=[{...utility,...candidate,revision:candidate.saved_revision}];s.page=0;
+   elements.updateResults.textContent="Review the selected Git revision before confirming.";
+   renderList();syncModes();choose(candidate.uid);
+  }catch(error){actionError(error);}finally{busy(false);syncModes();}
  }
  async function applyUpdates(ids){
   if(s.working||!s.updateMode)return;
@@ -951,14 +990,14 @@ export function initColosseumUtilities(){
  elements.deselectAll.addEventListener("click",()=>{s.selection.clear();syncModes();});
  elements.updateAll.addEventListener("click",()=>{
   if(!s.updateMode||!s.selectionMode||s.working||!s.selection.size)return;
-  s.pendingUpdates=[...s.selection];elements.updateConfirmCopy.textContent="Update "+s.pendingUpdates.length+" selected utilit"+(s.pendingUpdates.length===1?"y":"ies")+" to the pinned upstream revisions? Managed snapshots will be replaced.";
-  elements.updateConfirm.showModal();
+  confirmUpdate([...s.selection]);
  });
  elements.updateConfirmNo.addEventListener("click",()=>elements.updateConfirm.close());
  elements.updateConfirmYes.addEventListener("click",()=>{const ids=s.pendingUpdates.slice();elements.updateConfirm.close();void applyUpdates(ids);});
  elements.updateConfirm.addEventListener("close",()=>{s.pendingUpdates=[];});
  elements.list.addEventListener("click",event=>{
   if(s.updateMode&&updateClick(event))return;
+  const version=event.target.closest("[data-ut-version]");if(version){void reviewExactVersion(version);return;}
   const units=event.target.closest("[data-ut-unit]");
   if(units&&["binary","decimal"].includes(units.dataset.utUnit)){
    s.fileUnits=units.dataset.utUnit;
@@ -990,6 +1029,7 @@ export function initColosseumUtilities(){
  });
  elements.inspector.addEventListener("click",event=>{
   if(s.updateMode&&updateClick(event))return;
+  const version=event.target.closest("[data-ut-version]");if(version){void reviewExactVersion(version);return;}
   const units=event.target.closest("[data-ut-unit]");
   if(units&&["binary","decimal"].includes(units.dataset.utUnit)){
    s.fileUnits=units.dataset.utUnit;

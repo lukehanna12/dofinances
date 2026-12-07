@@ -818,3 +818,13 @@ body.utilities-title-transition.utilities-title-passed #workspace-shell .shadcn-
 #ut-root .ut-diff-columns>div:first-child pre{border-left:2px solid #9e5555}
 #ut-root .ut-diff-columns>div:last-child pre{border-left:2px solid #528663}
 @media(max-width:600px){#ut-root .ut-diff-columns{grid-template-columns:minmax(0,1fr)}#ut-root.ut-updates .ut-row-main{padding-right:96px}#ut-root .ut-row-update{right:26px;min-width:56px}}
+
+/* Exact-version review and bounded, escaped line diff. */
+#ut-root .ut-exact-version{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
+#ut-root .ut-exact-version label{display:grid;gap:5px;flex:1;min-width:160px;font-size:12px;color:var(--ut-muted)}
+#ut-root .ut-exact-version input{min-width:0;width:100%;font:inherit;color:#eee;background:var(--ut-fill);border:1px solid var(--ut-line);border-radius:8px;padding:8px}
+#ut-root .ut-unified-diff{overflow:auto;border:1px solid var(--ut-line);border-radius:8px;max-height:460px}
+#ut-root .ut-unified-diff pre{margin:0;font-size:11px;line-height:1.6;min-width:max-content;padding:6px}
+#ut-root .ut-diff-line{display:block;padding:0 6px;white-space:pre}
+#ut-root .ut-diff-line.ut-diff-added{background:#183425}
+#ut-root .ut-diff-line.ut-diff-removed{background:#3e2224}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {initColosseumUtilities,utilityFiltersFromFields,utilitySearchIndex,utilityCanManage,utilityCanEdit} from "../sites/_apex/app/assets/utilities.js";
+import {initColosseumUtilities,utilityFiltersFromFields,utilitySearchIndex,utilityCanManage,utilityCanEdit,utilityLineDiff} from "../sites/_apex/app/assets/utilities.js";
 import {validateUtilityAnnotation} from "../sites/_apex/app/assets/utility-editorial-ui.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const html=source("sites/_apex/app/index.html");
@@ -365,4 +365,17 @@ test("Numeric utility filters use exact byte bounds, optional thresholds and AND
  assert.ok(js.includes("...s.numericFilters"));
  assert.ok(js.includes("numericActive()"));
  assert.ok(css.includes(".ut-numeric-filters"));
+});
+
+test("Exact Git versions require authenticated review and confirmation; line diff retains content",()=>{
+ assert.ok(js.includes('action:"update_version"'));
+ assert.ok(js.includes('candidate.explicit_version!==true'));
+ assert.ok(js.includes('confirmUpdate([uid])'));
+ assert.deepEqual(utilityLineDiff("same\nold\nend","same\nnew\nend"),[
+  {kind:"equal",text:"same"},{kind:"removed",text:"old"},{kind:"added",text:"new"},{kind:"equal",text:"end"}
+ ]);
+ const a=Array.from({length:1000},(_,i)=>"a"+i).join("\n"),b=Array.from({length:1000},(_,i)=>"b"+i).join("\n");
+ const large=utilityLineDiff(a,b);
+ assert.equal(large.length,2000);
+ assert.equal(large.filter(x=>x.kind==="removed").length,1000);
 });
