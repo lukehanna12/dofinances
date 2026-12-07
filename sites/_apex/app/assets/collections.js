@@ -126,7 +126,7 @@ export function initColosseumCollections(){
  const memberAnnotation=uid=>{
    const key=membershipKey(state.activeId,uid);
    const value=state.memberDrafts.get(key)??state.detail?.utility_metadata?.[uid];
-   return {rating:validRating(value?.rating)&&value.rating>0?value.rating:null,notes:typeof value?.notes==="string"?value.notes:"",hidden:value?.hidden===true};
+   return {rating:validRating(value?.rating)&&value.rating>0?value.rating:null,"user-notes":typeof value?.["user-notes"]==="string"?value["user-notes"]:"",hidden:value?.hidden===true};
  };
  function stageMemberAnnotation(uid,changes){
    if(!localEditorActive()||state.busy||!isUid(uid)||
@@ -134,10 +134,10 @@ export function initColosseumCollections(){
    const next={...memberAnnotation(uid),...changes};
    // Legacy zero values and explicit unrated both resolve to null.
    if(next.rating===0)next.rating=null;
-   if(!validRating(next.rating)||typeof next.notes!=="string"||[...next.notes].length>250||typeof next.hidden!=="boolean")return;
+   if(!validRating(next.rating)||typeof next["user-notes"]!=="string"||[...next["user-notes"]].length>250||typeof next.hidden!=="boolean")return;
    const original=state.detail.utility_metadata?.[uid];
    const priorRating=validRating(original?.rating)&&original.rating>0?original.rating:null;
-   if(next.rating===priorRating&&next.notes===(original?.notes??"")&&next.hidden===(original?.hidden===true))
+   if(next.rating===priorRating&&next["user-notes"]===(original?.["user-notes"]??"")&&next.hidden===(original?.hidden===true))
      state.memberDrafts.delete(membershipKey(state.activeId,uid));
    else state.memberDrafts.set(membershipKey(state.activeId,uid),next);
    renderCard();
@@ -445,21 +445,21 @@ export function initColosseumCollections(){
      const routes=current.routes&&current.routes[uid]&&current.routes[uid].route_mode;
      const annotation=memberAnnotation(uid);
      const hasRating=annotation.rating!==null;
-     const hasNotes=annotation.notes.length>0;
+     const hasNotes=annotation["user-notes"].length>0;
      const hiddenMember=annotation.hidden===true;
      const editingMember=localEditorActive();
      // The eye is scoped to this collection's direct membership.
      const visibilityButton=editingMember?
        '<span class="cs-member-visibility-control"><button class="cs-member-visibility" type="button" data-cs-member-visibility="'+uid+'" aria-label="'+(hiddenMember?'Show ':'Hide ')+esc(item.name||uid)+' to ChatGPT in '+esc(col.name)+'" aria-pressed="'+String(hiddenMember)+'" title="'+(hiddenMember?'Show to ChatGPT':'Hide from ChatGPT')+' in this collection">'+(hiddenMember?EYE_OFF:EYE)+'</button><span class="cs-create-tooltip" role="tooltip"><span class="cs-create-tooltip-label">'+(hiddenMember?'Show in this collection':'Hide in this collection')+'</span></span></span>':"";
      const contextButton=editingMember?
-       '<span class="cs-context-control"><button class="cs-context-button" type="button" data-cs-member-context="'+uid+'" aria-label="'+(hasNotes?'Edit Notes':'Add Notes')+' for '+esc(item.name||uid)+'" title="'+(hasNotes?'Edit Notes':'Add Notes')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 3V5Z"/><path d="M8 9h8m-8 4h5"/></svg></button><span class="cs-create-tooltip" role="tooltip"><span class="cs-create-tooltip-label">'+(hasNotes?'Edit Notes':'Add Notes')+'</span></span></span>':"";
+       '<span class="cs-context-control"><button class="cs-context-button" type="button" data-cs-member-context="'+uid+'" aria-label="'+(hasNotes?'Edit User Notes':'Add User Notes')+' for '+esc(item.name||uid)+'" title="'+(hasNotes?'Edit User Notes':'Add User Notes')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 3V5Z"/><path d="M8 9h8m-8 4h5"/></svg></button><span class="cs-create-tooltip" role="tooltip"><span class="cs-create-tooltip-label">'+(hasNotes?'Edit User Notes':'Add User Notes')+'</span></span></span>':"";
      const stars=(editingMember||hasRating)?collectionStarMarkup(annotation.rating,{editable:editingMember,memberUid:uid}):"";
      const annotationControls=(editingMember||hasRating)?
        '<span class="cs-member-rating-actions">'+visibilityButton+contextButton+stars+'</span>':"";
-     const contextMarkup=hasNotes?'<span class="cs-member-context">'+esc(annotation.notes)+'</span>':"";
+     const contextMarkup=hasNotes?'<span class="cs-member-context">'+esc(annotation["user-notes"])+'</span>':"";
      const routeIcon=Object.hasOwn(COLLECTION_ROUTE_ICONS,routes)?COLLECTION_ROUTE_ICONS[routes]:null;
      const selected=state.selected.has(uid);
-     const searchIndex=esc([item.name||uid,uid,annotation.notes,routes||""].join(" "));
+     const searchIndex=esc([item.name||uid,uid,annotation["user-notes"],routes||""].join(" "));
      // The former right-aligned route icon now occupies a CONSTANT-width
      // left slot in every row, including unknown route modes. Both the name
      // and UID therefore begin at exactly the same horizontal coordinate.
@@ -479,7 +479,7 @@ export function initColosseumCollections(){
        '<span class="cs-search-control"><button class="cs-search-focus" type="button" data-cs-focus-utility-search aria-label="Focus utility search" title="Search utilities">'+
          '<img src="/app/assets/magnifying-glass.v2.svg" alt="" aria-hidden="true"></button>'+
          '<span class="cs-create-tooltip" role="tooltip"><span class="cs-create-tooltip-label">Search utilities</span></span></span>'+
-       '<input data-cs-utility-search type="search" aria-label="Search utility names, IDs and notes" placeholder="Search utilities" autocomplete="off" spellcheck="false" value="'+esc(state.utilityQuery)+'">'+
+       '<input data-cs-utility-search type="search" aria-label="Search utility names, IDs and user notes" placeholder="Search utilities" autocomplete="off" spellcheck="false" value="'+esc(state.utilityQuery)+'">'+
      '</div>'+
      '<p class="cs-search-results" data-cs-utility-results role="status" aria-live="polite" hidden></p>'+
      '<div class="cs-utility-list" role="group" aria-label="Utilities in '+esc(col.name)+'">'+
@@ -744,11 +744,11 @@ export function initColosseumCollections(){
      for(const [key,annotation] of state.memberDrafts){
        const [collectionId,uid]=key.split(":");
        if(collectionId!==id||!state.detail.utility_uids?.includes(uid)||!isUid(uid)||
-          !validRating(annotation.rating)||typeof annotation.notes!=="string"||typeof annotation.hidden!=="boolean"||
-          [...annotation.notes].length>250)
+          !validRating(annotation.rating)||typeof annotation["user-notes"]!=="string"||typeof annotation.hidden!=="boolean"||
+          [...annotation["user-notes"]].length>250)
          throw Error("A utility annotation is invalid or no longer belongs to this collection.");
        const updated=await request("annotate",{
-         name:col.name,utility_uid:uid,rating:annotation.rating,notes:annotation.notes,hidden:annotation.hidden,
+         name:col.name,utility_uid:uid,rating:annotation.rating,"user-notes":annotation["user-notes"],hidden:annotation.hidden,
          expected_revision:revision
        });
        if(!Number.isSafeInteger(updated.revision))throw Error("Colosseum did not confirm the membership revision.");
@@ -772,9 +772,9 @@ export function initColosseumCollections(){
    if(!localEditorActive()||state.busy||!state.detail?.utility_uids?.includes(uid))return;
    rowContextUid=uid;
    const member=state.detail.utilities?.find(item=>item.uid===uid);
-   $("cs-context-title").textContent="Utility notes";
-   $("cs-context-copy").textContent="Optional notes for "+(member?.name||uid)+" in "+(activeCollection()?.name||"this collection")+". Limited to 250 characters.";
-   $("cs-row-context").value=memberAnnotation(uid).notes;
+   $("cs-context-title").textContent="User notes";
+   $("cs-context-copy").textContent="Optional user notes for "+(member?.name||uid)+" in "+(activeCollection()?.name||"this collection")+". Limited to 250 characters.";
+   $("cs-row-context").value=memberAnnotation(uid)["user-notes"];
    $("cs-row-context-error").textContent="";
    contextDialog.showModal();
    $("cs-row-context").focus();
@@ -782,10 +782,10 @@ export function initColosseumCollections(){
  function saveRowContext(clear=false){
    if(!rowContextUid||!localEditorActive())return;
    const notes=clear?"":$("cs-row-context").value;
-   if([...notes].length>250){$("cs-row-context-error").textContent="Notes must be 250 characters or fewer.";return;}
+   if([...notes].length>250){$("cs-row-context-error").textContent="User notes must be 250 characters or fewer.";return;}
    const uid=rowContextUid;
    rowContextUid=null;contextDialog.close();
-   stageMemberAnnotation(uid,{notes});
+   stageMemberAnnotation(uid,{"user-notes":notes});
  }
  function openForm(){
    if(state.busy||localEditorActive())return;
