@@ -604,7 +604,7 @@ export function initColosseumCollections(){
    try{
      const result=await request("get",{name:col.name});
      if(seq!==state.detailSeq||state.activeId!==id)return;
-     if(!result.found||result.collection_id!==id)throw Error("Collection changed while loading. Refresh to see its current state.");
+     if(result.collection_id!==id)throw Error("Collection changed while loading. Refresh to see its current state.");
      state.detail=result;syncActions();renderCard();
    }catch(error){
      if(seq===state.detailSeq&&state.activeId===id){

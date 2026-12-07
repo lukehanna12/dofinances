@@ -1763,3 +1763,14 @@ test("Unified collection manifest is used directly and mutation merges preserve 
  assert.ok(!js.includes("state.detail.utility_metadata"));
  assert.ok(!js.includes("state.detail.utility_uids"));
 });
+
+
+test("Collection detail relies on identity and request errors, not a found flag",()=>{
+ const start=js.indexOf("async function loadDetail(id)");
+ assert.ok(start>=0);
+ const detail=js.slice(start,start+1200);
+ assert.match(detail,/if\(result\.collection_id!==id\)throw Error/);
+ assert.doesNotMatch(detail,/result\.found/);
+ assert.match(detail,/catch\(error\)/);
+ assert.match(js,/collection_not_found:/);
+});
