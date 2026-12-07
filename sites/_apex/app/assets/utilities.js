@@ -826,22 +826,34 @@ export function initColosseumUtilities(){
    s.detailCache.set(s.activeUid,s.detail);renderDetail();
   }catch(error){actionError(error);}
  }
- async function checkUpdates(previousSelection=null){
+ const updateEligible=utility=>["local","cloud"].includes(utility?.route)&&["official","third_party"].includes(utility?.author);
+ async function checkUpdates(previousSelection=null,afterUid=null,checkedCount=0){
   if(s.working)return;
   try{
    busy(true);
    elements.updateResults.textContent="Checking upstream revision records on request…";
-   const chosen=previousSelection||selectedUtility();
+   const chosen=afterUid?null:previousSelection||selectedUtility();
    const body={action:"updates"};
-   if(chosen?.uid&&["safe_update","manual_update"].includes(chosen.source_mode))
+   if(chosen?.uid){
+    if(!updateEligible(chosen)){
+     elements.updateResults.textContent="This utility is excluded from update checking. Only non-self local and cloud utilities are eligible.";
+     return;
+    }
     body.inventory_uids=[chosen.uid];
+   }else if(afterUid)body.after_uid=afterUid;
    const data=await api(body);
-   const results=Array.isArray(data)?data:Array.isArray(data?.utilities)?data.utilities:
-    Array.isArray(data?.updates)?data.updates:Array.isArray(data?.results)?data.results:[];
-   elements.updateResults.textContent=results.length?
-    results.map(x=>plain(x.name||x.inventory_uid)+": "+plain(x.status||"indeterminate")+
-     (x.observed_revision&&x.observed_revision!==x.saved_revision?" - revision differs (unverified)":"")).join(" - "):
-    "No update candidates were returned. No changes were installed or published.";
+   if(!Array.isArray(data?.results))throw Error("Invalid update-check response.");
+   const results=data.results,total=checkedCount+results.length;
+   const summary=results.length?results.map(x=>plain(x.name||x.inventory_uid)+": "+plain(x.status||"indeterminate")+
+     (x.status==="candidate_unverified"&&x.observed_revision?" ("+plain(x.observed_revision)+")":"")).join(" - "):
+    "No eligible utilities were returned.";
+   elements.updateResults.textContent=summary+" | "+total+" checked. "+(data.next_after_uid?"More eligible utilities remain.":"No further results in this check.")+" No changes installed or published.";
+   if(typeof data.next_after_uid==="string"&&/^[0-9a-f]{6}$/.test(data.next_after_uid)){
+    const next=document.createElement("button");
+    next.type="button";next.className="ut-next-updates";next.textContent="Check next batch";
+    next.addEventListener("click",()=>void checkUpdates(null,data.next_after_uid,total),{once:true});
+    elements.updateResults.append(" ",next);
+   }
   }catch(error){elements.updateResults.textContent=error.message||String(error);}
   finally{busy(false);}
  }

@@ -102,7 +102,12 @@ test("Update inspection is manual, bounded, and cannot change the catalog",()=>{
  assert.ok(js.includes('if(await loadPage(0,null))await checkUpdates(selectedBeforeRefresh)'));
  assert.ok(!js.includes('elements.updates.addEventListener'));
  assert.ok(js.includes('const body={action:"updates"}'));
- assert.ok(js.includes('["safe_update","manual_update"].includes(chosen.source_mode)'));
+ assert.ok(js.includes('["local","cloud"].includes(utility?.route)'));
+ assert.ok(js.includes('["official","third_party"].includes(utility?.author)'));
+ assert.ok(js.includes('if(!updateEligible(chosen))'));
+ assert.ok(js.includes('body.after_uid=afterUid'));
+ assert.ok(js.includes('checkUpdates(null,data.next_after_uid,total)'));
+ assert.ok(js.includes('Array.isArray(data?.results)'));
  assert.ok(!/loadPage\(0,null\)[\s\S]*checkUpdates\(\)/.test(js.slice(js.lastIndexOf("renderFilterControls();"))));
  assert.ok(!/setInterval|setTimeout|requestAnimationFrame|MutationObserver|IntersectionObserver/.test(js));
  assert.ok(!/setInterval|setTimeout|requestAnimationFrame|MutationObserver|IntersectionObserver/.test(css));

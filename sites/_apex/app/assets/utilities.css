@@ -788,3 +788,7 @@ body.utilities-title-transition.utilities-title-passed #workspace-shell .shadcn-
 #ut-root .ut-size-input{display:grid;grid-template-columns:minmax(0,1fr) minmax(64px,auto);gap:6px}
 #ut-root .ut-numeric-help{grid-column:1/-1;color:#929292;font-size:11px;line-height:1.5;margin:0}
 @media(max-width:480px){#ut-root .ut-numeric-filters{grid-template-columns:1fr}}
+
+/* Continuation of an explicitly requested, bounded update check. */
+#ut-root .ut-next-updates{border:1px solid var(--ut-line);border-radius:999px;background:var(--ut-fill);color:inherit;padding:5px 12px;font:inherit;cursor:pointer;margin:4px 0}
+#ut-root .ut-next-updates:hover,#ut-root .ut-next-updates:focus-visible{background:#2b2b2b;color:#fafafa}
