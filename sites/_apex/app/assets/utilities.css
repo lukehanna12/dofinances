@@ -792,3 +792,29 @@ body.utilities-title-transition.utilities-title-passed #workspace-shell .shadcn-
 /* Continuation of an explicitly requested, bounded update check. */
 #ut-root .ut-next-updates{border:1px solid var(--ut-line);border-radius:999px;background:var(--ut-fill);color:inherit;padding:5px 12px;font:inherit;cursor:pointer;margin:4px 0}
 #ut-root .ut-next-updates:hover,#ut-root .ut-next-updates:focus-visible{background:#2b2b2b;color:#fafafa}
+
+/* Explicit pinned-update mode. Preserve the existing row/inspector geometry. */
+#ut-root #ut-update-check{white-space:nowrap;min-height:32px}
+#ut-root #ut-update-check[aria-pressed="true"]{border-color:#a0a0a0;color:#fff}
+#ut-root #ut-update-exit{display:grid;place-items:center;min-height:32px;min-width:32px;padding:0}
+#ut-root #ut-update-exit[hidden],#ut-root .ut-update-selection[hidden]{display:none}
+#ut-root .ut-update-selection{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+#ut-root.ut-updates .ut-toolbar{flex-wrap:wrap}
+#ut-root.ut-updates .ut-row-main{padding-right:110px}
+#ut-root .ut-row-update{position:absolute;right:32px;top:calc(var(--ut-row-height) / 2);transform:translateY(-50%);z-index:2;min-width:62px}
+#ut-root.ut-selecting .ut-row-update,#ut-root.ut-entering-selection .ut-row-update,#ut-root.ut-leaving-selection .ut-row-update{display:none}
+#ut-root.ut-updates.ut-selecting .ut-row-main{padding-right:35px}
+#ut-root .ut-diff-summary{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;font-size:12px}
+#ut-root .ut-diff-added{color:#8dd6a6}
+#ut-root .ut-diff-removed{color:#f0a1a1}
+#ut-root .ut-diff-modified{color:#d5c7a0}
+#ut-root .ut-diff-list{display:grid;gap:4px;margin:12px 0}
+#ut-root .ut-diff-file{display:flex;align-items:center;gap:10px;text-align:left;background:transparent;border:1px solid var(--ut-line);color:inherit;border-radius:8px;padding:8px;min-width:0}
+#ut-root .ut-diff-file:hover{background:var(--ut-fill)}
+#ut-root .ut-diff-file span{width:70px;flex-shrink:0}
+#ut-root .ut-diff-file code{overflow-wrap:anywhere;min-width:0}
+#ut-root .ut-diff-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#ut-root .ut-diff-columns pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;margin:0;padding:10px;background:#141414;border:1px solid var(--ut-line);border-radius:8px;font-size:11px}
+#ut-root .ut-diff-columns>div:first-child pre{border-left:2px solid #9e5555}
+#ut-root .ut-diff-columns>div:last-child pre{border-left:2px solid #528663}
+@media(max-width:600px){#ut-root .ut-diff-columns{grid-template-columns:minmax(0,1fr)}#ut-root.ut-updates .ut-row-main{padding-right:96px}#ut-root .ut-row-update{right:26px;min-width:56px}}

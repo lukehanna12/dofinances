@@ -68,6 +68,7 @@ export function utilityNumericFilters({min="",max="",minUnit="MiB",maxUnit="MiB"
  return {...result,filter_match:match};
 }
 export function utilityCanManage(utility){return !!utility&&UID.test(utility.uid)&&utility.enabled!==0&&["direct","cloud"].includes(utility.route);}
+export function utilityCanEdit(utility){return !!utility&&UID.test(utility.uid)&&["local","cloud"].includes(utility.route)&&["safe_update","manual_update","user_update"].includes(utility.source_mode);}
 export function utilityResultLabel(utility){return utility?.name||utility?.uid||"Utility";}
 export function utilitySearchIndex(utility){
  return [utility.name,utility.uid,utility.description,utility.label,utility.class,utility.author,utility.platform,utility.route,
@@ -135,7 +136,7 @@ export function initColosseumUtilities(){
   list:$("ut-list"),inspector:$("ut-inspector"),pages:$("ut-pages"),count:$("ut-count"),
   query:$("ut-search"),submit:$("ut-search-submit"),filters:$("ut-filters"),
   fields:$("ut-filter-fields"),filterToggle:$("ut-filter-toggle"),clear:$("ut-filters-clear"),
-  sort:$("ut-sort"),refresh:$("ut-refresh"),updateResults:$("ut-update-results"),
+  sort:$("ut-sort"),refresh:$("ut-refresh"),updateResults:$("ut-update-results"),updateCheck:$("ut-update-check"),updateExit:$("ut-update-exit"),updateSelection:$("ut-update-selection"),selectAll:$("ut-select-all"),deselectAll:$("ut-deselect-all"),updateAll:$("ut-update-all"),updateConfirm:$("ut-update-confirm"),updateConfirmCopy:$("ut-update-confirm-copy"),updateConfirmYes:$("ut-update-confirm-yes"),updateConfirmNo:$("ut-update-confirm-no"),
   add:$("ut-add"),edit:$("ut-edit"),select:$("ut-select"),editor:$("ut-editor"),
   editorTitle:$("ut-editor-title"),editorCopy:$("ut-editor-copy"),editorFields:$("ut-editor-fields"),
   editorForm:$("ut-editor-form"),editorError:$("ut-editor-error"),
@@ -148,7 +149,7 @@ export function initColosseumUtilities(){
  const s={utilities:[],page:0,cursors:[null],nextCursor:null,loaded:false,loading:false,working:false,
   activeUid:null,detail:null,detailError:null,detailCache:new Map(),detailSeq:0,requestSeq:0,
   sort:"name_asc",query:"",include:{},exclude:{},collectionChoices:null,collectionChoicePending:false,pageSize:25,total:null,updatedAt:null,selectionMode:false,
-  selection:new Set(),selectionTransitioning:false,editMode:false,editTransitioning:false,
+  selection:new Set(),selectionTransitioning:false,editMode:false,editTransitioning:false,updateMode:false,updateTickets:new Map(),updateContinuations:new Map(),updateFailures:new Map(),pendingUpdates:[],
    renamingUid:null,renameInitial:"",renameDrafts:new Map(),editorMode:"add",editorItem:null,planned:null,pendingDelete:null,
   fileOffset:0,fileUnits:"binary",numericFilters:{filter_match:"and"}};
  const numericActive=()=>["min_size_bytes","max_size_bytes","min_stars"].some(key=>s.numericFilters[key]!==undefined);
@@ -187,14 +188,16 @@ export function initColosseumUtilities(){
  });
  function busy(value){
   s.working=value;
-  elements.add.disabled=value||s.editMode||s.selectionMode||s.editTransitioning||s.selectionTransitioning;
-  elements.edit.disabled=value||s.selectionMode||s.editTransitioning||s.selectionTransitioning;
+  elements.updateCheck.disabled=value||s.editMode||s.selectionTransitioning||s.editTransitioning;elements.updateExit.disabled=value;
+  elements.updateAll.disabled=value||!s.selection.size;elements.selectAll.disabled=value||!s.utilities.length;elements.deselectAll.disabled=value||!s.selection.size;
+  elements.add.disabled=value||s.updateMode||s.editMode||s.selectionMode||s.editTransitioning||s.selectionTransitioning;
+  elements.edit.disabled=value||s.updateMode||s.selectionMode||s.editTransitioning||s.selectionTransitioning;
   elements.select.disabled=value||s.editMode||s.editTransitioning||s.selectionTransitioning;
-  elements.refresh.disabled=value;
-  elements.sort.disabled=value||s.editMode||s.selectionMode;
-  elements.query.disabled=value||s.editMode||s.selectionMode;
-  elements.submit.disabled=value||s.editMode||s.selectionMode;
-  elements.filterToggle.disabled=value||s.editMode||s.selectionMode;
+  elements.refresh.disabled=value||s.updateMode;
+  elements.sort.disabled=value||s.updateMode||s.editMode||s.selectionMode;
+  elements.query.disabled=value||s.updateMode||s.editMode||s.selectionMode;
+  elements.submit.disabled=value||s.updateMode||s.editMode||s.selectionMode;
+  elements.filterToggle.disabled=value||s.updateMode||s.editMode||s.selectionMode;
  }
  // Share Collections' geometry-measured, non-jumping two-ring loading state.
  function measureSummaryDivider(){
@@ -237,12 +240,12 @@ export function initColosseumUtilities(){
    '<span class="ut-skeleton-class site-skeleton" data-slot="skeleton"></span></span></span></div></article>').join("");
  }
  function rowsMarkup(){
-  if(!s.utilities.length)return '<p class="ut-empty">'+(s.query||Object.keys(s.include).length||Object.keys(s.exclude).length||numericActive()?
+  if(!s.utilities.length)return '<p class="ut-empty">'+(s.updateMode?"No verified updates available.":s.query||Object.keys(s.include).length||Object.keys(s.exclude).length||numericActive()?
    "No catalog utilities match these search and filter conditions.":"No utilities were returned by the live catalog.")+'</p>';
   return s.utilities.map((utility,i)=>{
    const title=esc(plain(utility.name)),uid=esc(utility.uid);
    const nameDraft=s.renameDrafts.get(utility.uid)?.name??utility.name;
-   const name=esc(nameDraft),selected=s.selection.has(utility.uid),editable=utilityCanManage(utility);
+   const name=esc(nameDraft),selected=s.selection.has(utility.uid),editable=utilityCanEdit(utility);
    const pickInactive=s.selectionMode?'':' disabled tabindex="-1" aria-hidden="true"';
    const editInactive=s.editMode&&editable?'':' disabled tabindex="-1" aria-hidden="true"';
    return '<article class="ut-row" data-ut-uid="'+uid+'">'+
@@ -255,6 +258,7 @@ export function initColosseumUtilities(){
     '<span class="ut-title-expanded">'+title+'</span></span>'+
     '<span class="ut-row-sub"><span class="ut-row-uid">'+uid+'</span><span class="ut-row-separator"> - </span><span class="ut-row-class">'+esc(plain(utility.class))+'</span></span></span>'+
     '<span class="ut-chevron">'+ICON_DOWN+'</span></button>'+
+    (s.updateMode?'<button type="button" class="ut-small-button ut-row-update" data-ut-apply="'+uid+'"'+(s.working?' disabled':'')+'>Update</button>':'')+
     '<button type="button" class="ut-row-pick" data-ut-pick="'+uid+'" aria-label="'+(selected?'Deselect ':'Select ')+title+'" aria-pressed="'+String(selected)+'"'+pickInactive+'><span class="ut-select-bubble" aria-hidden="true">'+PICK_CHECK+'</span></button>'+
     '<span class="ut-name-field" data-ut-name-field="'+uid+'">'+
      '<span class="ut-name-editor"><span class="ut-name-measure" aria-hidden="true">'+(name||' ')+'</span>'+
@@ -264,7 +268,7 @@ export function initColosseumUtilities(){
      '<span class="ut-name-actions" hidden><button class="ut-name-confirm" type="button" data-ut-confirm-rename="'+uid+'" aria-label="Apply name change">'+NAME_APPLY+'</button>'+
      '<button class="ut-name-cancel" type="button" data-ut-cancel-rename="'+uid+'" aria-label="Cancel name change">'+NAME_CANCEL+'</button></span></span>'+
     '<div class="ut-row-panel" id="ut-panel-'+uid+'" role="region" aria-hidden="true"><div class="ut-row-panel-inner">'+
-    '<p class="ut-row-description">'+esc(utility.description||"Description pending source review")+'</p>'+
+    '<p class="ut-row-description">'+esc(s.updateMode?(s.updateFailures.get(utility.uid)||("Target: "+utility.observed_revision)):utility.description||"Description pending source review")+'</p>'+
     '<div class="ut-mobile-detail" data-ut-mobile></div></div></div></article>';
   }).join("");
  }
@@ -280,11 +284,14 @@ export function initColosseumUtilities(){
  function syncModes(){
   root.classList.toggle("ut-editing",s.editMode);
   root.classList.toggle("ut-selecting",s.selectionMode);
+  root.classList.toggle("ut-updates",s.updateMode);
+  elements.updateExit.hidden=!s.updateMode;elements.updateSelection.hidden=!(s.updateMode&&s.selectionMode);
+  elements.updateCheck.setAttribute("aria-pressed",String(s.updateMode));
   modeLabel(elements.edit,s.editMode?"Done editing utilities":"Edit utilities","edit");
-  modeLabel(elements.select,s.selectionMode?"Done selecting utilities":"Select utilities","select");
+  modeLabel(elements.select,s.selectionMode?"Cancel selection":"Select utilities","select");
   busy(s.working);
   for(const row of elements.list.querySelectorAll(".ut-row")){
-   const uid=row.dataset.utUid,editable=utilityCanManage(s.utilities.find(x=>x.uid===uid));
+   const uid=row.dataset.utUid,editable=utilityCanEdit(s.utilities.find(x=>x.uid===uid));
    const main=row.querySelector(".ut-row-main");
    if(main){main.disabled=s.editMode||s.selectionMode||s.editTransitioning||s.selectionTransitioning;main.tabIndex=main.disabled?-1:0;}
    const pick=row.querySelector(".ut-row-pick");
@@ -447,6 +454,7 @@ export function initColosseumUtilities(){
   return content?'<section class="ut-card-section"><h3>'+esc(label)+'</h3><div class="ut-tag-list">'+content+'</div></section>':"";
  };
  function itemCard(){
+  if(s.updateMode)return updateCard();
   const utility=s.detail?.utility||selectedUtility();
   if(!utility)return "";
   if(s.detailError)return '<section class="ut-card" role="alert"><p>'+esc(s.detailError)+'</p></section>';
@@ -455,13 +463,13 @@ export function initColosseumUtilities(){
   const rows=[
    ["UID",utility.uid],["Enabled",utility.enabled===0?"No":"Yes"],["Route",utility.route],["Class",utility.class],["Type",utility.type],
    ["Cardinality",utility.cardinality],["Platform",utility.platform],
-   ["Source mode",utility.source_mode],["Revision",utility.revision],["Created",displayDate(utility.source_created_at)],
+   ["Source mode",utility.source_mode],["Edited",utility.edited?"Yes":"No"],["Revision",utility.revision],["Created",displayDate(utility.source_created_at)],
    ["Last updated",displayDate(utility.updated_at)],["Runtime",utility.runtime],["Assets",String(s.detail.asset_count??0)]
   ];
   const url=(()=>{try{const u=new URL(utility.reference);return ["https:","http:"].includes(u.protocol)?u.href:null;}catch{return null;}})();
   const files=(s.detail.files||[]).map(f=>'<div class="ut-file"><code>'+esc(f.relative_path)+'</code>'+
    '<small>'+Number(f.size_bytes||0).toLocaleString()+' bytes</small></div>').join("");
-  const canEdit=utilityCanManage(utility);
+  const canEdit=utilityCanEdit(utility),canRemove=utilityCanManage(utility);
   const notes=typeof utility.notes==="string"?utility.notes:"";
   const rating=typeof utility.rating==="number"?utility.rating:null;
   const description=typeof utility.description==="string"&&utility.description?utility.description:null;
@@ -498,9 +506,9 @@ export function initColosseumUtilities(){
    (s.detail.files_has_more?'<button type="button" class="ut-small-button" data-ut-more-files>Load more assets</button>':"")+
    '</section>'+
    '<section class="ut-card-section"><h3>Management</h3><div class="ut-card-actions">'+
-   (canEdit?'<button type="button" class="ut-small-button" data-ut-edit="'+esc(utility.uid)+'">Edit utility</button>'+
-     '<button type="button" class="ut-small-button" data-ut-remove="'+esc(utility.uid)+'">Remove utility</button>':
-     '<p>Catalog edits are available for enabled cloud and direct utilities only.</p>')+
+   (canEdit?'<button type="button" class="ut-small-button" data-ut-edit="'+esc(utility.uid)+'">Edit utility</button>':'')+
+   (canRemove?'<button type="button" class="ut-small-button" data-ut-remove="'+esc(utility.uid)+'">Remove utility</button>':'')+
+   (!canEdit&&!canRemove?'<p>Source edits are available for local/cloud safe, manual and user update modes only.</p>':'')+
    '</div></section></section>';
  }
  function renderDetail(){
@@ -517,6 +525,7 @@ export function initColosseumUtilities(){
  }
  function renderList(){
   elements.list.innerHTML=rowsMarkup();elements.list.setAttribute("aria-busy","false");
+  if(s.updateMode){elements.count.textContent=s.utilities.length+" available update"+(s.utilities.length===1?"":"s");elements.pages.replaceChildren();syncActive();renderDetail();syncModes();return;}
   const unfiltered=!s.query&&!Object.keys(s.include).length&&!Object.keys(s.exclude).length&&!numericActive();
   const pages=unfiltered&&Number.isSafeInteger(s.total)?Math.max(1,Math.ceil(s.total/s.pageSize)):
    Math.max(1,s.page+1+(s.nextCursor?1:0));
@@ -540,6 +549,7 @@ export function initColosseumUtilities(){
   syncActive();renderDetail();
  }
  async function loadPage(index=0,cursor=null){
+  if(s.updateMode)return false;
   const serial=++s.requestSeq;
   s.loading=true;busy(true);
   if(!s.loaded)skeletons();
@@ -567,7 +577,7 @@ export function initColosseumUtilities(){
   const seq=++s.detailSeq;
   if(!force&&s.detailCache.has(uid)){s.detail=s.detailCache.get(uid);renderDetail();return;}
   try{
-   const utility=await api({action:"get",uid,files_limit:30,files_offset:0});
+   const utility=s.updateMode?{found:true,utility:selectedUtility(),preview:await api({action:"update_preview",ticket:s.updateTickets.get(uid)})}:await api({action:"get",uid,files_limit:30,files_offset:0});
    if(seq!==s.detailSeq||s.activeUid!==uid)return;
    if(!utility.found)throw Error("This utility no longer exists in the catalog.");
    s.detail=utility;s.detailError=null;s.detailCache.set(uid,utility);renderDetail();
@@ -646,7 +656,7 @@ export function initColosseumUtilities(){
    '</label>';
   const tags=(key)=>parseTags(utility[key+"_json"]).join(", ");
   return input("uid","UID (six hexadecimal characters)",{required:true,max:6})+
-    input("route","Route",{select:["cloud","direct"],def:"cloud"})+
+    input("route","Route",{select:["cloud","direct","local"],def:"cloud"})+
     input("name","Name",{required:true})+
     input("label","Description",{area:true,wide:true,def:""})+
     input("class","Class (e.g. software/tool)",{required:true,def:"software/tool"})+
@@ -669,14 +679,15 @@ export function initColosseumUtilities(){
   const data=Object.fromEntries(new FormData(elements.editorForm).entries());
   const uid=clean(data.uid).toLowerCase(),route=data.route||s.editorItem?.route;
   if(!UID.test(uid))throw Error("UID must be exactly six lowercase hexadecimal digits.");
-  if(!["cloud","direct"].includes(route))throw Error("Only cloud and direct utilities may be managed.");
+  if(!["cloud","direct","local"].includes(route))throw Error("Unsupported utility route.");
   for(const k of ["name","label","class","reference","revision"])
    if(!clean(data[k]))throw Error(k+" is required.");
   if(!/^[a-z][a-z0-9-]*(\/[a-z0-9-]+)?$/.test(data.class))
     throw Error("Class must be a canonical category such as software/tool.");
   const record={};
   for(const key of ["route","name","label","class","reference","revision","type","cardinality",
-    "source_mode","platform","author","runtime","dependencies","size"])record[key]=clean(data[key]);
+    "source_mode","platform","author","runtime","dependencies","size"])record[key]=clean(data[key]??(s.editorItem?.[key]??""));
+  record.route=route;
   for(const key of ["ecosystems","vendors","subjects","languages"])
    record[key]=clean(data[key]).split(",").map(x=>x.trim()).filter(Boolean);
   for(const key of ["ecosystems","vendors","subjects","languages"])
@@ -704,7 +715,7 @@ export function initColosseumUtilities(){
   return Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("");
  }
  function editorInputsLocked(locked){
-  elements.editorForm.querySelectorAll("input,textarea,select").forEach(input=>input.disabled=locked);
+  elements.editorForm.querySelectorAll("input,textarea,select").forEach(input=>input.disabled=locked||input.dataset.utFixed==="true");
  }
  function resetPlan(){
   if(!s.planned)return;
@@ -714,15 +725,15 @@ export function initColosseumUtilities(){
  }
  function openEditor(mode,utility=null){
   if(s.working)return;
-  if(mode==="edit"&&!utilityCanManage(utility)){report("Only cloud and direct utilities can be edited.",true);return;}
+  if(mode==="edit"&&!utilityCanEdit(utility)){report("Only local/cloud safe, manual and user update utilities can be edited.",true);return;}
   s.editorMode=mode;s.editorItem=utility;s.planned=null;
   elements.editorTitle.textContent=mode==="add"?"Add utility":"Edit "+utility.name;
   elements.editorCopy.textContent=mode==="add"?
-    "Define a new cloud or direct catalog utility. Review the read-only GitHub-first mutation plan before publishing.":
+    "Define a new cloud, local or direct catalog utility. Review the read-only GitHub-first mutation plan before publishing.":
     "Edit this existing catalog record. Changes must pass revision checks and a read-only plan before publishing.";
   elements.editorFields.innerHTML=fieldsMarkup(utility||{uid:randomUid()});
   if(mode==="edit")elements.editorFields.querySelector('[name="uid"]').readOnly=true;
-  if(mode==="edit"){const routeField=elements.editorFields.querySelector('[name="route"]');routeField.disabled=true;routeField.dataset.originalRoute=utility.route;}
+  if(mode==="edit"){for(const key of ["route","author"]){const field=elements.editorFields.querySelector('[name="'+key+'"]');field.dataset.utFixed="true";field.disabled=true;} }
   const disabled=mode==="edit"&&utility?.route!=="cloud";
   elements.assets.hidden=disabled;
   elements.files.value="";elements.existingFiles.replaceChildren();
@@ -745,7 +756,7 @@ export function initColosseumUtilities(){
    const base=editorData();
    const mode=s.editorMode;
    if(mode==="edit"&&base.uid!==s.editorItem.uid)throw Error("Cannot change a utility UID.");
-   const record=mode==="edit"?Object.fromEntries(Object.entries(base.record).filter(([k])=>k!=="route")):base.record;
+   const record=mode==="edit"?Object.fromEntries(Object.entries(base.record).filter(([k])=>!["route","author"].includes(k))):base.record;
    const assets=await assetChanges();
    if(base.record.route==="direct"&&(assets.add_files.length||assets.remove_files.length))
     throw Error("Direct references cannot have managed static assets.");
@@ -827,37 +838,127 @@ export function initColosseumUtilities(){
   }catch(error){actionError(error);}
  }
  const updateEligible=utility=>["local","cloud"].includes(utility?.route)&&["official","third_party"].includes(utility?.author)&&["safe_update","manual_update"].includes(utility?.source_mode);
- async function checkUpdates(previousSelection=null,afterUid=null,checkedCount=0){
-  if(s.working)return;
-  try{
-   busy(true);
-   elements.updateResults.textContent="Checking upstream revision records on request…";
-   const chosen=afterUid?null:previousSelection||selectedUtility();
-   const body={action:"updates"};
-   if(chosen?.uid){
-    if(!updateEligible(chosen)){
-     elements.updateResults.textContent="This utility is excluded from update checking. Only non-self local and cloud utilities in safe_update or manual_update mode are eligible.";
-     return;
-    }
-    body.inventory_uids=[chosen.uid];
-   }else if(afterUid)body.after_uid=afterUid;
-   const data=await api(body);
-   if(!Array.isArray(data?.results))throw Error("Invalid update-check response.");
-   const results=data.results,total=checkedCount+results.length;
-   const summary=results.length?results.map(x=>plain(x.name||x.inventory_uid)+": "+plain(x.status||"indeterminate")+
-     (x.status==="candidate_unverified"&&x.observed_revision?" ("+plain(x.observed_revision)+")":"")).join(" - "):
-    "No eligible utilities were returned.";
-   elements.updateResults.textContent=summary+" | "+total+" checked. "+(data.next_after_uid?"More eligible utilities remain.":"No further results in this check.")+" No changes installed or published.";
-   if(typeof data.next_after_uid==="string"&&/^[0-9a-f]{6}$/.test(data.next_after_uid)){
-    const next=document.createElement("button");
-    next.type="button";next.className="ut-next-updates";next.textContent="Check next batch";
-    next.addEventListener("click",()=>void checkUpdates(null,data.next_after_uid,total),{once:true});
-    elements.updateResults.append(" ",next);
-   }
-  }catch(error){elements.updateResults.textContent=error.message||String(error);}
-  finally{busy(false);}
+ function clearUpdateDetail(){
+  s.activeUid=null;s.detail=null;s.detailError=null;s.detailSeq++;s.detailCache.clear();
  }
+ async function checkUpdates(){
+  if(s.working||s.editMode||s.editTransitioning||s.selectionTransitioning)return;
+  s.selection.clear();s.selectionMode=false;s.updateMode=true;clearUpdateDetail();
+  s.utilities=[];s.page=0;s.updateTickets.clear();s.updateContinuations.clear();s.updateFailures.clear();s.loaded=true;
+  renderList();syncModes();busy(true);
+  let checked=0,unverified=0,afterUid=null;const seen=new Set();
+  try{
+   do{
+    elements.updateResults.textContent="Checking upstream revisions… "+checked+" checked.";
+    const body={action:"updates",limit:30};
+    if(afterUid)body.after_uid=afterUid;
+    const data=await api(body);
+    if(!Array.isArray(data?.results))throw Error("Invalid update-check response.");
+    for(const candidate of data.results){
+     checked++;
+     if(candidate.status==="update_available"&&typeof candidate.update_ticket==="string"&&UID.test(candidate.inventory_uid)&&updateEligible(candidate)){
+      s.updateTickets.set(candidate.inventory_uid,candidate.update_ticket);
+      s.utilities.push({...candidate,uid:candidate.inventory_uid,revision:candidate.saved_revision});
+     }else if(!["unchanged","pinned_reference","upstream_older"].includes(candidate.status))unverified++;
+    }
+    afterUid=data.next_after_uid;
+    if(afterUid!==null&&(!UID.test(afterUid||"")||seen.has(afterUid)))throw Error("Invalid update pagination.");
+    if(afterUid)seen.add(afterUid);
+   }while(afterUid);
+   s.utilities.sort((a,b)=>String(a.name).localeCompare(String(b.name))||a.uid.localeCompare(b.uid));
+   elements.updateResults.textContent=checked+" checked | "+s.utilities.length+" verified update"+(s.utilities.length===1?"":"s")+(unverified?" | "+unverified+" unverified or unavailable":"");
+  }catch(error){elements.updateResults.textContent="Update check incomplete: "+(error.message||String(error));}
+  finally{busy(false);renderList();syncModes();}
+ }
+ async function exitUpdateMode(){
+  if(s.working)return;
+  s.updateMode=false;s.selectionMode=false;s.selection.clear();s.updateTickets.clear();s.updateContinuations.clear();s.updateFailures.clear();clearUpdateDetail();
+  elements.updateResults.textContent="";syncModes();await loadPage(0,null);
+ }
+ function updateCard(){
+  const utility=selectedUtility();if(!utility)return "";
+  if(s.detailError)return '<section class="ut-card" role="alert"><p>'+esc(s.detailError)+'</p></section>';
+  const preview=s.detail?.preview;
+  if(!preview)return '<section class="ut-card" role="status"><p>Loading pinned revision diff…</p></section>';
+  const files=(preview.files||[]).map(f=>'<button class="ut-diff-file" type="button" data-ut-diff="'+esc(f.relative_path)+'"><span class="ut-diff-'+esc(f.status)+'">'+esc(f.status)+'</span><code>'+esc(f.relative_path)+'</code></button>').join("");
+  const file=s.detail?.diff;
+  const text=file?'<div class="ut-diff-text"><h3>'+esc(file.relative_path)+'</h3>'+(file.text_available?
+   '<div class="ut-diff-columns"><div><h4>Before</h4><pre>'+esc(file.before_text)+'</pre></div><div><h4>After</h4><pre>'+esc(file.after_text)+'</pre></div></div>':
+   '<p>Binary or large file: content identity and size differ; text preview unavailable.</p>')+'</div>':'';
+  return '<section class="ut-card ut-update-card"><div class="ut-card-header"><div><p class="ut-overline">Pinned upstream update</p><h2>'+esc(utility.name)+'</h2></div><button class="ut-small-button ut-primary" type="button" data-ut-apply="'+esc(utility.uid)+'">Update</button></div>'+
+   '<dl class="ut-meta">'+metadata("From",preview.saved_revision)+metadata("To",preview.observed_revision)+'</dl>'+
+   (preview.edited?'<p class="ut-action-note">This utility has been edited. The upstream update replaces its managed snapshot.</p>':'')+
+   (preview.route==="local"?'<p class="ut-action-note">Updates the catalog source revision, not the independently managed native installation.</p>':'')+
+   '<div class="ut-diff-summary"><span class="ut-diff-added">+'+Number(preview.counts?.added||0)+' added</span><span class="ut-diff-removed">−'+Number(preview.counts?.removed||0)+' removed</span><span>'+Number(preview.counts?.modified||0)+' modified</span></div>'+
+   '<div class="ut-diff-list">'+(files||'<p>No file differences within the declared scope.</p>')+'</div>'+
+   (preview.next_offset!==null?'<button type="button" class="ut-small-button" data-ut-more-diff>Load more changes</button>':'')+text+'</section>';
+ }
+ async function loadDiff(path){
+  const uid=s.activeUid,ticket=s.updateTickets.get(uid);if(!ticket||s.working)return;
+  const seq=s.detailSeq;try{const diff=await api({action:"update_diff",ticket,relative_path:path});if(seq!==s.detailSeq||uid!==s.activeUid)return;s.detail={...s.detail,diff};renderDetail();}catch(error){actionError(error);}
+ }
+ async function moreDiff(){
+  const uid=s.activeUid,offset=s.detail?.preview?.next_offset,ticket=s.updateTickets.get(uid);if(!ticket||offset===null||offset===undefined||s.working)return;
+  const seq=s.detailSeq;try{const page=await api({action:"update_preview",ticket,offset});if(seq!==s.detailSeq||uid!==s.activeUid)return;s.detail={...s.detail,preview:{...page,files:[...s.detail.preview.files,...page.files]}};renderDetail();}catch(error){actionError(error);}
+ }
+ function updateClick(event){
+  const apply=event.target.closest("[data-ut-apply]");
+  if(apply){if(!s.selectionMode)void applyUpdates([apply.dataset.utApply]);return true;}
+  const file=event.target.closest("[data-ut-diff]");
+  if(file){void loadDiff(file.dataset.utDiff);return true;}
+  if(event.target.closest("[data-ut-more-diff]")){void moreDiff();return true;}
+  return false;
+ }
+ async function applyUpdates(ids){
+  if(s.working||!s.updateMode)return;
+  const targets=[...new Set(ids)].filter(uid=>s.updateTickets.has(uid));
+  if(!targets.length)return;
+  busy(true);let completed=0,blocked=0,recovery=false;
+  try{
+   // Explicit user action, no background polling: each server response
+   // advances one bounded transaction or file staging batch.
+   for(let i=0;i<targets.length&&!recovery;i+=12){
+    let tickets=targets.slice(i,i+12).map(uid=>s.updateTickets.get(uid));
+    while(tickets.length){
+     const first=tickets[0],uid=[...s.updateTickets].find(([,v])=>v===first)?.[0];
+     const continuation=s.updateContinuations.get(first);
+     elements.updateResults.textContent="Updating "+completed+" of "+targets.length+"…";
+     const batch=await api({action:"apply_updates",tickets,...(continuation?{continuation}:{})});
+     if(!Array.isArray(batch.results)||batch.results.length!==1||!Array.isArray(batch.remaining_tickets))throw Error("Invalid update batch response.");
+     const result=batch.results[0];
+     if(result.uid!==uid)throw Error("Unexpected update identity.");
+     if(result.phase==="staging"){
+      if(typeof batch.continuation!=="string"||batch.remaining_tickets[0]!==first)throw Error("Invalid staging continuation.");
+      s.updateContinuations.set(first,batch.continuation);
+      elements.updateResults.textContent="Preparing "+uid+" | "+result.remaining_files+" files remaining";
+     }else{
+      if(batch.remaining_tickets.includes(first))throw Error("Update batch did not advance.");
+      s.updateContinuations.delete(first);
+      if(result.phase==="complete"){completed++;s.updateTickets.delete(uid);s.selection.delete(uid);s.updateFailures.delete(uid);s.utilities=s.utilities.filter(u=>u.uid!==uid);if(s.activeUid===uid)clearUpdateDetail();}
+      else{blocked++;s.updateFailures.set(uid,result.reason||result.phase);}
+     }
+     tickets=batch.remaining_tickets;
+     if(batch.recovery_required){recovery=true;throw Error("Update requires journal reconciliation: "+(result.mutation_id||uid));}
+    }
+   }
+   elements.updateResults.textContent=completed+" updated"+(blocked?" | "+blocked+" blocked; inspect or recheck":"");
+  }catch(error){elements.updateResults.textContent="Update stopped: "+(error.message||String(error));}
+  finally{busy(false);renderList();syncModes();}
+ }
+ elements.updateCheck.addEventListener("click",()=>void checkUpdates());
+ elements.updateExit.addEventListener("click",()=>void exitUpdateMode());
+ elements.selectAll.addEventListener("click",()=>{if(s.updateMode&&s.selectionMode&&!s.working){for(const uid of s.updateTickets.keys())s.selection.add(uid);syncModes();}});
+ elements.deselectAll.addEventListener("click",()=>{s.selection.clear();syncModes();});
+ elements.updateAll.addEventListener("click",()=>{
+  if(!s.updateMode||!s.selectionMode||s.working||!s.selection.size)return;
+  s.pendingUpdates=[...s.selection];elements.updateConfirmCopy.textContent="Update "+s.pendingUpdates.length+" selected utilit"+(s.pendingUpdates.length===1?"y":"ies")+" to the pinned upstream revisions? Managed snapshots will be replaced.";
+  elements.updateConfirm.showModal();
+ });
+ elements.updateConfirmNo.addEventListener("click",()=>elements.updateConfirm.close());
+ elements.updateConfirmYes.addEventListener("click",()=>{const ids=s.pendingUpdates.slice();elements.updateConfirm.close();void applyUpdates(ids);});
+ elements.updateConfirm.addEventListener("close",()=>{s.pendingUpdates=[];});
  elements.list.addEventListener("click",event=>{
+  if(s.updateMode&&updateClick(event))return;
   const units=event.target.closest("[data-ut-unit]");
   if(units&&["binary","decimal"].includes(units.dataset.utUnit)){
    s.fileUnits=units.dataset.utUnit;
@@ -888,6 +989,7 @@ export function initColosseumUtilities(){
    elements.inspector.replaceChildren();
  });
  elements.inspector.addEventListener("click",event=>{
+  if(s.updateMode&&updateClick(event))return;
   const units=event.target.closest("[data-ut-unit]");
   if(units&&["binary","decimal"].includes(units.dataset.utUnit)){
    s.fileUnits=units.dataset.utUnit;
@@ -929,12 +1031,8 @@ export function initColosseumUtilities(){
  elements.query.addEventListener("search",()=>void loadPage(0,null));
  elements.sort.addEventListener("change",()=>void loadPage(0,null));
  async function refreshCatalog(){
-  if(s.working)return;
-  const selectedBeforeRefresh=selectedUtility();
-  s.collectionChoices=null;elements.updateResults.textContent="";
-  // Updates are read-only and run only on explicit user refresh.
-  // Initial route entry, search, filters and pagination remain list-only.
-  if(await loadPage(0,null))await checkUpdates(selectedBeforeRefresh);
+  if(s.working||s.updateMode)return;
+  s.collectionChoices=null;elements.updateResults.textContent="";await loadPage(0,null);
  }
  elements.refresh.addEventListener("click",()=>void refreshCatalog());
  elements.filterToggle.addEventListener("click",()=>{
@@ -1018,7 +1116,7 @@ export function initColosseumUtilities(){
     // Collections clears transient edit/select sessions on navigation away.
     s.renamingUid=null;s.renameInitial="";s.renameDrafts.clear();
     s.selectionMode=false;s.selectionTransitioning=false;s.editMode=false;s.editTransitioning=false;
-    s.selection.clear();
+    s.selection.clear();s.updateMode=false;s.updateTickets.clear();s.updateContinuations.clear();s.updateFailures.clear();
     root.classList.remove("ut-entering-selection","ut-leaving-selection","ut-entering-edit","ut-leaving-edit");
     syncModes();
     if(elements.editor.open)elements.editor.close();

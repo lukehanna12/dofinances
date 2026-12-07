@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {initColosseumUtilities,utilityFiltersFromFields,utilitySearchIndex,utilityCanManage} from "../sites/_apex/app/assets/utilities.js";
+import {initColosseumUtilities,utilityFiltersFromFields,utilitySearchIndex,utilityCanManage,utilityCanEdit} from "../sites/_apex/app/assets/utilities.js";
 import {validateUtilityAnnotation} from "../sites/_apex/app/assets/utility-editorial-ui.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const html=source("sites/_apex/app/index.html");
@@ -97,21 +97,27 @@ test("Static asset counts and file lists are read on demand, not assembled from 
  assert.ok(js.includes("s.detail?.utility?.uid===utility.uid"));
  assert.ok(!js.includes("Array.from({length:13}"));
 });
-test("Update inspection is manual, bounded, and cannot change the catalog",()=>{
- assert.ok(js.includes('elements.refresh.addEventListener("click",()=>void refreshCatalog())'));
- assert.ok(js.includes('if(await loadPage(0,null))await checkUpdates(selectedBeforeRefresh)'));
- assert.ok(!js.includes('elements.updates.addEventListener'));
- assert.ok(js.includes('const body={action:"updates"}'));
+test("Pinned update mode is explicit, scans all pages and batches only verified candidates",()=>{
+ assert.ok(js.includes('elements.updateCheck.addEventListener("click",()=>void checkUpdates())'));
+ assert.ok(js.includes('elements.updateExit.addEventListener("click",()=>void exitUpdateMode())'));
+ assert.ok(js.includes('const body={action:"updates",limit:30}'));
  assert.ok(js.includes('["local","cloud"].includes(utility?.route)'));
  assert.ok(js.includes('["official","third_party"].includes(utility?.author)'));
  assert.ok(js.includes('["safe_update","manual_update"].includes(utility?.source_mode)'));
- assert.ok(js.includes('if(!updateEligible(chosen))'));
  assert.ok(js.includes('body.after_uid=afterUid'));
- assert.ok(js.includes('checkUpdates(null,data.next_after_uid,total)'));
- assert.ok(js.includes('Array.isArray(data?.results)'));
- assert.ok(!/loadPage\(0,null\)[\s\S]*checkUpdates\(\)/.test(js.slice(js.lastIndexOf("renderFilterControls();"))));
+ assert.ok(js.includes('candidate.status==="update_available"'));
+ assert.ok(js.includes('typeof candidate.update_ticket==="string"'));
+ assert.ok(js.includes('action:"apply_updates"'));
+ assert.ok(js.includes('action:"update_preview"'));
+ assert.ok(js.includes('action:"update_diff"'));
+ assert.ok(js.includes('batch.recovery_required'));
+ assert.ok(js.includes('elements.updateConfirm.showModal()'));
+ assert.ok(js.includes('elements.updateConfirmYes.addEventListener'));
  assert.ok(!/setInterval|setTimeout|requestAnimationFrame|MutationObserver|IntersectionObserver/.test(js));
  assert.ok(!/setInterval|setTimeout|requestAnimationFrame|MutationObserver|IntersectionObserver/.test(css));
+ for(const route of ["local","cloud"])for(const source_mode of ["safe_update","manual_update","user_update"])assert.equal(utilityCanEdit({uid:"a012bc",route,source_mode}),true);
+ for(const route of ["direct","ported"])assert.equal(utilityCanEdit({uid:"a012bc",route,source_mode:"safe_update"}),false);
+ assert.equal(utilityCanEdit({uid:"a012bc",route:"cloud",source_mode:"remote"}),false);
 });
 test("Read-only Utilities endpoint retains the existing sole-owner security stack",()=>{
  assert.ok(edge.includes('const utilities=pathname==="/api/colosseum/utilities"'));
@@ -191,11 +197,11 @@ test("Utilities dock uses full circular Add and invariant Select glyph dimension
  assert.match(css,/width:calc\(19px \* var\(--ut-dock-scale\)\)/);
  assert.match(css,/--ut-dock-scale:1\.5/);
  assert.ok(view.includes('id="ut-refresh"'));
- assert.ok(view.includes('Refresh utilities and check for updates'));
- assert.doesNotMatch(view,/id="ut-update-check"|id="ut-update-tooltip"|Meta\+Shift\+U/);
- assert.doesNotMatch(css,/ut-refresh-stack|ut-update-check/);
- assert.ok(js.includes('if(await loadPage(0,null))await checkUpdates(selectedBeforeRefresh)'));
- assert.doesNotMatch(js,/elements\.updates|KeyU/);
+ assert.ok(view.includes('Refresh utilities'));
+ assert.ok(view.includes('id="ut-update-check"'));assert.ok(view.includes('id="ut-update-exit"'));
+ assert.match(css,/\.ut-row-update/);
+ assert.ok(js.includes('elements.updateCheck.addEventListener("click",()=>void checkUpdates())'));
+ assert.ok(js.includes("elements.updateAll"));
 });
 test("Shared non-dashboard canvas and scroll-title template has one owner",async()=>{
  const commonCss=source("sites/_apex/app/assets/workspace-title.css");
@@ -285,7 +291,7 @@ test("Tooltips and shortcuts are scoped to Utilities and avoid input interceptio
     "Missing route-scoped shortcut on "+id);
  }
  assert.match(view,/id="ut-refresh"[^>]*aria-keyshortcuts="Control\+Shift\+R"/);
- assert.doesNotMatch(view,/ut-update-tooltip|ut-update-check|Meta\+Shift\+U/);
+ assert.ok(view.includes('id="ut-update-confirm"'));
  for(const id of ["ut-search-tooltip","ut-add-tooltip","ut-edit-tooltip","ut-refresh-tooltip"])
   assert.ok(view.includes('id="'+id+'"'));
  assert.match(js,/root\.closest\("\.view"\)\?\.hidden\|\|document\.querySelector\("dialog\[open\]"\)/);
