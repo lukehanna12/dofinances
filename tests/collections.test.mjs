@@ -1587,7 +1587,7 @@ test("Collections search filters paginated collection records without modifying 
 test("Utility search keeps desktop/mobile input focus and local editor drafts intact",()=>{
  const card=js.slice(js.indexOf('function cardMarkup(){'),js.indexOf('function filterUtilityRows(){'));
  assert.ok(card.includes('data-cs-utility-index'));
- assert.ok(card.includes('[item.name||uid,uid,annotation.context,routes||""]'));
+ assert.ok(card.includes('[item.name||uid,uid,annotation.notes,routes||""]'));
  assert.ok(card.includes('No utilities match your search.'));
  assert.ok(card.includes('data-cs-utility-results role="status" aria-live="polite"'));
  const filter=js.slice(js.indexOf('function filterUtilityRows(){'),js.indexOf('function renderCard(){'));
