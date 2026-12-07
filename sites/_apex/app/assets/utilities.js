@@ -69,6 +69,18 @@ export function utilityNumericFilters({min="",max="",minUnit="MiB",maxUnit="MiB"
 }
 export function utilityCanManage(utility){return !!utility&&UID.test(utility.uid)&&utility.enabled!==0&&["direct","cloud"].includes(utility.route);}
 export function utilityCanEdit(utility){return !!utility&&UID.test(utility.uid)&&["local","cloud"].includes(utility.route)&&["safe_update","manual_update","user_update"].includes(utility.source_mode);}
+// The owner bridge has a 16 KiB request bound. Pack by actual UTF-8 bytes
+// and the router's candidate limit, leaving room for the signed envelope.
+export function utilityUpdateRequest(tickets,continuation){
+ const body={action:"apply_updates",tickets:[],...(continuation?{continuation}:{})};
+ const encoder=new TextEncoder();
+ for(const ticket of tickets.slice(0,30)){
+  body.tickets.push(ticket);
+  if(encoder.encode(JSON.stringify(body)).byteLength>15000){body.tickets.pop();break;}
+ }
+ if(!body.tickets.length)throw Error("The update ticket exceeds the authenticated request limit.");
+ return body;
+}
 // Bounded line-level diff. For very large line products use a conservative
 // common-prefix/suffix diff, never an unbounded quadratic allocation.
 export function utilityLineDiff(before,after){
@@ -203,7 +215,7 @@ export function initColosseumUtilities(){
  });
  function busy(value){
   s.working=value;
-  root.querySelectorAll('[data-ut-apply]').forEach(button=>button.disabled=value);
+  root.querySelectorAll('[data-ut-apply]').forEach(button=>button.disabled=value||s.selectionMode);
   elements.updateCheck.disabled=value||s.editMode||s.selectionTransitioning||s.editTransitioning;elements.updateExit.disabled=value;
   elements.updateAll.disabled=value||!s.selection.size;elements.selectAll.disabled=value||!s.utilities.length;elements.deselectAll.disabled=value||!s.selection.size;
   elements.add.disabled=value||s.updateMode||s.editMode||s.selectionMode||s.editTransitioning||s.selectionTransitioning;
@@ -274,7 +286,7 @@ export function initColosseumUtilities(){
     '<span class="ut-title-expanded">'+title+'</span></span>'+
     '<span class="ut-row-sub"><span class="ut-row-uid">'+uid+'</span><span class="ut-row-separator"> - </span><span class="ut-row-class">'+esc(plain(utility.class))+'</span></span></span>'+
     '<span class="ut-chevron">'+ICON_DOWN+'</span></button>'+
-    (s.updateMode?'<button type="button" class="ut-small-button ut-row-update" data-ut-apply="'+uid+'"'+(s.working?' disabled':'')+'>Update</button>':'')+
+    (s.updateMode?'<button type="button" class="ut-small-button ut-row-update" data-ut-apply="'+uid+'"'+(s.working||s.selectionMode?' disabled':'')+'>Update</button>':'')+
     '<button type="button" class="ut-row-pick" data-ut-pick="'+uid+'" aria-label="'+(selected?'Deselect ':'Select ')+title+'" aria-pressed="'+String(selected)+'"'+pickInactive+'><span class="ut-select-bubble" aria-hidden="true">'+PICK_CHECK+'</span></button>'+
     '<span class="ut-name-field" data-ut-name-field="'+uid+'">'+
      '<span class="ut-name-editor"><span class="ut-name-measure" aria-hidden="true">'+(name||' ')+'</span>'+
@@ -683,6 +695,7 @@ export function initColosseumUtilities(){
     input("type","Catalog type",{select:["resource","tool","server"],def:"resource"})+
     input("cardinality","Cardinality",{select:["solo","registry","router","index","directory"],def:"solo"})+
     input("source_mode","Source mode",{select:["user_update","manual_update","safe_update","remote"],def:"user_update"})+
+    '<p class="ut-action-note ut-wide">Safe update: website or automatic client updates. Manual update: website updates only. User update: custom website changes or an explicitly selected Git revision only. Remote: external reference.</p>'+
     input("platform","Platform",{select:["agnostic","apple","linux","microsoft"],def:"agnostic"})+
     input("author","Author",{select:["self","official","third_party"],def:"self"})+
     input("runtime","Runtime",{def:"web"})+
@@ -903,7 +916,7 @@ export function initColosseumUtilities(){
   const text=file?'<div class="ut-diff-text"><h3>'+esc(file.relative_path)+'</h3>'+(file.text_available?
    '<div class="ut-unified-diff" role="region" aria-label="Line differences"><pre>'+utilityLineDiff(file.before_text,file.after_text).map(line=>'<span class="ut-diff-line ut-diff-'+line.kind+'">'+(line.kind==="added"?"+ ":line.kind==="removed"?"− ":"  ")+esc(line.text)+'</span>').join("")+'</pre></div>':
    '<p>Binary or large file: content identity and size differ; text preview unavailable.</p>')+'</div>':'';
-  return '<section class="ut-card ut-update-card"><div class="ut-card-header"><div><p class="ut-overline">'+(utility.explicit_version?"Selected Git version":"Pinned upstream update")+'</p><h2>'+esc(utility.name)+'</h2></div><button class="ut-small-button ut-primary" type="button" data-ut-apply="'+esc(utility.uid)+'">Update</button></div>'+
+  return '<section class="ut-card ut-update-card"><div class="ut-card-header"><div><p class="ut-overline">'+(utility.explicit_version?"Selected Git version":"Pinned upstream update")+'</p><h2>'+esc(utility.name)+'</h2></div><button class="ut-small-button ut-primary" type="button" data-ut-apply="'+esc(utility.uid)+'"'+(s.working||s.selectionMode?' disabled':'')+'>Update</button></div>'+
    '<dl class="ut-meta">'+metadata("From",preview.saved_revision)+metadata("To",preview.observed_revision)+'</dl>'+
    (preview.edited?'<p class="ut-action-note">This utility has been edited. The upstream update replaces its managed snapshot.</p>':'')+
    (preview.route==="local"?'<p class="ut-action-note">Updates the catalog source revision, not the independently managed native installation.</p>':'')+
@@ -957,16 +970,18 @@ export function initColosseumUtilities(){
   try{
    // Explicit user action, no background polling: each server response
    // advances one bounded transaction or file staging batch.
-   for(let i=0;i<targets.length&&!recovery;i+=12){
-    let tickets=targets.slice(i,i+12).map(uid=>s.updateTickets.get(uid));
-    while(tickets.length){
+   let tickets=targets.map(uid=>s.updateTickets.get(uid));
+   while(tickets.length&&!recovery){
      const first=tickets[0],uid=[...s.updateTickets].find(([,v])=>v===first)?.[0];
      const continuation=s.updateContinuations.get(first);
      elements.updateResults.textContent="Updating "+completed+" of "+targets.length+"…";
-     const batch=await api({action:"apply_updates",tickets,...(continuation?{continuation}:{})});
+     const request=utilityUpdateRequest(tickets,continuation);
+     const batch=await api(request);
      if(!Array.isArray(batch.results)||batch.results.length!==1||!Array.isArray(batch.remaining_tickets))throw Error("Invalid update batch response.");
      const result=batch.results[0];
      if(result.uid!==uid)throw Error("Unexpected update identity.");
+     const expected=result.phase==="staging"?request.tickets:request.tickets.slice(1);
+     if(JSON.stringify(batch.remaining_tickets)!==JSON.stringify(expected))throw Error("Unexpected update batch continuation.");
      if(result.phase==="staging"){
       if(typeof batch.continuation!=="string"||batch.remaining_tickets[0]!==first)throw Error("Invalid staging continuation.");
       s.updateContinuations.set(first,batch.continuation);
@@ -977,9 +992,8 @@ export function initColosseumUtilities(){
       if(result.phase==="complete"){completed++;s.updateTickets.delete(uid);s.selection.delete(uid);s.updateFailures.delete(uid);s.utilities=s.utilities.filter(u=>u.uid!==uid);if(s.activeUid===uid)clearUpdateDetail();}
       else{blocked++;s.updateFailures.set(uid,result.reason||result.phase);}
      }
-     tickets=batch.remaining_tickets;
+     tickets=[...batch.remaining_tickets,...tickets.slice(request.tickets.length)];
      if(batch.recovery_required){recovery=true;throw Error("Update requires journal reconciliation: "+(result.mutation_id||uid));}
-    }
    }
    elements.updateResults.textContent=completed+" updated"+(blocked?" | "+blocked+" blocked; inspect or recheck":"");
   }catch(error){elements.updateResults.textContent="Update stopped: "+(error.message||String(error));}

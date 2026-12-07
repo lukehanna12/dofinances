@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {initColosseumUtilities,utilityFiltersFromFields,utilitySearchIndex,utilityCanManage,utilityCanEdit,utilityLineDiff} from "../sites/_apex/app/assets/utilities.js";
+import {initColosseumUtilities,utilityFiltersFromFields,utilitySearchIndex,utilityCanManage,utilityCanEdit,utilityLineDiff,utilityUpdateRequest} from "../sites/_apex/app/assets/utilities.js";
 import {validateUtilityAnnotation} from "../sites/_apex/app/assets/utility-editorial-ui.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const html=source("sites/_apex/app/index.html");
@@ -378,4 +378,18 @@ test("Exact Git versions require authenticated review and confirmation; line dif
  const large=utilityLineDiff(a,b);
  assert.equal(large.length,2000);
  assert.equal(large.filter(x=>x.kind==="removed").length,1000);
+});
+
+
+test("update transport batches by actual UTF-8 request bytes and preserves ticket order",()=>{
+ const tickets=Array.from({length:40},(_,i)=>i+"-"+"x".repeat(990));
+ const body=utilityUpdateRequest(tickets,"c".repeat(500));
+ assert.equal(body.action,"apply_updates");assert.equal(body.continuation.length,500);
+ assert.ok(body.tickets.length<30);assert.deepEqual(body.tickets,tickets.slice(0,body.tickets.length));
+ assert.ok(new TextEncoder().encode(JSON.stringify(body)).byteLength<=15000);
+ const short=utilityUpdateRequest(Array.from({length:40},(_,i)=>String(i)));
+ assert.equal(short.tickets.length,30);assert.equal(short.continuation,undefined);
+ assert.throws(()=>utilityUpdateRequest(["x".repeat(16000)]),/request limit/);
+ assert.throws(()=>utilityUpdateRequest([]),/request limit/);
+ assert.match(js,/tickets=\[\.\.\.batch\.remaining_tickets,\.\.\.tickets\.slice\(request\.tickets\.length\)\]/);
 });
