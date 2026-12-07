@@ -1155,7 +1155,7 @@ test("Per-collection member hide/show is owner-only and scoped to that membershi
  assert.ok(!js.includes('request("catalog.update"'),"Never mutate catalog visibility");
 });
 test("Direct-membership ratings use half-star toggling without zero or X controls",()=>{
- assert.ok(js.includes('state.detail?.utility_metadata?.[uid]'));
+ assert.ok(js.includes('state.detail?.utilities?.[uid]'));
  assert.ok(js.includes('const annotation=memberAnnotation(uid)'));
  assert.ok(js.includes('const editingMember=localEditorActive()'));
  assert.ok(js.includes('const hasRating=annotation.rating!==null'));
@@ -1185,7 +1185,7 @@ test("Local Done persists description and member annotations with strict seriali
  assert.ok(save.includes('confirmDescriptionEdit()'));
  assert.ok(save.includes('request("edit",{original_name:col.name,desc:description,expected_revision:revision})'));
  assert.ok(save.includes('for(const [key,annotation] of state.memberDrafts)'));
- assert.ok(save.includes('collectionId!==id||!state.detail.utility_uids?.includes(uid)'));
+ assert.ok(save.includes('collectionId!==id||!hasMember(state.detail,uid)'));
  assert.ok(save.includes('request("annotate",{'));
  assert.ok(save.includes('name:col.name,utility_uid:uid,user_rating:annotation.rating,"user_notes":annotation["user_notes"],hidden:annotation.hidden'));
  assert.ok(save.includes('expected_revision:revision'));
@@ -1280,7 +1280,7 @@ test("Utilities selection bubbles animate from the right with mounted rows",()=>
  assert.ok(css.includes('#cs-root.cs-utility-selecting .cs-utility-pick{width:26px;margin-left:8px;overflow:visible;opacity:1;visibility:visible;transform:translateX(0)'));
  assert.ok(css.includes('#cs-root .cs-utility-pick[aria-pressed="true"] .cs-select-bubble'));
  assert.ok(js.includes('const button=event.target.closest(".cs-utility-pick")'));
- assert.ok(js.includes('if(!isUid(uid)||!state.detail.utility_uids?.includes(uid))return;'));
+ assert.ok(js.includes('if(!isUid(uid)||!hasMember(state.detail,uid))return;'));
  assert.ok(!js.includes('root.addEventListener("change",event=>{'));
  assert.ok(js.includes('await waitForVisualMotion(visible,"width")'));
 });
@@ -1308,7 +1308,7 @@ test("Native trash confirmation lists exact utility names, guards writes and pre
  assert.ok(confirmation.includes('evictDialog.showModal()'));
  assert.ok(confirmation.includes('if(!pending||!evictDialog.open||state.busy||!state.selecting'));
  assert.ok(confirmation.includes('state.detail.revision!==pending.revision'));
- assert.ok(confirmation.includes('pending.uids.some(uid=>!state.selected.has(uid)||!state.detail.utility_uids.includes(uid))'));
+ assert.ok(confirmation.includes('pending.uids.some(uid=>!state.selected.has(uid)||!hasMember(state.detail,uid))'));
  assert.ok(confirmation.includes('await request("evict",{name:pending.name,utility_uids:pending.uids,expected_revision:pending.revision})'));
  assert.ok(!confirmation.includes('confirm('),"No browser-native confirmation with unnamed records");
  assert.ok(js.includes('evictDialog.addEventListener("cancel",event=>{if(state.busy)event.preventDefault();})'));
@@ -1712,11 +1712,11 @@ test("Collections popup searches owner catalog by name or UID and saves membersh
  assert.match(modal,/const now=getSnapshot\(\)/);
  assert.match(modal,/now\.revision!==s\.revision/);
  assert.match(modal,/await admit\(\{id:s\.id,name:s\.name,revision:s\.revision\},ids\)/);
- assert.match(modal,/result\.utility_uids\?\.includes\(id\)/);
+ assert.match(modal,/Object\.hasOwn\(result\.utilities\?\?\{\},id\)/);
  assert.match(modal,/await onSaved\(saved,ids\)/);
  assert.match(js,/expected_revision:current\.revision/);
  assert.match(js,/await loadList\(\{focusId:current\.id\}\)/);
- assert.match(js,/uids\.every\(uid=>state\.detail\?\.utility_uids\?\.includes\(uid\)\)/);
+ assert.match(js,/uids\.every\(uid=>hasMember\(state\.detail,uid\)\)/);
  assert.match(js,/admission\.open\(\)/);
  assert.match(js,/admission\.close\(\)/);
  assert.match(css,/#cs-root \.cs-admit-row\[aria-pressed="true"\]/);
@@ -1748,5 +1748,18 @@ test("Collection editor consumes canonical user_rating and retains zero on unrel
  assert.ok(editor.includes('const originalRating=original?.user_rating??original?.["user-rating"]??original?.rating'));
  assert.ok(editor.includes('if(changes.rating===0)next.rating=null'));
  assert.ok(js.includes('state.detail.utility_metadata=updated.utility_metadata'));
- assert.ok(!js.includes('...state.detail.utility_metadata?.[uid],...annotation'));
+ assert.ok(!js.includes('...state.detail.utilities?.[uid],...annotation'));
+});
+
+test("Unified collection manifest is used directly and mutation merges preserve only display names",async()=>{
+ const {collectionMemberIds,mergeCollectionUtilities}=await import("../sites/_apex/app/assets/collections.js");
+ const original={utilities:{"000001":{name:"First",route_mode:"cloud",source_uid:"s1",context:"Old",hidden:true,user_rating:5,user_notes:"Old note"},"000002":{name:"Second",route_mode:"direct",source_uid:"s2",context:"",hidden:false}}};
+ const updated={utilities:{"000001":{route_mode:"cloud",source_uid:"s1",context:"New",hidden:false},"000003":{route_mode:"local",source_uid:"s3",context:"",hidden:false}}};
+ assert.deepEqual(collectionMemberIds(original),["000001","000002"]);
+ assert.deepEqual(collectionMemberIds({utilities:{}}),[]);
+ assert.deepEqual(collectionMemberIds(null),[]);
+ assert.deepEqual(mergeCollectionUtilities(original,updated),{"000001":{...updated.utilities["000001"],name:"First"},"000003":updated.utilities["000003"]});
+ assert.ok(js.includes('manifest_format:"utilities"'));
+ assert.ok(!js.includes("state.detail.utility_metadata"));
+ assert.ok(!js.includes("state.detail.utility_uids"));
 });

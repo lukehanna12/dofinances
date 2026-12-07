@@ -119,7 +119,7 @@ export function initCollectionsAdmission({root,getSnapshot,admit,onSaved}){
     try{
       const result=await admit({id:s.id,name:s.name,revision:s.revision},ids);
       if(result?.collection_id!==s.id||!Number.isSafeInteger(result.revision)||
-         !ids.every(id=>result.utility_uids?.includes(id)))
+         !ids.every(id=>Object.hasOwn(result.utilities??{},id)))
         throw Error("Colosseum did not confirm the membership update. Refresh to check the collection.");
       const saved={...s};
       dialog.close();
