@@ -203,6 +203,7 @@ export function initColosseumUtilities(){
  });
  function busy(value){
   s.working=value;
+  root.querySelectorAll('[data-ut-apply]').forEach(button=>button.disabled=value);
   elements.updateCheck.disabled=value||s.editMode||s.selectionTransitioning||s.editTransitioning;elements.updateExit.disabled=value;
   elements.updateAll.disabled=value||!s.selection.size;elements.selectAll.disabled=value||!s.utilities.length;elements.deselectAll.disabled=value||!s.selection.size;
   elements.add.disabled=value||s.updateMode||s.editMode||s.selectionMode||s.editTransitioning||s.selectionTransitioning;
@@ -361,7 +362,7 @@ export function initColosseumUtilities(){
  function startInlineRename(uid){
   if(!s.editMode||s.editTransitioning||s.working)return;
   const utility=s.utilities.find(x=>x.uid===uid);
-  if(!utilityCanManage(utility))return;
+  if(!utilityCanEdit(utility))return;
   if(s.renamingUid===uid)return;
   if(!finishInlineRename())return;
   const field=elements.list.querySelector('[data-ut-name-field="'+uid+'"]');
