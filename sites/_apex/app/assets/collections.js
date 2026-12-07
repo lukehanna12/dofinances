@@ -126,17 +126,19 @@ export function initColosseumCollections(){
  const memberAnnotation=uid=>{
    const key=membershipKey(state.activeId,uid);
    const value=state.memberDrafts.get(key)??state.detail?.utility_metadata?.[uid];
-   return {rating:validRating(value?.rating)&&value.rating>0?value.rating:null,"user-notes":typeof value?.["user-notes"]==="string"?value["user-notes"]:"",hidden:value?.hidden===true};
+   const rating=value?.["user-rating"]??value?.rating;
+   return {rating:validRating(rating)?rating:null,"user-notes":typeof value?.["user-notes"]==="string"?value["user-notes"]:"",hidden:value?.hidden===true};
  };
  function stageMemberAnnotation(uid,changes){
    if(!localEditorActive()||state.busy||!isUid(uid)||
       !state.detail?.utility_uids?.includes(uid)||!state.activeId)return;
    const next={...memberAnnotation(uid),...changes};
-   // Legacy zero values and explicit unrated both resolve to null.
-   if(next.rating===0)next.rating=null;
+   // Explicit UI clearing resolves to null; unrelated edits preserve stored zero.
+   if(changes.rating===0)next.rating=null;
    if(!validRating(next.rating)||typeof next["user-notes"]!=="string"||[...next["user-notes"]].length>250||typeof next.hidden!=="boolean")return;
    const original=state.detail.utility_metadata?.[uid];
-   const priorRating=validRating(original?.rating)&&original.rating>0?original.rating:null;
+   const originalRating=original?.["user-rating"]??original?.rating;
+   const priorRating=validRating(originalRating)?originalRating:null;
    if(next.rating===priorRating&&next["user-notes"]===(original?.["user-notes"]??"")&&next.hidden===(original?.hidden===true))
      state.memberDrafts.delete(membershipKey(state.activeId,uid));
    else state.memberDrafts.set(membershipKey(state.activeId,uid),next);
@@ -754,7 +756,7 @@ export function initColosseumCollections(){
        if(!Number.isSafeInteger(updated.revision))throw Error("Colosseum did not confirm the membership revision.");
        revision=updated.revision;col.revision=revision;
        state.detail.revision=revision;
-       state.detail.utility_metadata={...(state.detail.utility_metadata||{}),[uid]:{...state.detail.utility_metadata?.[uid],...annotation}};
+       state.detail.utility_metadata=updated.utility_metadata;
        state.memberDrafts.delete(key);
      }
      exitLocalEditor();

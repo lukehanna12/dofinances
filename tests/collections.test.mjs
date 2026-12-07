@@ -1148,7 +1148,7 @@ test("Per-collection member hide/show is owner-only and scoped to that membershi
  assert.ok(save.includes('typeof annotation.hidden!=="boolean"'));
  assert.ok(save.includes('name:col.name,utility_uid:uid,rating:annotation.rating,"user-notes":annotation["user-notes"],hidden:annotation.hidden'));
  assert.ok(save.includes('expected_revision:revision'));
- assert.ok(save.includes('state.detail.utility_metadata={...(state.detail.utility_metadata||{}),[uid]:{...state.detail.utility_metadata?.[uid],...annotation}}'));
+ assert.ok(save.includes('state.detail.utility_metadata=updated.utility_metadata'));
  assert.ok(css.includes('#cs-root .cs-member-visibility svg{width:16px;height:16px;pointer-events:none}'));
  assert.ok(css.includes('#cs-root .cs-member-visibility[aria-pressed="true"]{color:#8c8c8c}'));
  assert.ok(css.includes('#cs-root .cs-utility-is-hidden .cs-utility-name{opacity:.54}'));
@@ -1167,8 +1167,8 @@ test("Direct-membership ratings use half-star toggling without zero or X control
  assert.ok(js.includes('data-cs-value'));
  assert.ok(js.includes('stageMemberAnnotation(uid,{"user-notes":notes})'));
  assert.ok(js.includes('stageMemberAnnotation(uid,{rating:nextCollectionRating(memberAnnotation(uid).rating,value)})'));
- assert.ok(js.includes('if(next.rating===0)next.rating=null'));
- assert.ok(js.includes('const priorRating=validRating(original?.rating)&&original.rating>0?original.rating:null'));
+ assert.ok(js.includes('if(changes.rating===0)next.rating=null'));
+ assert.ok(js.includes('const priorRating=validRating(originalRating)?originalRating:null'));
  assert.ok(js.includes('state.memberDrafts.set(membershipKey(state.activeId,uid),next)'));
  assert.ok(js.includes('state.memberDrafts.delete(membershipKey(state.activeId,uid))'));
  assert.ok(js.includes('const annotationControls=(editingMember||hasRating)?'));
@@ -1731,7 +1731,7 @@ test("Authenticated membership editor reads, displays and saves notes independen
  assert.ok(!editor.includes('value?.context'));
  assert.ok(save.includes('"user-notes":annotation["user-notes"]'));
  assert.ok(!save.includes('context:annotation.context'));
- assert.ok(save.includes('...state.detail.utility_metadata?.[uid],...annotation'));
+ assert.ok(save.includes('state.detail.utility_metadata=updated.utility_metadata'));
  assert.ok(js.includes('value=memberAnnotation(uid)["user-notes"]'));
  assert.ok(js.includes('stageMemberAnnotation(uid,{"user-notes":notes})'));
  assert.ok(js.includes('esc(annotation["user-notes"])'));
@@ -1739,4 +1739,14 @@ test("Authenticated membership editor reads, displays and saves notes independen
  assert.ok(html.includes('>User notes<textarea id="cs-row-context" maxlength="250"'));
  assert.ok(html.includes('>Save user notes</button>'));
  assert.ok(html.includes('>Remove user notes</button>'));
+});
+
+test("Collection editor consumes canonical user-rating and retains zero on unrelated edits",()=>{
+ const editor=js.slice(js.indexOf("const memberAnnotation=uid=>{"),js.indexOf("function readStoredGeometry()"));
+ assert.ok(editor.includes('const rating=value?.["user-rating"]??value?.rating'));
+ assert.ok(editor.includes('rating:validRating(rating)?rating:null'));
+ assert.ok(editor.includes('const originalRating=original?.["user-rating"]??original?.rating'));
+ assert.ok(editor.includes('if(changes.rating===0)next.rating=null'));
+ assert.ok(js.includes('state.detail.utility_metadata=updated.utility_metadata'));
+ assert.ok(!js.includes('...state.detail.utility_metadata?.[uid],...annotation'));
 });
