@@ -104,6 +104,7 @@ test("Update inspection is manual, bounded, and cannot change the catalog",()=>{
  assert.ok(js.includes('const body={action:"updates"}'));
  assert.ok(js.includes('["local","cloud"].includes(utility?.route)'));
  assert.ok(js.includes('["official","third_party"].includes(utility?.author)'));
+ assert.ok(js.includes('["safe_update","manual_update"].includes(utility?.source_mode)'));
  assert.ok(js.includes('if(!updateEligible(chosen))'));
  assert.ok(js.includes('body.after_uid=afterUid'));
  assert.ok(js.includes('checkUpdates(null,data.next_after_uid,total)'));

@@ -826,7 +826,7 @@ export function initColosseumUtilities(){
    s.detailCache.set(s.activeUid,s.detail);renderDetail();
   }catch(error){actionError(error);}
  }
- const updateEligible=utility=>["local","cloud"].includes(utility?.route)&&["official","third_party"].includes(utility?.author);
+ const updateEligible=utility=>["local","cloud"].includes(utility?.route)&&["official","third_party"].includes(utility?.author)&&["safe_update","manual_update"].includes(utility?.source_mode);
  async function checkUpdates(previousSelection=null,afterUid=null,checkedCount=0){
   if(s.working)return;
   try{
@@ -836,7 +836,7 @@ export function initColosseumUtilities(){
    const body={action:"updates"};
    if(chosen?.uid){
     if(!updateEligible(chosen)){
-     elements.updateResults.textContent="This utility is excluded from update checking. Only non-self local and cloud utilities are eligible.";
+     elements.updateResults.textContent="This utility is excluded from update checking. Only non-self local and cloud utilities in safe_update or manual_update mode are eligible.";
      return;
     }
     body.inventory_uids=[chosen.uid];
