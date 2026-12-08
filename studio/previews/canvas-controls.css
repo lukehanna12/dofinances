@@ -700,7 +700,7 @@ body[data-studio-canvas=true] #studio-mosaic-lab button[data-canvas-icon=underli
 }
 body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset svg{stroke-width:2.2}
 body[data-studio-canvas=true] #canvas-tool-rail{
- --canvas-rail-inset:5px;padding:var(--canvas-rail-inset);
+ --canvas-rail-inset:5px;padding:var(--canvas-rail-inset);background:transparent;
 }
 body[data-studio-canvas=true] #canvas-tool-rail :is(.mosaic-simple-tabs,.canvas-secondary-tools){
  box-sizing:border-box;width:100%;padding:3px;gap:3px;align-items:center;
