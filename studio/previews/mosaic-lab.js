@@ -349,7 +349,7 @@ export function mountCanvasLab(){
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text,tintHost:tint}));
   rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
-  [...rail.querySelectorAll("button")].slice(0,9).forEach((button,i)=>button.setAttribute("aria-keyshortcuts","Control+Shift+"+(i+1)));
+  [...rail.querySelectorAll("button")].slice(0,9).forEach((button,i)=>button.setAttribute("aria-keyshortcuts","Meta+Shift+"+(i+1)));
   window.addEventListener("dofinances:canvas-layout",()=>apply(true),{signal});
   document.fonts?.addEventListener("loadingdone",()=>apply(true),{signal});
  }

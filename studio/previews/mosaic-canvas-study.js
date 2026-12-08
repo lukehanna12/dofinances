@@ -111,7 +111,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const plus=icon("canvas-zoom-in","Zoom in",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6m-3-3v6"/>');
  const resetView=icon("canvas-reset-view","Reset view",'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>');
  const zoomLabel=make("output",{textContent:"100%"});zoomLabel.setAttribute("aria-label","Canvas zoom");
- minus.setAttribute("aria-keyshortcuts","Control+Minus");plus.setAttribute("aria-keyshortcuts","Control+Plus");tools.append(minus,zoomLabel,plus,resetView);const quick=document.getElementById("canvas-inspector-quick");if(quick)left.append(quick);if(resetButton){resetButton.id="canvas-header-reset";actions.append(resetButton);}document.body.append(surface,tools);
+ minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");tools.append(minus,zoomLabel,plus,resetView);const quick=document.getElementById("canvas-inspector-quick");if(quick)left.append(quick);if(resetButton){resetButton.id="canvas-header-reset";actions.append(resetButton);}document.body.append(surface,tools);
  const bottomTint=document.getElementById("canvas-bottom-tint");
  const box=make("div",{className:"canvas-object-box"});box.hidden=true;
  ["nw","ne","sw","se"].forEach(c=>{const n=make("span",{className:"canvas-corner-thumb"});n.dataset.corner=c;box.append(n);});
@@ -203,7 +203,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  window.addEventListener("blur",()=>{for(const id of [...pointers.keys()])finish({pointerId:id});},{signal});
  surface.addEventListener("blur",()=>{delete surface.dataset.pointerFocus;});
  surface.addEventListener("keydown",e=>{if(e.target===editor)return;if(e.key==="Escape"){select(false);return;}if(e.key==="Enter"){e.preventDefault();select(true);openEditor();return;}if(selected&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key.length===1||e.key==="Backspace")){e.preventDefault();openEditor();if(e.key==="Backspace")editor.value=editor.value.slice(0,-1);else editor.value+=e.key;writeText?.(editor.value);editor.setSelectionRange(editor.value.length,editor.value.length);}});
- window.addEventListener("keydown",e=>{if(!e.ctrlKey||e.altKey||e.metaKey||e.shiftKey&&!["+" ,"="].includes(e.key))return;if(["+","=","-"].includes(e.key)){e.preventDefault();zoomAt(e.key==="-"?1/1.25:1.25);}}, {signal});
+ window.addEventListener("keydown",e=>{if(!e.metaKey||e.altKey||e.ctrlKey||e.shiftKey&&!["+" ,"="].includes(e.key))return;if(["+","=","-"].includes(e.key)){e.preventDefault();zoomAt(e.key==="-"?1/1.25:1.25);}}, {signal});
  const specimenObserver=new ResizeObserver(updateBox);specimenObserver.observe(specimen);
  window.addEventListener("dofinances:studio-mosaic-change",updateBox,{signal});
  function positionSpecimen(){

@@ -7,9 +7,9 @@ const target=e=>e.target instanceof Element?e.target.closest(selector):null;
 function railButtons(){return [...document.querySelectorAll("#canvas-tool-rail button")].slice(0,9);}
 export function shortcutFor(node){
  const i=railButtons().indexOf(node);
- if(i>=0)return {keys:["⌃","⇧",String(i+1)],aria:"Control Shift "+(i+1),shortcut:"Control+Shift+"+(i+1)};
- if(node.id==="canvas-zoom-in")return {keys:["⌃","+"],aria:"Control Plus",shortcut:"Control+Plus"};
- if(node.id==="canvas-zoom-out")return {keys:["⌃","−"],aria:"Control Minus",shortcut:"Control+Minus"};
+ if(i>=0)return {keys:["⌘","⇧",String(i+1)],aria:"Command Shift "+(i+1),shortcut:"Meta+Shift+"+(i+1)};
+ if(node.id==="canvas-zoom-in")return {keys:["⌘","+"],aria:"Command Plus",shortcut:"Meta+Plus"};
+ if(node.id==="canvas-zoom-out")return {keys:["⌘","−"],aria:"Command Minus",shortcut:"Meta+Minus"};
  return null;
 }
 function suppressNative(node){if(node.hasAttribute("title")){node.dataset.studioTooltip=node.title;node.removeAttribute("title");}}
@@ -37,6 +37,6 @@ document.addEventListener("pointerdown",hide,true);document.addEventListener("sc
 window.addEventListener("dofinances:studio-surface-changed",hide);
 window.addEventListener("keydown",e=>{
  if(e.key==="Escape"){hide();return;}
- if(!e.ctrlKey||!e.shiftKey||e.altKey||e.metaKey||!/^Digit[1-9]$/.test(e.code))return;
+ if(!e.metaKey||!e.shiftKey||e.altKey||e.ctrlKey||!/^Digit[1-9]$/.test(e.code))return;
  const n=railButtons()[Number(e.code.slice(-1))-1];if(!n||n.disabled)return;e.preventDefault();hide();n.click();
 });

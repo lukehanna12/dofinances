@@ -126,19 +126,23 @@ try{
     await evalJS('(()=>{const c=document.querySelector("#canvas-bottom-tint input");c.value="#4b95d2";c.dispatchEvent(new Event("input"))})()');
     await until('document.querySelector("#canvas-inspector-quick input").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the top picker");
     const rail=await evalJS('Array.from(document.querySelectorAll("#canvas-tool-rail button"),n=>n.getAttribute("aria-keyshortcuts"))');
-    assert.deepEqual(rail.slice(0,9),Array.from({length:9},(_,i)=>"Control+Shift+"+(i+1)));
+    assert.deepEqual(rail.slice(0,9),Array.from({length:9},(_,i)=>"Meta+Shift+"+(i+1)));
     p=await point("#canvas-tool-rail button");await mouse("mouseMoved",p.x,p.y);
     await until('document.getElementById("studio-tooltip")?.hasAttribute("data-visible")',"Shared tooltip");
-    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#studio-tooltip kbd"),n=>n.textContent)'),["⌃","⇧","1"]);
-    await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"!",code:"Digit1",modifiers:10});await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"!",code:"Digit1",modifiers:10});
-    await until('document.getElementById("studio-mosaic-drawer").dataset.section==="text"',"Ctrl Shift 1");
+    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#studio-tooltip kbd"),n=>n.textContent)'),["⌘","⇧","1"]);
+    await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"!",code:"Digit1",modifiers:12});await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"!",code:"Digit1",modifiers:12});
+    await until('document.getElementById("studio-mosaic-drawer").dataset.section==="text"',"Cmd Shift 1");
+    assert.ok(await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),before=d.dataset.section;const event=new KeyboardEvent("keydown",{key:"@",code:"Digit2",ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true});window.dispatchEvent(event);return !event.defaultPrevented&&d.dataset.section===before})()'),"Former Control shortcut is inactive");
+
     await pause(200);
     const activeRail=await evalJS('(()=>{const b=document.querySelector("#canvas-tool-rail button[aria-pressed=true]"),s=getComputedStyle(b);return {background:s.backgroundColor,border:s.borderTopColor,width:s.borderTopWidth}})()');
     assert.deepEqual(activeRail,{background:"rgb(81, 81, 88)",border:"rgba(0, 0, 0, 0.1)",width:"1px"});
-    await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"+",code:"Equal",modifiers:10});await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"+",code:"Equal",modifiers:10});
-    await until('+document.getElementById("canvas-viewport").dataset.zoom>1',"Ctrl Plus");
-    await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"-",code:"Minus",modifiers:2});await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"-",code:"Minus",modifiers:2});
-    await until('+document.getElementById("canvas-viewport").dataset.zoom===1',"Ctrl Minus");
+    await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"+",code:"Equal",modifiers:12});await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"+",code:"Equal",modifiers:12});
+    await until('+document.getElementById("canvas-viewport").dataset.zoom>1',"Cmd Plus");
+    await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"-",code:"Minus",modifiers:4});await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"-",code:"Minus",modifiers:4});
+    await until('+document.getElementById("canvas-viewport").dataset.zoom===1',"Cmd Minus");
+    assert.ok(await evalJS('(()=>{const v=document.getElementById("canvas-viewport"),before=v.dataset.zoom;const event=new KeyboardEvent("keydown",{key:"+",code:"Equal",ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true});window.dispatchEvent(event);return !event.defaultPrevented&&v.dataset.zoom===before})()'),"Former Control zoom shortcut is inactive");
+
     p=await point("#canvas-header-reset");await mouse("mouseMoved",p.x,p.y);
     await until('document.getElementById("studio-tooltip")?.hasAttribute("data-visible")',"Reset tooltip");
     assert.equal(await evalJS('document.querySelectorAll("#studio-tooltip kbd").length'),0);
