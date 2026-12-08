@@ -33,6 +33,48 @@ export function prepareStudioProjectTemplate(assets){
  // The original Home restoration, navigation history, reduced motion, and
  // 440ms optical dismissal remain the canonical router implementation.
  router=once(router,'  if(cssPromises.has(url))return cssPromises.get(url);','  if(cssPromises.has(url))return cssPromises.get(url);\n  const existing=[...document.querySelectorAll("link[rel=stylesheet]")].find(link=>new URL(link.href).pathname===new URL(url,location.origin).pathname);\n  if(existing?.sheet)return Promise.resolve();');
+ router='import {installStudioNavigation,isStudioShellRoute} from "/assets/studio-route-navigation.js";\n'+router;
+ // The route controller owns the current module, not the sidebar. Switching
+ // between two detail routes replaces only their stage and keeps GPU/DOM shell.
+ router=once(router,'      reopenPath=path;closeRoute();','      if(!busy)void switchStudioDetail(path);');
+ router=router.replaceAll('path+detailHash);','path+location.search+detailHash);');
+ router+=`
+async function switchStudioDetail(path){
+ if(!registry.has(path)||busy||!current||state==="exiting")return;
+ busy=true;
+ const token=++revision;
+ try{
+  const mount=await loadModule(path);
+  if(token!==revision)return;
+  current.unmount();current=null;activeRoute=null;
+  routeMount.replaceChildren();
+  outlet.scrollTop=0;
+  document.title=(path==="/themes"?"Themes":"Project Template")+" | DoFinances";
+  current=mount(routeMount,{onBack:()=>closeRoute({navigate:true}),onExitComplete:finishClose});
+  activeRoute=path;state=path.slice(1);
+  dispatchEvent(new Event("dofinances:public-route-mounted"));
+ }catch(error){
+  console.error("Studio route switch failed",error);
+  location.reload();
+ }finally{busy=false;}
+}
+installStudioNavigation(document.getElementById("studio-preview-sidebar"),target=>{
+ if(body.dataset.studioCanvas==="true"||!isStudioShellRoute(target.pathname)||busy||state==="exiting")return false;
+ const path=target.pathname.replace(/\\/+$/,"");
+ if(path===location.pathname.replace(/\\/+$/,""))return true;
+ if(path==="/landing-page"){
+  history.pushState({dofinancesPublic:true},"",target.pathname+target.search+target.hash);
+  if(current)closeRoute();else restoreHome();
+  return true;
+ }
+ if(!registry.has(path))return false;
+ if(current){
+  history.pushState({dofinancesPublic:true},"",target.pathname+target.search+target.hash);
+  void switchStudioDetail(path);
+ }else void openRoute(path,{push:true,detailHash:target.hash});
+ return true;
+});
+`;
  writeFileSync(route,router);
  const entry=join(assets,"public-projects-entry.js");
  let detail=readFileSync(entry,"utf8");

@@ -2,14 +2,17 @@
    other workspace screens. Navigation remains under workspace-nav.js. */
 import {observePublicLogoOval} from "./dashboard-public-icon-fade.js";
 import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable} from "./dashboard-glass-startup.js";
-observePublicLogoOval();
+// A detached Canvas inspector controls its parent via preference changes.
+// It has no optical output of its own and must never allocate a GPU device.
+const controlsOnly=document.body?.dataset.studioCanvas==="true"&&new URLSearchParams(location.search).has("mosaic-popout");
+if(!controlsOnly)observePublicLogoOval();
 let dashboardLoaded=false;
 function homeVisible(){
   const home=document.querySelector('.view.dashboard-home[data-view="dashboard"]');
   return !!home&&!home.hidden;
 }
 function activateDashboard(){
-  if(dashboardLoaded||!homeVisible())return;
+  if(controlsOnly||dashboardLoaded||!homeVisible())return;
   dashboardLoaded=true;
   void import("./dashboard-gpu-renderer.js").catch(async error=>{
     console.warn("Dashboard WebGPU unavailable",error);

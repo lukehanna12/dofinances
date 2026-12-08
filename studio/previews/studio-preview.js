@@ -21,6 +21,10 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   const wake=()=>window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
   function syncCurrentPage(){
     const current=location.pathname.replace(/\/+$/,"")||"/";
+    let update=sidebar.querySelector('a[href*="update-lp26.yml"]');
+    if(current==="/themes"&&!update){
+      update=document.createElement("a");update.href="https://github.com/lukehanna12/dofinances/actions/workflows/update-lp26.yml";update.target="_blank";update.rel="noopener noreferrer";update.title="Open the authenticated manual GitHub update workflow";update.textContent="Update LP26 ↗";sidebar.querySelector("nav")?.append(update);
+    }else if(current!=="/themes")update?.remove();
     for(const link of sidebar.querySelectorAll("a")){
       if(new URL(link.href).pathname.replace(/\/+$/,"")===current)link.setAttribute("aria-current","page");
       else link.removeAttribute("aria-current");

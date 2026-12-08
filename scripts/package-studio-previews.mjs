@@ -50,7 +50,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   fade=once(fade,'    const key=JSON.stringify([next,grid.clientHeight]);','    if(studioClock&&centered){const t=clamp01((760-width)/280);next[1]+=.60*(950/11)*t*t*(3-2*t);}\n    const key=JSON.stringify([next,grid.clientHeight]);');
   writeFileSync(fadePath,fade);
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css","canvas-controls.js","canvas-controls.css"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-route-navigation.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css","canvas-controls.js","canvas-controls.css"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");

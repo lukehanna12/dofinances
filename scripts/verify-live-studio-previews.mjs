@@ -382,6 +382,7 @@ try{
     console.log("PASS: Canvas perimeter controls, secondary shortcuts, responsive specimen space and closed-inspector recovery");
     await cmd("Page.navigate",{url:origin+"/canvas?mosaic-popout=1"});
     await until('document.body.dataset.mosaicPopout==="true"&&document.getElementById("studio-mosaic-lab")?.dataset.mounted==="true"',"detached Canvas editor");
+    assert.equal(await evalJS('!!window.__dashboardWebGPU||!!document.getElementById("dashboard-webgpu-scene")'),false,"Detached inspector must not initialize WebGPU");
     assert.equal(await evalJS('getComputedStyle(document.getElementById("studio-preview-sidebar")).display'),"none");
     assert.equal(await evalJS('document.querySelector("input[aria-label=Text]").value'),"Mosaic");
     await cmd("Page.navigate",{url:origin+"/landing-page"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
@@ -1151,8 +1152,10 @@ try{
   // The sidebar exposes the same canonical Studio page as the landing action.
   await evalJS('document.getElementById("studio-preview-toggle").click()');
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"',"Open sidebar for Project Template link");
+  await evalJS('window.__studioPersistentShell=document.getElementById("studio-preview-sidebar")');
   await evalJS('document.querySelector(\'#studio-preview-sidebar a[href="/project-template"]\').click()');
   await until('location.pathname==="/project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Sidebar Project Template destination");
+  assert.ok(await evalJS('window.__studioPersistentShell===document.getElementById("studio-preview-sidebar")'),"Landing to detail retains document and sidebar");
   assert.equal(await evalJS('document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent'),"Project Template");
   await evalJS('document.getElementById("studio-preview-collapse").click()');
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Close template sidebar");
@@ -1165,8 +1168,9 @@ try{
   assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").dataset.open'),"true");
   await evalJS('document.querySelector(\'#studio-preview-sidebar a[href="/themes"]\').click()');
   await until('location.pathname==="/themes"&&window.__dofPublicRouter?.state==="themes"&&!!document.querySelector("[data-project-detail=themes].is-settled")',"Themes sidebar destination and shared detail mount");
+  assert.ok(await evalJS('window.__studioPersistentShell===document.getElementById("studio-preview-sidebar")'),"Detail to detail retains the existing document");
   assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").getAnimations().filter(a=>a.transitionProperty==="transform").length'),0,"Restored sidebar must not replay expansion");
-  await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true',"Themes source ready");
+  try{await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true',"Themes source ready");}catch(error){console.error("Themes source diagnostic",await evalJS('(()=>{const h=document.querySelector("[data-project-detail-hero]"),p=h?.querySelector("img.project-showcase-photo"),t=document.querySelector("[data-project-detail-clock]"),a=window.__dashboardWebGPU;return {url:location.href,gpu:a?.status,errors:a?.errors,source:a?.themesLP26?.detailSource,regions:a?.projectGlass?.regions,hero:h?.getBoundingClientRect().toJSON(),photo:p&&{loaded:p.complete,width:p.naturalWidth,opacity:getComputedStyle(p).opacity,ready:h.classList.contains("is-photo-ready"),gpuReady:h.hasAttribute("data-project-art-gpu-ready")},title:t?.hasAttribute("data-glass-text-ready")}})()'));throw error;}
   assert.equal(await evalJS('document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent'),"Themes");
   assert.equal(await evalJS('document.querySelector("[data-project-detail-clock]").textContent.trim()'),"Themes");
   assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(e=>e.textContent)'),["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
