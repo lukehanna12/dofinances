@@ -34,7 +34,6 @@ export function initColosseumPermissions(){
  if(!root||root.dataset.ready==="true")return;
  root.dataset.ready="true";
  let state=null,working=false,pending=null,loadSeq=0,editingRow=null;
- let structuralState=null,structuralBusy=false;
  const $=id=>root.querySelector("#"+id);
  const show=(message,error=false)=>{const n=$("pm-notice");n.textContent=message||"";n.dataset.error=error?"true":"false";};
  const canEdit=()=>state?.source==="local"&&state.policyCurrent===true&&!working;
@@ -89,48 +88,7 @@ export function initColosseumPermissions(){
    return body;
   }finally{clearTimeout(timer);}
  }
- function renderStructural(message=""){
-  const button=$("pm-structural-toggle");
-  button.disabled=structuralBusy||!structuralState;
-  button.setAttribute("aria-checked",String(structuralState?.enabled===true));
-  button.setAttribute("aria-busy",String(structuralBusy));
-  $("pm-structural-status").textContent=message||(structuralBusy?"Updating cloud permission…":!structuralState?"Cloud permission unavailable. Refresh to retry.":structuralState.enabled?"Enabled":"Disabled");
- }
- function structuralResult(reply){
-  const value=reply?.structural;
-  if(typeof value?.enabled!=="boolean"||!Number.isSafeInteger(value.revision)||value.revision<0)
-   throw Error("Unexpected structural permission response.");
-  return value;
- }
- async function loadStructural(){
-  if(structuralBusy)return;
-  structuralBusy=true;renderStructural("Checking cloud permission…");
-  try{structuralState=structuralResult(await request("structural_status"));}
-  catch(error){structuralState=null;structuralBusy=false;renderStructural(error.message);return;}
-  structuralBusy=false;renderStructural();
- }
- async function setStructural(enabled){
-  if(structuralBusy||!structuralState||enabled===structuralState.enabled)return;
-  structuralBusy=true;renderStructural();
-  try{
-   structuralState=structuralResult(await request("structural_set",{enabled,expected_revision:structuralState.revision}));
-   if(structuralState.enabled!==enabled)throw Error("The permission was not changed.");
-   notify(enabled?"Full structural control enabled":"Full structural control disabled");
-  }catch(error){structuralState=null;structuralBusy=false;renderStructural(error.message+" Refresh to verify the current state.");return;}
-  structuralBusy=false;renderStructural();
- }
- $("pm-structural-toggle").addEventListener("click",()=>{
-  if(structuralBusy||!structuralState)return;
-  if(structuralState.enabled)void setStructural(false);
-  else $("pm-structural-confirm").showModal();
- });
- $("pm-structural-cancel").addEventListener("click",()=>$("pm-structural-confirm").close());
- $("pm-structural-enable").addEventListener("click",()=>{
-  $("pm-structural-confirm").close();void setStructural(true);
- });
  async function load(){
-  // The cloud-side toggle is independent of the Mac's availability.
-  void loadStructural();
   const seq=++loadSeq;
   const refresh=$("pm-refresh");
   refresh.disabled=true;

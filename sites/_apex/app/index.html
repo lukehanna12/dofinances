@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="/app/assets/project-showcase.css?artwork=rembrandt-cotan-v1-badges-v2">
   <link rel="stylesheet" href="/app/assets/dashboard-home.css">
   <script src="/app/assets/dashboard.js?project-art=v14" type="module"></script>
+  <script src="/app/assets/permissions-structural.js" type="module"></script>
   <script src="/app/assets/settings.js" type="module"></script>
   <script src="/app/assets/dashboard-home-loader.js" type="module"></script>
 </head>
@@ -796,7 +797,8 @@
                   <button type="button" id="pm-structural-toggle" class="pm-device-switch" role="switch" aria-labelledby="pm-structural-label" aria-describedby="pm-structural-copy pm-structural-status" aria-checked="false" disabled><span></span></button>
                 </div>
                 <p id="pm-structural-copy" class="pm-quiet">Allow the authenticated client to edit and update collections, utilities and catalogs without ordinary structural restrictions. Does not grant access to local files, providers or credentials.</p>
-                <p id="pm-structural-status" class="pm-quiet" role="status" aria-live="polite">Checking cloud permission…</p>
+                <p id="pm-structural-status" class="pm-quiet" role="status" aria-live="polite">Cloud permission not yet checked.</p>
+                <button type="button" id="pm-structural-retry" class="pm-btn" hidden>Retry cloud permission check</button>
               </section>
               <div class="pm-policy-grid">
                 <section id="pm-exec" class="pm-exec" hidden>

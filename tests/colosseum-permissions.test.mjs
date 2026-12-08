@@ -198,16 +198,16 @@ test("Permissions loads when reached via sidebar hash or direct pathname and res
 });
 
 
-test("Full structural control is an independent authenticated cloud switch with revision-bound changes",()=>{
+test("Full structural control is an independent authenticated cloud switch with revision-bound changes",async()=>{
+ const cloud=await fs.readFile(new URL("../sites/_apex/app/assets/permissions-structural.js",import.meta.url),"utf8");
  const view=index.slice(index.indexOf('data-view="colosseum/permissions"'),index.indexOf('data-view="colosseum/diagnostics"'));
  assert.match(view,/id="pm-structural-label">Full structural control/);
  assert.match(view,/id="pm-structural-toggle"[^>]*role="switch"[^>]*disabled/);
  assert.match(view,/id="pm-structural-confirm"/);
- assert.match(script,/request\("structural_status"\)/);
- assert.match(script,/request\("structural_set",\{enabled,expected_revision:structuralState\.revision\}\)/);
- assert.match(script,/void loadStructural\(\);/);
- assert.match(script,/if\(structuralState\.enabled\)void setStructural\(false\)/);
- assert.match(script,/else \$\("pm-structural-confirm"\)\.showModal\(\)/);
- assert.match(script,/structuralState=null;structuralBusy=false;renderStructural\(error\.message/);
+ assert.match(index,/src="\/app\/assets\/permissions-structural\.js" type="module"/);
+ assert.match(cloud,/request\("structural_status"\)/);
+ assert.match(cloud,/request\("structural_set",\{enabled,expected_revision:state\.revision\}\)/);
+ assert.match(cloud,/Promise\.race/);
  assert.match(styles,/\.pm-structural-control/);
+ assert.doesNotMatch(script,/structural_status/);
 });
