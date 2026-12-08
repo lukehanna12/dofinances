@@ -27,7 +27,7 @@ export async function verifyInstalledLP26({rootDir=root}={}){
  assert.ok(entries.length>0);
  assert.deepEqual(readdirSync(join(dir,"browser")).sort(),entries.map(e=>e.path.slice(8)).sort());
  for(const e of entries){
-  assert.match(e.path,/^browser\/[A-Za-z0-9_-]+\.(?:mjs|wgsl)$/);
+  assert.match(e.path,/^browser\/[A-Za-z0-9_-]+\.(?:mjs|wgsl|json)$/);
   const bytes=readFileSync(join(dir,e.path));
   assert.equal(bytes.length,e.bytes);assert.equal(createHash("sha256").update(bytes).digest("hex"),e.sha256);
  }
