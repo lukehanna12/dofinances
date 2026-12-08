@@ -190,7 +190,7 @@ function mount(){
  }
  function activate(key,open=true){current=key;review=false;if(open)setOpen(true);showPages();}
  function group(key,title){
-  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"font",tint:"drop",edge:"sun",optics:"lens",adaptive:"graph"})[key],title);
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"font",tint:"drop",edge:"sun",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
   button.onclick=()=>{if(!popped&&!review&&current===key&&drawer.dataset.open==="true"){setOpen(false);syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
@@ -231,17 +231,17 @@ function mount(){
  slider(optics,"Refraction","refractionStrength",0,3,.01,"Displacement of the backdrop.");slider(optics,"Depth","refractionDepth",.05,4,.01,"Depth of the refractive envelope.");slider(optics,"Blur offset","blur",-8,8,.1,"Changes the source mip level.");slider(optics,"Exposure","exposure",0,4,.01,"Brightness of sampled background.");
  const adaptive=group("adaptive","Adaptive");
  painters.push(mountAdaptive(adaptive,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
+ let backdropHost=null;if(!popped){tabs.append(el("hr"));backdropHost=group("backdrop","Backdrop");}
  function sync(){for(const paint of painters)paint();}
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},save:()=>{try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}commit();},textHost:text,tintHost:tint,openTint:()=>activate("tint")}));
-  const backdrop=iconButton("image","Backdrop");backdrop.onclick=()=>document.querySelector("#mosaic-canvas-study select")?.focus();
   const resetRail=iconButton("reset","Reset all");resetRail.onclick=()=>reset.click();
-  rail.append(el("hr"),backdrop,el("div",{className:"canvas-rail-spacer"}),resetRail);
+  rail.append(el("div",{className:"canvas-rail-spacer"}),resetRail);
   window.addEventListener("dofinances:canvas-layout",apply);
  }
  sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- if(!popped)mountCanvasStudy({toggle,reviewButton});
+ if(!popped)mountCanvasStudy({toggle,reviewButton,backdropHost});
  window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY){model=readSpecimen();sync();apply();}});
 }
 if(typeof document!=="undefined"&&document.body.dataset.studioCanvas==="true")mount();

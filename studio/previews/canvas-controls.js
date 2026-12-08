@@ -47,8 +47,13 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  const styles=el("section",{id:"canvas-format-panel",className:"canvas-control-panel",ariaLabel:"Text formatting"});
  const formatButtons=["bold","italic","underline"].map(k=>{const b=iconButton(k,k[0].toUpperCase()+k.slice(1));b.onclick=()=>{write("fields",k,!read().fields[k]);sync();};styles.append(b);return b;});
  const vertical=el("section",{id:"canvas-scale-panel",className:"canvas-control-panel",ariaLabel:"Scale and weight"});
- function verticalSlider(label,min,max,step){const output=el("output"),input=el("input",{type:"range",min:String(min),max:String(max),step:String(step),ariaLabel:label});input.setAttribute("aria-orientation","horizontal");vertical.append(el("label",{className:"canvas-vertical-control"},el("span",{textContent:label}),output,input));return {output,input};}
- const scale=verticalSlider("Scale",.25,3,.01),weight=verticalSlider("Weight",0,FONT_WEIGHTS.length-1,1);
+ function precisionSlider(label,min,max,step,editor){
+  const input=el("input",{type:"range",min:String(min),max:String(max),step:String(step),ariaLabel:label});
+  input.setAttribute("aria-orientation","horizontal");vertical.append(el("div",{className:"canvas-vertical-control"},el("span",{textContent:label}),editor,input));return {editor,input};
+ }
+ const scaleNumber=el("input",{type:"number",min:".25",max:"3",step:".01",ariaLabel:"Scale value"});
+ const weightSelect=el("select",{ariaLabel:"Font weight"});for(const value of FONT_WEIGHTS)weightSelect.append(el("option",{value:String(value),textContent:String(value)}));
+ const scale=precisionSlider("Scale",.25,3,.01,scaleNumber),weight=precisionSlider("Weight",0,FONT_WEIGHTS.length-1,1,weightSelect);
  const swatch=el("button",{type:"button",ariaLabel:"Tint and color",title:"Tint and color",className:"canvas-tint-swatch"},el("span"));
  swatch.onclick=openTint;
  // Keep the live inputs and their handlers; only change their layout ownership.
@@ -69,8 +74,8 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
   if(document.activeElement!==size)size.value=f.size;if(document.activeElement!==text)text.value=f.text;
   gridButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(GRID_COUNTS[i]===Number(f.grid))));
   formatButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(Boolean(f[["bold","italic","underline"][i]]))));
-  scale.input.value=f.scale;scale.output.value=Number(f.scale).toFixed(2)+"×";
-  const wi=FONT_WEIGHTS.indexOf(Number(f.weight));weight.input.value=wi<0?6:wi;weight.output.value=String(f.weight);
+  scale.input.value=f.scale;if(document.activeElement!==scale.editor)scale.editor.value=Number(f.scale).toFixed(2);
+  const wi=FONT_WEIGHTS.indexOf(Number(f.weight));weight.input.value=wi<0?6:wi;weight.editor.value=String(f.weight);
  }
  function color(rgb){previous=hex(rgb);write("tint","hex",previous);if(!read().tint.enabled){write("tint","enabled",true);if(read().tint.alpha===0)write("tint","alpha",1);}sync();}
  function rgbColor(rgb){const next=rgbToHSV(rgb);if(next[1]>0)h=next[0];s=next[1];v=next[2];color(rgb);}
@@ -92,6 +97,8 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  size.oninput=size.onchange=()=>{if(size.value!==""&&Number.isFinite(size.valueAsNumber))write("fields","size",clamp(size.valueAsNumber,8,240));};size.onblur=()=>{size.value=read().fields.size;};
  text.oninput=()=>write("fields","text",text.value);
  scale.input.oninput=()=>{write("fields","scale",Number(scale.input.value));sync();};
+ scale.editor.onchange=()=>{if(scale.editor.value!==""&&Number.isFinite(scale.editor.valueAsNumber))write("fields","scale",clamp(scale.editor.valueAsNumber,.25,3));scale.editor.value=Number(read().fields.scale).toFixed(2);sync();};
  weight.input.oninput=()=>{write("fields","weight",String(FONT_WEIGHTS[Number(weight.input.value)]));sync();};
+ weight.editor.onchange=()=>{if(FONT_WEIGHTS.includes(Number(weight.editor.value)))write("fields","weight",weight.editor.value);sync();};
  sync();return sync;
 }

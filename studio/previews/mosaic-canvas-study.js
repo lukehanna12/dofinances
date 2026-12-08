@@ -27,7 +27,7 @@ export function canvasStageBounds({width,height,headerBottom,footerTop,railRight
  return {width:right-left,height:bottom-top,x:(left+right)/2,y:(top+bottom)/2};
 }
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props);
-export function mountCanvasStudy({toggle,reviewButton}={}){
+export function mountCanvasStudy({toggle,reviewButton,backdropHost}={}){
  if(document.getElementById("mosaic-canvas-study"))return;
  const defaults={backdrop:"gradient",color:"#61758c"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
@@ -42,11 +42,19 @@ export function mountCanvasStudy({toggle,reviewButton}={}){
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
  const actions=make("div",{className:"canvas-header-actions"});if(reviewButton)actions.append(reviewButton);if(toggle)actions.append(toggle);
  root.append(title,label,color,actions);
+ // Both selectors operate on the same authored backdrop state and actual
+ // GPU scene source. The inspector is not a separate preview.
+ const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true);
+ const inspectorLabel=make("label",{className:"canvas-inspector-field"}),inspectorColorLabel=make("label",{className:"canvas-inspector-field"});
+ inspectorLabel.append(make("span",{textContent:"Backdrop"}),inspectorSelect);
+ inspectorColorLabel.append(make("span",{textContent:"Custom color"}),inspectorColor);
+ const reset=make("button",{type:"button",textContent:"Reset scene",ariaLabel:"Reset backdrop"});
+ if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null;
  function sync(){
-  backdrop.value=cfg.backdrop;color.value=cfg.color;color.hidden=cfg.backdrop!=="color";
+  backdrop.value=inspectorSelect.value=cfg.backdrop;color.value=inspectorColor.value=cfg.color;color.hidden=inspectorColorLabel.hidden=cfg.backdrop!=="color";
   document.body.dataset.canvasBackdrop=cfg.backdrop;
   const next=backdropSVG(cfg.backdrop,cfg.color);
   if(next!==sourceKey){sourceKey=next;const token=++revision;
@@ -57,7 +65,9 @@ export function mountCanvasStudy({toggle,reviewButton}={}){
   }
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}
  }
- backdrop.onchange=()=>{cfg.backdrop=backdrop.value;sync();};color.onchange=()=>{cfg.color=color.value;sync();};sync();
+ for(const n of [backdrop,inspectorSelect])n.onchange=()=>{cfg.backdrop=n.value;sync();};
+ for(const n of [color,inspectorColor])n.onchange=()=>{cfg.color=n.value;sync();};
+ reset.onclick=()=>{Object.assign(cfg,defaults);sync();};sync();
  const drawer=document.getElementById("studio-mosaic-drawer"),toolbar=document.getElementById("canvas-text-panel"),rail=document.getElementById("canvas-tool-rail");
  let last="";
  function positionSpecimen(){

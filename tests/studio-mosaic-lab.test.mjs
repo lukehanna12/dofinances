@@ -202,7 +202,7 @@ test("Adaptive Canvas uses one vertical curve editor and preserves the fixed sha
  assert.match(lab,/aria-orientation":"vertical"/);
  assert.match(lab,/l\+i\*\(r-l\)\/4/);
  assert.match(css,/grid-template-columns:108px minmax\(0,1fr\)/);
- assert.doesNotMatch(study,/Reset backdrop|mosaic-study-receipt/);
+ assert.doesNotMatch(study,/mosaic-study-receipt/);assert.match(study,/ariaLabel:"Reset backdrop"/);
  const colors=ADAPTIVE_AXES.map(([key])=>css.match(new RegExp('\\.mosaic-adaptive-editor\\[data-curve="' + key + '"\\][^\\n]*?\\{--curve-accent:(#[0-9A-Fa-f]{6})\\}'))?.[1]);
  assert.ok(colors.every(Boolean));assert.equal(new Set(colors).size,5);
 });

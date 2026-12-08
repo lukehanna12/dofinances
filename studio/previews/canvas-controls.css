@@ -180,3 +180,11 @@ body[data-mosaic-popout=true] #canvas-tool-rail{display:none!important}
  #canvas-tool-rail button{width:40px;height:40px;min-height:40px}
 }
 @media(prefers-reduced-motion:reduce){body[data-studio-canvas=true] #studio-mosaic-drawer{transition:none!important}}
+
+/* A font popover must stay above the mobile inspector, but below navigation. */
+body[data-studio-canvas=true] #canvas-text-panel{z-index:2147483644}
+#canvas-scale-panel .canvas-vertical-control input[type=range]{grid-column:1/-1;width:100%}
+#canvas-scale-panel .canvas-vertical-control :is(input[type=number],select){grid-column:2;width:78px;min-height:30px;text-align:center;padding:4px;font-variant-numeric:tabular-nums}
+#canvas-scale-panel .canvas-vertical-control select{padding-right:22px;background-position:right 6px center}
+#studio-mosaic-lab [data-section=backdrop] input[type=color]{height:36px;border-radius:10px}
+#canvas-tool-rail .mosaic-simple-tabs hr{margin:2px auto}

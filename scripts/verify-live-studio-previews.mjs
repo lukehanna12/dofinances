@@ -128,7 +128,7 @@ try{
     await evalJS('document.getElementById("studio-preview-collapse").click()');
     await until('!document.getElementById("studio-preview-toggle").hidden',"Canvas sidebar collapse");
     await until('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().right<=innerWidth&&document.getElementById("studio-mosaic-drawer").getBoundingClientRect().left>innerWidth/2',"right-side inspector");
-    assert.equal(await evalJS('document.querySelectorAll("#canvas-tool-rail .mosaic-simple-tabs button").length'),5);
+    assert.equal(await evalJS('document.querySelectorAll("#canvas-tool-rail .mosaic-simple-tabs button").length'),6);
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),1);
     // Adaptive graph is a direct editor for the same five material lanes.
     assert.equal(await evalJS('!!document.querySelector(".mosaic-description,.mosaic-study-receipt")'),false);
@@ -208,8 +208,16 @@ try{
     await until('parseFloat(document.body.style.getPropertyValue("--canvas-stage-width"))<'+closedBounds.width,"Open inspector reserves only side space");
     const openBounds=await evalJS(perimeter);assert.ok(openBounds.inside&&!openBounds.overflow&&openBounds.height===closedBounds.height&&openBounds.width<closedBounds.width&&openBounds.radius==="10px",JSON.stringify(openBounds));
     await evalJS('document.getElementById("canvas-review-all").click()');
-    assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),5);
-    await evalJS('document.getElementById("canvas-review-all").click();document.getElementById("studio-mosaic-toggle").click()');
+    assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),6);
+    await evalJS('document.getElementById("canvas-review-all").click();document.querySelector("#canvas-tool-rail [data-section=backdrop]").click()');
+    await evalJS('(()=>{const n=document.querySelector(".mosaic-simple-page[data-section=backdrop] select");n.value="spectrum";n.dispatchEvent(new Event("change"))})()');
+    await until('document.body.dataset.canvasBackdrop==="spectrum"&&document.querySelector("#mosaic-canvas-study select").value==="spectrum"',"Shared backdrop selection");
+    await evalJS('document.querySelector(\'button[aria-label="Reset backdrop"]\').click()');
+    await until('document.body.dataset.canvasBackdrop==="gradient"',"Reset backdrop");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
+    await evalJS('(()=>{const e=document.querySelector(\'input[aria-label="Scale value"]\'),w=document.querySelector(\'select[aria-label="Font weight"]\');e.value="1.25";e.dispatchEvent(new Event("change"));w.value="400";w.dispatchEvent(new Event("change"));})()');
+    await until('getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontWeight==="400"&&document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value==="1.25"',"Precise scale and weight controls");
+    await evalJS('document.querySelector(".mosaic-reset-all").click();document.getElementById("studio-mosaic-toggle").click()');
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await until('innerWidth===390&&document.getElementById("canvas-text-panel").getBoundingClientRect().right<=390.5',"mobile toolbar");
     await pause(200);const mobileClosed=await evalJS(perimeter);
