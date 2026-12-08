@@ -1,3 +1,4 @@
+import {readCISource} from "../scripts/ci/source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -105,7 +106,7 @@ test("Projects uses native static catalog without exposing private data in Studi
  const html=read("sites/_apex/app/index.html");
  const ui=read("sites/_apex/app/assets/project-readme-ui.js");
  const store=read("edge/auth-store-projects.mjs");
- const workflow=read(".github/workflows/site.yml");
+ const workflow=readCISource();
  assert.match(html,/href="\/app\/assets\/project-showcase\.css\?artwork=rembrandt-cotan-v1-badges-v2"/);
  assert.match(html,/id="project-list" class="project-showcase-grid"/);
  assert.match(ui,/renderProjectShowcase\(cards,projects,slugRoute\)/);

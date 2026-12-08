@@ -10,7 +10,7 @@ test("the public shell persists across / and /login; no login document recreates
     load("../sites/_apex/assets/public-home-transition.js"),
     load("../sites/_apex/assets/public-home.css"),
     load("../src/components/Auth3.jsx"),load("../vite.config.mjs"),
-    load("../.github/workflows/site.yml"),
+    load("../scripts/ci/steps/package-apex.sh"),
     load("../scripts/package-public-login-route.mjs")
   ]);
   assert.match(home, /name="dofinances-app-shell"/);
@@ -72,7 +72,7 @@ test("the live shell owns the top bar, fixed dark palette and Home-only wordmark
 });
 test("Studio's independent Vite root is retained for development, but not deployed as apex /login",async()=>{
   const [root,workflow,vite]=await Promise.all([
-    load("../index.html"),load("../.github/workflows/site.yml"),load("../vite.config.mjs")
+    load("../index.html"),load("../scripts/ci/steps/package-apex.sh"),load("../vite.config.mjs")
   ]);
   assert.match(root,/<title>Sign in \| DoFinances<\/title>/);
   assert.match(vite,/home: resolve\(root, "index\.html"\)/);
@@ -109,12 +109,18 @@ test("Retired Studio workspace is a historical fixture while apex /login keeps A
   assert.match(oracle, /function onPaneResize\(\)/);
   const pages = workflow.split("  deploy:\n")[1].split("\n  deploy-host-router:")[0];
   const hostRouter = workflow.split("  deploy-host-router:\n")[1].split("\n  smoke:")[0];
-  assert.match(pages,/node scripts\/package-studio-previews\.mjs dist/);
-  assert.doesNotMatch(pages,/cp studio\/sidebar\/index\.html/);
-  assert.match(hostRouter, /sites\/_apex\/index\.html > sites\/_apex\/login\/index\.html/);
-  assert.doesNotMatch(hostRouter, /studio\/sidebar|studio\/blank/);
-  assert.match(workflow,/id="studio-preview-toggle"/);
-  assert.match(workflow, /grep -Fq 'dofinances-app-shell' "\$body"/);
+  const build=workflow.split("  build:\n")[1].split("\n  local-browser:")[0];
+  assert.match(build,/bash scripts\/ci\/steps\/package-studio\.sh/);
+  assert.match(await load("../scripts/ci/steps/package-studio.sh"),/node scripts\/package-studio-previews\.mjs dist/);
+  assert.match(pages,/name: dofinances-studio-pages/);
+  assert.match(pages,/sha256sum -c dist\.tar\.sha256/);
+  assert.doesNotMatch(pages+await load("../scripts/ci/steps/package-studio.sh"),/cp studio\/sidebar\/index\.html/);
+  assert.match(hostRouter,/bash scripts\/ci\/steps\/package-apex\.sh/);
+  assert.match(await load("../scripts/ci/steps/package-apex.sh"), /sites\/_apex\/index\.html > sites\/_apex\/login\/index\.html/);
+  assert.doesNotMatch(hostRouter+await load("../scripts/ci/steps/package-apex.sh"), /studio\/sidebar|studio\/blank/);
+  const probes=await load("../scripts/ci/http/04-studio-routes.sh");
+  assert.match(probes,/id="studio-preview-toggle"/);
+  assert.match(probes, /grep -Fq 'dofinances-app-shell' "\$body"/);
 });
 
 test("original non-social Auth-3 layout utilities remain unchanged", async () => {

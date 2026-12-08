@@ -1,3 +1,4 @@
+import {readCISource} from "../scripts/ci/source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
@@ -48,7 +49,7 @@ test("Providers has three independent, real routes with compact shared controls"
  assert.equal(typeof initColosseumProviders,"function");
  const dashboard=await read("../sites/_apex/app/assets/dashboard.js");
  assert.match(dashboard,/initColosseumProviders\(\)/);
- const workflow=await read("../.github/workflows/site.yml");
+ const workflow=readCISource();
  assert.doesNotMatch(workflow,/cp sites\/_apex\/app\/assets\/providers\.css dist\/app\/assets\/providers\.css/);
  assert.doesNotMatch(workflow,/cp sites\/_apex\/app\/assets\/providers\.js dist\/app\/assets\/providers\.js/);
 });

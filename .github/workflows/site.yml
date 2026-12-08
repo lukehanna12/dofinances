@@ -20,6 +20,7 @@ jobs:
       packages: read
     name: Test and build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -44,28 +45,6 @@ jobs:
           npm run check
       - name: Verify continuous public glass release gate
         run: node research/continuous-glass/release-gate.mjs
-      - name: Verify README Markdown typing in Chromium
-        # GitHub's shared runners intermittently leave Chrome alive without
-        # publishing DevToolsActivePort. Retry isolated fixture startup; a
-        # persistent assertion failure still fails the build.
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if node scripts/verify-readme-markdown-browser.mjs; then
-              exit 0
-            fi
-            echo "README Chrome fixture failed on attempt $attempt" >&2
-            sleep 2
-          done
-          exit 1
-      - name: Verify flat Collections controls in Chromium
-        run: node scripts/verify-collections-glass-browser.mjs
-      - name: Verify Dashboard mosaic and logo center in Chromium
-        run: node scripts/verify-dashboard-home-centering-browser.mjs
-      - name: Verify public Dashboard-derived homepage in Chromium
-        run: node scripts/verify-public-home-browser.mjs
-      - name: Verify Provider submenu geometry and Diagnostics loading indicator in Chromium
-        run: node scripts/verify-sidebar-olive-health-browser.mjs
       - name: Build site
         run: npm run build
       - name: Package qualified LP26 browser distribution for apex
@@ -73,31 +52,10 @@ jobs:
       - name: Package lazy-loaded login module manifest
         run: node scripts/package-public-login-route.mjs
       - name: Verify persistent shell and reversible login route in Chromium
-        run: node scripts/verify-public-login-transition-browser.mjs
+        run: node scripts/ci/run.mjs built
       - name: Verify distribution
-        run: |
-          test -s dist/index.html
-          test -s dist/404.html
-          test -s dist/_routes.json
-          test ! -e dist/login/index.html
-          test ! -e dist/projects/index.html
-          grep -Fq 'await fetch' src/components/Auth3.jsx
-          test -s sites/_apex/app/index.html
-          test -s sites/_apex/assets/site-foundation.css
-          test -s sites/_apex/assets/account-security.css
-          grep -Fq -- '--ui-canvas: #171717' sites/_apex/assets/site-foundation.css
-          # Shared font tokens live in the persistent apex shell; login
-          # bundle owns only its scoped card styles, not the site foundation.
-          grep -R -Fq -- '.auth3-root' dist/assets
-          test -s sites/_apex/app/assets/dashboard.js
-          test -s sites/_apex/app/assets/workspace-scroll.js
-          grep -Fq 'id="workspace-scroll"' sites/_apex/app/index.html
-          grep -Fq '© 2026 DoFinances' sites/_apex/app/index.html
-          grep -Fq 'https://send.api.mailtrap.io/api/send' edge/auth-mail.mjs
-          ! grep -Fq 'api.sendgrid.com' edge/auth-mail.mjs
-          grep -Fq 'Sign in | DoFinances' dist/index.html
-          test -d dist/assets
-          test -s dist/assets/public-login-manifest.json
+        run: bash scripts/ci/steps/verify-login-dist.sh
+
       - name: Save built site for deployment
         uses: actions/upload-artifact@v4
         with:
@@ -106,9 +64,39 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      - name: Package public Studio previews and Canvas
+        run: bash scripts/ci/steps/package-studio.sh
+
+      - name: Save exact Studio Pages distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/studio-pages"
+          tar -cf "$RUNNER_TEMP/studio-pages/dist.tar" -C dist .
+          (cd "$RUNNER_TEMP/studio-pages" && sha256sum dist.tar > dist.tar.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dofinances-studio-pages
+          path: ${{ runner.temp }}/studio-pages/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 3
+
+  local-browser:
+    name: Pre-deployment browser fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run automatically discovered standalone browser fixtures
+        run: node scripts/ci/run.mjs local
+
   deploy:
     name: Deploy to Cloudflare Pages
-    needs: build
+    needs: [build, local-browser]
     if: >-
       ${{ github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' &&
@@ -118,34 +106,24 @@ jobs:
     permissions:
       contents: read
       deployments: write
-      packages: read
     concurrency:
       group: dofinances-production
       cancel-in-progress: false
     steps:
       - name: Checkout Pages route handler
         uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - name: Download qualified Studio Pages distribution
+        uses: actions/download-artifact@v4
         with:
-          node-version: 22
-          registry-url: https://npm.pkg.github.com
-          scope: "@lukehanna12"
-      - name: Install verified LP26 dependency
-        env:
-          NODE_AUTH_TOKEN: ${{ github.token }}
-        run: npm install --prefix studio/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
-      - name: Package public Studio previews and Canvas
+          name: dofinances-studio-pages
+          path: ${{ runner.temp }}/studio-pages
+      - name: Verify and unpack exact build artifact
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/package-studio-previews.mjs dist
-          node scripts/package-lp26-browser.mjs dist
-          test ! -e dist/svg-editor
-          test -s dist/landing-page.html
-          test ! -e dist/project-example.html
-          test -s dist/canvas.html
-          test ! -e dist/app
-          test ! -e dist/gallery
+          (cd "$RUNNER_TEMP/studio-pages" && sha256sum -c dist.tar.sha256)
+          mkdir -p dist
+          tar -xf "$RUNNER_TEMP/studio-pages/dist.tar" -C dist
       - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
@@ -156,7 +134,7 @@ jobs:
 
   deploy-host-router:
     name: Deploy Git-managed host/page router
-    needs: build
+    needs: [build, local-browser]
     if: >-
       ${{ github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' &&
@@ -174,53 +152,8 @@ jobs:
           name: dofinances-dist
           path: dist
       - name: Package the persistent public shell at the apex /login path
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p sites/_apex/login sites/_apex/projects sites/_apex/assets
-          cp -R dist/assets/. sites/_apex/assets/
-          node scripts/promote-studio-landing.mjs sites/_apex
-          sed -e 's/<body class="public-home" /<body class="public-home" data-public-route="leaving" data-direct-login="true" /' -e 's/<title>DoFinances<\/title>/<title>Sign in | DoFinances<\/title>/' sites/_apex/index.html > sites/_apex/login/index.html
-          sed -e 's/<body class="public-home" /<body class="public-home" data-public-route="leaving" data-direct-login="true" /' -e 's/<title>DoFinances<\/title>/<title>Projects | DoFinances<\/title>/' sites/_apex/index.html > sites/_apex/projects/index.html
-          test -s sites/_apex/login/index.html
-          test -s sites/_apex/projects/index.html
-          test -s sites/_apex/assets/public-login-manifest.json
-          test -s sites/_apex/assets/public-projects-entry.js
-          test -s sites/_apex/assets/public-projects-catalog.js
-          test -s sites/_apex/assets/project-icons/latexcel.svg
-          test -s sites/_apex/assets/project-icons/apple-higs-reader.v4.svg
-          test -s sites/_apex/app/assets/project-icons/apple-higs-reader.v4.svg
-          cmp sites/_apex/assets/project-icons/apple-higs-reader.v4.svg sites/_apex/app/assets/project-icons/apple-higs-reader.v4.svg
-          test -s sites/_apex/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp
-          test -s public/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp
-          cmp sites/_apex/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp public/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp
-          test -s public/assets/project-icons/apple-higs-reader.v4.svg
-          cmp sites/_apex/assets/project-icons/apple-higs-reader.v4.svg public/assets/project-icons/apple-higs-reader.v4.svg
-          test -s dist/assets/project-art/terminal-scalars-liquid-symmetry.v3.webp
-          test -s dist/assets/project-art/bootscript-holsoe-still-life.v1.webp
-          cmp sites/_apex/assets/project-art/bootscript-holsoe-still-life.v1.webp public/assets/project-art/bootscript-holsoe-still-life.v1.webp
-          test -s dist/assets/project-art/ozoning-board-el-khasne.v1.webp
-          cmp sites/_apex/assets/project-art/ozoning-board-el-khasne.v1.webp public/assets/project-art/ozoning-board-el-khasne.v1.webp
-          test -s dist/assets/project-art/liquid-plexiglass-26-rembrandt-storm.v2.webp
-          cmp sites/_apex/assets/project-art/liquid-plexiglass-26-rembrandt-storm.v2.webp public/assets/project-art/liquid-plexiglass-26-rembrandt-storm.v2.webp
-          test -s dist/assets/project-art/3d-liquid-glass-cotan-cardo.v2.webp
-          cmp sites/_apex/assets/project-art/3d-liquid-glass-cotan-cardo.v2.webp public/assets/project-art/3d-liquid-glass-cotan-cardo.v2.webp
-          test -s dist/assets/project-art/readme-glp-monet-misty-seine-blue.v1.webp
-          cmp sites/_apex/assets/project-art/readme-glp-monet-misty-seine-blue.v1.webp public/assets/project-art/readme-glp-monet-misty-seine-blue.v1.webp
-          test -s dist/assets/project-art/chatstore-hiroshige-writing-table.v2.webp
-          cmp sites/_apex/assets/project-art/chatstore-hiroshige-writing-table.v2.webp public/assets/project-art/chatstore-hiroshige-writing-table.v2.webp
-          test -s dist/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp
-          cmp sites/_apex/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp public/assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp
-          test -s sites/_apex/app/assets/project-icons/latexcel.svg
-          cmp sites/_apex/assets/project-icons/latexcel.svg sites/_apex/app/assets/project-icons/latexcel.svg
-          test -s sites/_apex/assets/public-projects-controls.js
-          test -s sites/_apex/assets/home-dashboard/dashboard-glass-geometry.js
-          test -s sites/_apex/assets/public-projects.css
-          grep -Fq 'dofinances-app-shell' sites/_apex/login/index.html
-          grep -Fq 'dofinances-app-shell' sites/_apex/projects/index.html
-          grep -Fq '<title>Sign in | DoFinances</title>' sites/_apex/login/index.html
-          grep -Fq '<title>Projects | DoFinances</title>' sites/_apex/projects/index.html
-          ! grep -Fq 'auth3-studio-preview-v1' sites/_apex/login/index.html
+        run: bash scripts/ci/steps/package-apex.sh
+
       - name: Publish Git-managed Worker (routes managed separately)
         uses: cloudflare/wrangler-action@v4
         with:
@@ -229,7 +162,7 @@ jobs:
           command: deploy --config edge/wrangler.jsonc
 
   smoke:
-    name: Confirm live sites after deployment
+    name: Live HTTP, assets and security qualification
     needs: [deploy, deploy-host-router]
     if: >-
       ${{ github.event_name != 'pull_request' &&
@@ -241,392 +174,25 @@ jobs:
     steps:
       - name: Checkout UI validation script
         uses: actions/checkout@v6
-      - name: Check public HTTPS, Git-managed homepage, studio and wildcard
-        shell: bash
-        run: |
-          set -euo pipefail
-          passed=false
-          for attempt in 1 2 3 4 5; do
-            if curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 20 https://dofinances.com/ | grep -F 'DoFinances' >/dev/null &&
-               curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 20 https://www.dofinances.com/ | grep -F 'DoFinances' >/dev/null &&
-               curl -fsSL --max-time 20 https://stu.dofinances.com/ >/dev/null &&
-               test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://ci-probe.dofinances.com/)" = 404; then
-              passed=true
-              break
-            fi
-            sleep 4
-          done
-          test "$passed" = true
-          echo 'Git-managed apex, www, studio and wildcard checks passed'
+      - name: Run every HTTP, asset and security probe
+        run: node scripts/ci/run.mjs http
 
-      - name: Verify shared transparent SVG favicon and preview copies
-        shell: bash
-        run: |
-          set -euo pipefail
-          icon="$(mktemp)"
-          page="$(mktemp)"
-          trap 'rm -f "$icon" "$page"' EXIT
-          for host in dofinances.com www.dofinances.com ci-probe.dofinances.com; do
-            curl --retry 3 --retry-delay 2 -fsSL --max-time 20 "https://$host/favicon.svg" -o "$icon"
-            cmp sites/_apex/favicon.svg "$icon"
-            curl -fsSI --max-time 20 "https://$host/favicon.svg" | grep -i '^content-type: image/svg+xml'
-          done
-          for path in / /login /projects /projects/bootscript /projects/apple-higs-reader /reset/ /verify/; do
-            curl -fsSL --max-time 20 "https://dofinances.com$path" -o "$page"
-            grep -Fq 'href="/favicon.svg"' "$page"
-          done
-          for path in /landing-page /canvas; do
-            curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "https://stu.dofinances.com$path?release=${GITHUB_SHA}" -o "$page"
-            grep -Fq 'href="/favicon.svg"' "$page"
-          done
-
-      - name: Verify public homepage, Sign in link, and isolated rendering assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          home="$(mktemp)"
-          trap 'rm -f "$home"' EXIT
-          curl --retry 3 --retry-delay 2 -fsSL --max-time 20 https://dofinances.com/ -o "$home"
-          grep -Fq 'id="cta6-mosaic"' "$home"
-          grep -Fq 'id="dashboard-title" data-glass-text="clock-text" data-glass-material="clock-text">DoFinances' "$home"
-          grep -Fq 'data-public-landing-design="mosaic"' "$home"
-          grep -Fq 'data-studio-extra-clock="signin" data-public-target="/login"' "$home"
-          grep -Fq 'public-landing-design.css?v=' "$home"
-          ! grep -Fq 'id="studio-preview-sidebar"' "$home"
-          ! grep -Fq 'id="studio-mosaic-drawer"' "$home"
-          grep -Fq 'href="/login">Sign in' "$home"
-          for path in \
-            /assets/public-home.css \
-            /assets/public-home-menu.js \
-            /assets/home-dashboard/dashboard-home.css \
-            /assets/home-dashboard/dashboard-home-loader.js \
-            /assets/public-projects-entry.js \
-            /assets/public-projects-catalog.js \
-            /assets/public-projects-controls.js \
-            /assets/home-dashboard/dashboard-glass-geometry.js \
-            /assets/public-projects.css \
-            /assets/project-icons/colosseum-lucide.v2.svg \
-            /assets/project-icons/latexcel.svg \
-            /assets/project-icons/apple-higs-reader.v4.svg \
-            /assets/project-art/liquid-plexiglass-26-rembrandt-storm.v2.webp \
-            /assets/project-art/3d-liquid-glass-cotan-cardo.v2.webp \
-            /assets/project-art/readme-glp-monet-misty-seine-blue.v1.webp \
-            /assets/project-art/chatstore-hiroshige-writing-table.v2.webp \
-            /assets/project-art/bootscript-holsoe-still-life.v1.webp \
-            /assets/project-art/thin-airbrush-yoshida-nakabusa-river.v1.webp \
-            /assets/project-art/terminal-scalars-liquid-symmetry.v3.webp \
-            /assets/home-dashboard/dashboard-gpu-renderer.js \
-            /assets/home-dashboard/dashboard-mosaic.js \
-            /assets/home-dashboard/dashboard-gpu-glass.wgsl \
-            /assets/home-dashboard/dashboard-cloud-veiled-colorful-fields.avif; do
-            curl --retry 3 --retry-delay 2 -fsSL --max-time 20 "https://dofinances.com$path" -o /dev/null
-          done
-          projects_page="$(mktemp)"
-          curl -fsSL --max-time 20 https://dofinances.com/projects > "$projects_page"
-          grep -Fq '<title>Projects | DoFinances</title>' "$projects_page"
-          grep -Fq 'data-direct-login="true"' "$projects_page"
-          grep -Fq 'dofinances-app-shell' "$projects_page"
-          rm "$projects_page"
-          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://dofinances.com/app/assets/dashboard-gpu-renderer.js)" = 302
-          echo "Public mosaic assets and sign-in navigation verified; private workspace assets remain protected"
-
-      - name: Verify Studio pages, Canvas, retired paths and unchanged apex login
-        shell: bash
-        run: |
-          set -euo pipefail
-          origin=https://stu.dofinances.com
-          body="$(mktemp)"
-          for page in landing-page; do
-            curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 -H 'Cache-Control: no-cache' "$origin/$page?release=${GITHUB_SHA}" -o "$body"
-            grep -Fq 'data-studio-preview="'$page'"' "$body"
-            grep -Fq 'id="studio-preview-toggle"' "$body"
-            grep -Fq '/assets/studio-preview.js' "$body"
-            grep -Fq 'id="cta6-mosaic"' "$body"
-            ! grep -Fq 'href="/svg-editor/' "$body"
-          done
-          curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "$origin/project-template?release=${GITHUB_SHA}" -o "$body"
-          grep -Fq '<title>Project Template | DoFinances</title>' "$body"
-          grep -Fq 'id="cta6-mosaic"' "$body"
-          curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "$origin/themes?release=${GITHUB_SHA}" -o "$body"
-          grep -Fq '<title>Themes | DoFinances</title>' "$body"
-          grep -Fq 'id="cta6-mosaic"' "$body"
-          grep -Fq '<a href="/themes">Themes</a>' "$body"
-          curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "$origin/canvas?release=${GITHUB_SHA}" -o "$body"
-          grep -Fq 'data-studio-canvas="true"' "$body"
-          grep -Fq 'id="studio-mosaic-drawer"' "$body"
-          grep -Fq 'id="studio-mosaic-toggle"' "$body"
-          grep -Fq '/assets/mosaic-lab.js' "$body"
-          grep -Fq '/assets/canvas-controls.css' "$body"
-          curl -fsSL --max-time 25 "$origin/landing-page?release=${GITHUB_SHA}" -o "$body"
-          ! grep -Fq 'id="studio-mosaic-drawer"' "$body"
-          ! grep -Fq '/assets/mosaic-lab.js' "$body"
-          for route in /project-example /project-example/ /project-example.html /app/ /gallery/ /gallery/assets/gallery.js /projects /jo-nah/ /unknown-studio-page /svg-editor /svg-editor/ /svg-editor/index.html /svg-editor/accept /svg-editor/config.js /svg-editor/js/page.js /svg-editor/js/svgo-worker.js /svg-editor/sw.js /svg-editor/LICENSE.md; do
-            # Pages may retain a canonical slash/index redirect. Verify the
-            # final resource is absent, not merely its first redirect status.
-            code="$(curl --location --max-redirs 3 --retry 3 --retry-delay 2 -sS --max-time 20 -w '%{http_code}' -o /dev/null "$origin$route?release=${GITHUB_SHA}")"
-            echo "Retired Studio $route -> HTTP $code"
-            test "$code" = 404
-          done
-          for asset in /assets/studio-preview.js /assets/studio-preview.css /assets/public-projects-entry.js /assets/home-dashboard/dashboard-gpu-renderer.js /assets/project-art/bootscript-holsoe-still-life.v1.webp; do
-            curl --retry 3 --retry-delay 2 -fsSL --max-time 20 "$origin$asset" -o /dev/null
-          done
-          rm "$body"
-          for url in https://dofinances.com/login https://dofinances.com/login/; do
-            body="$(mktemp)"
-            code="$(curl --retry 3 --retry-delay 2 -fsSL --max-time 20 -w '%{http_code}' -o "$body" "$url")"
-            echo "$url -> HTTP $code ($(wc -c < "$body") bytes)"
-            test "$code" = 200
-            grep -Fq '<title>Sign in | DoFinances</title>' "$body"
-            grep -Fq 'dofinances-app-shell' "$body"
-            grep -Fq 'id="cta6-mosaic"' "$body"
-            grep -Fq 'id="public-route-content"' "$body"
-            ! grep -Fq 'auth3-studio-preview-v1' "$body"
-            rm "$body"
-          done
-          for url in https://stu.dofinances.com/login https://stu.dofinances.com/login/; do
-            code="$(curl --retry 3 --retry-delay 2 -sSL --max-time 20 -w '%{http_code}' -o /dev/null "$url")"
-            echo "$url -> HTTP $code (expected 404)"
-            test "$code" = 404
-          done
-
-      - name: Verify Git-hosted Home wallpaper, library-iii images and shared stylesheet
-        shell: bash
-        run: |
-          set -euo pipefail
-          source_js="$(mktemp)"
-          source_css="$(mktemp)"
-          cp sites/_apex/app/assets/workspace-wallpapers.js "$source_js"
-          cp sites/_apex/app/assets/workspace-wallpapers.css "$source_css"
-          grep -Fq -- '--workspace-header-height' "$source_css"
-          grep -Fq -- '--workspace-footer-height' "$source_css"
-          grep -Fq -- 'position:absolute;' "$source_css"
-          ! grep -Fq -- 'workspace-at-end' "$source_css"
-          python3 - "$source_js" <<'PY'
-          import re, sys, subprocess, tempfile, struct, os, hashlib
-
-          js = open(sys.argv[1], encoding="utf-8").read()
-          assets = list(dict.fromkeys(re.findall(r'"sha":\s*"([a-f0-9]{64})",\s*"ext":\s*"(jpg|png|webp|avif)",\s*"name":\s*"[^"]+"(?:,\s*"path":\s*"([^"]+)")?', js)))
-          assert len(assets) == 9, f"Expected nine distinct wallpaper assets, got {len(assets)}"
-          assert ("ade03e6d5958ddb9e1e5098ad67d46b7f4c801057aa77c85510d846ef8f75091", "png", "") in assets, "Uncompressed README PNG missing"
-          def dimensions(data):
-              # PNG IHDR
-              if data.startswith(b"\x89PNG\r\n\x1a\n"):
-                  return struct.unpack(">II", data[16:24])
-              # JPEG SOF marker
-              if data.startswith(b"\xff\xd8"):
-                  i = 2
-                  while i < len(data) - 10:
-                      if data[i] != 0xff:
-                          i += 1
-                          continue
-                      marker = data[i+1]
-                      i += 2
-                      if marker in (0xd8, 0xd9) or 0xd0 <= marker <= 0xd7:
-                          continue
-                      size = int.from_bytes(data[i:i+2], "big")
-                      if size < 2:
-                          break
-                      if marker in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
-                          return (int.from_bytes(data[i+5:i+7],"big"), int.from_bytes(data[i+3:i+5],"big"))
-                      i += size
-              # WebP RIFF VP8X, VP8L and VP8 frame headers
-              if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-                  kind=data[12:16]
-                  if kind==b"VP8X" and len(data)>=30:
-                      return (1+int.from_bytes(data[24:27],"little"),1+int.from_bytes(data[27:30],"little"))
-                  if kind==b"VP8L" and len(data)>=25 and data[20]==0x2f:
-                      b1,b2,b3,b4=data[21:25]
-                      return (1+b1+((b2&0x3f)<<8),1+(b2>>6)+(b3<<2)+((b4&0xf)<<10))
-                  if kind==b"VP8 ":
-                      at=data.find(b"\x9d\x01\x2a",20,128)
-                      if at>=0 and len(data)>=at+7:
-                          return (int.from_bytes(data[at+3:at+5],"little")&0x3fff,
-                                  int.from_bytes(data[at+5:at+7],"little")&0x3fff)
-              # AVIF uses an ISO-BMFF image spatial extents (ispe) property.
-              if b"avif" in data[8:32] or b"avis" in data[8:32]:
-                  at=data.find(b"ispe")
-                  if at>=4 and len(data)>=at+16:
-                      width,height=struct.unpack(">II",data[at+8:at+16])
-                      if 0<width<100000 and 0<height<100000:
-                          return (width,height)
-              return None
-          for sha, ext, path in assets:
-              url = f"https://dofinances.com/wallpapers/{sha}.{ext}"
-              if path:
-                  assert path == "/app/assets/home-rice-terraces-hq.jpg", f"Unexpected Git-managed asset: {path}"
-              with tempfile.NamedTemporaryFile() as tmp, tempfile.NamedTemporaryFile() as hdr:
-                  command = ["curl", "--retry", "5", "--retry-all-errors", "--retry-delay", "2", "-fsSL", "--max-time", "35", "-D", hdr.name, "-o", tmp.name, url]
-                  if path:
-                      content = open("sites/_apex"+path, "rb").read()
-                  else:
-                      subprocess.run(command, check=True)
-                      content = open(tmp.name, "rb").read()
-                  if sha == "ade03e6d5958ddb9e1e5098ad67d46b7f4c801057aa77c85510d846ef8f75091":
-                      assert len(content) == 2724541, f"Original README wallpaper PNG size mismatch: {len(content)}"
-                      assert hashlib.sha256(content).hexdigest() == sha, "README wallpaper bytes differ from lossless original"
-                  headers = open(hdr.name, encoding="latin-1").read().lower()
-                  mime = {"jpg":"image/jpeg","png":"image/png","webp":"image/webp","avif":"image/avif"}[ext]
-                  if not path:
-                      assert f"content-type: {mime}" in headers, f"Unexpected MIME for {sha}: {headers[-900:]}"
-                  assert len(content) > 50_000, f"Image unexpectedly small: {sha}"
-                  dims = dimensions(content)
-                  assert dims is not None, f"Could not parse image dimensions: {sha}"
-                  width, height = dims
-                  assert width >= 300 and height >= 200, f"Insufficient or invalid wallpaper dimensions: {sha} {dims}"
-                  if path:
-                      assert (width, height) == (1280, 854), f'Home image dimensions changed: {(width,height)}'
-                  elif width < 1280:
-                      print(f"WARNING: {sha[:12]}.{ext} is {width}px wide; wide screens may upscale it")
-                  print(f"Verified {url}: {width} x {height}, {len(content):,} bytes; full-width banner crop")
-          PY
-          invalid="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://dofinances.com/wallpapers/not-allowlisted.jpg)"
-          test "$invalid" = 404
-          rm "$source_js" "$source_css"
-          echo 'Git-managed Home and eight library-iii wallpapers are live'
-
-      - name: Verify authentication boundaries and new account security routes
-        shell: bash
-        run: |
-          set -euo pipefail
-          base=https://dofinances.com
-          check() {
-            local method="$1" path="$2" expected="$3"
-            local code
-            code="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -X "$method" "$base$path")"
-            echo "$method $path -> $code (expected $expected)"
-            test "$code" = "$expected"
-          }
-          check GET /app 302
-          check GET /api/auth/me 401
-          check GET /api/auth/mfa/status 401
-          check GET /verify 200
-          check GET /reset 200
-          configuration="$(curl -fsS --max-time 20 "$base/api/auth/config")"
-          [[ "$configuration" == *'"mfaAvailable":true'* ]]
-          [[ "$configuration" == *'"emailAvailable":'* ]]
-          code="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' \
-            -X POST -H 'Content-Type: application/json' -H 'Origin: https://evil.example' \
-            -d '{}' "$base/api/auth/password/forgot")"
-          test "$code" = 403
-          code="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' \
-            -X POST -H 'Content-Type: application/json' -H 'Origin: https://dofinances.com' \
-            -d '{"token":"invalid"}' "$base/api/auth/verification/confirm")"
-          test "$code" = 400
-          echo "Authentication access boundaries verified; sending is tested separately after email provider activation"
-
-      - name: Verify live Studio preview navigation in Chromium
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=studio node scripts/verify-live-studio-previews.mjs; then exit 0; fi
-            sleep 2
-          done
-          exit 1
-
-      - name: Verify fixed project-detail artwork on apex and Studio
-        run: DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=detail-artwork node scripts/verify-live-studio-previews.mjs
-
-      - name: Verify Themes qualified npm optical rendering
-        run: DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=themes-lp26 node scripts/verify-live-studio-previews.mjs
-
-      - name: Verify retired LaTeXceL subdomain returns 404
-        shell: bash
-        run: |
-          set -euo pipefail
-          for path in / /taskpane.html /manifest.xml /functions.js /functions.json /help.html /logo.svg; do
-            code="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://latexcel.dofinances.com$path?retired=${GITHUB_SHA}")"
-            test "$code" = 404
-          done
-
-  smoke-home-browser:
-    name: Confirm live apex GPU attachment and navigation
+  smoke-browser:
+    name: Live browser qualification (lane ${{ matrix.lane }})
     needs: [deploy, deploy-host-router]
     if: >-
       ${{ github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' &&
           vars.DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [0, 1, 2, 3, 4]
     steps:
-      - name: Checkout UI validation script
-        uses: actions/checkout@v6
-      - name: Verify actual GPU attachment and project navigation in Linux CI
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=home node scripts/verify-live-studio-previews.mjs; then exit 0; fi
-            sleep 2
-          done
-          exit 1
-
-
-  smoke-studio-optical:
-    name: Confirm live Studio optical emission
-    needs: [deploy, deploy-host-router]
-    if: >-
-      ${{ github.event_name != 'pull_request' &&
-          github.ref == 'refs/heads/main' &&
-          vars.DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout optical validation script
-        uses: actions/checkout@v6
-      - name: Verify live Studio and apex optical emission independently of the glass swapchain
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if DOFINANCES_SMOKE_TARGET=optics node scripts/verify-live-studio-previews.mjs && DOFINANCES_SMOKE_TARGET=apex-optics node scripts/verify-live-studio-previews.mjs; then exit 0; fi
-            sleep 2
-          done
-          exit 1
-
-
-  smoke-studio-logo:
-    name: Confirm live Studio logo backdrop
-    needs: [deploy, deploy-host-router]
-    if: >-
-      ${{ github.event_name != 'pull_request' &&
-          github.ref == 'refs/heads/main' &&
-          vars.DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout optical validation script
-        uses: actions/checkout@v6
-      - name: Verify real GPU logo backdrop and live optical source
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if DOFINANCES_SMOKE_TARGET=studio-logo node scripts/verify-live-studio-previews.mjs && DOFINANCES_SMOKE_TARGET=apex-logo node scripts/verify-live-studio-previews.mjs; then exit 0; fi
-            sleep 2
-          done
-          exit 1
-
-
-  smoke-studio-topbar:
-    name: Confirm live Studio top bar study
-    needs: [deploy, deploy-host-router]
-    if: >-
-      ${{ github.event_name != 'pull_request' &&
-          github.ref == 'refs/heads/main' &&
-          vars.DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout Studio browser validation
-        uses: actions/checkout@v6
-      - name: Verify Canvas editing controls and selected original wallpaper sources
-        run: DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=canvas-controls DOFINANCES_SMOKE_REQUIRE_GPU=1 node scripts/verify-live-studio-previews.mjs
-      - name: Verify selectable desktop and mobile top bars and isolation
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if DOFINANCES_SMOKE_TARGET=topbar node scripts/verify-live-studio-previews.mjs; then exit 0; fi
-            sleep 2
-          done
-          exit 1
+      - uses: actions/checkout@v6
+      - name: Run balanced browser lane (independent failure and retry receipts)
+        env:
+          CI_LANE: ${{ matrix.lane }}
+        run: node scripts/ci/run.mjs live "$CI_LANE"

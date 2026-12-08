@@ -4,6 +4,7 @@ import {spawn,execFileSync} from "node:child_process";
 import {existsSync,readFileSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {detailCases} from "./ci/detail-cases.mjs";
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let binary=null;
@@ -25,7 +26,7 @@ const chrome=spawn(binary,[...(process.env.DOFINANCES_SMOKE_HEADFUL==="1"?[]:["-
   // WebGPU adapter rather than bypassing the production startup contract.
   ...(process.platform==="linux"?["--enable-unsafe-webgpu","--use-webgpu-adapter=swiftshader",
     "--use-angle=swiftshader","--enable-unsafe-swiftshader"]:["--enable-unsafe-webgpu"]),
-  ...(process.env.DOFINANCES_SMOKE_TARGET==="themes-lp26"?["--disable-features=BackForwardCache"]:[]),
+  ...(["themes-lp26","detail-artwork"].includes(process.env.DOFINANCES_SMOKE_TARGET)?["--disable-features=BackForwardCache"]:[]),
   "--no-first-run","--remote-debugging-port=0","--window-size=1280,940",
   "--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
 let socket;
@@ -87,7 +88,11 @@ try{
     const apex=process.env.APEX_PREVIEW_ORIGIN||"https://dofinances.com";
     const requireGPU=process.env.DOFINANCES_SMOKE_REQUIRE_GPU!=="0";
     const snapshot='(()=>{const route=document.getElementById("public-route-content"),hero=document.querySelector("[data-project-detail-hero]"),photo=hero.querySelector(".project-showcase-photo"),rect=e=>e.getBoundingClientRect().top;const region=window.__dashboardWebGPU?.projectGlass?.regions?.find(r=>r.slug===hero.dataset.projectSlug);return {scroll:route.scrollTop,route:rect(route),hero:rect(hero),photo:rect(photo),title:rect(hero.querySelector("[data-project-detail-clock]")),band:rect(hero.querySelector(".project-showcase-regular-boundary")),body:rect(document.querySelector(".project-detail-body")),height:hero.getBoundingClientRect().height,uv:region?.artworkUV||null,regionTop:region?.canvasLocalTop??null}})()';
-    for(const [origin,path,width,height,density,mobile] of [[apex,"/projects/bootscript",900,720,1,false],[studio,"/project-template",900,720,1,false],[studio,"/themes",900,720,1,false],[apex,"/projects/bootscript",390,740,3,true],[studio,"/themes",390,740,3,true]]){
+    const requested=process.env.DOFINANCES_SMOKE_DETAIL_CASE;
+    const selected=detailCases.filter(({id})=>!requested||id===requested);
+    assert.ok(selected.length,"Unknown detail artwork case: "+requested);
+    for(const {site,path,width,height,density,mobile} of selected){
+      const origin=site==="apex"?apex:studio;
       await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:density,mobile});
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:mobile,maxTouchPoints:2});
       await cmd("Page.navigate",{url:origin+path+"?"+(requireGPU?gpuQuery:"")+"release="+(process.env.GITHUB_SHA||Date.now())});
@@ -171,7 +176,9 @@ try{
       assert.deepEqual(bottom.radii,["9px","5.5px"]);
       assert.deepEqual([bottom.outerColor,bottom.middleColor,bottom.innerColor],["rgb(39, 39, 42)","rgb(24, 24, 27)","rgb(39, 39, 42)"]);
       assert.deepEqual([bottom.wrapperBg,bottom.wrapperBorder,bottom.wrapperPadding],["rgba(0, 0, 0, 0)",0,0]);
-      const alignment=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=d.getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {open:!d.inert,mobile,zoomDelta:Math.abs(z.bottom-t.bottom),inspectorDelta:Math.abs(mobile?t.right-r.right:t.bottom-r.bottom),sideGap:r.left-t.right,viewportGap:innerWidth-t.right,overlap:t.left<z.right&&t.right>z.left&&t.top<z.bottom&&t.bottom>z.top}})()');
+      const alignmentExpression='(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=d.getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {open:!d.inert,mobile,zoomDelta:Math.abs(z.bottom-t.bottom),inspectorDelta:Math.abs(mobile?t.right-r.right:t.bottom-r.bottom),sideGap:r.left-t.right,viewportGap:innerWidth-t.right,overlap:t.left<z.right&&t.right>z.left&&t.top<z.bottom&&t.bottom>z.top}})()';
+      await until('(()=>{const a='+alignmentExpression+';return a.zoomDelta<.5&&!a.overlap&&(a.open?(a.inspectorDelta<.5&&(a.mobile||Math.abs(a.sideGap-12)<.5)):Math.abs(a.viewportGap-8)<.5)})()',"Canvas tint/inspector layout settled");
+      const alignment=await evalJS(alignmentExpression);
       assert.ok(alignment.zoomDelta<.5&&!alignment.overlap,JSON.stringify(alignment));
       if(alignment.open){
         assert.ok(alignment.inspectorDelta<.5,JSON.stringify(alignment));
@@ -252,13 +259,14 @@ try{
     await cmd("Input.dispatchMouseEvent",{type:"mouseWheel",x:mobilePoint.x,y:mobilePoint.y,deltaX:0,deltaY:180});
     await until('('+gallerySnapshot+').left>0&&('+gallerySnapshot+').top===0',"Bottom wallpaper gallery scrolls horizontally");
     for(const [width,height,mobile] of [[320,568,true],[375,812,true],[430,932,true],[768,900,false],[844,390,true],[1280,844,false],[1600,900,false]]){
-      await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});await pause(180);
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
+      await until("innerWidth==="+width+"&&innerHeight==="+height,"Canvas viewport "+width+"x"+height);
       await verifyTintSwatch();
       await verifyBackdropHeader();
       await evalJS('document.querySelector("#canvas-tool-rail [data-section=backdrop]").click()');
-      await pause(180);await verifyTintSwatch();
+      await verifyTintSwatch();
       await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
-      await pause(180);await verifyTintSwatch();
+      await verifyTintSwatch();
     }
     console.log("PASS: Canvas object selection, gated zoom and drag, inline editing, anchored resize, reset, 35-image gallery, tooltip shortcuts, advanced checkbox and aligned tint");
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="themes-lp26"){

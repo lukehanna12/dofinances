@@ -225,7 +225,7 @@ test("WebGPU capsule radius resolves to the rendered CSS semicircle",()=>{
 test("all three public Projects triggers use the persistent route registry",async()=>{
   const [html,router,entry,workflow,homeCss]=await Promise.all([
     load("../sites/_apex/index.html"),load("../sites/_apex/assets/public-home-transition.js"),
-    load("../sites/_apex/assets/public-projects-entry.js"),load("../.github/workflows/site.yml"),
+    load("../sites/_apex/assets/public-projects-entry.js"),load("../scripts/ci/steps/package-apex.sh"),
     load("../sites/_apex/assets/public-home.css")
   ]);
   assert.equal((html.match(/data-public-target="\/projects"/g)||[]).length,3);

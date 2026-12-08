@@ -1,3 +1,4 @@
+import {readCISource} from "../scripts/ci/source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -20,7 +21,7 @@ const store=source("edge/auth-store-projects.mjs");
 const css=source("sites/_apex/app/assets/project-readme.css");
 const registry=source("sites/_apex/app/assets/workspace-wallpapers.js");
 const router=source("edge/router.mjs");
-const workflow=source(".github/workflows/site.yml");
+const workflow=readCISource();
 
 test("Every project has a README-first route, with earlier sections still addressable",()=>{
  assert.ok(nav.includes('["readme","utilities","collections","providers/local","providers/external","providers/credentials","permissions","diagnostics","settings"]'));
@@ -546,7 +547,7 @@ test("README history isolates formatting but groups adjacent native edits",()=>{
 
 test("Chromium verifies undo past autoformat, redo, and redo-branch invalidation",()=>{
  const runner=source("scripts/verify-readme-markdown-browser.mjs");
- const workflow=source(".github/workflows/site.yml");
+ const workflow=readCISource();
  for(const fragment of [
   '"/assets/readme-editor-interactions.js"','installReadmeEditorInteractions(root)',
   '"undo autoformat to Markdown marker"','"undo earlier typing past formatting"',
@@ -557,6 +558,7 @@ test("Chromium verifies undo past autoformat, redo, and redo-branch invalidation
   '"caret movement isolates undo"','"atomic paste redo"',
   '"single composition undo"','"checkbox redo"'
  ])assert.ok(runner.includes(fragment),fragment);
- assert.ok(workflow.includes("node scripts/verify-readme-markdown-browser.mjs"));
+ assert.ok(source("scripts/ci/suites.mjs").includes("verify-readme-markdown-browser.mjs"));
+ assert.ok(workflow.includes("node scripts/ci/run.mjs local"));
 });
 

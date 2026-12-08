@@ -13,12 +13,13 @@ test("both deployments run through gated GitHub Actions", async ()=>{
   assert.match(yaml,/pages deploy dist --project-name=dofinances-studio/);
   assert.match(yaml,/deploy --config edge\/wrangler.jsonc/);
   assert.match(yaml,/cloudflare\/wrangler-action@v4/);
-  assert.match(yaml,/needs: build/);
+  assert.equal((yaml.match(/needs: \[build, local-browser\]/g)||[]).length,2);
   assert.match(yaml,/name: Download built Studio for apex \/login/);
   assert.match(yaml,/name: Checkout Pages route handler/);
   assert.match(yaml,/name: Package the persistent public shell at the apex \/login path/);
-  assert.match(yaml,/https:\/\/stu\.dofinances\.com\/login/);
-  assert.match(yaml,/https:\/\/dofinances\.com\/login/);
+  const probes=await readFile(new URL("../scripts/ci/http/04-studio-routes.sh",import.meta.url),"utf8");
+  assert.match(probes,/https:\/\/stu\.dofinances\.com\/login/);
+  assert.match(probes,/https:\/\/dofinances\.com\/login/);
 });
 
 test("auth backend uses SQLite Durable Objects without any D1 binding",async()=>{

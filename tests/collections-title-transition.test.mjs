@@ -1,3 +1,4 @@
+import {readCISource} from "../scripts/ci/source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -204,7 +205,7 @@ test("CSS guarantees quicker, nonoverlapping title/breadcrumb handoff in both di
 test("No polling or scroll-driven translation remains; Studio stays isolated",()=>{
   const js=source("sites/_apex/app/assets/collections-title-transition.js");
   const nav=source("sites/_apex/app/assets/workspace-nav.js");
-  const workflow=source(".github/workflows/site.yml");
+  const workflow=readCISource();
   const studio=source("studio/sidebar/index.html");
   assert.match(nav,/import \{initWorkspaceTitleTransition\} from "\.\/workspace-title-transition\.js"/);
   assert.match(nav,/workspaceTitleTransition\.setRoute\(route\)/);

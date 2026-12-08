@@ -1,3 +1,4 @@
+import {readCISource} from "../scripts/ci/source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
@@ -32,9 +33,10 @@ test("Obsolete Collections strip shaders, harness, and CI wiring are absent",()=
     "tests/collections-webgpu-strip.test.mjs"
   ];
   for(const relative of removed)assert.equal(existsSync(path(relative)),false,relative);
-  const workflow=read(".github/workflows/site.yml");
+  const workflow=readCISource();
   assert.doesNotMatch(workflow,/collections-webgpu-strip|Verify Collections Clear WebGPU strip/);
-  assert.ok(workflow.includes("Verify flat Collections controls in Chromium"));
+  assert.ok(read("scripts/ci/suites.mjs").includes("verify-collections-glass-browser.mjs"));
+  assert.ok(workflow.includes("node scripts/ci/run.mjs local"));
 });
 
 test("Unrelated Collections glass-control resources remain available",()=>{

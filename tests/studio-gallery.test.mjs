@@ -1,3 +1,4 @@
+import {readCISource} from "../scripts/ci/source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
@@ -81,9 +82,11 @@ test("Native finite CPU blur calculation and four-corner AIR mode still return v
 });
 
 test("Legacy gallery remains a source fixture; Pages only packages the replacement previews",async()=>{
-  const workflow=await load("../.github/workflows/site.yml");
-  assert.match(workflow,/node scripts\/package-studio-previews\.mjs dist/);
+  const workflow=readCISource();
+  assert.match(workflow,/bash scripts\/ci\/steps\/package-studio\.sh/);
+  assert.match(await load("../scripts/ci/steps/package-studio.sh"),/node scripts\/package-studio-previews\.mjs dist/);
   assert.doesNotMatch(workflow,/cp studio\/gallery\/index\.html dist\/index\.html/);
   assert.doesNotMatch(workflow,/node scripts\/verify-live-gallery\.mjs/);
-  assert.match(workflow,/node scripts\/verify-live-studio-previews\.mjs/);
+  assert.match(workflow,/node scripts\/ci\/run\.mjs live/);
+  assert.match(await load("../scripts/ci/suites.mjs"),/scripts\/verify-live-studio-previews\.mjs/);
 });

@@ -1,3 +1,4 @@
+import {readCISource} from "../scripts/ci/source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {webcrypto} from "node:crypto";
@@ -59,7 +60,7 @@ test("global navigation search uses the uploaded SVG geometry and existing curre
  const preview=readFileSync(new URL("../studio/sidebar/index.html",import.meta.url),"utf8");
  const css=readFileSync(new URL("../sites/_apex/app/assets/workspace-enhancements.css",import.meta.url),"utf8");
  const svg=readFileSync(new URL("../sites/_apex/app/assets/magnifying-glass.v2.svg",import.meta.url),"utf8");
- const workflow=readFileSync(new URL("../.github/workflows/site.yml",import.meta.url),"utf8");
+ const workflow=readCISource();
  for(const html of [apex,preview]){
    assert.match(html,/<button id="global-search-toggle"[^>]+><span class="global-search-icon" aria-hidden="true"><\/span><\/button>/);
    assert.doesNotMatch(html,/<button id="global-search-toggle"[^>]+><svg/);
