@@ -1,6 +1,6 @@
 import {projectFromPublicHash,publicProjectHref} from "./public-projects-catalog.js";
 import {createSurfaceLight,updateSurfaceLight,disposeSurfaceLight,setOpticalPrewarmEnabled} from "./public-home-glow-surface.js";
-export {readSurfaceLight,advanceSurfaceEmission,tubeSurfaceNormal,roundedTileSurface,surfaceLighting} from "./public-home-glow-surface.js";
+export {readSurfaceLight,stopSurfaceLightAudit,advanceSurfaceEmission,tubeSurfaceNormal,roundedTileSurface,surfaceLighting} from "./public-home-glow-surface.js";
 // Shared landing optical accent. The original glass silhouette remains owned
 // by WebGPU; this masked SVG accent rides the same animated DOM tile.
 // Broad neighboring / extended-analogous hues, deliberately separated
@@ -198,7 +198,7 @@ export function mountStudioIconGlow(root){
   const isTouchFirst=()=>touchOnly.matches||(navigator.maxTouchPoints>0&&!finePointer.matches&&coarsePointer.matches);
   let entries=[],pointer=null,frame=0,active=null,touchId=null,gesture=null;
   const excluded="#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,button,a:not([data-home-project-link]),input,select,textarea";
-  const home=()=>preview==="landing-page"||(!document.body.dataset.publicRoute?.includes("leaving")&&
+  const home=()=>preview==="landing-page"?document.body.dataset.studioCanvas!=="true"&&!document.body.dataset.studioDetailRoute&&document.getElementById("public-route-content")?.hidden:(!document.body.dataset.publicRoute?.includes("leaving")&&
     (location.pathname.replace(/\/+$/,"")||"/")==="/"&&document.getElementById("public-route-content")?.hidden);
   const linksAvailable=()=>home()&&root.dataset.glassStartup!=="pending"&&root.dataset.glassStartup!=="unavailable";
   function coreHit(tile,x,y){
