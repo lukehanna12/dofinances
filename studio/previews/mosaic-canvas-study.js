@@ -221,7 +221,12 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   const inspector=drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,railRect=rail.getBoundingClientRect();
   const bottom=mobile&&inspector?inspector.top-8:railRect.bottom;
   tools.style.left=(railRect.right+8)+"px";tools.style.bottom=(innerHeight-bottom)+"px";
-  if(bottomTint){bottomTint.style.bottom=(innerHeight-bottom)+"px";bottomTint.style.right=(inspector&&!mobile?innerWidth-inspector.left+12:12)+"px";}
+  if(bottomTint){
+   const tintBottom=inspector&&!mobile?inspector.bottom:bottom;
+   const tintRight=inspector?(mobile?inspector.right:inspector.left-12):innerWidth-8;
+   bottomTint.style.bottom=(innerHeight-tintBottom)+"px";
+   bottomTint.style.right=(innerWidth-tintRight)+"px";
+  }
   const footerTop=tools.getBoundingClientRect().top;
   document.body.style.setProperty("--canvas-footer-height","0px");
   const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:railRect.right,inspector,mobile});

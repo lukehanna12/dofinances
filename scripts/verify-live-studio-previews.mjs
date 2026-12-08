@@ -160,16 +160,21 @@ try{
     assert.ok(dock.delta<1&&dock.right,JSON.stringify(dock));
     const verifyTintSwatch=async()=>{
       const g=await evalJS('(()=>{const read=id=>{const w=document.getElementById(id),n=w.querySelector(".canvas-tint-swatch"),c=n.querySelector("span"),r=n.getBoundingClientRect(),q=c.getBoundingClientRect(),b=w.getBoundingClientRect(),s=getComputedStyle(n),cs=getComputedStyle(c),ws=getComputedStyle(w);return {size:[r.width,r.height],chip:[q.width,q.height],outerEdge:parseFloat(s.borderTopWidth),innerEdge:parseFloat(cs.borderTopWidth),outerColor:s.borderTopColor,middleColor:s.backgroundColor,innerColor:cs.borderTopColor,chipColor:cs.backgroundColor,radii:[s.borderTopLeftRadius,cs.borderTopLeftRadius],wrapper:[b.width,b.height],wrapperBg:ws.backgroundColor,wrapperBorder:parseFloat(ws.borderTopWidth),wrapperPadding:parseFloat(ws.paddingTop),enabled:n.getAttribute("aria-pressed"),slash:getComputedStyle(c,"::after").backgroundColor}};return {top:read("canvas-inspector-quick"),bottom:read("canvas-bottom-tint")}})()');
-      const {top,bottom}=g,near=(a,b)=>Math.abs(a-b)<.06;
-      for(let axis=0;axis<2;axis++){
-        assert.ok(near(bottom.chip[axis],top.chip[axis]*1.25),JSON.stringify(g));
-        const middle=(top.size[axis]-top.chip[axis])/2-top.outerEdge;
-        const scaledMiddle=(bottom.size[axis]-bottom.chip[axis])/2-bottom.outerEdge*1.25;
-        assert.ok(near(scaledMiddle,middle*1.25*2/3),JSON.stringify(g));
-        assert.ok(near(bottom.wrapper[axis],bottom.size[axis]),JSON.stringify(g));
-      }
-      for(const key of ["outerEdge","innerEdge","outerColor","middleColor","innerColor","chipColor","radii","enabled","slash"])assert.deepEqual(bottom[key],top[key],key);
+      const {top,bottom}=g;
+      assert.deepEqual(bottom.size,[36,36],JSON.stringify(g));
+      assert.deepEqual(bottom.chip,[29,29],JSON.stringify(g));
+      assert.deepEqual(bottom.wrapper,bottom.size);
+      assert.deepEqual([bottom.outerEdge,bottom.innerEdge],[1,1]);
+      for(let axis=0;axis<2;axis++)assert.equal((bottom.size[axis]-bottom.chip[axis])/2-bottom.outerEdge,2.5);
+      assert.deepEqual(bottom.radii,["9px","5.5px"]);
+      for(const key of ["outerColor","middleColor","innerColor","chipColor","enabled","slash"])assert.deepEqual(bottom[key],top[key],key);
       assert.deepEqual([bottom.wrapperBg,bottom.wrapperBorder,bottom.wrapperPadding],["rgba(0, 0, 0, 0)",0,0]);
+      const alignment=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=d.getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {open:!d.inert,mobile,zoomDelta:Math.abs(z.bottom-t.bottom),inspectorDelta:Math.abs(mobile?t.right-r.right:t.bottom-r.bottom),sideGap:r.left-t.right,viewportGap:innerWidth-t.right,overlap:t.left<z.right&&t.right>z.left&&t.top<z.bottom&&t.bottom>z.top}})()');
+      assert.ok(alignment.zoomDelta<.5&&!alignment.overlap,JSON.stringify(alignment));
+      if(alignment.open){
+        assert.ok(alignment.inspectorDelta<.5,JSON.stringify(alignment));
+        if(!alignment.mobile)assert.ok(Math.abs(alignment.sideGap-12)<.5,JSON.stringify(alignment));
+      }else assert.ok(Math.abs(alignment.viewportGap-8)<.5,JSON.stringify(alignment));
       return g;
     };
     await verifyTintSwatch();
@@ -224,6 +229,14 @@ try{
     const mobilePoint=await point(".canvas-wallpaper-gallery");
     await cmd("Input.dispatchMouseEvent",{type:"mouseWheel",x:mobilePoint.x,y:mobilePoint.y,deltaX:0,deltaY:180});
     await until('('+gallerySnapshot+').left>0&&('+gallerySnapshot+').top===0',"Bottom wallpaper gallery scrolls horizontally");
+    for(const [width,height,mobile] of [[320,568,true],[375,812,true],[430,932,true],[768,900,false],[844,390,true],[1280,844,false],[1600,900,false]]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});await pause(180);
+      await verifyTintSwatch();
+      await evalJS('document.querySelector("#canvas-tool-rail [data-section=backdrop]").click()');
+      await pause(180);await verifyTintSwatch();
+      await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
+      await pause(180);await verifyTintSwatch();
+    }
     console.log("PASS: Canvas object selection, gated zoom and drag, inline editing, anchored resize, reset, 35-image gallery, tooltip shortcuts, advanced checkbox and aligned tint");
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="themes-lp26"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";

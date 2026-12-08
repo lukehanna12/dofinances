@@ -524,7 +524,7 @@ body[data-studio-canvas=true] #canvas-inspector-quick{position:static;display:fl
 /* One swatch geometry and paint contract for the two tint inputs. */
 body[data-studio-canvas=true]{
  --canvas-swatch-width:32px;--canvas-swatch-height:32px;--canvas-swatch-chip:22px;
- --canvas-swatch-edge:1px;--canvas-swatch-scale:1.25;
+ --canvas-swatch-edge:1px;
 }
 body[data-studio-canvas=true] #canvas-inspector-quick .canvas-font-wrap>button{width:32px;height:32px;min-height:32px;display:grid;place-items:center;border:1px solid var(--canvas-line);border-radius:5px;background:var(--canvas-control);padding:0}
 body[data-studio-canvas=true] :is(#canvas-inspector-quick,#canvas-bottom-tint) .canvas-tint-swatch{
@@ -834,22 +834,18 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card{
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px;pointer-events:none}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card[aria-pressed=true]{border:1px solid #fff;background:transparent}
-/* The bottom swatch is the header component at 125%. Reduce only
-   its middle band by 1/3 on each side, leaving both edge strokes and
-   the chip at their full scaled size. The transparent positioning box
-   matches the transformed component, not a fourth painted layer. */
+/* Bottom tint: a fixed square with concentric corners at every viewport.
+   Keep the shared paint, disabled indicator, and native color input;
+   the positioning box itself contributes no additional painted layer. */
 body[data-studio-canvas=true] #canvas-bottom-tint{
- --canvas-swatch-compact-width:calc((2 * var(--canvas-swatch-width) + var(--canvas-swatch-chip) + 2 * var(--canvas-swatch-edge)) / 3);
- --canvas-swatch-compact-height:calc((2 * var(--canvas-swatch-height) + var(--canvas-swatch-chip) + 2 * var(--canvas-swatch-edge)) / 3);
  position:fixed;z-index:2147483642;box-sizing:border-box;
- width:calc(var(--canvas-swatch-compact-width) * var(--canvas-swatch-scale));
- height:calc(var(--canvas-swatch-compact-height) * var(--canvas-swatch-scale));
- padding:0;border:0;background:none;box-shadow:none;border-radius:0;
+ width:36px;height:36px;padding:0;border:0;background:none;box-shadow:none;border-radius:0;
 }
 body[data-studio-canvas=true] #canvas-bottom-tint .canvas-tint-swatch{
- position:absolute;bottom:0;right:0;
- width:var(--canvas-swatch-compact-width);height:var(--canvas-swatch-compact-height);
- transform:scale(var(--canvas-swatch-scale));transform-origin:bottom right
+ width:100%;height:100%;border-radius:9px
+}
+body[data-studio-canvas=true] #canvas-bottom-tint .canvas-tint-swatch>span{
+ width:29px;height:29px;border-radius:5.5px
 }
 
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-format-panel{width:100%;justify-content:flex-start}
