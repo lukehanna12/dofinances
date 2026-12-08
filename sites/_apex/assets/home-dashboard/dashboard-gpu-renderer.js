@@ -338,7 +338,12 @@ function submitGatedFrame(){
  }),fallback);
 }
 function requestRender(){
-  if(opticalAuditPaused||document.body.dataset.studioSurfaceSwitching!==undefined||!homeActive()||!engine||stopped||raf)return;
+  // The initial frame owns its queue fence and validation/readback scopes.
+  // Artwork uploads and route animation can invalidate during that await.
+  // Do not enqueue more full frames before startup completes, particularly
+  // at mobile DPR on a software GPU. initialize() requests a fresh frame
+  // after the actual initial submission, validation and readback succeed.
+  if(audit.status!=="ready"||opticalAuditPaused||document.body.dataset.studioSurfaceSwitching!==undefined||!homeActive()||!engine||stopped||raf)return;
   raf=requestAnimationFrame(()=>{
     raf=0;
     if(document.body.dataset.studioSurfaceSwitching!==undefined)return;
@@ -3141,7 +3146,7 @@ async function initialize(){
 // The production workspace keeps all other screens mounted but hidden.
 // Suspend GPU animation outside Home, then revalidate dimensions on reentry.
 function syncDashboardRoute(){
-  if(!engine||stopped)return;
+  if(audit.status!=="ready"||!engine||stopped)return;
   if(!homeActive()){
     trackRunning=false;
     if(raf){cancelAnimationFrame(raf);raf=0;}

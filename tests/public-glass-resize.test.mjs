@@ -57,3 +57,15 @@ test("Home never builds an unused secondary title reference field",()=>{
  assert.match(fn,/if\(continuous&&!homeBrand\)\{const rw=/);
  assert.doesNotMatch(renderer,/primeHomeTitleContours|homeTitleTemplateWarmMs|homeTitleTemplateReady/);
 });
+
+test("initial GPU frame validation and readback complete before asynchronous route/artwork invalidations submit more work",()=>{
+ const scheduled=renderer.slice(renderer.indexOf("function requestRender(){"),renderer.indexOf("async function fallback("));
+ const route=renderer.slice(renderer.indexOf("function syncDashboardRoute(){"));
+ const startup=renderer.slice(renderer.indexOf('mark("submit-first-gpu-frame")'),renderer.indexOf("// The production workspace keeps"));
+ assert.match(scheduled,/if\(audit\.status!=="ready"\|\|/);
+ assert.match(route,/if\(audit\.status!=="ready"\|\|/);
+ const order=['render();','await device.queue.onSubmittedWorkDone()','await device.popErrorScope()','await readback.mapAsync(GPUMapMode.READ)','if(rgba[3]!==255)','audit.status="ready"'];
+ let i=-1;
+ for(const part of order){const next=startup.indexOf(part,i+1);assert.ok(next>i,part);i=next;}
+ assert.match(startup,/requestRender\(\);\s*}\s*$/);
+});

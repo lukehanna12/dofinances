@@ -23,15 +23,15 @@ const live=(id,target,seconds,options={})=>({id,stage:"live",script:"scripts/ver
 const offscreen={DOFINANCES_SMOKE_GPU_MODE:"offscreen"};
 const gpu=(id,target,seconds,attempts=1,env={})=>live(id,target,seconds,{attempts,env:{DOFINANCES_SMOKE_TARGET:target,...offscreen,...env}});
 export const liveSuites=[
- gpu("studio-navigation","studio",102,3),
- gpu("apex-navigation","home",104,3),
- live("studio-logo","studio-logo",200,{attempts:3}),
- live("apex-logo","apex-logo",40,{attempts:3}),
- live("studio-optics","optics",15,{attempts:3}),
- live("apex-optics","apex-optics",15,{attempts:3}),
- live("topbar","topbar",56,{attempts:3}),
- gpu("canvas-controls","canvas-controls",25,1,{DOFINANCES_SMOKE_REQUIRE_GPU:"1"}),
- gpu("themes-lp26","themes-lp26",51),
+ gpu("studio-navigation","studio",105,3),
+ gpu("apex-navigation","home",98,3),
+ live("studio-logo","studio-logo",115,{attempts:3}),
+ live("apex-logo","apex-logo",22,{attempts:3}),
+ live("studio-optics","optics",5,{attempts:3}),
+ live("apex-optics","apex-optics",5,{attempts:3}),
+ live("topbar","topbar",50,{attempts:3}),
+ gpu("canvas-controls","canvas-controls",12,1,{DOFINANCES_SMOKE_REQUIRE_GPU:"1"}),
+ gpu("themes-lp26","themes-lp26",74),
  // Each original detail viewport is still required, now independently
  // scheduled/retried with a fresh Chrome profile, never a DOM-only fallback.
  ...detailCases.map(({id,seconds})=>

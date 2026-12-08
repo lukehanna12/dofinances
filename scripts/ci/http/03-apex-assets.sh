@@ -3,7 +3,7 @@
 set -euo pipefail
 home="$(mktemp)"
 trap 'rm -f "$home"' EXIT
-curl --retry 3 --retry-delay 2 -fsSL --max-time 20 https://dofinances.com/ -o "$home"
+curl --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 8 -fsSL --max-time 20 https://dofinances.com/ -o "$home"
 grep -Fq 'id="cta6-mosaic"' "$home"
 grep -Fq 'id="dashboard-title" data-glass-text="clock-text" data-glass-material="clock-text">DoFinances' "$home"
 grep -Fq 'data-public-landing-design="mosaic"' "$home"
@@ -46,10 +46,10 @@ for path in \
   /assets/home-dashboard/dashboard-mosaic.js \
   /assets/home-dashboard/dashboard-gpu-glass.wgsl \
   /assets/home-dashboard/dashboard-cloud-veiled-colorful-fields.avif; do
-  curl --retry 3 --retry-delay 2 -fsSL --max-time 20 "https://dofinances.com$path" -o /dev/null
+  curl --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 8 -fsSL --max-time 20 "https://dofinances.com$path" -o /dev/null
 done
 projects_page="$(mktemp)"
-curl -fsSL --max-time 20 https://dofinances.com/projects > "$projects_page"
+curl --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 8 -fsSL --max-time 20 https://dofinances.com/projects > "$projects_page"
 grep -Fq '<title>Projects | DoFinances</title>' "$projects_page"
 grep -Fq 'data-direct-login="true"' "$projects_page"
 grep -Fq 'dofinances-app-shell' "$projects_page"
