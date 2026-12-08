@@ -38,6 +38,7 @@ export function prepareStudioProjectTemplate(assets){
  // between two detail routes replaces only their stage and keeps GPU/DOM shell.
  router=once(router,'      reopenPath=path;closeRoute();','      if(!busy)void switchStudioDetail(path);');
  router=router.replaceAll('path+detailHash);','path+location.search+detailHash);');
+ router=once(router,'  const loaded=loadModule(path);','  const loaded=Promise.all([loadModule(path),window.__dashboardGpuControls?.prepareRouteOptics(path)]).then(([mount])=>mount);');
  router+=`
 async function switchStudioDetail(path){
  if(!registry.has(path)||busy||!current||state==="exiting")return;

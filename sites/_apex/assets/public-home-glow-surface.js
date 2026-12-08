@@ -57,8 +57,8 @@ let surfaceResizeObserver=null;
 function refreshSurfaceWidth(state,width){
   const next=Math.max(1,width);
   state.width=next;
-  setSurfaceSize(state,Math.max(1,Math.ceil(state.width*SPAN*(devicePixelRatio||1))));
   state.radiusDirty=true;
+  setSurfaceSize(state,Math.max(1,Math.ceil(state.width*SPAN*(devicePixelRatio||1))));
 }
 function measureSurfaceRadius(state){
   if(!state.radiusDirty)return;

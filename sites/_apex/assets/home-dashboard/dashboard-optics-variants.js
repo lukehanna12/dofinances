@@ -12,7 +12,7 @@ export function createOpticsVariants({initial,initialPair,desired,build,activate
  }
  function install(key,pair){if(active!==key){activate(pair,key);active=key;}}
  async function prepare(){
-  for(;;){const key=desired(),pair=await obtain(key);if(key===desired()){install(key,pair);return;}}
+  for(;;){const key=desired();try{const pair=await obtain(key);if(key===desired()){install(key,pair);return;}}catch(error){if(key===desired())throw error;}}
  }
  function ensure(){
   const key=desired();
@@ -21,5 +21,5 @@ export function createOpticsVariants({initial,initialPair,desired,build,activate
   if(!pending)pending=prepare().then(()=>{pending=null;wake();},error=>{pending=null;fail(error);});
   return false;
  }
- return {ensure,prepare,active:()=>active};
+ return {ensure,prepare,prefetch:obtain,active:()=>active};
 }

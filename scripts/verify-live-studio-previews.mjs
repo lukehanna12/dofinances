@@ -25,6 +25,7 @@ const chrome=spawn(binary,[...(process.env.DOFINANCES_SMOKE_HEADFUL==="1"?[]:["-
   // WebGPU adapter rather than bypassing the production startup contract.
   ...(process.platform==="linux"?["--enable-unsafe-webgpu","--use-webgpu-adapter=swiftshader",
     "--use-angle=swiftshader","--enable-unsafe-swiftshader"]:["--enable-unsafe-webgpu"]),
+  ...(process.env.DOFINANCES_SMOKE_TARGET==="themes-lp26"?["--disable-features=BackForwardCache"]:[]),
   "--no-first-run","--remote-debugging-port=0","--window-size=1280,940",
   "--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
 let socket;
@@ -86,7 +87,7 @@ try{
     for(const [width,height,density,mobile] of [[900,720,1,false],[1600,900,1,false],[390,844,3,true]]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:density,mobile});
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:mobile,maxTouchPoints:2});
-      await cmd("Page.navigate",{url:origin+"/themes?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
+      await cmd("Page.navigate",{url:origin+"/themes?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"&viewport="+width+"x"+height+"x"+density});
       // Software WebGPU can take longer to compile and prove the first
       // large offscreen frame. Keep every optical/readback assertion intact.
       await waitGPU("Themes LP26 real GPU "+width,offscreen?360:130);
@@ -1072,6 +1073,7 @@ try{
       assert.equal(await evalJS("window.__dashboardWebGPU.frameCount"),frozenFrame,"Only offscreen presentation paused; real worker trace remains active");
       await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(false)");
     }
+    await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);m.stopSurfaceLightAudit(document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light'))})()`);
     console.log("PASS: "+mode+" "+duration+"ms swipe, "+trace.length+" frames, "+decaying+" free-decay intervals; "+fieldAudit.channels+" channel checks, max excess "+fieldAudit.maxExcess);
   };
   await checkDecay("mouse",100);await checkDecay("mouse",1800);
@@ -1083,22 +1085,27 @@ try{
   await pause(400);
   const scaleTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(r.left>0&&r.right<innerWidth&&r.top>60&&r.bottom<innerHeight-100&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7&&document.elementFromPoint(x,y)?.closest(".dashboard-home"))return {slug:t.dataset.homeProjectIcon,x,y}}return null})()');
   assert.ok(scaleTarget,"DPR test target");
-  const scaleRead=`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),t=document.querySelector('[data-home-project-icon="${scaleTarget.slug}"]'),c=t.querySelector(".studio-surface-light"),f=m.readSurfaceLight(c,{history:false});return {mesh:f.mesh,size:f.size,maximum:f.maximum,canvas:c.width,expected:Math.ceil(t.offsetWidth*1.3*devicePixelRatio)}})()`;
+  const scaleRead=`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),t=document.querySelector('[data-home-project-icon="${scaleTarget.slug}"]'),c=t.querySelector(".studio-surface-light"),f=m.readSurfaceLight(c,{history:false});return {mesh:f.mesh,size:f.size,maximum:f.maximum,canvas:c.width,expected:Math.ceil(t.offsetWidth*1.3*devicePixelRatio),resizeProof:f.resizeProof}})()`;
+  await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);for(const c of document.querySelectorAll(".studio-surface-light"))m.stopSurfaceLightAudit(c)})()`);
+  const dprFrozen=offscreen?await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(true)"):null;
   await mouse("mouseMoved",scaleTarget.x,scaleTarget.y);
   await until(`(async()=>{const f=await ${scaleRead};return f.maximum>=.95&&f.canvas===f.expected})()`,"native one-DPR optical field");
   const beforeScale=await evalJS(scaleRead);
   await mouse("mouseMoved",5,5);
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:3,mobile:false});
-  await until(`(async()=>{const f=await ${scaleRead};return f.size===f.expected&&f.canvas===f.expected&&f.size>${beforeScale.size}})()`,"native three-DPR optical reconstruction");
-  const afterScale=await evalJS(scaleRead);
-  assert.deepEqual(afterScale.mesh,beforeScale.mesh,"DPR change preserves continuous optical topology");
-  assert.ok(afterScale.maximum>0&&afterScale.maximum<=beforeScale.maximum,"Active afterglow survives output scaling");
-  console.log("PASS: active optical history and topology preserved at DPR 1 to 3; native output "+beforeScale.size+" to "+afterScale.size);
+  await until(`(async()=>{const f=await ${scaleRead},p=f.resizeProof;return p?.from===${beforeScale.size}&&p.to===f.expected&&p.presented===f.expected&&p.maximum>0&&p.to>p.from})()`,"native three-DPR optical reconstruction");
+  const afterScale=await evalJS(scaleRead),proof=afterScale.resizeProof;
+  assert.deepEqual(proof.mesh,beforeScale.mesh,"DPR change preserves continuous optical topology");
+  assert.ok(proof.maximum>0&&proof.maximum<=beforeScale.maximum,"Actual resampled afterglow survives output scaling");
+  if(offscreen){assert.equal(await evalJS("window.__dashboardWebGPU.frameCount"),dprFrozen);await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(false)");}
+  await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===3840',"Full GPU source resumes at DPR 3",360);
+  console.log("PASS: active optical history and topology preserved at DPR 1 to 3; native output "+proof.from+" to "+proof.to);
   await pause(3100);
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[]});
   await pause(350);
+  await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===1280',"Full GPU presentation restored at DPR 1",360);
   const fixedRect='(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {x:r.x,y:r.y,width:r.width,height:r.height,radius:s.borderTopLeftRadius,position:s.position,open:b.getAttribute("aria-expanded"),hidden:b.hidden,links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()';
   const initial=await evalJS(fixedRect);
   assert.equal(initial.width,36);assert.equal(initial.height,36);assert.equal(initial.radius,"10px");assert.equal(initial.position,"fixed");
@@ -1113,7 +1120,7 @@ try{
   await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Studio project template enters");
   assert.ok(await evalJS('window.__studioTemplateShell===document.getElementById("cta6-mosaic")&&document.querySelector("[data-project-detail-clock]").textContent.trim()==="Project Template"&&document.querySelector(".project-detail-hero").dataset.publicProjectGlass==="card"'));
   assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(e=>e.textContent)'),["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
-  await until('document.querySelector(".project-detail-hero img.project-showcase-photo")?.naturalWidth>0&&window.__dashboardWebGPU?.projectGlass?.count>=3',"Template artwork and shared GPU panes");
+  try{await until('document.querySelector(".project-detail-hero img.project-showcase-photo")?.naturalWidth>0&&window.__dashboardWebGPU?.projectGlass?.count>=3',"Template artwork and shared GPU panes",360);}catch(error){console.error("Template startup diagnostic",await evalJS('(()=>({state:window.__dofPublicRouter,audit:window.__dashboardWebGPU,gpuStatus:document.getElementById("cta6-mosaic")?.dataset,hero:document.querySelector(".project-detail-hero")?.getBoundingClientRect().toJSON()}))()'));throw error;}
   await evalJS('document.querySelector(".project-detail-nav-button:nth-of-type(2)").click()');
   await until('location.hash==="#features"',"Template section navigation");
   await evalJS('history.back()');

@@ -344,7 +344,7 @@ function requestRender(){
   if(opticalAuditPaused||!homeActive()||!engine||stopped||raf)return;
   raf=requestAnimationFrame(()=>{
     raf=0;
-    if(!engine.ensureOptics())return;
+    try{if(!engine.ensureOptics())return;}catch(error){void fallback(error);return;}
     const resizing=audit.resizePending===true;
     if(studioDetailActive())trackRunning=false;
     const gated=gateHomeFrame();
@@ -1928,6 +1928,7 @@ async function initialize(){
     const sourceSized=sw!==sourceWidth||sh!==sourceHeight||!scene;
     const sized=w!==physicalWidth||h!==physicalHeight||sourceSized;
     physicalWidth=w;physicalHeight=h;sourceWidth=sw;sourceHeight=sh;sourceDpr=sourceScale;
+    audit.outputLattice={width:w,height:h,dpr,sourceWidth:sw,sourceHeight:sh};
     if(continuous)audit.sourceLattice={width:sw,height:sh,density:sourceScale,outputWidth:w,outputHeight:h,scope:"fixed logical base and reference optical attachments"};
     const sceneTopStyle=sceneTop+"px";
     if(document.body.style.getPropertyValue("--dashboard-scene-top")!==sceneTopStyle)
@@ -2874,6 +2875,7 @@ async function initialize(){
     }
     const gated=studioDetailActive()&&!opticalAuditPaused;
     if(gated&&homeFrameGate.defer()){audit.studioRouteGpuCoalescedFrames=(audit.studioRouteGpuCoalescedFrames||0)+1;return;}
+    if(OFFSCREEN_CI){requestRender();return;}
     if(fixedProjectRoot()){
       // Commit foreground translation and matching fixed-wallpaper GPU
       // frame within the same main-thread rendering turn. No old sampled
@@ -2974,6 +2976,7 @@ async function initialize(){
   // reflowTiles rewrites only tile positions; invalidateBackdrop triggers
   // the scene+mip rebuild. Neither action reads rendered DOM pixels.
   window.__dashboardGpuControls=Object.freeze({
+    prepareRouteOptics:path=>optics.prefetch(rendererProfile.requiresLinkedOptics(document.body,path,window.__dofPublicRouter?.state)),
     reflowTiles:()=>{if(!stopped){engine.rebuild();requestRender()}},
     setMaterial:(element,material)=>{
       validateGlassMaterial(material);
@@ -3071,6 +3074,11 @@ async function initialize(){
   window.visualViewport?.addEventListener("resize",visualViewportResize,{passive:true});
   const homeScene=root.closest(".dashboard-home");
   if(homeScene)resizeObserver.observe(homeScene);
+  window.addEventListener("pagehide",event=>{
+    if(event.persisted)return;
+    stopped=true;if(raf)cancelAnimationFrame(raf);raf=0;
+    try{dispose();}finally{device.destroy();}
+  },{once:true});
   device.lost.then(reason=>{
     authObserver?.disconnect();authSizeObserver?.disconnect();materialObserver.disconnect();
     resizeObserver.disconnect();pixelResizeObserver.disconnect();window.visualViewport?.removeEventListener("resize",visualViewportResize);resolutionQuery?.removeEventListener("change",resolutionChanged);
@@ -3087,6 +3095,7 @@ function syncDashboardRoute(){
     if(raf){cancelAnimationFrame(raf);raf=0;}
     return;
   }
+  if(document.body.dataset.studioPreview){requestRender();return;}
   try{
     engine.rebuild();
     engine.render();
