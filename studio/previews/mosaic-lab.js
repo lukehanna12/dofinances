@@ -156,7 +156,8 @@ function mount(){
  drawer.addEventListener("change",persist);
  drawer.addEventListener("focusout",persist);
 
- function apply(){
+ let lastTypography=null,lastLayoutScale=null;
+ function apply(layoutChanged=false){
   const v=resolvedState({action:{rest:model}},"action","rest",{});
   const paint=interpolateState(v,v,1);
   const grid=GRID_COUNTS.includes(Number(v.fields.grid))?Number(v.fields.grid):1;
@@ -165,14 +166,24 @@ function mount(){
    specimen.dataset.canvasText=text;specimen.dataset.canvasGrid=String(grid);
    specimen.replaceChildren(...Array.from({length:grid*grid},()=>el("span",{textContent:text})));
   }
-  specimen.style.setProperty("--canvas-grid",String(grid));
-  for(const [key,value] of Object.entries({"font-size":v.fields.size+"px","font-family":v.fields.font,"font-weight":v.fields.bold?Math.min(950,Math.max(700,Number(v.fields.weight)+200)):v.fields.weight,"font-style":v.fields.italic?"italic":"normal","text-decoration-line":v.fields.underline?"underline":"none","--canvas-underline":v.fields.underline?"1":"0","--studio-clock-glow":v.fields.gain,"--studio-embolden":"0"}))specimen.style.setProperty(key,String(value),"important");
-  const bodyStyle=getComputedStyle(document.body);
-  const stageWidth=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-width"))||innerWidth;
-  const stageHeight=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-height"))||innerHeight;
-  const fit=Math.min(1,stageWidth/Math.max(1,specimen.offsetWidth),stageHeight/Math.max(1,specimen.offsetHeight));
-  const zoom=Number(bodyStyle.getPropertyValue("--canvas-view-zoom"))||1;
-  specimen.style.setProperty("transform","scale("+v.fields.scale*fit*zoom+")","important");
+  const typography=[grid,text,v.fields.size,v.fields.font,v.fields.weight,v.fields.bold,v.fields.italic,v.fields.underline];
+  const typographyChanged=!lastTypography||typography.some((value,i)=>!Object.is(value,lastTypography[i]));
+  if(typographyChanged){
+   specimen.style.setProperty("--canvas-grid",String(grid));
+   for(const [key,value] of Object.entries({"font-size":v.fields.size+"px","font-family":v.fields.font,"font-weight":v.fields.bold?Math.min(950,Math.max(700,Number(v.fields.weight)+200)):v.fields.weight,"font-style":v.fields.italic?"italic":"normal","text-decoration-line":v.fields.underline?"underline":"none","--canvas-underline":v.fields.underline?"1":"0","--studio-embolden":"0"}))specimen.style.setProperty(key,String(value),"important");
+   lastTypography=typography;
+  }
+  if(typographyChanged||layoutChanged||lastLayoutScale!==v.fields.scale){
+   const bodyStyle=getComputedStyle(document.body);
+   const stageWidth=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-width"))||innerWidth;
+   const stageHeight=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-height"))||innerHeight;
+   const fit=Math.min(1,stageWidth/Math.max(1,specimen.offsetWidth),stageHeight/Math.max(1,specimen.offsetHeight));
+   const zoom=Number(bodyStyle.getPropertyValue("--canvas-view-zoom"))||1;
+   specimen.style.setProperty("transform","scale("+v.fields.scale*fit*zoom+")","important");
+   lastLayoutScale=v.fields.scale;
+   specimen.dataset.canvasGeometryUpdates=String((Number(specimen.dataset.canvasGeometryUpdates)||0)+1);
+  }
+  specimen.style.setProperty("--studio-clock-glow",String(v.fields.gain),"important");
   specimen.dataset.mosaicState="rest";specimen.__studioMosaic=paint;
   if(paint.rgba[3]>0)specimen.dataset.clockTint=paint.rgba.join(" ");else delete specimen.dataset.clockTint;
   window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
@@ -329,7 +340,8 @@ function mount(){
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text,tintHost:tint}));
   rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
-  window.addEventListener("dofinances:canvas-layout",apply);
+  window.addEventListener("dofinances:canvas-layout",()=>apply(true));
+  document.fonts?.addEventListener("loadingdone",()=>apply(true));
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";

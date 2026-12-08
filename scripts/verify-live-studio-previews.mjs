@@ -148,6 +148,7 @@ try{
     assert.equal(await evalJS('document.querySelector(".cta6-bottom-action").children.length'),1,"Canvas ships only its specimen, even in corner layout");
     assert.equal(await evalJS('!!document.querySelector("[data-studio-extra-clock],[data-studio-utility]")'),false,"No inherited corner labels or utility controls");
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.canvasStudy?.active&&window.__dashboardWebGPU?.canvasStudy?.drawnSquares===0&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"Actual GPU specimen without landing squares");
+    assert.equal(await evalJS('document.querySelectorAll("#cta6-mosaic .cta6-tile").length'),0,"Canvas must not construct hidden landing tiles");
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .mosaic-actions button").dataset.canvasIcon'),"popout");
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .mosaic-actions button").title'),"Pop out inspector");
     await until('window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("specimen")',"Canvas direct library glass");
@@ -351,6 +352,7 @@ try{
       assert.ok(await evalJS('(()=>{const t=document.getElementById("canvas-text-panel"),d=document.getElementById("studio-mosaic-drawer"),r=document.getElementById("canvas-tool-rail").getBoundingClientRect();return d.contains(t)&&r.bottom>=innerHeight-9})()'),"Typography toolbar belongs to inspector; rail reaches bottom");
     }
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(150);
+    await until('document.querySelector("#studio-mosaic-lab .mosaic-actions button").dataset.canvasIcon==="expand"&&document.querySelector("#studio-mosaic-lab .mosaic-actions button").title==="Expand inspector"',"Mobile original expand icon");
     const fixedInspector=await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height');
     // Touch gestures are real CDP events, not assignments to .value.
     async function dragCanvasRange(selector,assertion){

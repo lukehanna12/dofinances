@@ -323,12 +323,24 @@ const homeFrameGate=createHomeFrameGate(requestRender);
 // Intro/dismiss/restore also submit full Home frames while the route is
 // hidden. Do not allow those transient states to bypass GPU backpressure.
 // Route-owned scroll/paint remains on its independent original path.
-const gateHomeFrame=()=>routeOutlet?.hidden&&!opticalAuditPaused;
+const studioDetailActive=()=>Boolean(document.body.dataset.studioPreview)&&["themes","project-template"].includes(window.__dofPublicRouter?.state);
+const gateHomeFrame=()=>!opticalAuditPaused&&(routeOutlet?.hidden||studioDetailActive());
+function submitGatedFrame(){
+ audit.homeGpuFramesInFlight=1;
+ const detail=studioDetailActive(),submittedAt=performance.now();
+ if(detail)audit.studioRouteGpuFramesInFlight=1;
+ homeFrameGate.submit(engine.device.queue.onSubmittedWorkDone().then(()=>{
+  audit.homeGpuFramesInFlight=0;
+  audit.homeGpuCompletionMs=performance.now()-submittedAt;
+  if(detail){audit.studioRouteGpuFramesInFlight=0;audit.studioRouteGpuCompletionMs=audit.homeGpuCompletionMs;}
+ }),fallback);
+}
 function requestRender(){
   if(opticalAuditPaused||!homeActive()||!engine||stopped||raf)return;
   raf=requestAnimationFrame(()=>{
     raf=0;
     const resizing=audit.resizePending===true;
+    if(studioDetailActive())trackRunning=false;
     const gated=gateHomeFrame();
     if(gated&&homeFrameGate.defer()){
       audit.homeGpuCoalescedFrames=(audit.homeGpuCoalescedFrames||0)+1;
@@ -368,14 +380,7 @@ function requestRender(){
         animating=engine.render();
       }
     }catch(e){void fallback(e);return;}
-    if(gated&&!stopped){
-      audit.homeGpuFramesInFlight=1;
-      const submittedAt=performance.now();
-      homeFrameGate.submit(engine.device.queue.onSubmittedWorkDone().then(()=>{
-        audit.homeGpuFramesInFlight=0;
-        audit.homeGpuCompletionMs=performance.now()-submittedAt;
-      }),fallback);
-    }
+    if(gated&&!stopped)submitGatedFrame();
     if(!stopped&&(animating||trackRunning||
       (!authUsesCompositor()&&performance.now()<authScrollRefreshUntil)||
       (dismissStart!==null&&performance.now()-dismissStart<DISMISS_MS+90)||
@@ -774,7 +779,7 @@ async function initialize(){
     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
   });
   const sourcePainter=createGlassSourcePainter(device,format);
-  const studioEmission=studioLogoSampling(document.body)?await createStudioLogoEmission(device,format):null;
+  const studioEmission=document.body.dataset.studioCanvas!=="true"&&studioLogoSampling(document.body)?await createStudioLogoEmission(device,format):null;
   const nativeOcclusion=createNativeForegroundOcclusion(document);
   const silhouetteAtlas=createGlassSilhouetteAtlas(device,requestRender,continuous?{vectorOnly:true,hasVector:img=>Boolean(continuous.indexFor(img))}:{});
   let iconData=new Float32Array(0),iconBuffer=null,referenceIconData=new Float32Array(0),referenceIconBuffer=null;
@@ -2020,7 +2025,8 @@ async function initialize(){
     const columnIndex=new Map(cells.map((cell,i)=>[cell,i%11]));
     // offsetTop is invariant under CSS transform and entrance animations.
     pitchCSS=cells[11]?.offsetTop-cells[0]?.offsetTop;
-    if(!(pitchCSS>0))throw new Error("Original six-row pitch unavailable");
+    if(document.body.dataset.studioCanvas==="true"&&!all.length)pitchCSS=0;
+    else if(!(pitchCSS>0))throw new Error("Original six-row pitch unavailable");
     trackTiles=all;
     trackIcons=all.map(cell=>cell.querySelector(".cta6-icon"));
     // Layout is stable throughout the moving track. Measure normalized SVG
@@ -2446,7 +2452,7 @@ async function initialize(){
     });
     pass.setPipeline(copyPipeline);pass.setBindGroup(0,copyGroup);
     pass.draw(3);
-    if(tileCount&&!mosaicLayoutDirty){
+    if((tileCount||document.body.dataset.studioCanvas==="true")&&!mosaicLayoutDirty){
       pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);
       drawHomeRuns(pass,homeRuns);
       studioEmission?.draw(pass,"display");
@@ -2860,6 +2866,8 @@ async function initialize(){
     if(audit.resizePending||Math.floor(innerWidth*(devicePixelRatio||1))!==physicalWidth){
       onSize();requestRender();return;
     }
+    const gated=studioDetailActive()&&!opticalAuditPaused;
+    if(gated&&homeFrameGate.defer()){audit.studioRouteGpuCoalescedFrames=(audit.studioRouteGpuCoalescedFrames||0)+1;return;}
     if(fixedProjectRoot()){
       // Commit foreground translation and matching fixed-wallpaper GPU
       // frame within the same main-thread rendering turn. No old sampled
@@ -2868,6 +2876,7 @@ async function initialize(){
       try{
         const animating=engine.renderAuthOnly();
         audit.projectScrollSynchronousFrames=(audit.projectScrollSynchronousFrames||0)+1;
+        if(gated)submitGatedFrame();
         if(animating)requestRender();
       }catch(error){void fallback(error);}
       return;
@@ -2879,6 +2888,7 @@ async function initialize(){
         engine.renderAuthOnly();
         audit.authSynchronousScrollFrames=(audit.authSynchronousScrollFrames||0)+1;
         audit.authSynchronousScrollAt=performance.now();
+        if(gated)submitGatedFrame();
       }catch(error){void fallback(error);return;}
     }
     requestRender();

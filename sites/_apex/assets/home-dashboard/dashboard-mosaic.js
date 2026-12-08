@@ -23,7 +23,7 @@ const centerGlass=new Set(["4:2","2:4","2:6","3:5","3:3","4:3"]);
 // Exact requested pattern: 11010100101 (six glass squares).
 const entryGlassColumns=new Set([0,1,3,5,8,10]);
 const root=document.getElementById("cta6-mosaic");
-if(root){
+if(root&&document.body.dataset.studioCanvas!=="true"){
   const cells=document.createDocumentFragment();
   for(let index=0;index<66;index++){
     const row=Math.floor(index/11);
