@@ -964,6 +964,10 @@ try{
     await pause(200);
     const geometry=await evalJS('(()=>{const root=document.querySelector("[data-project-detail=themes]"),body=root.querySelector(".project-detail-body"),study=root.querySelector(".theme-workbench");return {overflow:body.scrollWidth>body.clientWidth+2,width:study.getBoundingClientRect().width,font:getComputedStyle(root.querySelector(".theme-controls h3")).fontFamily,prose:parseFloat(getComputedStyle(root.querySelector(".theme-copy")).fontSize)}})()');
     assert.equal(geometry.overflow,false,JSON.stringify(geometry));assert.ok(geometry.width>0&&geometry.font.includes("Studio Space Grotesk")&&geometry.prose>=16);
+    if(width===390){
+      const mobile=await evalJS('(()=>{const root=document.querySelector("[data-project-detail=themes]"),nav=root.querySelector(".project-detail-nav");return {github:getComputedStyle(document.querySelector(".public-github")).display,nav:getComputedStyle(nav).gridTemplateColumns,controls:[...nav.querySelectorAll("button")].map(b=>({height:b.getBoundingClientRect().height,width:b.getBoundingClientRect().width}))}})()');
+      assert.equal(mobile.github,"none");assert.equal(mobile.nav.split(" ").length,3);assert.ok(mobile.controls.every(v=>v.height>=44&&v.width>=44));
+    }
   }
   console.log("PASS: Themes live palette selection, contrast, restore, example navigation, typography and responsive layout");
   await evalJS('document.querySelector(".project-detail-nav-button").click()');

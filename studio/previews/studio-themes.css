@@ -84,3 +84,16 @@
 @media(max-width:900px){.public-project-detail[data-project-detail="themes"] .theme-workbench,.public-project-detail[data-project-detail="themes"] .theme-intro,.public-project-detail[data-project-detail="themes"] .theme-detail-grid{grid-template-columns:minmax(0,1fr);gap:16px}}
 @media(max-width:600px){.public-project-detail[data-project-detail="themes"]{--project-detail-inset:20px}.public-project-detail[data-project-detail="themes"] .project-detail-body{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:12px;padding-bottom:48px}.public-project-detail[data-project-detail="themes"] .project-detail-hero{height:max(360px,calc(80svh - 44px));--project-detail-title-max-size:88px}.public-project-detail[data-project-detail="themes"] .project-detail-section{padding-bottom:40px}.public-project-detail[data-project-detail="themes"] .project-detail-section+.project-detail-section{padding-top:32px}.public-project-detail[data-project-detail="themes"] .project-detail-section-title{font-size:32px;margin-bottom:16px}.public-project-detail[data-project-detail="themes"] .project-detail-nav-button{gap:4px}.public-project-detail[data-project-detail="themes"] .project-detail-nav-label{font-size:11px}.public-project-detail[data-project-detail="themes"] .theme-art{min-height:176px}.public-project-detail[data-project-detail="themes"] .theme-sample-body{padding:16px}.public-project-detail[data-project-detail="themes"] .theme-surface{padding:8px 4px;min-height:56px;font-size:12px}.public-project-detail[data-project-detail="themes"] .theme-rows>div{grid-template-columns:minmax(0,1fr);gap:4px}.public-project-detail[data-project-detail="themes"] .theme-examples{grid-auto-columns:minmax(220px,80%)}}
 @media(prefers-reduced-motion:reduce){.public-project-detail[data-project-detail="themes"] :is(.theme-reset,.theme-reset>span,.theme-example,.theme-loading,.theme-tracker){transition:none!important;transform:none!important}.public-project-detail[data-project-detail="themes"] .theme-art img{transform:none}}
+
+/* Themes is a study, not a repository page. Do not let the inherited
+   fixed GitHub shortcut obscure its section navigation. */
+body.public-home:has(.public-project-detail[data-project-detail="themes"]) .public-github{display:none!important}
+.public-project-detail[data-project-detail="themes"] .theme-study{position:relative}
+.public-project-detail[data-project-detail="themes"] .theme-loading{position:absolute;bottom:100%;left:0;right:0;min-height:0;margin:0;pointer-events:none}
+@media(max-width:600px){
+ .public-project-detail[data-project-detail="themes"] .project-detail-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;--section-row-height:44px;padding:8px 0}
+ .public-project-detail[data-project-detail="themes"] :is(.project-detail-nav-track,.project-detail-nav-fill){display:none}
+ .public-project-detail[data-project-detail="themes"] .project-detail-nav-button{flex-direction:row;justify-content:flex-start;text-align:left;align-items:center;gap:4px;padding:0 4px;min-width:0}
+ .public-project-detail[data-project-detail="themes"] .project-detail-nav-marker{width:16px;height:20px}
+ .public-project-detail[data-project-detail="themes"] .project-detail-nav-label{font-size:12px;width:auto;overflow-wrap:normal;word-break:normal;text-wrap:balance}
+}
