@@ -420,6 +420,12 @@ try{
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow>1.7&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.0481432)<.001',"clock press");
       anchored(hover,await evalJS(probe),"Press DOM");
       await mouse("mouseReleased",rest.x,rest.y,"left",0);await mouse("mouseMoved",5,5);
+      // The formerly inert clock now activates the real Studio detail route.
+      // Verify the physical click and reverse navigation before resuming
+      // all original resting-clock and optical pixel assertions.
+      await until('location.pathname==="/project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"clock click activates template");
+      await evalJS('document.querySelector("[data-project-detail-back]").click()');
+      await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content").hidden',"clock returns from template");
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock release");
       const settleClock=async(width,height,beforeFrame)=>{
         const predicate='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),logo=document.getElementById("dashboard-title"),ls=getComputedStyle(logo),a=window.__dashboardWebGPU,c=a?.studioProjectsClock;return innerWidth==='+width+'&&innerHeight==='+height+'&&a?.frameCount>'+beforeFrame+'&&a.resizePending===false&&!a.homeGpuFramesInFlight&&c?.coverage>0&&!c.geometryPending&&Math.abs(c.fontSize-parseFloat(s.fontSize))<.01&&Math.abs(c.layoutWidth-parseFloat(s.width))<.05&&Math.abs(c.layoutHeight-parseFloat(s.height))<.05&&c.maskDpr===devicePixelRatio&&Math.abs(c.scale-1.039)<.001&&c.glow===1&&r.left>=-1&&r.right<=innerWidth+1&&(document.body.dataset.homeLayout==="centered"?Math.abs(parseFloat(ls.width)-innerWidth/2*(1+.10*Math.max(0,Math.min(1,(760-innerWidth)/440))))<2:Math.abs(parseFloat(ls.fontSize)-157.5)<.01)})()';

@@ -64,6 +64,5 @@ export function mountStudioProjectTemplate(host,{onBack,onExitComplete}){
  writeFileSync(entry,detail);
  // The real detail back chip owns the route while mounted. The standalone
  // Studio opener is not a route pane, so hide its dormant DOM and canvas.
- const css=join(assets,"studio-preview.css");
- writeFileSync(css,readFileSync(css,"utf8")+'\nbody:has(.public-project-detail[data-project-detail="project-template"]) :is(#studio-preview-toggle,#studio-sidebar-glass){display:none!important}\n');
+ writeFileSync(join(assets,"studio-project-template.css"),'body:has(.public-project-detail[data-project-detail="project-template"]) :is(#studio-preview-toggle,#studio-sidebar-glass){display:none!important}\n');
 }

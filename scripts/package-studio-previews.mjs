@@ -189,6 +189,10 @@ export function packageStudio(output){
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar-editor.js?v='+version("studio-topbar-editor.js")+'"></script>\n</body>');
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/mosaic-interaction.js?v='+version("mosaic-interaction.js")+'"></script>\n</body>');
     }
+    // This stylesheet is not part of the production promotion allowlist.
+    const templateCss="studio-project-template.css";
+    const templateVersion=createHash("sha256").update(readFileSync(join(assets,templateCss))).digest("hex").slice(0,16);
+    decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/'+templateCss+'?v='+templateVersion+'">\n</head>');
     writeFileSync(join(dest,page+".html"),decorated);
     writeFileSync(join(dest,"project-template.html"),once(decorated,"<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
   }
