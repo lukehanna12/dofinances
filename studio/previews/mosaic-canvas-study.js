@@ -122,7 +122,18 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const plus=icon("canvas-zoom-in","Zoom in",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6m-3-3v6"/>');
  const resetView=icon("canvas-reset-view","Reset view",'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>');
  const zoomLabel=make("output",{textContent:"100%"});zoomLabel.setAttribute("aria-label","Canvas zoom");
- minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");tools.append(minus,zoomLabel,plus,resetView);if(resetButton){resetButton.id="canvas-header-reset";actions.append(resetButton);}document.body.append(surface,tools);
+ minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");tools.append(minus,zoomLabel,plus,resetView);if(resetButton){
+  resetButton.id="canvas-header-reset";actions.append(resetButton);
+  const glyph=resetButton.querySelector("svg"),reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  // Occasional pointer feedback. Retarget a CSS transition from its current
+  // angle rather than restarting a keyframe on rapid consecutive clicks.
+  // Keyboard and reduced-motion resets stay immediate.
+  let turn=0;
+  resetButton.addEventListener("click",e=>{
+   if(e.detail===0||reducedMotion.matches||!glyph)return;
+   glyph.style.transform="rotate("+(turn-=360)+"deg)";
+  },{signal});
+ }document.body.append(surface,tools);
  const bottomTint=document.getElementById("canvas-bottom-tint");
  const box=make("div",{className:"canvas-object-box"});box.hidden=true;
  ["nw","ne","sw","se"].forEach(c=>{const n=make("span",{className:"canvas-corner-thumb"});n.dataset.corner=c;box.append(n);});

@@ -1,7 +1,7 @@
 /* Studio navigation reuses the production Projects back chip and its
  * GPU optical dismissal. Only placement and the authenticated panel glyph
  * differ. The fixed opener stays out of the sidebar's moving hit region. */
-body{--studio-nav-left:12px;--studio-nav-center:22px}
+body{--studio-nav-left:12px;--studio-nav-center:22px;--studio-nav-button-size:36px;--studio-nav-button-radius:10px;--studio-nav-icon-size:18px;--studio-nav-icon-stroke:1.75}
 #studio-preview-sidebar{
   position:fixed;z-index:2147483645;inset:0 auto 0 0;width:min(232px,calc(100vw - 64px));
   box-sizing:border-box;background:#000;color:#fff;transform:translateX(-100%);
@@ -16,7 +16,9 @@ body{--studio-nav-left:12px;--studio-nav-center:22px}
 #studio-preview-sidebar a[aria-current="page"]{color:#fff;background:#363636;box-shadow:inset 0 0 0 1px rgba(0,0,0,.10);font-weight:650}
 #studio-preview-sidebar a:active{background:#303030}
 #studio-preview-toggle,#studio-preview-collapse{box-sizing:border-box;margin:0;animation:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-#studio-preview-toggle{position:fixed;z-index:2147483646;left:var(--studio-nav-left);top:calc(var(--studio-nav-center) - 18px)}
+#studio-preview-toggle{position:fixed;z-index:2147483646;left:var(--studio-nav-left);top:calc(var(--studio-nav-center) - var(--studio-nav-button-size) / 2)}
+#studio-preview-toggle,#studio-preview-collapse{width:var(--studio-nav-button-size);height:var(--studio-nav-button-size);border-radius:var(--studio-nav-button-radius)}
+#studio-preview-toggle svg,#studio-preview-collapse svg{width:var(--studio-nav-icon-size);height:var(--studio-nav-icon-size);stroke-width:var(--studio-nav-icon-stroke)}
 #studio-preview-collapse{position:absolute;right:12px;top:4px}
 #studio-preview-collapse svg{transform:scaleX(-1)}
 #studio-preview-toggle[hidden]{display:none!important}

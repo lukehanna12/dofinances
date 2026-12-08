@@ -640,19 +640,55 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel .canvas-col
  body[data-studio-canvas=true] #studio-mosaic-lab #canvas-color-map{height:48px}
 }
 
-/* The five backdrop segments stay centered independently of header actions. */
+/* Equal-size end chips define the center console's anchor. The transparent
+   layout strip has no painted frame or hit target; the opener is independent. */
+body[data-studio-canvas=true]{
+ --canvas-header-top:8px;--canvas-header-height:48px;--canvas-console-height:36px;
+ --canvas-inspector-width:320px;
+ --canvas-console-top:calc(var(--canvas-header-top) + (var(--canvas-header-height) - var(--canvas-console-height)) / 2);
+}
 body[data-studio-canvas=true] #mosaic-canvas-study{
- display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;
- height:48px;min-height:48px;padding:4px 8px;background:transparent;
+ inset:var(--canvas-header-top) var(--studio-nav-left) auto var(--studio-nav-left);
+ display:grid;grid-template-columns:var(--studio-nav-button-size) minmax(0,1fr) var(--studio-nav-button-size);
+ align-items:center;justify-content:normal;gap:0;width:auto;max-width:none;
+ height:var(--canvas-header-height);min-height:var(--canvas-header-height);
+ padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+ overflow:visible;pointer-events:none;container-type:inline-size;
 }
-#mosaic-canvas-study .canvas-backdrop-segments{grid-column:2;justify-self:center}
-#mosaic-canvas-study .canvas-header-actions{grid-column:3;justify-self:end;display:flex;align-items:center;gap:4px;margin:0}
+body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments{
+ position:relative;grid-column:2;justify-self:center;box-sizing:border-box;
+ height:var(--canvas-console-height);pointer-events:auto;
+}
+body[data-studio-canvas=true] #mosaic-canvas-study .canvas-header-actions{
+ grid-column:3;justify-self:end;display:flex;align-items:center;gap:0;margin:0;pointer-events:auto;
+}
 body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset{
- width:32px;height:32px;min-height:32px;padding:0;display:grid;place-items:center;
- background:#f5f5f5;color:#18181b;border:1px solid #a1a1aa;border-radius:5px;flex:none;
+ box-sizing:border-box;width:var(--studio-nav-button-size);height:var(--studio-nav-button-size);
+ min-height:var(--studio-nav-button-size);padding:0;display:grid;place-items:center;
+ background:#fff;color:#18181b;border:1px solid transparent;border-radius:var(--studio-nav-button-radius);
+ flex:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;
 }
-body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset:hover{background:#e4e4e7}
-body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset svg{width:18px;height:18px;display:block}
+@media(hover:hover) and (pointer:fine){
+ body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset:hover{background:#e4e4e7}
+}
+body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset svg{
+ width:var(--studio-nav-icon-size);height:var(--studio-nav-icon-size);display:block;
+ stroke-width:var(--studio-nav-icon-stroke);transform-origin:50% 50%;
+ transition:transform 160ms var(--ease-out,cubic-bezier(.23,1,.32,1));
+}
+@media(prefers-reduced-motion:reduce){
+ body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset svg{transition:none;transform:none!important}
+ body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset:active{opacity:.75}
+}
+@media(min-width:841px),(min-width:600px) and (max-height:450px){
+ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer,
+ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-review=true]{
+  top:var(--canvas-console-top);right:var(--canvas-edge);width:var(--canvas-inspector-width);
+ }
+ body[data-studio-canvas=true]:has(#studio-mosaic-drawer[data-open=true]) #mosaic-canvas-study{
+  right:calc(var(--canvas-edge) + var(--canvas-inspector-width) + var(--studio-nav-left));
+ }
+}
 body[data-studio-canvas=true] #canvas-view-tools{
  position:fixed;transform:none;z-index:2147483642;margin:0;background:var(--canvas-panel);
  border:1px solid var(--canvas-line);border-radius:7px;gap:3px;padding:4px;
@@ -662,11 +698,7 @@ body[data-studio-canvas=true] #canvas-tool-rail .canvas-secondary-tools{
 }
 body[data-studio-canvas=true] #canvas-tool-rail .canvas-secondary-tools button{border-radius:5px}
 @media(max-width:500px){
- body[data-studio-canvas=true] #mosaic-canvas-study{padding:4px;gap:2px}
- body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments button{width:clamp(22px,6.6vw,29px);height:30px}
- body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset{width:25px;height:30px;min-height:30px}
  body[data-studio-canvas=true]{--canvas-swatch-width:25px;--canvas-swatch-height:30px;--canvas-swatch-chip:17px}
- #mosaic-canvas-study .canvas-header-actions{gap:3px}
 }
 @media(max-height:650px){
  body[data-studio-canvas=true] #canvas-tool-rail{gap:3px;padding:3px}
@@ -691,7 +723,6 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel .canvas-hex
 body[data-studio-canvas=true] #studio-mosaic-lab button[data-canvas-icon=underline]>svg{
  width:18px;height:18px;transform:translateY(.35px) scale(1.04);transform-origin:center;
 }
-body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset svg{stroke-width:2.2}
 body[data-studio-canvas=true] #canvas-tool-rail{
  --canvas-rail-inset:5px;padding:var(--canvas-rail-inset);background:transparent;
 }
@@ -730,7 +761,6 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel .canvas-tin
 }
 
 @media(max-width:380px){
- body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments button{width:21px}
  body[data-studio-canvas=true]{--canvas-swatch-width:22px}
 }
 
@@ -829,3 +859,19 @@ body[data-studio-canvas=true] #canvas-bottom-tint .canvas-tint-swatch>span{
 
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-format-panel{width:100%;justify-content:flex-start}
 .canvas-wallpaper-gallery[data-load-error=true]::after{content:"Image unavailable. Select again.";font-size:11px;color:#d4d4d8;align-self:center;min-width:0;overflow-wrap:anywhere}
+
+/* Keep the base five buttons centered even when the fill picker is shown.
+   Size against the available strip (including a docked inspector), not 100vw. */
+body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments button{
+ width:clamp(20px,calc((100cqw - 170px) / 5),30px);
+}
+body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments:has(>#canvas-backdrop-color:not([hidden])){
+ border-top-left-radius:0;border-bottom-left-radius:0;
+}
+body[data-studio-canvas=true] #mosaic-canvas-study #canvas-backdrop-color:not([hidden]){
+ --canvas-swatch-width:clamp(20px,calc((100cqw - 220px) / 3),32px);
+ --canvas-swatch-height:30px;--canvas-swatch-chip:clamp(14px,calc(var(--canvas-swatch-width) - 6px),22px);
+ position:absolute;right:100%;top:-1px;box-sizing:border-box;height:var(--canvas-console-height);
+ gap:1px;padding:2px 0 2px 2px;background:var(--canvas-tab);border:1px solid var(--canvas-line);
+ border-right:0;border-radius:6px 0 0 6px;
+}

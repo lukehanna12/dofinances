@@ -285,4 +285,17 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=tools\.getBoundingClientRect\(\)\.top/);assert.match(controls,/canvas-color-channels/);
  });
 
- test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:2.2/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color"/);});
+ test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:var\(--studio-nav-icon-stroke\)/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color"/);});
+
+test("Canvas header uses a shared chip geometry and a stable midpoint with an out-of-flow color extension",()=>{
+ const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
+ const nav=read("studio-preview.css"),css=read("canvas-controls.css"),study=read("mosaic-canvas-study.js");
+ assert.match(nav,/--studio-nav-button-size:36px;--studio-nav-button-radius:10px;--studio-nav-icon-size:18px;--studio-nav-icon-stroke:1\.75/);
+ assert.match(css,/grid-template-columns:var\(--studio-nav-button-size\) minmax\(0,1fr\) var\(--studio-nav-button-size\)/);
+ assert.match(css,/right:calc\(var\(--canvas-edge\) \+ var\(--canvas-inspector-width\) \+ var\(--studio-nav-left\)\)/);
+ assert.match(css,/top:var\(--canvas-console-top\)/);
+ assert.match(css,/position:absolute;right:100%;top:-1px/);
+ assert.match(css,/transition:transform 160ms var\(--ease-out,cubic-bezier\(\.23,1,\.32,1\)\)/);
+ assert.match(study,/e\.detail===0\|\|reducedMotion\.matches/);
+ assert.match(study,/turn-=360/);
+});
