@@ -14,7 +14,7 @@ export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse
  m.fields.font=FONT_FAMILIES.includes(m.fields.font)?m.fields.font:d.fields.font;
  m.fields.size=numeric(m.fields.size,8,240,d.fields.size);m.fields.scale=numeric(m.fields.scale,.25,3,1);m.fields.gain=numeric(m.fields.gain,0,1.8,1);
  m.fields.weight=["100","200","300","400","500","600","700","800","900","950"].includes(String(m.fields.weight))?String(m.fields.weight):d.fields.weight;
- m.fields.grid=GRID_COUNTS.includes(Number(m.fields.grid))?Number(m.fields.grid):1;
+ m.fields.grid=GRID_COUNTS.includes(Number(m.fields.grid))?Number(m.fields.grid):[5,8].includes(Number(m.fields.grid))?3:1;
  for(const k of ["bold","italic","underline"])m.fields[k]=m.fields[k]===true;
  m.tint.enabled=m.tint.enabled===true;m.tint.hex=/^#[0-9a-f]{6}$/i.test(m.tint.hex)?m.tint.hex:d.tint.hex;m.tint.alpha=numeric(m.tint.alpha,0,1,1);
  const ranges={intensity:[0,2],thickness:[.05,4],falloff:[.1,4],tintStrength:[0,2],colorPreservation:[0,2],refractionStrength:[0,3],refractionDepth:[.05,4],blur:[-8,8],exposure:[0,4]};
@@ -178,7 +178,7 @@ function mount(){
  let initiallyOpen=false;try{initiallyOpen=sessionStorage.getItem(openKey)==="true";}catch{}
 
  drawer.addEventListener("keydown",e=>{if(e.key==="Escape"&&!popped){e.preventDefault();setOpen(false);syncNav();}});
- const reset=iconButton("reset","Reset specimen settings"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton("expand","Pop out");
+ const reset=iconButton("reset","Reset specimen settings"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton("expand","Expand inspector");
  reset.classList.add("mosaic-reset-all");
  close.onclick=()=>{if(popped)window.close();else{setOpen(false);syncNav();}};
  toggle.replaceChildren(...iconButton("panel","Toggle inspector").childNodes);toggle.title="Toggle inspector";toggle.setAttribute("aria-label","Toggle inspector");

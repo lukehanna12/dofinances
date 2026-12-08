@@ -221,7 +221,7 @@ test("Canvas inspector is dismissible and the tool rail replaces the redundant t
 
 test("Canvas compact controls expose exact grid counts and discrete weight values",async()=>{
  const {GRID_COUNTS,FONT_WEIGHTS,rgbToHSV,hsvToRGB}=await import("../studio/previews/canvas-controls.js");
- assert.deepEqual(GRID_COUNTS.map(n=>n*n),[1,9,25,64]);
+ assert.deepEqual(GRID_COUNTS.map(n=>n*n),[1,4,9]);
  assert.deepEqual(FONT_WEIGHTS,[100,200,300,400,500,600,700,800,900,950]);
  for(const c of [[0,0,0],[255,255,255],[18,58,188],[255,0,0],[60,99,122]])assert.deepEqual(hsvToRGB(...rgbToHSV(c)),c);
  const {freshSpecimen}=await import("../studio/previews/mosaic-lab.js");
@@ -281,3 +281,5 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?\[reset,close\]:\[pop\]/);
  assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=tools\.getBoundingClientRect\(\)\.top/);assert.match(controls,/canvas-color-channels/);
  });
+
+ test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:2.2/);assert.match(s,/if\(quick\)left.append\(quick\)/);});

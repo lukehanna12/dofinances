@@ -114,6 +114,10 @@ try{
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
     assert.ok(await evalJS("(()=>{const p=document.getElementById(\"canvas-theme-panel\"),f=p.querySelector('input[aria-label=\"Hexadecimal color\"]');f.focus();f.value=\"123abc\";f.dispatchEvent(new Event(\"input\"));f.blur();const a=p.querySelector('input[aria-label=\"A slider\"]');a.value=\".5\";a.dispatchEvent(new Event(\"input\"));const family=document.querySelector(\".canvas-inspector-field select\");family.value=\"Georgia\";family.dispatchEvent(new Event(\"change\"));return true;})()"));
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic?.rgba[3]===.5&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Georgia"',"Tint, opacity and font family reach specimen");
+    await evalJS('document.querySelector(".canvas-tint-toggle[role=switch]").click()');
+    await until('document.querySelector(".canvas-tint-toggle").getAttribute("aria-checked")==="false"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===0',"Tint switch disables tint");
+    await evalJS('document.querySelector(".canvas-tint-toggle").click()');
+    await until('document.querySelector(".canvas-tint-toggle").getAttribute("aria-checked")==="true"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===.5',"Tint switch restores authored opacity");
     assert.deepEqual(await evalJS('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba.slice(0,3)'),[18/255,58/255,188/255]);
     await evalJS('(()=>{const n=document.querySelector("#canvas-inspector-quick input[type=color]");n.value="#abcdef";n.dispatchEvent(new Event("input"))})()');
     await until('document.querySelector("#canvas-theme-panel input[type=text]")?.value==="#abcdef"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===171/255',"Compact tint swatch and material synchronize");
@@ -202,7 +206,7 @@ try{
     await until('getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontSize==="82px"',"Standalone font size applied");
     await evalJS('(()=>{const i=document.querySelector("input[aria-label=Text]");i.value="Optics";i.dispatchEvent(new Event("input"));})()');
     await until('document.querySelector("[data-canvas-specimen]").textContent==="Optics"',"Standalone specimen text applied");
-    for(const [grid,count] of [[3,9],[5,25],[8,64],[1,1]]){
+    for(const [grid,count] of [[2,4],[3,9],[1,1]]){
       // Select by its semantic grid value; the four DOM controls remain stable.
       await evalJS('Array.from(document.querySelectorAll(".canvas-mobile-details button[data-grid]")).find(b=>Number(b.dataset.grid)==='+grid+').click()');
       await until('document.querySelector("[data-canvas-specimen]").children.length==='+count,"Canvas grid "+grid);
@@ -261,6 +265,8 @@ try{
         assert.ok(!a.pageOverflow&&!a.overflow.length&&!a.outside.length&&!a.overlaps.length&&a.hit,JSON.stringify({key,...a}));
         const dock=await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study").getBoundingClientRect(),s=document.querySelector(".canvas-backdrop-segments").getBoundingClientRect(),r=document.getElementById("canvas-tool-rail").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),p=document.querySelector(".canvas-secondary-tools").getBoundingClientRect(),d=document.getElementById("studio-mosaic-drawer").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {center:Math.abs(h.x+h.width/2-s.x-s.width/2),left:z.left-r.right,lower:r.bottom-p.bottom,zoomBottom:Math.abs(z.bottom-(mobile?d.top-8:r.bottom)),panelFits:p.top>=r.top&&p.bottom<=r.bottom}})()');
         assert.ok(dock.center<1&&Math.abs(dock.left-8)<1&&dock.lower>=0&&dock.lower<=8&&dock.zoomBottom<1&&dock.panelFits,JSON.stringify({key,width,height,dock}));
+        const polish=await evalJS('(()=>{const r=document.getElementById("canvas-tool-rail").getBoundingClientRect(),a=document.querySelector("#canvas-tool-rail .mosaic-simple-tabs").getBoundingClientRect(),b=document.querySelector(".canvas-secondary-tools").getBoundingClientRect(),s=document.querySelector(".canvas-backdrop-segments").getBoundingClientRect(),c=document.getElementById("canvas-inspector-quick").getBoundingClientRect();const bad=[...document.querySelectorAll("#mosaic-canvas-study button>svg,#canvas-tool-rail button>svg,#studio-mosaic-lab button>svg,#canvas-view-tools button>svg")].filter(n=>n.getClientRects().length).map(n=>{const p=n.parentElement.getBoundingClientRect(),q=n.getBoundingClientRect();return {name:n.parentElement.getAttribute("aria-label"),dx:Math.abs(p.x+p.width/2-q.x-q.width/2),dy:Math.abs(p.y+p.height/2-q.y-q.height/2),w:q.width,h:q.height}}).filter(q=>q.dx>.8||q.dy>.8||Math.abs(q.w-q.h)>.5||q.w<17.5||q.w>19);return {bad,top:Math.abs((a.top-r.top)-(a.left-r.left)),bottom:Math.abs((r.bottom-b.bottom)-(b.left-r.left)),gap:s.left-c.right,refresh:Number(getComputedStyle(document.querySelector("#canvas-header-reset svg")).strokeWidth)}})()');
+        assert.ok(!polish.bad.length&&polish.top<1&&polish.bottom<1&&polish.gap>=1&&polish.gap<=8&&polish.refresh>2,JSON.stringify({key,width,height,polish}));
         const pages=await evalJS('Number(document.querySelector("#studio-mosaic-drawer").dataset.controlPages)');
         if(key==="tint"){
           const tint=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel"),a=[...p.querySelectorAll(".canvas-hex-row button")],channels=[...p.querySelectorAll(".canvas-color-row")],r=channels.map(n=>n.getBoundingClientRect()),iconOK=a.every(b=>{const q=b.getBoundingClientRect(),s=b.querySelector("svg").getBoundingClientRect();return Math.abs(q.width-q.height)<.5&&Math.abs(q.x+q.width/2-s.x-s.width/2)<.5&&Math.abs(q.y+q.height/2-s.y-s.height/2)<.5});return {pages:Number(d.dataset.controlPages),iconOK,iconCount:a.length,channelCount:r.length,twoPerRow:r[0].y===r[1].y&&r[2].y===r[3].y&&r[0].x<r[1].x,visible:[...p.querySelectorAll("input,button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden}})()');
@@ -362,7 +368,7 @@ try{
     await dragCanvasRange('.mosaic-simple-page[data-section=optics] input[aria-label=Refraction]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.refractionStrength>2');
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');await pause(80);
     await dragCanvasRange('#canvas-scale-panel input[aria-label=Scale]','Number(document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value)>2');
-    assert.ok(await evalJS('Array.from(document.querySelectorAll(".canvas-mobile-details [data-grid]")).some(n=>n.dataset.grid==="8")'),"Mobile grid remains accessible in typography");
+    assert.ok(await evalJS('Array.from(document.querySelectorAll(".canvas-mobile-details [data-grid]")).some(n=>n.dataset.grid==="3")'),"Mobile grid remains accessible in typography");
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
     console.log("PASS: real touch slider drags, inspector typography layout and all six backdrop choices preserve geometry at three widths");

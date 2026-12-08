@@ -94,12 +94,12 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  surface.setAttribute("role","region");surface.setAttribute("aria-label","Canvas viewport. Drag to pan; scroll or pinch to zoom. Arrow keys pan; plus and minus zoom; Home resets.");
  const tools=make("div",{id:"canvas-view-tools",className:"canvas-control-panel"});
  tools.setAttribute("role","group");tools.setAttribute("aria-label","Canvas view controls");
- const icon=(name,label,path)=>{const b=make("button",{type:"button",id:name,title:label,ariaLabel:label});b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';return b;};
+ const icon=(name,label,path)=>{const b=make("button",{type:"button",id:name,title:label,ariaLabel:label});b.dataset.canvasIcon=name;b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';return b;};
  const minus=icon("canvas-zoom-out","Zoom out",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6"/>');
  const plus=icon("canvas-zoom-in","Zoom in",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6m-3-3v6"/>');
  const resetView=icon("canvas-reset-view","Reset view",'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>');
  const zoomLabel=make("output",{textContent:"100%"});zoomLabel.setAttribute("aria-label","Canvas zoom");
- tools.append(minus,zoomLabel,plus,resetView);const quick=document.getElementById("canvas-inspector-quick");if(quick)actions.append(quick);if(resetButton){resetButton.id="canvas-header-reset";actions.append(resetButton);}document.body.append(surface,tools);
+ tools.append(minus,zoomLabel,plus,resetView);const quick=document.getElementById("canvas-inspector-quick");if(quick)left.append(quick);if(resetButton){resetButton.id="canvas-header-reset";actions.append(resetButton);}document.body.append(surface,tools);
  let stage=null,view={x:0,y:0,zoom:1},last="",frame=0;
  const pointers=new Map();
  function renderView(){
