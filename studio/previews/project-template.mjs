@@ -32,6 +32,7 @@ export function prepareStudioProjectTemplate(assets){
  router=once(router,'document.title=(path==="/login"?"Sign in":"Projects")+" | DoFinances";','document.title=(path==="/themes"?"Themes":"Project Template")+" | DoFinances";');
  // The original Home restoration, navigation history, reduced motion, and
  // 440ms optical dismissal remain the canonical router implementation.
+ router=once(router,'  if(cssPromises.has(url))return cssPromises.get(url);','  if(cssPromises.has(url))return cssPromises.get(url);\n  const existing=[...document.querySelectorAll("link[rel=stylesheet]")].find(link=>new URL(link.href).pathname===new URL(url,location.origin).pathname);\n  if(existing?.sheet)return Promise.resolve();');
  writeFileSync(route,router);
  const entry=join(assets,"public-projects-entry.js");
  let detail=readFileSync(entry,"utf8");
@@ -42,8 +43,9 @@ export function prepareStudioProjectTemplate(assets){
  detail=once(detail,'function mountProjectDetail(host,project,{onBack,onExitComplete,backToHome=false}){','function mountProjectDetail(host,project,{onBack,onExitComplete,backToHome=false,presentation=null}){');
  detail=once(detail,'const palette=PROJECT_DETAIL_PALETTES[project.slug];','const palette=presentation?.palette??PROJECT_DETAIL_PALETTES[project.slug];');
  detail=once(detail,'const index=sortProjectShowcase(PROJECT_SHOWCASE).indexOf(project);','const index=presentation?0:sortProjectShowcase(PROJECT_SHOWCASE).indexOf(project);');
- detail=once(detail,'const hero=makeCard(project,index,{detail:true});','const hero=makeCard(project,index,{detail:true,presentation});');
+ detail=once(detail,'const hero=makeCard(project,index,{detail:true});','const hero=makeCard(project,index,{detail:true,presentation});\n  if(presentation){hero.dataset.studioArtworkOwner="bootscript";hero.querySelector("img.project-showcase-photo").fetchPriority="high";}');
  detail=once(detail,'of projectDetailBadges(project.slug)){','of (presentation?.badges??projectDetailBadges(project.slug))){');
+ detail=once(detail,'back.title=back.getAttribute("aria-label");','if(presentation)back.setAttribute("aria-label","Open Studio navigation");\n  back.title=back.getAttribute("aria-label");');
  detail+=`
 export function mountStudioProjectTemplate(host,options){
  return mountStudioDetail(host,options,{slug:"project-template",name:"Project Template",status:"review"});
@@ -64,12 +66,27 @@ function mountStudioDetail(host,{onBack,onExitComplete},project){
    {label:"Requirements",tone:"requirement",title:"Placeholder requirements"}
   ]
  };
- const mounted=mountProjectDetail(host,project,{onBack,onExitComplete,backToHome:true,presentation});
- return {syncLocation:()=>mounted.syncSection(),exit:()=>mounted.exit(),unmount:()=>mounted.unmount()};
+ document.body.dataset.studioDetailRoute=project.slug;
+ delete document.body.dataset.studioDetailSourceReady;
+ const mounted=mountProjectDetail(host,project,{onBack:()=>window.dispatchEvent(new CustomEvent("dofinances:studio-detail-back",{detail:{button:host.querySelector("[data-project-detail-back]")}})),onExitComplete,backToHome:true,presentation});
+ return {syncLocation:()=>mounted.syncSection(),exit:()=>mounted.exit(),unmount:()=>{mounted.unmount();delete document.body.dataset.studioDetailRoute;delete document.body.dataset.studioDetailSourceReady;}};
 }
 `;
  writeFileSync(entry,detail);
  // The real detail back chip owns the route while mounted. The standalone
  // Studio opener is not a route pane, so hide its dormant DOM and canvas.
- writeFileSync(join(assets,"studio-project-template.css"),'body:has(.public-project-detail:is([data-project-detail="project-template"],[data-project-detail="themes"])) :is(#studio-preview-toggle,#studio-sidebar-glass){display:none!important}\n');
+ writeFileSync(join(assets,"studio-project-template.css"),`
+body:has(.public-project-detail:is([data-project-detail="project-template"],[data-project-detail="themes"])) :is(#studio-preview-toggle,#studio-sidebar-glass){display:none!important}
+body[data-studio-detail-route]:not(:has(.public-project-detail)) > #public-route-content[hidden]{display:block!important;background:#262521;pointer-events:none}
+body[data-studio-detail-route] .public-project-detail:not(.is-exiting) .project-detail-hero,
+body[data-studio-detail-route] .public-project-detail:not(.is-exiting) .public-projects-back{animation:none}
+body[data-studio-detail-route] .public-project-detail .project-showcase-photo{transition:none;transform:scale(1)}
+body[data-studio-detail-route] .public-project-detail .project-showcase-card.is-photo-ready .project-showcase-photo{opacity:1!important;transform:scale(1)}
+body[data-studio-detail-route]:not([data-studio-detail-source-ready]) #dashboard-auth-glass-scene{visibility:hidden!important}
+body[data-studio-detail-route]:not([data-studio-detail-source-ready]) .public-project-detail .project-showcase-artwork{visibility:visible!important;opacity:1!important}
+body[data-studio-detail-route]:not([data-studio-detail-source-ready]) .public-project-detail [data-glass-text-ready]{color:var(--project-text-col,#fffeeb)!important;-webkit-text-fill-color:var(--project-text-col,#fffeeb)!important}
+body[data-studio-detail-route]:not([data-studio-detail-source-ready]) .public-project-detail [data-glass-icon-owned]{clip-path:none!important}
+body[data-studio-nav-phase="open"] .public-project-detail [data-project-detail-back],
+body[data-studio-nav-phase="closing"] .public-project-detail [data-project-detail-back]{visibility:hidden!important;pointer-events:none}
+`);
 }

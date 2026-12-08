@@ -160,6 +160,11 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   writeFileSync(menuPath,once(readFileSync(menuPath,"utf8"),
     'if(!compact.matches)return;','if(!compact.matches&&document.body.dataset.studioTopbar!=="custom")return;'));
   prepareStudioProjectTemplate(assets);
+  const atlasPath=join(dash,"dashboard-glass-artwork.js");
+  let atlas=readFileSync(atlasPath,"utf8");
+  atlas=once(atlas,"PROJECT_SLUGS.has(card.dataset.projectSlug)&&source", "PROJECT_SLUGS.has(card.dataset.studioArtworkOwner||card.dataset.projectSlug)&&source");
+  atlas=once(atlas,"slug=card.dataset.projectSlug;","slug=card.dataset.studioArtworkOwner||card.dataset.projectSlug;");
+  writeFileSync(atlasPath,atlas);
   const apexShell=readFileSync(join(apex,"index.html"),"utf8");
   const shell=once(apexShell,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page"]){
@@ -209,8 +214,12 @@ export function packageStudio(output,{utilityRestColor=true}={}){
     const templateVersion=createHash("sha256").update(readFileSync(join(assets,templateCss))).digest("hex").slice(0,16);
     decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/'+templateCss+'?v='+templateVersion+'">\n</head>');
     writeFileSync(join(dest,page+".html"),decorated);
-    writeFileSync(join(dest,"project-template.html"),once(decorated,"<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
-    writeFileSync(join(dest,"themes.html"),once(decorated,"<title>DoFinances</title>","<title>Themes | DoFinances</title>"));
+    for(const [path,title] of [["project-template","Project Template"],["themes","Themes"]]){
+      let detail=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-detail-route="'+path+'"');
+      detail=once(detail,"<title>DoFinances</title>","<title>"+title+" | DoFinances</title>");
+      detail=once(detail,"</head>",'<link rel="preload" as="image" href="/assets/project-art/bootscript-holsoe-still-life.v1.webp" fetchpriority="high">\n<style>body[data-studio-detail-route] > #public-route-content[hidden]{display:block!important;background:#262521;pointer-events:none}</style>\n</head>');
+      writeFileSync(join(dest,path+".html"),detail);
+    }
   }
   writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n/landing-screen /landing-page 302\n");
   writeFileSync(join(dest,"index.html"),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/landing-page"><title>Studio | DoFinances</title></head><body><a href="/landing-page">Landing Page</a></body></html>');

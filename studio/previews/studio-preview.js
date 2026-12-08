@@ -6,7 +6,17 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   if(!button||!sidebar||!collapse)return;
   const key="dofinances.studio.navigation.v1",reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let saved={};try{saved=JSON.parse(sessionStorage.getItem(key)||"{}")||{}}catch{}
-  let phase="closed",timer=0;
+  let phase="closed",timer=0,detailAnimation=0;
+  const notificationModule=()=>import("./studio-notification.mjs");
+  const detailBack=()=>document.querySelector(".public-project-detail [data-project-detail-back]");
+  function resetDetailBack(){const b=detailBack();if(!b)return;b.inert=false;b.style.removeProperty("opacity");b.style.removeProperty("transform");delete b.dataset.lp26NotificationClose;}
+  function syncDetailBack(){const b=detailBack();if(b){b.inert=phase!=="closed";b.hidden=phase==="open"||phase==="closing";}}
+  function restoreSidebar(open){
+    document.body.dataset.studioNavRestoring="";
+    if(open)showSidebar();else{sidebar.dataset.open="false";sidebar.inert=true;showButton();}
+    sidebar.getBoundingClientRect();
+    delete document.body.dataset.studioNavRestoring;
+  }
   const persist=open=>{try{sessionStorage.setItem(key,JSON.stringify({open}))}catch{}};
   const wake=()=>window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
   function syncCurrentPage(){
@@ -32,7 +42,7 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   function showButton(focus=false){
     delete button.dataset.studioNavDismissAt;resetGlyph();
     button.hidden=false;button.inert=false;button.setAttribute("aria-expanded","false");
-    setPhase("closed");wake();if(focus)button.focus({preventScroll:true});
+    setPhase("closed");resetDetailBack();syncDetailBack();wake();if(focus)(detailBack()||button).focus({preventScroll:true});
   }
   function hideButton(){
     button.hidden=true;button.inert=true;
@@ -44,7 +54,7 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
     // Never let the moving drawer occlude a still-visible optical chip.
     hideButton();delete button.dataset.studioNavDismissAt;resetGlyph();
     setPhase("open");sidebar.dataset.open="true";sidebar.inert=false;
-    button.setAttribute("aria-expanded","true");persist(true);
+    button.setAttribute("aria-expanded","true");persist(true);syncDetailBack();
     if(focus)collapse.focus({preventScroll:true});
   }
   function openSidebar(){
@@ -58,7 +68,7 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
     timer=setTimeout(()=>{if(phase==="dismissing")showSidebar(true);},button.hasAttribute("data-studio-glass-ready")?DISMISS_MS+500:DISMISS_MS);
   }
   function closeSidebar(){
-    if(phase==="dismissing"){clearTimeout(timer);timer=0;showButton(true);persist(false);return;}
+    if(phase==="dismissing"){detailAnimation++;clearTimeout(timer);timer=0;showButton(true);persist(false);return;}
     if(phase!=="open")return;
     setPhase("closing");sidebar.inert=true;sidebar.dataset.open="false";button.setAttribute("aria-expanded","false");persist(false);
     const finish=()=>{if(phase!=="closing")return;clearTimeout(timer);timer=0;showButton(true);};
@@ -68,6 +78,34 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   sidebar.addEventListener("transitionend",e=>{
     if(e.target===sidebar&&e.propertyName==="transform"&&phase==="closing"){clearTimeout(timer);timer=0;showButton(true);}
   });
+  async function openDetailSidebar(event){
+    const b=event.detail?.button;
+    if(phase!=="closed"||!b||b!==detailBack())return;
+    setPhase("dismissing");b.inert=true;
+    if(reduced.matches){showSidebar(true);return;}
+    const token=++detailAnimation;
+    try{
+      const lp=await notificationModule();
+      if(token!==detailAnimation||phase!=="dismissing"||b!==detailBack())return;
+      let state=lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive");
+      state=lp.advanceNotification(state,"close");
+      const duration=lp.notificationDuration("close"),rect=b.getBoundingClientRect();
+      const start=performance.now();
+      b.dataset.lp26NotificationClose="active";
+      function step(now){
+        if(token!==detailAnimation||phase!=="dismissing"||b!==detailBack())return;
+        const progress=Math.min(1,Math.max(0,(now-start)/duration)),pose=lp.notificationPose(state,progress,rect.width,rect.height);
+        b.style.opacity=String(pose.opacity);
+        b.style.transform="translate("+pose.translation[0]+"px,"+pose.translation[1]+"px) scale("+pose.scale.join(",")+")";
+        wake();
+        if(progress<1)requestAnimationFrame(step);
+        else{state=lp.advanceNotification(state,"finish");b.dataset.lp26NotificationClose=state.phase;showSidebar(true);}
+      }
+      requestAnimationFrame(step);
+    }catch(error){console.error("LP26 notification animation unavailable",error);if(token===detailAnimation&&phase==="dismissing")showSidebar(true);}
+  }
+  window.addEventListener("dofinances:studio-detail-back",openDetailSidebar);
+  window.addEventListener("dofinances:public-route-mounted",()=>{syncDetailBack();if(detailBack())void notificationModule().catch(()=>{});});
   button.addEventListener("click",openSidebar);
   collapse.addEventListener("click",closeSidebar);
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(phase==="open"||phase==="dismissing")){e.preventDefault();closeSidebar();}});
@@ -75,7 +113,7 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   window.addEventListener("pageshow",e=>{
     if(!e.persisted)return;clearTimeout(timer);timer=0;
     let open=false;try{open=JSON.parse(sessionStorage.getItem(key)||"{}").open===true}catch{}
-    if(open)showSidebar();else{sidebar.dataset.open="false";sidebar.inert=true;showButton();}
+    restoreSidebar(open);
   });
   // Touch browsers can defer :active until a tap is recognized. The clock
   // needs immediate optical feedback and cancellation on a drag, using
@@ -136,5 +174,5 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
     document.addEventListener("click",stop,true);
     document.addEventListener("auxclick",stop,true);
   }
-  if(saved.open===true)showSidebar();else{sidebar.dataset.open="false";sidebar.inert=true;showButton();}
+  restoreSidebar(saved.open===true);
 })();

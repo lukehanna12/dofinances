@@ -91,6 +91,8 @@ try{
       await until('window.__dofPublicRouter?.state==="themes"&&window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.length===3&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"Themes package and geometry "+width);
       const a=await evalJS('window.__dashboardWebGPU.themesLP26');
       assert.deepEqual([...a.activeSurfaces].sort(),["back","clock","hero-and-icon"]);
+      await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true',"Themes correct artwork GPU source");
+      assert.equal(await evalJS('window.__dashboardWebGPU.themesLP26.detailSource.owner'),"bootscript");
       assert.ok(a.qualified&&/^[a-f0-9]{40}$/.test(a.sourceCommit));
       assert.equal(a.backend,"linked-package-wgsl");
       assert.deepEqual(await evalJS("window.__dashboardWebGPU.errors"),[]);
@@ -146,6 +148,7 @@ try{
     assert.equal(await evalJS('document.querySelector(".cta6-bottom-action").children.length'),1,"Canvas ships only its specimen, even in corner layout");
     assert.equal(await evalJS('!!document.querySelector("[data-studio-extra-clock],[data-studio-utility]")'),false,"No inherited corner labels or utility controls");
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.canvasStudy?.active&&window.__dashboardWebGPU?.canvasStudy?.drawnSquares===0&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"Actual GPU specimen without landing squares");
+    await until('window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("specimen")',"Canvas direct library glass");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),0);
     assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker"],"Redundant pure colors removed from Canvas backdrop choices");
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);
@@ -605,7 +608,7 @@ try{
       // Verify the physical click and reverse navigation before resuming
       // all original resting-clock and optical pixel assertions.
       await until('location.pathname==="/project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"clock click activates template");
-      await evalJS('document.querySelector("[data-project-detail-back]").click()');
+      await evalJS('history.back()');
       await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content").hidden',"clock returns from template");
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock release");
       const settleClock=async(width,height,beforeFrame)=>{
@@ -1105,7 +1108,7 @@ try{
   await until('document.querySelector(".project-detail-hero img.project-showcase-photo")?.naturalWidth>0&&window.__dashboardWebGPU?.projectGlass?.count>=3',"Template artwork and shared GPU panes");
   await evalJS('document.querySelector(".project-detail-nav-button:nth-of-type(2)").click()');
   await until('location.hash==="#features"',"Template section navigation");
-  await evalJS('document.querySelector("[data-project-detail-back]").click()');
+  await evalJS('history.back()');
   await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content").hidden',"Template reverse transition");
   assert.ok(await evalJS('window.__studioTemplateShell===document.getElementById("cta6-mosaic")'));
   await evalJS('history.forward()');
@@ -1152,13 +1155,15 @@ try{
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Close template sidebar");
   const readSharedTemplate='(()=>{const r=document.querySelector(".public-project-detail"),b=r.querySelector(".project-detail-body"),h=r.querySelector(".project-detail-hero");return {body:b.textContent.replace(/Project Template|Themes/g,"Sample"),background:getComputedStyle(r).backgroundColor,bodyBackground:getComputedStyle(b).backgroundColor,bodyFont:getComputedStyle(b).fontFamily,hero:h.dataset.publicProjectGlass,images:[...r.querySelectorAll("img")].map(n=>n.getAttribute("src")),sections:[...r.querySelectorAll(".project-detail-section-title")].map(n=>n.textContent)}})()';
   const sharedTemplate=await evalJS(readSharedTemplate);
+  await until('document.body.dataset.studioNavPhase==="closed"',"project-template sidebar closed before back");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
-  await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent==="Landing Page"',"Template back restores sidebar selection");
+  await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"project-template library close opens sidebar");
   console.log("PASS: Studio sidebar Project Template link and current-page selection");
-  await evalJS('document.getElementById("studio-preview-toggle").click()');
-  await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"',"Open sidebar for Themes");
+  assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").dataset.open'),"true");
   await evalJS('document.querySelector(\'#studio-preview-sidebar a[href="/themes"]\').click()');
   await until('location.pathname==="/themes"&&window.__dofPublicRouter?.state==="themes"&&!!document.querySelector("[data-project-detail=themes].is-settled")',"Themes sidebar destination and shared detail mount");
+  assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").getAnimations().filter(a=>a.transitionProperty==="transform").length'),0,"Restored sidebar must not replay expansion");
+  await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true',"Themes source ready");
   assert.equal(await evalJS('document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent'),"Themes");
   assert.equal(await evalJS('document.querySelector("[data-project-detail-clock]").textContent.trim()'),"Themes");
   assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(e=>e.textContent)'),["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
@@ -1170,14 +1175,19 @@ try{
   console.log("PASS: Themes restored to the shared Project Template presentation");
   await evalJS('document.querySelector(".project-detail-nav-button:nth-of-type(2)").click()');
   await until('location.pathname==="/themes"&&location.hash==="#features"',"Themes section navigation");
+  await until('document.body.dataset.studioNavPhase==="closed"',"themes sidebar closed before back");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
-  await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent==="Landing Page"',"Themes back restores landing");
+  await until('location.pathname==="/themes"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"themes library close opens sidebar");
   console.log("PASS: Themes sidebar, shared project detail structure, section and return navigation");
   await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"#features"});
   await until('location.pathname==="/project-template"&&document.querySelector("[data-project-detail=project-template]")&&location.hash==="#features"',"Direct Studio template URL");
   await waitGPU("Direct template GPU attachment");
+  await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true',"Template source ready");
+  assert.deepEqual(await evalJS('window.__dashboardWebGPU.themesLP26.activeSurfaces.slice().sort()'),["back","clock","hero-and-icon"]);
+  await evalJS('document.getElementById("studio-preview-collapse").click()');
+  await until('document.body.dataset.studioNavPhase==="closed"',"Direct template sidebar closed");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
-  await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"',"Direct template returns to Studio landing");
+  await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"Direct template back opens sidebar");
 
   }else{
   // The same optical assets are now public on the real homepage. Confirm

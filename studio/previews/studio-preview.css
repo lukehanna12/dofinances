@@ -188,3 +188,7 @@ body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-botto
   font-size:clamp(11px,calc(9.54545455px + .45454545vw),13px);
   padding-block:clamp(7px,calc(5.54545455px + .45454545vw),9px);
 }
+
+/* A persisted open drawer is already open on a new document or BFCache restore. */
+body[data-studio-nav-restoring] #studio-preview-sidebar{transition:none!important}
+.public-project-detail [data-project-detail-back][hidden]{display:none!important}

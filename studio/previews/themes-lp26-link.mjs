@@ -20,9 +20,13 @@ export function linkThemesLP26(host,air,appearance,clock,continuous,prelinked=fa
  const bridge=`
 var<private> lpSourceRaw:bool;
 var<private> lpSourceBias:f32;
+var<private> lpSourceCanvas:bool;
 fn lpHostSource(uv:vec2<f32>,z:f32)->vec4<f32>{
- if(lpSourceRaw){return projectRegionCaptureSample(uv,z+lpSourceBias);}
- return mipSample(uv,z+lpSourceBias);
+ let lod=select(z+lpSourceBias,studioBlur(z+lpSourceBias),lpSourceCanvas);
+ var c:vec4<f32>;
+ if(lpSourceRaw){c=projectRegionCaptureSample(uv,lod);}else{c=mipSample(uv,lod);}
+ if(lpSourceCanvas){c=vec4<f32>(studioExposure(c.rgb),c.a);}
+ return c;
 }
 fn lpAirQuery(distance:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,amount:f32,height:f32,blur:f32,dimension:f32,regular:bool)->lpAir_Query{
  var q:lpAir_Query;
@@ -63,7 +67,7 @@ fn lpThemeSurface(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scal
   q.lens.z=outerAmount/scale;q.lens.w=max(outerHeight/scale,.001);
   q.outer.z=.300048828125;q.outer.w=-s/scale;q.holding.x=-.5*s/scale;
  }
- lpSourceRaw=raw;lpSourceBias=select(0.0,profile.optics.w,regular);
+ lpSourceCanvas=false;lpSourceRaw=raw;lpSourceBias=select(0.0,profile.optics.w,regular);
  if(regular){q.face0=profile.face0;q.face1=profile.face1;q.face2=profile.face2;}
  let c=lpAir_evaluate(q).rgba.rgb;
  if(regular){return clamp(c+vec3<f32>(edgeLight*.75),vec3<f32>(0.0),vec3<f32>(1.0));}
@@ -74,16 +78,18 @@ fn lpThemeSurface(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scal
  const n=k=>Number(c[k]).toFixed(12);
  const text=`
 ${clockMatrices(clock)}
-fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,profile:MaterialProfile)->vec3<f32>{
+fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,profile:MaterialProfile,canvas:bool)->vec3<f32>{
  let d=clamp(signed/scale,${n("element.contentsOneValueDistance")},${n("element.contentsZeroValueDistance")});
  var q=lpAirQuery(d*scale,normal,uv,extent,scale,${n("background.inputInnerRefractionAmount")}*scale,${n("background.inputInnerRefractionHeight")}*scale,1.2,48.0*scale,false);
+ if(canvas){q.lens.x*=studioValue(5u,1.0);q.lens.y*=max(.05,studioValue(6u,1.0));}
  q.weights=vec4<f32>(.5,-.5,.5,-.5);q.distances=vec4<f32>(-24.0,-1.0,0.0,0.0);
  q.opacity.z=0.0;
  q.bleed0=profile.face0;q.bleed1=profile.face1;q.bleed2=profile.face2;
  q.bleedParameters=vec4<f32>(${n("background.inputBleedAmount")},${n("background.inputBleedHeight")},8.0,${n("background.inputBleedOpacity")});
  q.bleedEdge=vec4<f32>(1.0,0.0,-1.0,1.0);q.flags.z=1.0;
  q.holding.z=1.0;q.holding.w=-1.0;q.output.x=-.5;q.output.y=${n("background.inputSDRHoldingToneWhite")};q.output.z=1.0;
- lpSourceRaw=true;lpSourceBias=profile.optics.w${continuous?"":"-1.0"};
+ if(canvas){q.bleedParameters.x*=studioValue(5u,1.0);q.bleedParameters.y*=max(.05,studioValue(6u,1.0));}
+ lpSourceCanvas=canvas;lpSourceRaw=!canvas;lpSourceBias=select(profile.optics.w${continuous?"":"-1.0"},profile.optics.w,canvas);
  return lpAir_evaluate(q).rgba.rgb;
 }
 fn lpClockVibrant(rgb:vec3<f32>,alpha:f32,which:u32,limit:f32)->vec3<f32>{
@@ -93,26 +99,28 @@ fn lpClockVibrant(rgb:vec3<f32>,alpha:f32,which:u32,limit:f32)->vec3<f32>{
  for(var i=0u;i<20u;i++){q.lanes[3u+i/4u][i%4u]=select(lpClockMatrix0[i],lpClockMatrix1[i],which==1u);}
  return lpAppearance_vibrant(q).rgba.rgb;
 }
-fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,width:f32)->vec3<f32>{
+fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,width:f32,canvas:bool)->vec3<f32>{
  let grad=lpClockVibrant(base,1.0,0u,0.0);
  var q:lpAppearance_Query;
- q.lanes[0].y=max(width/scale,.0001);
- q.lanes[1]=vec4<f32>(signed/scale,normal,0.0);
+ let w=select(1.0,max(.05,studioValue(1u,1.0)),canvas);
+ q.lanes[0].y=max(width/(scale*w),.0001);
+ q.lanes[1]=vec4<f32>(signed/(scale*w),normal,0.0);
  q.lanes[2]=vec4<f32>(${n("highlight.keyHeight")},cos(${n("highlight.keySpread")}),1.0,cos(${n("highlight.keyAngle")}));
  q.lanes[3]=vec4<f32>(sin(${n("highlight.keyAngle")}),${n("highlight.fillHeight")},cos(${n("highlight.fillSpread")}),1.0);
  q.lanes[4]=vec4<f32>(cos(${n("highlight.fillAngle")}),sin(${n("highlight.fillAngle")}),${n("highlight.curvature")},0.0);
  q.lanes[5]=vec4<f32>(1.0);q.lanes[6]=vec4<f32>(1.0);
- let a=clamp(lpAppearance_highlight(q).rgba.a,0.0,1.0);
+ var a=clamp(lpAppearance_highlight(q).rgba.a,0.0,1.0);
+ if(canvas){a=clamp(studioValue(0u,1.0)*pow(a,studioValue(2u,1.0))*studioCurve(9u,-signed/(scale*.75*w)),0.0,1.0);}
  return lpClockVibrant(grad,a,1u,${n("highlightFilter.inputClamp")});
 }
 `;
  // Gate each replacement on the route-owned region flag. The host keeps
  // geometry, coverage, background image, fade, tint, and motion exactly as before.
  host=once(host,"let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);",
- "var base:vec3<f32>;if(region.face2.w>0.5){base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile);}else{base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);}");
+ "var base:vec3<f32>;if(region.face2.w>0.5){base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5);}else{base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);}");
  const vibrancy=/color=clockTextVibrancy\(base,signed,field.yz,pointScale,(\w+)\);/;
  const match=host.match(vibrancy);if(!match)throw Error("Missing clock composition");
- host=once(host,match[0],"if(region.face2.w>0.5){color=lpThemeClockVibrancy(base,signed,field.yz,pointScale,"+match[1]+");}else{"+match[0]+"}");
+ host=once(host,match[0],"if(region.face2.w>0.5){color=lpThemeClockVibrancy(base,signed,field.yz,pointScale,"+match[1]+",region.face2.w>1.5);}else{"+match[0]+"}");
  host=once(host,"}else if(regular){\n    let source=mipSample(interactiveInnerUV,innerLOD);",
  "}else if(region.face2.w>0.5){\n color=lpThemeSurface(signed,field.yz,baseUV+shiftUV,backdropExtent,pointScale,innerAmount,1.0/max(innerInvHeight,.000001),outerAmount,1.0/max(outerInvHeight,.000001),select(tile.properties.z,region.params.y,split),d,profile,regular,darkFace,split,edge+pointerLight);\n  }else if(regular){\n    let source=mipSample(interactiveInnerUV,innerLOD);");
  // Preserve SVG coverage and its display-only haze. Replace only optical
@@ -121,7 +129,7 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
  `var glass=clearTint(clearFace(base,darkFace),icon.tint,0.25);
  if(region.face2.w>0.5){
   var q=lpAirQuery(signed,normal,baseUV,backdropExtent,pointScale,max(-60.0,-clearD)*pointScale,min(20.0,.36*clearD)*pointScale,icon.params.z,d,false);
-  q=lpFaceRows(q,darkFace);lpSourceRaw=true;lpSourceBias=${continuous?"0.0":"-1.0"};
+  q=lpFaceRows(q,darkFace);lpSourceCanvas=false;lpSourceRaw=true;lpSourceBias=${continuous?"0.0":"-1.0"};
   let refracted=lpAir_evaluate(q).rgba.rgb;
   glass=clearTint(lpThemeFace(clamp(refracted+vec3<f32>(edge+hover*.075),vec3<f32>(0.0),vec3<f32>(1.0)),darkFace),icon.tint,.25);
  }`);
