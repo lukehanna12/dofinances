@@ -14,3 +14,42 @@ body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[d
    background-color:#191b21;
  }
 }
+
+/* Reproduce the approved chat example: fixed proportional geometry, a
+   subtle 1px outline, and 24px Lucide-style line icons. The right-side
+   lettering uses independent nodes and remains entirely untouched. */
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas]):not([data-home-layout="corner"]) .dashboard-home .cta6-bottom-action{
+  --studio-utility-size:54px;
+  --studio-sign-width:100px;
+  --studio-utility-gap:12px;
+  width:232px;
+  grid-template-columns:54px 100px 54px;
+  gap:12px;
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas]):not([data-home-layout="corner"]) .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]){
+  box-sizing:border-box;
+  height:54px;min-height:54px;
+  border-radius:12px;
+  border:1px solid #ffffff22;
+  color:#f5f5f5;
+  box-shadow:none;
+  justify-content:center;
+  align-items:center;
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas]):not([data-home-layout="corner"]) .dashboard-home .cta6-bottom-action > a[href="/login"]{
+  width:100px;min-width:100px;max-width:100px;
+  padding:0;
+  font:700 16px/1.2 system-ui,sans-serif;
+  letter-spacing:normal;
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas]):not([data-home-layout="corner"]) .dashboard-home .cta6-bottom-action > .studio-utility-square{
+  width:54px;min-width:54px;max-width:54px;
+  padding:0;
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas]):not([data-home-layout="corner"]) .studio-utility-square svg{
+  width:24px;height:24px;stroke-width:2;
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-gpu-scene="ready"][data-home-cta-paint="gpu"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]){
+  /* The shader owns the same 1px outline on touch, not a second DOM edge. */
+  border-color:transparent!important;
+}

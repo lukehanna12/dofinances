@@ -295,12 +295,13 @@ try{
       const layout=await evalJS(`(()=>{const g=document.querySelector(".cta6-bottom-action"),r=e=>e.getBoundingClientRect().toJSON(),s=g.querySelector('a[href="/login"]'),d=g.querySelector('[data-studio-utility="downloads"]'),t=g.querySelector('[data-studio-utility="settings"]');return {layout:document.body.dataset.homeLayout,sign:r(s),downloads:r(d),settings:r(t),gap:parseFloat(getComputedStyle(g).columnGap),controls:[...g.children].filter(n=>getComputedStyle(n).display!=="none").map(n=>({text:n.textContent,rect:r(n),bg:getComputedStyle(n).backgroundColor})),logo:r(document.querySelector("#studio-custom-github svg")),block:r(document.querySelector(".cta6-tile")),about:[...g.children].some(e=>e.textContent.trim()==="About")}})()`);
       assert.equal(layout.about,false);
       if(layout.layout==="centered"){assert.ok(Math.abs(layout.downloads.width-layout.downloads.height)<.1&&Math.abs(layout.settings.width-layout.settings.height)<.1);assert.ok(Math.abs(layout.sign.x+layout.sign.width/2-width/2)<.75);assert.ok(Math.abs(layout.downloads.right+layout.gap-layout.sign.left)<.1&&Math.abs(layout.sign.right+layout.gap-layout.settings.left)<.1);assert.ok(Math.abs(layout.downloads.top-layout.sign.top)<.1&&Math.abs(layout.settings.top-layout.sign.top)<.1);
-        const h=Math.max(48,Math.min(58.5,40.3636364+.0238636364*width));
+        const h=54;
+        assert.ok(Math.abs(layout.sign.width-100)<.1&&Math.abs(layout.gap-12)<.1,"Approved example proportions");
         if(await evalJS('!matchMedia("(hover:none) and (pointer:coarse)").matches')){
           await mouse("mouseMoved",5,5);
           await until('(()=>{const nodes=[...document.querySelectorAll(".cta6-bottom-action > [data-studio-utility],.cta6-bottom-action > a[data-home-cta-glass]")];return nodes.length===3&&nodes.every(n=>getComputedStyle(n).backgroundColor==="rgb(25, 27, 33)")})()',"Studio utility resting pigment "+width);
         }
-        assert.ok(Math.abs(layout.sign.height-h)<.1&&Math.abs(layout.downloads.height-h)<.1,"Continuous centered CTA scale");
+        assert.ok(Math.abs(layout.sign.height-h)<.1&&Math.abs(layout.downloads.height-h)<.1,"Fixed centered example size");
         const mobile=await evalJS('(()=>{const n=document.getElementById("dashboard-title");return {width:parseFloat(getComputedStyle(n).width),y:n.getBoundingClientRect().y,shift:parseFloat(getComputedStyle(document.body).getPropertyValue("--public-home-logo-shift"))}})()');
         const t=Math.max(0,Math.min(1,(760-width)/280)),boost=1+.1*Math.max(0,Math.min(1,(760-width)/440));
         assert.ok(Math.abs(mobile.width-width*.5*boost)<2,"Minimum phone brand is 10% larger");
@@ -527,7 +528,11 @@ try{
         const pixel=await evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(rect)+',"pixels")');
         assert.ok([[25,27,33,255],[33,27,25,255]].some(expected=>expected.every((v,i)=>v===pixel.pixels[i])),"Exact resting GPU pigment "+JSON.stringify({rect,pixel}));
       }
-      console.log("PASS: Studio utility resting GPU pigment #191b21 on all three touch buttons");
+      const geometry=await evalJS('window.__dashboardWebGPU.homeCtaGlass.capsules.map(c=>({width:c.width,height:c.height,radius:c.radius}))');
+      assert.equal(geometry.length,3);
+      assert.ok(geometry.every(c=>Math.abs(c.height-54)<.15&&Math.abs(c.radius-12)<.15),JSON.stringify(geometry));
+      assert.deepEqual(geometry.map(c=>Math.round(c.width)),[54,100,54]);
+      console.log("PASS: Studio utility resting GPU pigment and new rounded geometry on all three touch buttons");
       assert.ok(await evalJS('document.elementFromPoint('+touchRest.x+','+touchRest.y+')?.closest("[data-studio-projects-clock]")!==null'),"Touch hit targets clock");
       await touch("touchStart",touchRest.x,touchRest.y);
       await until('document.querySelector("[data-studio-projects-clock]").hasAttribute("data-studio-clock-touch-pressed")&&window.__dashboardWebGPU?.studioProjectsClock?.glow>1.7&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.00783)<.001',"clock touch press");

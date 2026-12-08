@@ -46,6 +46,11 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     }
     const utilityCss=readFileSync(join(dir,"assets/studio-utility-rest.css"),"utf8");
     assert.match(utilityCss,/background-color:#191b21/);
+    assert.match(utilityCss,/grid-template-columns:54px 100px 54px/);
+    assert.match(utilityCss,/border:1px solid #ffffff22/);
+    assert.match(utilityCss,/not\(\[data-home-layout="corner"\]\)/);
+    assert.match(readFileSync(join(dir,"landing-page.html"),"utf8"),/<polyline points="7 10 12 15 17 10"/);
+    assert.match(readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),/utilityStroke=clamp/);
     assert.match(utilityCss,/rgb\(25 27 33 \/ calc\(1 - var\(--home-cta-tint\)\)\)/);
     assert.match(utilityCss,/not\(\[data-home-cta-paint="gpu"\]\)/);
     assert.match(readFileSync(join(dir,"landing-page.html"),"utf8"),/studio-utility-rest\.css\?v=[a-f0-9]{16}/);

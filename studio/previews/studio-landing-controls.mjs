@@ -5,13 +5,26 @@ function replace(source,from,to){
 }
 const icon=(path)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
 const button=(name,path)=>'<button class="cta6-action studio-utility-square" type="button" data-home-cta-glass data-studio-utility="'+name.toLowerCase()+'" aria-label="'+name+'" title="'+name+'">'+icon(path)+'</button>';
-export function landingControls(html){
+export function landingControls(html,{exampleUtilities=false}={}){
  // Both copies of the top bar are still present before overflow packing.
  html=html.replace(/<button class="global-menu-control" type="button">Quick Downloads<\/button>/g,'<button class="global-menu-control" type="button" data-studio-nav="home">Home</button>')
  .replace(/<button class="global-menu-control" type="button" data-public-target="\/projects">Projects<\/button>/g,'<button class="global-menu-control" type="button" data-studio-nav="about">About</button>')
  .replace(/<button class="global-menu-control" type="button">FAQs<\/button>/g,'<button class="global-menu-control" type="button" data-public-target="/projects">Work</button>')
  .replace(/<button class="global-menu-control" type="button">Settings<\/button>/g,'<button class="global-menu-control" type="button" data-studio-nav="contact">Contact</button>');
  html=replace(html,'<button class="cta6-action" type="button" data-home-cta-glass>About</button>',''+button("Downloads",'<path d="M14 21H4C2.89543 21 2 20.1046 2 19V5C2 3.89543 2.89543 3 4 3H20C21.1046 3 22 3.89543 22 5V14M2 7H22M19.5 16V22M17 19.5l2.5 2.5 2.5-2.5"/><path d="M5 5.01l.01-.01111M8 5.01l.01-.01111M11 5.01l.01-.01111" stroke-width="1.5"/>')+'\n              '+button("Settings",'<circle cx="12" cy="12" r="3"/><path d="M12 2h2l.7 3 2.1 1.2 2.9-.9 2 3.4-2.1 2.1v2.4l2.1 2.1-2 3.4-2.9-.9-2.1 1.2-.7 3h-4l-.7-3-2.1-1.2-2.9.9-2-3.4 2.1-2.1v-2.4L2.3 8.7l2-3.4 2.9.9L9.3 5l.7-3Z"/>'));
+ // The original chat example uses Lucide download/settings geometry.
+ // Replace only the two bottom icon paths, not the corner clock labels.
+ if(exampleUtilities){
+  const paths={
+   downloads:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+   settings:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'
+  };
+  for(const [name,path] of Object.entries(paths)){
+   const match=html.match(new RegExp('data-studio-utility="'+name+'"[^>]*>(<svg[\\s\\S]*?<\\/svg>)'));
+   if(!match)throw Error("Missing Studio utility icon "+name);
+   html=replace(html,match[1],icon(path).replace('stroke-width="1.8"','stroke-width="2"'));
+  }
+ }
  // Put the independent clock action first, then the centered row.
  html=html.replace(/(<button class="cta6-action studio-utility-square"[^]*?<\/button>)\s*(<button class="cta6-action studio-utility-square"[^]*?<\/button>)\s*(<button class="cta6-action"[^>]*data-studio-projects-clock[^>]*>See Projects<\/button>)\s*(<a class="cta6-action" data-home-cta-glass href="\/login">Sign in<\/a>)/,"$3\n              $1\n              $4\n              $2");
  html=replace(html,'data-public-target="/projects">See Projects</button>','data-public-target="/projects">Projects</button>');

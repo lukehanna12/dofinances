@@ -61,7 +61,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   // refraction, tint transition, or the clock-text material.
   if(utilityRestColor)mosaicShader=once(mosaicShader,
     "color=mix(vec3<f32>(0.0),color,clamp(region.optics.w,0.0,1.0));",
-    "color=mix(vec3<f32>(25.0,27.0,33.0)/255.0,color,clamp(region.optics.w,0.0,1.0));");
+    "color=mix(vec3<f32>(25.0,27.0,33.0)/255.0,color,clamp(region.optics.w,0.0,1.0));\n    let utilityStroke=clamp(0.5-(silhouetteSigned+pointScale)/nativeWidth,0.0,1.0);\n    color=mix(color,vec3<f32>(1.0),(1.0-utilityStroke)*(34.0/255.0));");
   writeFileSync(join(dash,"studio-mosaic-glass.wgsl"),mosaicShader);
   const renderer=join(dash,"dashboard-gpu-renderer.js");
   let gpu=readFileSync(renderer,"utf8");
@@ -166,7 +166,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
     let decorated=decorate(preview);
     if(page==="landing-page"){
       decorated=once(decorated,'data-home-cta-glass data-public-target="/projects">See Projects','data-studio-projects-clock data-glass-text="clock-text" data-glass-material="clock-text" data-public-target="/projects">See Projects');
-      decorated=landingControls(decorated);
+      decorated=landingControls(decorated,{exampleUtilities:utilityRestColor});
       // The glyph-only wrapper keeps the interactive rectangle unchanged.
       // All other studies inherit the original inline text layout.
       decorated=decorated.replace(/(<button class="global-menu-control"[^>]*>)([^<]+)(<\/button>)/g,'$1<span class="studio-custom-text">$2</span>$3');

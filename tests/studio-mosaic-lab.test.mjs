@@ -52,7 +52,7 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
   const black="color=mix(vec3<f32>(0.0),color,clamp(region.optics.w,0.0,1.0));";
   assert.equal(original.split(black).length,2);
   assert.equal(readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),
-    original.replace(black,"color=mix(vec3<f32>(25.0,27.0,33.0)/255.0,color,clamp(region.optics.w,0.0,1.0));"));
+    original.replace(black,"color=mix(vec3<f32>(25.0,27.0,33.0)/255.0,color,clamp(region.optics.w,0.0,1.0));\n    let utilityStroke=clamp(0.5-(silhouetteSigned+pointScale)/nativeWidth,0.0,1.0);\n    color=mix(color,vec3<f32>(1.0),(1.0-utilityStroke)*(34.0/255.0));"));
   const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
   assert.match(renderer,/dataset\.studioPreview==="landing-page"\?liveMosaicShader/);
   assert.match(renderer,/dataset\.studioPreview==="landing-page"\?"studio-mosaic-glass\.wgsl"/);
