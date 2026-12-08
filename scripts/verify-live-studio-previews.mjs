@@ -872,7 +872,7 @@ try{
   const fixedRect='(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {x:r.x,y:r.y,width:r.width,height:r.height,radius:s.borderTopLeftRadius,position:s.position,open:b.getAttribute("aria-expanded"),hidden:b.hidden,links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()';
   const initial=await evalJS(fixedRect);
   assert.equal(initial.width,36);assert.equal(initial.height,36);assert.equal(initial.radius,"10px");assert.equal(initial.position,"fixed");
-  assert.equal(initial.x,12);assert.equal(initial.y,4);assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Canvas"]);
+  assert.equal(initial.x,12);assert.equal(initial.y,4);assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Canvas","Project Template"]);
   await evalJS('document.querySelector(".cta6-bottom-action a").click();document.querySelector(".public-github").click()');
   await pause(550);
   assert.equal(await evalJS("location.pathname"),"/landing-page");
@@ -909,7 +909,7 @@ try{
   await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
   await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")',"Canvas preview");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
-  assert.ok(await evalJS('document.getElementById("studio-preview-toggle").hidden&&document.querySelectorAll("#studio-preview-sidebar a").length===2'));
+  assert.ok(await evalJS('document.getElementById("studio-preview-toggle").hidden&&document.querySelectorAll("#studio-preview-sidebar a").length===3'));
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evalJS('document.getElementById("studio-preview-collapse").click()');
   await until('!document.getElementById("studio-preview-toggle").hidden&&document.body.dataset.studioNavPhase==="closed"',"Fixed Canvas opener restored");
@@ -923,6 +923,17 @@ try{
   await until('!document.getElementById("studio-preview-toggle").hidden&&document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="false"',"Landing sidebar closed");
   assert.equal((await evalJS(fixedRect)).x,initial.x);
   console.log("PASS: Studio navigation, fixed shared back chip, ordered optical dismissal, retained sidebar state, and mobile Canvas alignment");
+  // The sidebar exposes the same canonical Studio page as the landing action.
+  await evalJS('document.getElementById("studio-preview-toggle").click()');
+  await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"',"Open sidebar for Project Template link");
+  await evalJS('document.querySelector(\'#studio-preview-sidebar a[href="/project-template"]\').click()');
+  await until('location.pathname==="/project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Sidebar Project Template destination");
+  assert.equal(await evalJS('document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent'),"Project Template");
+  await evalJS('document.getElementById("studio-preview-collapse").click()');
+  await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Close template sidebar");
+  await evalJS('document.querySelector("[data-project-detail-back]").click()');
+  await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent==="Landing Page"',"Template back restores sidebar selection");
+  console.log("PASS: Studio sidebar Project Template link and current-page selection");
   await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"#features"});
   await until('location.pathname==="/project-template"&&document.querySelector("[data-project-detail=project-template]")&&location.hash==="#features"',"Direct Studio template URL");
   await waitGPU("Direct template GPU attachment");

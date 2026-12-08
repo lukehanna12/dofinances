@@ -39,6 +39,10 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.match(router,/void openRoute\("\/project-template",\{push:true\}\)/);
     assert.doesNotMatch(router,/\["\/(?:login|projects)",\{/);
     assert.match(router,/history.replaceState\(\{dofinancesPublic:true\},"","\/landing-page"\)/);
+    for(const page of ["landing-page","canvas","project-template"]){
+      const html=readFileSync(join(dir,page+".html"),"utf8");
+      assert.equal((html.match(/<a href="\/project-template">Project Template<\/a>/g)||[]).length,1);
+    }
     const template=readFileSync(join(dir,"project-template.html"),"utf8");
     assert.equal(template,readFileSync(join(dir,"landing-page.html"),"utf8").replace("<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
     const detail=readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8");

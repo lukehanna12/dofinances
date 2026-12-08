@@ -9,8 +9,18 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   let phase="closed",timer=0;
   const persist=open=>{try{sessionStorage.setItem(key,JSON.stringify({open}))}catch{}};
   const wake=()=>window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
-  const current=location.pathname.replace(/\/+$/,"")||"/";
-  for(const link of sidebar.querySelectorAll("a"))if(new URL(link.href).pathname.replace(/\/+$/,"")===current)link.setAttribute("aria-current","page");
+  function syncCurrentPage(){
+    const current=location.pathname.replace(/\/+$/,"")||"/";
+    for(const link of sidebar.querySelectorAll("a")){
+      if(new URL(link.href).pathname.replace(/\/+$/,"")===current)link.setAttribute("aria-current","page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  syncCurrentPage();
+  window.addEventListener("popstate",syncCurrentPage);
+  window.addEventListener("pageshow",syncCurrentPage);
+  window.addEventListener("dofinances:public-route-mounted",syncCurrentPage);
+  window.addEventListener("dofinances:home-restore",syncCurrentPage);
   function setPhase(next){
     phase=next;document.body.dataset.studioNavPhase=next;
   }
