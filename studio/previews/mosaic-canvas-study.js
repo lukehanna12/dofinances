@@ -1,3 +1,4 @@
+import {iconButton} from "./canvas-controls.js";
 // Canvas-only visual qualification. The source image is registered in the
 // actual WebGPU scene, never painted over a finished glass result.
 const KEY="dofinances.studio.canvas.backdrop.v2";
@@ -49,7 +50,8 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
  const title=make("strong",{textContent:"Canvas"});
  const backdrop=make("select");backdrop.setAttribute("aria-label","Backdrop");
  for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Original photograph",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Custom color",gradient:"Luminance ramp",bands:"Grayscale steps",checker:"Checkerboard",spectrum:"Color boundaries"})[k]}));
- const label=make("label");label.append(make("span",{textContent:"Backdrop"}),backdrop);
+ const label=make("div",{className:"canvas-backdrop-segments"});label.setAttribute("role","group");label.setAttribute("aria-label","Backdrop");
+ const segments=BACKDROPS.map((k,i)=>{const b=iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker",spectrum:"spectrum"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();};label.append(b);return b;});
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
  const actions=make("div",{className:"canvas-header-actions"});if(reviewButton)actions.append(reviewButton);if(toggle)actions.append(toggle);
  root.append(title,label,color,actions);
@@ -69,7 +71,7 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null;
  function sync(){
-  backdrop.value=inspectorSelect.value=cfg.backdrop;color.value=inspectorColor.value=cfg.color;color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color";
+  backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));color.value=inspectorColor.value=cfg.color;color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color";
   document.body.dataset.canvasBackdrop=cfg.backdrop;
   const next=backdropSVG(cfg.backdrop,cfg.color,innerWidth,innerHeight);
   if(next!==sourceKey){sourceKey=next;const token=++revision;
@@ -97,7 +99,7 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
  const plus=icon("canvas-zoom-in","Zoom in",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6m-3-3v6"/>');
  const resetView=icon("canvas-reset-view","Reset view",'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>');
  const zoomLabel=make("output",{textContent:"100%"});zoomLabel.setAttribute("aria-label","Canvas zoom");
- tools.append(minus,zoomLabel,plus,resetView);document.body.append(surface,tools);
+ tools.append(minus,zoomLabel,plus,resetView);root.insertBefore(tools,actions);const quick=document.getElementById("canvas-inspector-quick");if(quick)actions.append(quick);document.body.append(surface);
  let stage=null,view={x:0,y:0,zoom:1},last="",frame=0;
  const pointers=new Map();
  function renderView(){
@@ -138,13 +140,10 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
   const toolbarRect=toolbar.getBoundingClientRect();
   document.body.style.setProperty("--canvas-footer-height",Math.max(0,innerHeight-toolbarRect.top)+"px");
   const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop:toolbarRect.top,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches});
-  const controlsHeight=tools.offsetHeight+8;
-  const available=Math.max(1,outer.height-controlsHeight);
-  stage={...outer,height:available,y:outer.y-(outer.height-available)/2};
+  stage=outer;
   const values=[stage.width,stage.height,stage.y,stage.x];
   const next=values.join(",");if(last===next)return;last=next;
   surface.style.cssText="left:"+(stage.x-stage.width/2)+"px;top:"+(stage.y-stage.height/2)+"px;width:"+stage.width+"px;height:"+stage.height+"px";
-  tools.style.left=outer.x+"px";tools.style.top=(outer.y+outer.height/2-tools.offsetHeight)+"px";
   renderView();
  }
  const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,toolbar,rail,tools])if(n)observer.observe(n);

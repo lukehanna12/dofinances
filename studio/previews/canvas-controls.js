@@ -4,7 +4,7 @@ export const GRID_COUNTS=Object.freeze([1,3,5,8]);
 export const FONT_WEIGHTS=Object.freeze([100,200,300,400,500,600,700,800,900,950]);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)));
 const el=(tag,props={},...children)=>{const e=Object.assign(document.createElement(tag),props);e.append(...children);return e;};
-const icons={panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',drop:'<path d="M12 3c-3 5-7 8-7 12a7 7 0 0 0 14 0c0-4-4-7-7-12Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',lens:'<circle cx="12" cy="12" r="9"/><path d="m8 4 4 8m8-4-8 4m4 8-4-8m-8 4 8-4"/>',graph:'<path d="M3 4v17h18M5 16l5-5 4 3 6-8"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',expand:'<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7m0 7 7-7"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',font:'<path d="M4 19 11 5l7 14M7 14h8M18 9h3m-1.5 0v10"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',pipette:'<path d="m14 5 5 5M4 20l2-5L17 4a2 2 0 0 1 3 3L9 18l-5 2Z"/>',reset:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',bold:'<path d="M6 4h8a4 4 0 0 1 0 8H6zm0 8h9a4 4 0 0 1 0 8H6z"/>',italic:'<path d="M11 4h8M5 20h8M15 4 9 20"/>',underline:'<path d="M5 4v9a7 7 0 0 0 14 0V4M4 21h16"/>'};
+const icons={spectrum:'<circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /> <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /> <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /> <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /> <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />',checker:'<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 9h18" /> <path d="M3 15h18" /> <path d="M9 3v18" /> <path d="M15 3v18" />',bands:'<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M9 3v18" /> <path d="M15 3v18" />',gradient:'<circle cx="9" cy="9" r="7" /> <circle cx="15" cy="15" r="7" />',color:'<rect width="18" height="18" x="3" y="3" rx="2" />',panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',drop:'<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" />',sun:'<circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" />',lens:'<circle cx="12" cy="12" r="10" /> <path d="m14.31 8 5.74 9.94" /> <path d="M9.69 8h11.48" /> <path d="m7.38 12 5.74-9.94" /> <path d="M9.69 16 3.95 6.06" /> <path d="M14.31 16H2.83" /> <path d="m16.62 12-5.74 9.94" />',graph:'<path d="M12 16v5" /> <path d="M16 14v7" /> <path d="M20 10v11" /> <path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15" /> <path d="M4 18v3" /> <path d="M8 14v7" />',image:'<rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />',expand:'<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7m0 7 7-7"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',font:'<polyline points="4 7 4 4 20 4 20 7" /> <line x1="9" x2="15" y1="20" y2="20" /> <line x1="12" x2="12" y1="4" y2="20" />',copy:'<rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />',pipette:'<path d="m2 22 1-1h3l9-9" /> <path d="M3 21v-3l9-9" /> <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />',reset:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',bold:'<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8" />',italic:'<line x1="19" x2="10" y1="4" y2="4" /> <line x1="14" x2="5" y1="20" y2="20" /> <line x1="15" x2="9" y1="4" y2="20" />',underline:'<path d="M6 4v6a6 6 0 0 0 12 0V4" /> <line x1="4" x2="20" y1="20" y2="20" />'};
 export const iconButton=(name,label)=>{const b=el("button",{type:"button",title:label,ariaLabel:label});b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';return b;};
 const parseHex=value=>{let h=String(value).trim().replace(/^#/,"");if(/^[a-f0-9]{3}$/i.test(h))h=[...h].map(x=>x+x).join("");return /^[a-f0-9]{6}$/i.test(h)?[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)):null;};
 const hex=rgb=>"#"+rgb.map(n=>Math.round(clamp(n,0,255)).toString(16).padStart(2,"0")).join("");
@@ -60,9 +60,9 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  });
  const dropper=iconButton("pipette","Sample color"),copy=iconButton("copy","Copy hex color"),hexField=el("input",{type:"text",ariaLabel:"Hexadecimal color",maxLength:7,spellcheck:false,autocomplete:"off"});
  const tintPicker=el("input",{type:"color",ariaLabel:"Choose tint color"});
- body.append(el("div",{className:"canvas-hex-row"},el("span",{textContent:"Hex"}),tintPicker,hexField,dropper,copy));
- const saveButton=el("button",{type:"button",textContent:"Save"}),reset=iconButton("reset","Reset tint");
- body.append(el("div",{className:"canvas-color-actions"},saveButton,reset));
+ body.append(el("div",{className:"canvas-hex-row"},el("span",{textContent:"Hex"}),hexField,dropper,copy));
+ const reset=iconButton("reset","Reset tint");
+ body.append(el("div",{className:"canvas-color-actions"},reset));
  const status=el("span",{role:"status",className:"canvas-color-status"});body.append(status);
  panel.append(header,body);
  const toolbar=el("section",{id:"canvas-text-panel",className:"canvas-control-panel",ariaLabel:"Canvas text controls"});
@@ -77,7 +77,7 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  const text=el("input",{type:"text",ariaLabel:"Text",placeholder:"Enter text",maxLength:160});
  const grid=el("div",{className:"canvas-grid-segments",role:"group",ariaLabel:"Specimen grid"});
  const gridButtons=GRID_COUNTS.map(n=>{const b=el("button",{type:"button",textContent:n===1?"1":n+"×"+n});b.dataset.grid=String(n);b.onclick=()=>{write("fields","grid",n);sync();};grid.append(b);return b;});
- toolbar.append(fontWrap,size,text,grid);
+ toolbar.append(size,text,grid);
  const styles=el("section",{id:"canvas-format-panel",className:"canvas-control-panel",ariaLabel:"Text formatting"});
  const formatButtons=["bold","italic","underline"].map(k=>{const b=iconButton(k,k[0].toUpperCase()+k.slice(1));b.onclick=()=>{write("fields",k,!read().fields[k]);sync();};styles.append(b);return b;});
  const vertical=el("section",{id:"canvas-scale-panel",className:"canvas-control-panel",ariaLabel:"Scale and weight"});
@@ -88,10 +88,11 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  const scaleNumber=el("input",{type:"number",min:".25",max:"3",step:".01",ariaLabel:"Scale value"});
  const weightSelect=el("select",{ariaLabel:"Font weight"});for(const value of FONT_WEIGHTS)weightSelect.append(el("option",{value:String(value),textContent:String(value)}));
  const scale=precisionSlider("Scale",.25,3,.01,scaleNumber),weight=precisionSlider("Weight",0,FONT_WEIGHTS.length-1,1,weightSelect);
- const swatch=el("button",{type:"button",ariaLabel:"Tint and color",title:"Tint and color",className:"canvas-tint-swatch"},el("span"));
- swatch.onclick=openTint;
+ const swatch=el("label",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),tintPicker);
+ const quick=el("div",{id:"canvas-inspector-quick",className:"canvas-control-panel",ariaLabel:"Inspector quick controls"},swatch,fontWrap);
+ document.body.append(quick);
  // Keep the live inputs and their handlers; only change their layout ownership.
- toolbar.prepend(swatch);toolbar.append(styles);
+ toolbar.append(styles);
  tintHost.prepend(panel);textHost.append(vertical);
  const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"})),gridField=el("div",{className:"canvas-inspector-field"},el("span",{textContent:"Grid"}));
  mobileDetails.append(sizeField,gridField);textHost.prepend(mobileDetails);
@@ -135,7 +136,7 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  hexField.onkeydown=e=>{if(e.key==="Enter")hexField.blur();};
  dropper.disabled=!("EyeDropper" in window);dropper.onclick=async()=>{try{const {sRGBHex}=await new EyeDropper().open();const rgb=parseHex(sRGBHex);if(rgb)rgbColor(rgb);}catch(e){if(e.name!=="AbortError")status.textContent="Color sampling unavailable";}};
  copy.onclick=async()=>{const t=read().tint;try{await navigator.clipboard.writeText(t.hex+(t.enabled&&t.alpha<1?Math.round(t.alpha*255).toString(16).padStart(2,"0"):""));status.textContent="Copied";}catch{hexField.select();status.textContent="Select and copy the hex value";}};
- saveButton.onclick=()=>{save();status.textContent="Saved";};
+
  reset.onclick=()=>{write("tint","hex","#ffffff");write("tint","alpha",1);write("tint","enabled",false);sync();status.textContent="Tint reset";};
  family.onchange=()=>{write("fields","font",family.value);sync();};
  size.oninput=size.onchange=()=>{if(size.value!==""&&Number.isFinite(size.valueAsNumber))write("fields","size",clamp(size.valueAsNumber,8,240));};size.onblur=()=>{size.value=read().fields.size;};

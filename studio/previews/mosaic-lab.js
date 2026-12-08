@@ -168,8 +168,8 @@ function mount(){
  const openKey="dofinances.studio.canvas.inspector.v1";
  let review=false, reviewOrigin="text", pageIndex=0, pages=[], anchor=null, reflowFrame=0;
  function setOpen(value){
-  const open=popped||value;toggle.hidden=popped;
-  if(!open&&drawer.contains(document.activeElement))toggle.focus({preventScroll:true});
+  const open=popped||value;toggle.hidden=true;
+  if(!open&&drawer.contains(document.activeElement))document.querySelector("#canvas-tool-rail [data-section="+current+"]")?.focus({preventScroll:true});
   drawer.dataset.open=String(open);drawer.inert=!open;toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-pressed",String(open));
   if(!popped)try{sessionStorage.setItem(openKey,String(open));}catch{}
   window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
@@ -184,7 +184,7 @@ function mount(){
  toggle.onclick=()=>{setOpen(drawer.dataset.open!=="true");syncNav();};
  pop.onclick=()=>{const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=no");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
  reset.onclick=()=>{model=freshSpecimen();sync();commit();};
- const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},reset,...(popped?[]:[pop]),close));
+ const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},reset,...(popped?[close]:[pop])));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
  const content=el("div",{className:"mosaic-simple-content"}),groups=[],painters=[];
  const previous=el("button",{type:"button",textContent:"‹",ariaLabel:"Previous control page"}),next=el("button",{type:"button",textContent:"›",ariaLabel:"Next control page"}),pageLabel=el("output",{ariaLive:"polite"}),pager=el("nav",{className:"canvas-control-pages",ariaLabel:"Control pages",hidden:true},previous,pageLabel,next);
@@ -306,7 +306,7 @@ function mount(){
   tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};painters.push(()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;});
   slider(tint,"Tint opacity","alpha",0,1,.01,"0 is clear; 1 is full tint.","tint");
  }
- slider(tint,"Tint strength","tintStrength",0,2,.01,"Effective tint alpha multiplier.");slider(tint,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
+ slider(tint,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
  const edge=group("edge","Edges");
  slider(edge,"Intensity","intensity",0,2,.01,"Brightness of the highlight.");slider(edge,"Thickness","thickness",.05,4,.01,"Width of the highlight band.");slider(edge,"Falloff","falloff",.1,4,.01,"How sharply the highlight fades.");slider(edge,"Light gain","gain",0,1.8,.01,"Fixed illumination strength.","fields");
  const optics=group("optics","Optics");
