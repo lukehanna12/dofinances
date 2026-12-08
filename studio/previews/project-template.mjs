@@ -18,7 +18,7 @@ export function prepareStudioProjectTemplate(assets){
   ["/project-template",{module:"/assets/public-projects-entry.js",
     css:["/assets/public-projects.css"],mount:"mountStudioProjectTemplate"}],
   ["/themes",{module:"/assets/public-projects-entry.js",
-    css:["/assets/public-projects.css"],mount:"mountStudioThemes"}]
+    css:["/assets/public-projects.css","/assets/studio-themes.css"],mount:"mountStudioThemes"}]
 ]);
 `+router.slice(last);
  router=router.replace(/^const routePath=.*$/m,'const routePath=()=>{const path=location.pathname.replace(/\\/+$/,"");return registry.has(path)?path:"/";};');
@@ -35,6 +35,7 @@ export function prepareStudioProjectTemplate(assets){
  writeFileSync(route,router);
  const entry=join(assets,"public-projects-entry.js");
  let detail=readFileSync(entry,"utf8");
+ detail='import {enhanceStudioThemes} from "./studio-themes.js";\n'+detail;
  detail=once(detail,'function makeCard(project,index,{detail=false}={}){','function makeCard(project,index,{detail=false,presentation=null}={}){');
  detail=once(detail,'const src=publicProjectArtworkSource(project,index);\n  const prepared=preparedArtwork.get(src);','const src=presentation?.artwork??publicProjectArtworkSource(project,index);\n  const prepared=preparedArtwork.get(src);');
  detail=once(detail,'const iconSource=publicProjectIconSource(project.slug);','const iconSource=presentation?.icon??publicProjectIconSource(project.slug);');
@@ -44,6 +45,7 @@ export function prepareStudioProjectTemplate(assets){
  detail=once(detail,'const index=sortProjectShowcase(PROJECT_SHOWCASE).indexOf(project);','const index=presentation?0:sortProjectShowcase(PROJECT_SHOWCASE).indexOf(project);');
  detail=once(detail,'const hero=makeCard(project,index,{detail:true});','const hero=makeCard(project,index,{detail:true,presentation});');
  detail=once(detail,'of projectDetailBadges(project.slug)){','of (presentation?.badges??projectDetailBadges(project.slug))){');
+ detail=once(detail,'  unmountSections.syncHash();','  if(presentation?.enhance)presentation.enhance({root,hero,scroll,signal:abort.signal});\n  unmountSections.syncHash();');
  detail+=`
 export function mountStudioProjectTemplate(host,options){
  return mountStudioDetail(host,options,{slug:"project-template",name:"Project Template",status:"review"});
@@ -64,6 +66,12 @@ function mountStudioDetail(host,{onBack,onExitComplete},project){
    {label:"Requirements",tone:"requirement",title:"Placeholder requirements"}
   ]
  };
+ if(project.slug==="themes")Object.assign(presentation,{
+  description:"Explore how artwork, color, type and material work together in a project detail page.",
+  palette:{bg:"#191b21",text:"#efeff1"},
+  badges:[{label:"Interactive study",tone:"size",title:"Live palette comparison"}],
+  enhance:enhanceStudioThemes
+ });
  const mounted=mountProjectDetail(host,project,{onBack,onExitComplete,backToHome:true,presentation});
  return {syncLocation:()=>mounted.syncSection(),exit:()=>mounted.exit(),unmount:()=>mounted.unmount()};
 }

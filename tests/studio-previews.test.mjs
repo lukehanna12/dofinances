@@ -52,6 +52,10 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.match(detail,/export function mountStudioThemes/);
     assert.match(detail,/slug:"themes",name:"Themes"/);
     assert.match(detail,/mountStudioDetail\(host,options,\{slug:"themes"/);
+    assert.match(detail,/enhance:enhanceStudioThemes/);
+    assert.match(router,/css:\["\/assets\/public-projects.css","\/assets\/studio-themes.css"\],mount:"mountStudioThemes"/);
+    for(const name of ["studio-themes.js","studio-themes.css","studio-themes-space-grotesk.ttf","studio-themes-space-grotesk-OFL.txt"])assert.ok(existsSync(join(dir,"assets",name)));
+    assert.doesNotMatch(template,/studio-themes\.css/);
     assert.match(detail,/export function mountStudioProjectTemplate/);
     assert.match(detail,/mountProjectDetail\(host,project,\{onBack,onExitComplete,backToHome:true,presentation\}\)/);
     assert.match(detail,/slug:"project-template",name:"Project Template"/);
