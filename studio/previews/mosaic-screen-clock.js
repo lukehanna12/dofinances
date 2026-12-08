@@ -102,8 +102,8 @@ export function studioClockTextureExtent(width,height,format,previous,limit,reus
  const grow=n=>Math.min(limit,Math.ceil(n/64)*64);
  return [grow(width),grow(height)];
 }
-export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,physicalWidth,physicalHeight,continuous}){
- const style=getComputedStyle(owner),rect=owner.getBoundingClientRect(),detail=owner.hasAttribute("data-project-detail-clock"),text=detail?[...owner.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):owner.dataset.canvasText??owner.textContent;
+export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,physicalWidth,physicalHeight,continuous,geometry}){
+ const style=geometry?.style||getComputedStyle(owner),rect=geometry?.rect||owner.getBoundingClientRect(),detail=owner.hasAttribute("data-project-detail-clock"),text=detail?[...owner.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):owner.dataset.canvasText??owner.textContent;
  const naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);
  if(!text.trim()||!(naturalWidth>0&&naturalHeight>0))return null;
  const logicalKey=JSON.stringify([text,naturalWidth,naturalHeight,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),style.getPropertyValue("--canvas-grid"),style.getPropertyValue("--canvas-underline"),style.columnGap,style.rowGap,document.fonts?.status]);

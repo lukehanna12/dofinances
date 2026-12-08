@@ -137,6 +137,7 @@ export function rasterClockAlpha(text,style,width,height,dpr){
    const metrics=ctx.measureText(lines[i]),ascent=metrics.fontBoundingBoxAscent||metrics.actualBoundingBoxAscent||0;
    const descent=metrics.fontBoundingBoxDescent||metrics.actualBoundingBoxDescent||0;
    const baseline=(lineHeight-ascent-descent)*.5+ascent+i*lineHeight;
+   if(style.getPropertyValue?.("--studio-embolden")==="1"){ctx.strokeStyle="#fff";ctx.lineJoin="round";ctx.lineWidth=parseFloat(style.fontSize)*.035;ctx.strokeText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);}
    ctx.fillText(lines[i],style.direction==="rtl"?width/dpr:0,baseline);
   }
   const rgba=ctx.getImageData(0,0,width,height).data,alpha=new Uint8Array(width*height);let filled=0;

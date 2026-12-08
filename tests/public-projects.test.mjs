@@ -274,11 +274,12 @@ test("projects glass uses the exact existing WebGPU pane pipeline, not CSS optic
   assert.match(renderer,/\["filter-dropdown","expand-close"\]\.includes\(node\.dataset\.publicProjectGlass\)/);
   assert.match(renderer,/node\.hasAttribute\("data-glass-text"\)\)return -8;/);
   assert.match(renderer,/syncGlassTextMask\(panes\)/);
-  assert.match(renderer,/normalizeGlassCornerRadii\(\[/);
-  assert.match(renderer,/const live=tile\.hasAttribute\("data-home-cta-glass"\)\|\|\s*glassPaneNeedsLiveTransform\(tile\.dataset\?\.publicProjectGlass\)/);
-  assert.match(renderer,/const layoutW=Math\.max\(1,tile\.offsetWidth\),layoutH=Math\.max\(1,tile\.offsetHeight\)/);
-  assert.match(renderer,/const w=live\?Math\.max\(1,b\.width\):layoutW;/);
-  assert.match(renderer,/const surface=resolveGlassSurface\(/);
+  const layout=await load("../sites/_apex/assets/home-dashboard/dashboard-renderer-layout.js");
+  assert.match(layout,/normalizeGlassCornerRadii\(\[/);
+  assert.match(layout,/const live=tile\.hasAttribute\("data-home-cta-glass"\)\|\|\s*glassPaneNeedsLiveTransform\(tile\.dataset\?\.publicProjectGlass\)/);
+  assert.match(layout,/const layoutW=Math\.max\(1,tile\.offsetWidth\),layoutH=Math\.max\(1,tile\.offsetHeight\)/);
+  assert.match(layout,/const w=live\?Math\.max\(1,b\.width\):layoutW;/);
+  assert.match(layout,/const surface=resolveGlassSurface\(/);
   assert.match(renderer,/searchGlass,/);
   assert.match(controls,/FILTER_MORPH_ICON=svg\(/);
   assert.match(controls,/class="public-projects-icon-morph"/);
@@ -295,7 +296,7 @@ test("projects glass uses the exact existing WebGPU pane pipeline, not CSS optic
   assert.match(renderer,/tileDismissScale\(progress\)/);
   assert.match(renderer,/tileData\[p\+19\]=progress;/);
   assert.match(renderer,/headerDissolve:projectDismissElapsed>=0/);
-  assert.match(renderer,/node\.hidden\|\|computed\.display==="none"/);
+  assert.match(renderer,/node\.hidden\|\|!geometry\|\|computed\.display==="none"/);
   assert.match(controls,/github\.href="https:\/\/github\.com\/lukehanna12"/);
   assert.match(controls,/github\.target="_blank"/);
   assert.match(controls,/github\.rel="noopener noreferrer"/);

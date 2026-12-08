@@ -4,6 +4,16 @@
  * are rasterized into a transparent source sprite. No page/screen capture,
  * rendered glass readback, backdrop filter or CPU optical computation.
  */
+import {createStorageWriter} from "./dashboard-frame-data.js";
+export function sourceRasterInputsEqual(a,b){
+ if(Object.is(a,b))return true;
+ if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+ if(Array.isArray(a)){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(!sourceRasterInputsEqual(a[i],b[i]))return false;return true;}
+ const ak=Object.keys(a),bk=Object.keys(b);
+ if(ak.length!==bk.length)return false;
+ for(const key of ak)if(!Object.hasOwn(b,key)||!sourceRasterInputsEqual(a[key],b[key]))return false;
+ return true;
+}
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const num=(v,f=0)=>Number.isFinite(parseFloat(v))?parseFloat(v):f;
 const q=v=>Math.round(v*64)/64;
@@ -209,7 +219,7 @@ export function createGlassSourcePainter(device,displayFormat){
   primitive:{topology:"triangle-list"}});
  const screen=make(displayFormat),offscreen=make("rgba16float");
  const sampler=device.createSampler({magFilter:"linear",minFilter:"linear",addressModeU:"clamp-to-edge",addressModeV:"clamp-to-edge"});
- const cache=new Map();
+ const cache=new Map(),uniformWriter=createStorageWriter(device.queue);
  let rasterUploads=0,draws=0,serial=0;
  const release=e=>{e.texture?.destroy();for(const b of e.buffers.values())b.destroy();};
  function sync(node,placement,views){
@@ -217,9 +227,9 @@ export function createGlassSourcePainter(device,displayFormat){
   const s=snapshot(node);
   if(!s||!s.ops.length){node.removeAttribute("data-glass-paint-owned");return null;}
   const dpr=views.base?views.base.dpr:views.scene.dpr;
-  const key=JSON.stringify([q(s.w),q(s.h),s.pad,dpr,s.ops,s.clip,s.filter]);
-  if(!e){e={key:null,texture:null,buffers:new Map(),groups:new Map(),revision:0};cache.set(node,e);}
-  if(e.key!==key){
+  const inputs=[q(s.w),q(s.h),s.pad,dpr,s.ops,s.clip,s.filter];
+  if(!e){e={inputs:null,texture:null,buffers:new Map(),groups:new Map(),revision:0};cache.set(node,e);}
+  if(!sourceRasterInputsEqual(e.inputs,inputs)){
    const raster=paintRaster(s,dpr),width=raster.width,height=raster.height;
    if(width>device.limits.maxTextureDimension2D||height>device.limits.maxTextureDimension2D)throw Error("Source paint texture exceeds GPU limit");
    if(!e.texture||width!==e.width||height!==e.height){
@@ -238,7 +248,7 @@ export function createGlassSourcePainter(device,displayFormat){
     }
     device.queue.writeTexture({texture:e.texture},bytes,{bytesPerRow:row,rowsPerImage:height},[width,height,1]);
    }
-   raster.width=raster.height=0;e.key=key;e.revision=++serial;rasterUploads++;
+   raster.width=raster.height=0;e.inputs=inputs;e.revision=++serial;rasterUploads++;
   }
   for(const [name,v] of Object.entries(views)){
    if(!v.width||!v.height)continue;
@@ -246,7 +256,7 @@ export function createGlassSourcePainter(device,displayFormat){
    const b=e.buffers.get(name);
    if(!e.groups.has(name))e.groups.set(name,device.createBindGroup({layout,entries:[
     {binding:0,resource:{buffer:b}},{binding:1,resource:e.texture.createView()},{binding:2,resource:sampler}]}));
-   device.queue.writeBuffer(b,0,new Float32Array([...physicalSourceRect(s.rect,v),v.width,v.height,s.alpha,0]));
+   uniformWriter.write(b,new Float32Array([...physicalSourceRect(s.rect,v),v.width,v.height,s.alpha,0]));
   }
   e.rect=s.rect;e.alpha=s.alpha;e.placement=placement;e.ops=s.ops.length;
   // Only duplicate paint is suppressed; the HTML layout and semantics stay.
@@ -263,8 +273,8 @@ export function createGlassSourcePainter(device,displayFormat){
  return {
   sync,draw,
   sweep(){for(const [n,e] of cache)if(!n.isConnected||!n.hasAttribute("data-glass-paint")){release(e);cache.delete(n);n.removeAttribute("data-glass-paint-owned");}},
-  invalidate(){for(const e of cache.values())e.key=null;},
-  stats(){return {rasterUploads,draws,cached:cache.size,textureBytes:[...cache.values()].reduce((a,e)=>a+(e.width||0)*(e.height||0)*4,0)};},
+  invalidate(){for(const e of cache.values())e.inputs=null;},
+  stats(){return {rasterUploads,draws,uniformWrites:uniformWriter.stats(),cached:cache.size,textureBytes:[...cache.values()].reduce((a,e)=>a+(e.width||0)*(e.height||0)*4,0)};},
   dispose(){for(const [n,e] of cache){n.removeAttribute("data-glass-paint-owned");release(e);}cache.clear();}
  };
 }

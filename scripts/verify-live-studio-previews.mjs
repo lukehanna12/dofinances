@@ -1096,7 +1096,7 @@ try{
   await until(`(async()=>{const f=await ${scaleRead},p=f.resizeProof;return p?.from===${beforeScale.size}&&p.to===f.expected&&p.presented===f.expected&&p.maximum>0&&p.to>p.from})()`,"native three-DPR optical reconstruction");
   const afterScale=await evalJS(scaleRead),proof=afterScale.resizeProof;
   assert.deepEqual(proof.mesh,beforeScale.mesh,"DPR change preserves continuous optical topology");
-  assert.ok(proof.maximum>0&&proof.maximum<=beforeScale.maximum,"Actual resampled afterglow survives output scaling");
+  assert.ok(proof.maximum>0&&proof.maximum===proof.previousMaximum,"Actual resampled afterglow survives output scaling");
   if(offscreen){assert.equal(await evalJS("window.__dashboardWebGPU.frameCount"),dprFrozen);await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(false)");}
   try{await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===Math.floor(innerWidth*devicePixelRatio)&&window.__dashboardWebGPU?.outputLattice?.dpr===3',"Full GPU source resumes at DPR 3",360);}catch(error){console.error("DPR resume diagnostic",await evalJS('(()=>({width:innerWidth,dpr:devicePixelRatio,audit:window.__dashboardWebGPU}))()'));throw error;}
   console.log("PASS: active optical history and topology preserved at DPR 1 to 3; native output "+proof.from+" to "+proof.to);
@@ -1105,7 +1105,10 @@ try{
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[]});
   await pause(350);
-  await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===Math.floor(innerWidth*devicePixelRatio)&&window.__dashboardWebGPU?.outputLattice?.dpr===1',"Full GPU presentation restored at DPR 1",360);
+  await until("devicePixelRatio===1","restored browser density");
+  // CDP density-only overrides may omit the native resize event.
+  await evalJS('window.dispatchEvent(new Event("resize"))');
+  try{await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===Math.floor(innerWidth*devicePixelRatio)&&window.__dashboardWebGPU?.outputLattice?.dpr===1',"Full GPU presentation restored at DPR 1",360);}catch(error){console.error("DPR restore diagnostic",await evalJS('(()=>({width:innerWidth,dpr:devicePixelRatio,audit:window.__dashboardWebGPU}))()'));throw error;}
   const fixedRect='(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {x:r.x,y:r.y,width:r.width,height:r.height,radius:s.borderTopLeftRadius,position:s.position,open:b.getAttribute("aria-expanded"),hidden:b.hidden,links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()';
   const initial=await evalJS(fixedRect);
   assert.equal(initial.width,36);assert.equal(initial.height,36);assert.equal(initial.radius,"10px");assert.equal(initial.position,"fixed");

@@ -645,7 +645,8 @@ test("Home resize submission is GPU-paced and shares coincident reference lattic
   assert.match(gpu,/const sharedReference=referenceActive&&\(sameHomeLattice\|\|sameRouteLattice\)/);
   assert.match(gpu,/if\(homeComposite&&separateReference\)/);
   assert.match(gpu,/canvas\.width!==w\)canvas\.width=w/);
-  assert.match(gpu,/sourceScale=continuous\?2:dpr/);
+  assert.match(gpu,/sourceScale=rendererDesign.sourceScale\(continuous,dpr\)/);
+  assert.match(readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-renderer-design.js",import.meta.url),"utf8"),/sourceScale:\(continuous,dpr\)=>continuous\?2:dpr/);
 });
 
 
@@ -675,7 +676,7 @@ test("Dark lighting surfaces are removed from layout and scalar release reuses e
 
 test("Studio lower-layer composition retains exact mip sequence and merges display only when safe",()=>{
   const gpu=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
-  assert.match(gpu,/const studioLateEmission=studioBrand&&homeCompositeActive&&Boolean\(emission.active\)/);
+  assert.match(gpu,/const studioLateEmission=!canvasStudy&&studioBrand&&homeCompositeActive&&Boolean\(emission.active\)/);
   assert.match(gpu,/if\(studioBrand&&!studioLateEmission\)\{\s*pass.setBindGroup\(0,homeCapsuleGroup\);\s*pass.draw\(6,1,0,tileCount\+brandSlot\)/);
   assert.match(gpu,/if\(studioLateEmission\)\{[\s\S]*?studioEmission.draw\(glow,"underlay"\);glow.end\(\);\s*mipStudioLowerLayer/);
   const fade=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-public-icon-fade.js",import.meta.url),"utf8");

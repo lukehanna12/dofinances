@@ -26,7 +26,8 @@ export function promoteLanding(root){
   const read=p=>readFileSync(join(generated,p),"utf8");
   const write=(p,s)=>{const dest=join(assets,p);mkdirSync(dirname(dest),{recursive:true});writeFileSync(dest,s);};
   const hash=p=>createHash("sha256").update(readFileSync(join(assets,p))).digest("hex").slice(0,16);
-  for(const p of ["home-dashboard/dashboard-gpu-renderer.js","home-dashboard/dashboard-public-icon-fade.js","home-dashboard/dashboard-glass-continuous.js","home-dashboard/dashboard-glass-text.js","home-dashboard/studio-mosaic-glass.wgsl","public-home-menu.js","mosaic-screen-clock.js","mosaic-shader-tools.js","studio-topbar.css","studio-topbar.js"]){
+  for(const p of ["home-dashboard/dashboard-gpu-renderer.js","home-dashboard/dashboard-renderer-design.js","home-dashboard/dashboard-renderer-options.js"])write(p,read(p));
+  for(const p of ["home-dashboard/dashboard-public-icon-fade.js","home-dashboard/dashboard-glass-continuous.js","home-dashboard/dashboard-glass-text.js","home-dashboard/studio-mosaic-glass.wgsl","public-home-menu.js","mosaic-screen-clock.js","mosaic-shader-tools.js","studio-topbar.css","studio-topbar.js"]){
    let s=productionGate(read(p));
    if(p==="studio-topbar.js"){
     s=once(s,'  try{localStorage.removeItem("dofinances.studio.landing.custom.v1");sessionStorage.removeItem("dofinances.studio.landing.topbar.v2")}catch{}','  // The promoted top bar is fixed; no experimental settings.');

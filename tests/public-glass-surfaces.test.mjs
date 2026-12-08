@@ -138,8 +138,8 @@ test("public shader reuses native modes, with CSS capsule extension on shared op
  assert.match(shader,/field=cssCapsuleSDF\(in\.local,dimensions\)/);
  assert.match(shader,/fn mode4SDF\(/);
  assert.match(shader,/fn mode5SDF\(/);
- assert.match(renderer,/const surface=resolveGlassSurface\(/);
- assert.match(renderer,/surface\.cornerLanes/);
+ assert.match(asset("dashboard-renderer-layout.js"),/const surface=resolveGlassSurface\(/);
+ assert.match(asset("dashboard-renderer-layout.js"),/surface\.cornerLanes/);
  assert.match(renderer,/PUBLIC_HOME_GLASS_LAYERS=planGlassLayers\(/);
  assert.doesNotMatch(renderer,/tileData\[p\+6\]=tileData\[6\]/);
 });

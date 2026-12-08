@@ -48,7 +48,7 @@ function setSurfaceSize(state,size){
   // sampling the existing material history without advancing its clock.
   if(!state.ready||(!state.maximum&&!pendingInputs.has(state.id)&&!batchIds.has(state.id)))return;
   if(state.remote){pendingResizes.set(state.id,state);queueFlush();}
-  else if(state.segments){const from=state.size;state.resize();if(state.maximum&&from!==state.size){writeFrame(state);state.resizeProof={from,to:state.size,maximum:state.maximum,mesh:state.meshAudit,presented:state.canvas.width};}}
+  else if(state.segments){const from=state.size,previousMaximum=state.maximum;state.resize();if(state.maximum&&from!==state.size){writeFrame(state);state.resizeProof={from,to:state.size,previousMaximum,maximum:state.maximum,mesh:state.meshAudit,presented:state.canvas.width};}}
 }
 // One observer for the landing mosaic. Its delivery already follows layout;
 // dark emitters need only their border-box width, not a computed-style read.
@@ -825,10 +825,10 @@ if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalSco
         for(const item of m.batch){
           const state=surfaces.get(item.id);
           if(!state)continue;
-          const from=state.size;
+          const from=state.size,previousMaximum=state.maximum;
           const resized=resize(state,item.size,item.radius);
           if(item.resizeOnly){
-            if(resized&&state.maximum)send("frame",state,true,true,{from,to:state.size,maximum:state.maximum,mesh:state.meshAudit});
+            if(resized&&state.maximum)send("frame",state,true,true,{from,to:state.size,previousMaximum,maximum:state.maximum,mesh:state.meshAudit});
             continue;
           }
           const {peak,latest}=item;

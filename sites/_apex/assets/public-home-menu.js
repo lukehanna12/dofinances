@@ -9,7 +9,7 @@ if(toggle&&panel){
     toggle.setAttribute("aria-label","Open navigation menu");
   };
   const open=()=>{
-    if(!compact.matches)return;
+    if(!compact.matches&&document.body.dataset.studioTopbar!=="custom")return;
     panel.hidden=false;
     toggle.setAttribute("aria-expanded","true");
     toggle.setAttribute("aria-label","Close navigation menu");

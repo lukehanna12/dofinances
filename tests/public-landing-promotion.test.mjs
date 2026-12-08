@@ -30,7 +30,10 @@ test("Production promotes Studio visuals without its preview routing or editor s
   assert.doesNotMatch(read("assets/public-landing-design.css"),/data-project-detail="project-template"/);
   for(const file of ["studio-preview.js","mosaic-lab.js","mosaic-lab.css","project-example/live-project-catalog.js","studio-topbar-editor.js","studio-topbar-editor.css"])assert.equal(existsSync(join(root,"assets",file)),false);
   const renderer=read("assets/home-dashboard/dashboard-gpu-renderer.js");
-  assert.match(renderer,/publicLandingDesign==="mosaic"\?"studio-mosaic-glass\.wgsl"/);
+  assert.match(renderer,/rendererDesign\.mosaic\(document.body\)\?"studio-mosaic-glass\.wgsl"/);
+  assert.match(read("assets/home-dashboard/dashboard-renderer-design.js"),/body.dataset.publicLandingDesign==="mosaic"/);
+  assert.equal(renderer,readFileSync(join(apex,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8"));
+  assert.equal(read("assets/home-dashboard/dashboard-renderer-options.js"),"export const utilityRestColor=false;\n");
   assert.match(renderer,/liveMosaicShader\(sources\[2\]\)/);
   assert.match(read("assets/mosaic-states.js"),/export function readStates\(\)\{return \{\};\}/);
   const interaction=read("assets/mosaic-interaction.js");

@@ -70,7 +70,7 @@ test("Home clock ink overhang survives negative tracking and fractional layout r
  assert.equal(clockInkWidth(100.2,NaN,2),201);
  const renderer=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
  assert.match(renderer,/if\(homeBrand\|\|detailClock\)width=clockInkWidth\(naturalWidth,measureClockInkRight\(text,style\),dpr\)/);
- assert.match(renderer,/if\(\(node.id==="dashboard-title"\|\|node.hasAttribute\("data-project-detail-clock"\)\)&&node===glyphMaskOwner\)\{\s*tileData\[p\+2\]=glyphMaskDimensions\[0\];/);
+ assert.match(renderer,/if\(\(node.id==="dashboard-title"\|\|node.hasAttribute\("data-project-detail-clock"\)\)&&node===glyphMaskOwner\)\{\s*const scale=node.id==="dashboard-title"&&node.hasAttribute\("data-mosaic-interaction"\)\?projectHeadingScale\(node\):1;\s*tileData\[p\+2\]=glyphMaskDimensions\[0\]\*scale;/);
 });
 
 test("detail clock and icon read the raw artwork capture without inactive glass",()=>{

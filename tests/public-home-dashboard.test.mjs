@@ -54,7 +54,7 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(style,/--home-cta-tint:0;/);
   assert.match(style,/\.cta6-action:hover,[\s\S]*?--home-cta-tint:1;/);
   assert.match(renderer,/HOME_CTA_SELECTOR="\.cta6-bottom-action > \[data-home-cta-glass\]"/);
-  assert.match(renderer,/tile\.hasAttribute\("data-home-cta-glass"\)\|\|/);
+  assert.match(asset("assets/home-dashboard/dashboard-renderer-layout.js"),/tile\.hasAttribute\("data-home-cta-glass"\)\|\|/);
   assert.match(renderer,/makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\),geometry\)/);
   assert.match(renderer,/drawHomeRuns\(pass,homeVisibleRuns\(tileCount,audit\.homeCtaGlass\.count\)\)/);
   assert.match(renderer,/tintModel:"shared-square-film",tintFilmStrength:0\.25,/);
@@ -95,9 +95,9 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(renderer,/projectFiniteNativeClearGlass\(/);
   assert.doesNotMatch(shader,/min\(tiles\[0\]\.rect\.z,tiles\[0\]\.rect\.w\)/);
   assert.doesNotMatch(renderer,/tileData\[p\+6\]=tileData\[6\]/);
-  assert.match(renderer,/const corners=normalizeGlassCornerRadii\(/);
-  assert.match(renderer,/const surface=resolveGlassSurface\(/);
-  assert.match(renderer,/surface\.renderMode/);
+  assert.match(asset("assets/home-dashboard/dashboard-renderer-layout.js"),/const corners=normalizeGlassCornerRadii\(/);
+  assert.match(asset("assets/home-dashboard/dashboard-renderer-layout.js"),/const surface=resolveGlassSurface\(/);
+  assert.match(asset("assets/home-dashboard/dashboard-renderer-layout.js"),/surface\.renderMode/);
   assert.match(shader,/field=cssCapsuleSDF\(in\.local,dimensions\)/);
   assert.match(style,/background:rgba\(5,46,23,\.45\)/);
   assert.match(style,/body\.public-home:not\(\[data-gpu-scene="ready"\]\)[^{}]*\.cta6-action:is\(:hover,:focus-visible\)\{[^}]*backdrop-filter:blur\(12px\)/);

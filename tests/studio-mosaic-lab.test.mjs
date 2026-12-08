@@ -54,10 +54,13 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
   assert.equal(readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),
     original.replace(black,"color=mix(vec3<f32>(25.0,27.0,33.0)/255.0,color,clamp(region.optics.w,0.0,1.0));\n    let utilityStroke=clamp(0.5-(silhouetteSigned+pointScale)/nativeWidth,0.0,1.0);\n    color=mix(color,vec3<f32>(1.0),(1.0-utilityStroke)*(34.0/255.0));"));
   const renderer=readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
-  assert.match(renderer,/dataset\.studioPreview==="landing-page"\?liveMosaicShader/);
-  assert.match(renderer,/dataset\.studioPreview==="landing-page"\?"studio-mosaic-glass\.wgsl"/);
+  assert.match(renderer,/rendererDesign\.mosaic\(document.body\)\?liveMosaicShader/);
+  const design=readFileSync(join(dir,"assets/home-dashboard/dashboard-renderer-design.js"),"utf8");
+  assert.match(design,/body.dataset.studioPreview==="landing-page"/);
+  assert.equal(renderer,readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8"));
+  assert.match(renderer,/rendererDesign\.mosaic\(document.body\)\?"studio-mosaic-glass\.wgsl"/);
   assert.match(renderer,/owner===studioClock\?\.owner\?3:owner.hasAttribute/);
-  assert.match(renderer,/routeScreenLanes\(routeScreen,routeReferenceScreen,dpr\)/);assert.match(renderer,/sourceScale=continuous\?Math.max\(2,dpr\):dpr/);assert.match(renderer,/title.id!=="dashboard-title"/);
+  assert.match(renderer,/routeScreenLanes\(routeScreen,routeReferenceScreen,dpr\)/);assert.match(renderer,/sourceScale=rendererDesign.sourceScale\(continuous,dpr\)/);assert.match(design,/sourceScale:\(continuous,dpr\)=>continuous\?Math.max\(2,dpr\):dpr/);assert.match(renderer,/title.id!=="dashboard-title"/);
   const shader=readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8");
   assert.match(shader,/let clockEdgeWidth=select\(nativeWidth,actionFootprint,glassTitle&&silhouettes\[in\.tileIndex\]\.params\.y==3\.0\)/);
   assert.match(shader,/clockTextVibrancy\(base,signed,field\.yz,pointScale,clockEdgeWidth\)/);

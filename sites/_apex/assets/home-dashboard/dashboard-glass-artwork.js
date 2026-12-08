@@ -66,7 +66,7 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
  function decodedSource(card){
   const photo=card.querySelector(".project-showcase-photo");
   const source=photo?.currentSrc||photo?.getAttribute("src");
-  return PROJECT_SLUGS.has(card.dataset.projectSlug)&&source&&photo.complete&&photo.naturalWidth?{photo,source}:null;
+  return PROJECT_SLUGS.has(card.dataset.studioArtworkOwner||card.dataset.projectSlug)&&source&&photo.complete&&photo.naturalWidth?{photo,source}:null;
  }
  // Gallery entry reserves a stable atlas once, before any card interaction.
  // A cold dedicated project keeps its single-layer allocation until the
@@ -131,7 +131,7 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
  function sync(card,needsDetail=false,gpuArtwork=true){
   const decoded=decodedSource(card);
   if(!decoded)return null;
-  const {photo,source}=decoded,slug=card.dataset.projectSlug;
+  const {photo,source}=decoded,slug=card.dataset.studioArtworkOwner||card.dataset.projectSlug;
   let layer=layers.get(slug);
   if(layer===undefined){layer=layers.size;ensureAtlas(layer+1);layers.set(slug,layer);}
   else ensureAtlas(layer+1);

@@ -130,13 +130,14 @@ export function observePublicLogoOval(){
     const bottom=parseFloat(getComputedStyle(title.parentElement).paddingBottom)||margin;
     const inputs=()=>JSON.stringify([width,height,centered,grid.clientHeight,bottom,style.fontSize,style.width,style.height]);
     if(!force&&inputs()===lastInputs){syncFallback(centered,aperture,width);return;}
-    let size=centered?45*(width/2)/referenceWidth:HOME_DESKTOP_LOGO_SIZE;
+    const mobileBoost=studioClock?1+.10*clamp01((760-width)/440):1;
+    let size=centered?45*(width/2*mobileBoost)/referenceWidth:HOME_DESKTOP_LOGO_SIZE;
     const applySize=value=>{const css=value+"px";if(document.body.style.getPropertyValue("--public-home-logo-size")!==css)document.body.style.setProperty("--public-home-logo-size",css);};
     const measuredWidth=()=>parseFloat(getComputedStyle(title).width)||title.offsetWidth;
     if(centered){
       // System fonts can change optical metrics with size, especially on
       // touch devices. Fit the real untransformed heading, not a 45px extrapolation.
-      const target=width/2,current=measuredWidth();
+      const target=width/2*mobileBoost,current=measuredWidth();
       if(Math.abs(current-target)<=.4)size=parseFloat(getComputedStyle(title).fontSize);
       else{
         for(let attempt=0;attempt<4;attempt++){
@@ -151,6 +152,7 @@ export function observePublicLogoOval(){
     const logoWidth=measuredWidth(),logoHeight=parseFloat(getComputedStyle(title).height)||title.offsetHeight;
     lastInputs=inputs();
     const next=homeAperture({width,height,logoWidth,logoHeight,centered,margin,bottom,feather:margin*size/63});
+    if(studioClock&&centered){const t=clamp01((760-width)/280);next[1]+=.60*(950/11)*t*t*(3-2*t);}
     const key=JSON.stringify([next,grid.clientHeight]);
     if(previous===key){syncFallback(centered,next,width);return;}
     previous=key;aperture=next;
