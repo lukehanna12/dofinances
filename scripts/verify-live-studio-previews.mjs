@@ -60,8 +60,8 @@ try{
     if(r.exceptionDetails)throw Error("Page script exception: "+JSON.stringify(r.exceptionDetails));
     return r.result.value;
   };
-  const until=async(code,label)=>{
-    for(let i=0;i<130;i++){
+  const until=async(code,label,attempts=130)=>{
+    for(let i=0;i<attempts;i++){
       try{if(await evalJS(code))return;}catch{}
       await pause(140);
     }
@@ -74,8 +74,8 @@ try{
   await cmd("Network.setCacheDisabled",{cacheDisabled:true});
   const offscreen=process.env.DOFINANCES_SMOKE_GPU_MODE==="offscreen";
   const gpuQuery=offscreen?"webgpu-offscreen-ci=1&glass-source-proof=1&":"";
-  const waitGPU=async(label)=>{
-    await until('window.__dashboardWebGPU?.status==="ready"&&document.getElementById("cta6-mosaic")?.dataset.gpuPresentation==='+JSON.stringify(offscreen?"offscreen-ci":"visible-canvas"),label);
+  const waitGPU=async(label,attempts=130)=>{
+    try{await until('window.__dashboardWebGPU?.status==="ready"&&document.getElementById("cta6-mosaic")?.dataset.gpuPresentation==='+JSON.stringify(offscreen?"offscreen-ci":"visible-canvas"),label,attempts);}catch(error){console.error("GPU startup diagnostic",await evalJS('(()=>({url:location.href,root:document.getElementById("cta6-mosaic")?.dataset,audit:window.__dashboardWebGPU,route:window.__dofPublicRouter?.state}))()'));throw error;}
     if(offscreen)assert.equal(await evalJS("window.__dashboardWebGPU.offscreenPixelProof[3]"),255,"Actual WebGPU attachment readback");
     else assert.equal(await evalJS('document.getElementById("cta6-mosaic").dataset.glassStartup'),"ready");
   };
@@ -87,7 +87,9 @@ try{
       await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:density,mobile});
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:mobile,maxTouchPoints:2});
       await cmd("Page.navigate",{url:origin+"/themes?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
-      await waitGPU("Themes LP26 real GPU "+width);
+      // Software WebGPU can take longer to compile and prove the first
+      // large offscreen frame. Keep every optical/readback assertion intact.
+      await waitGPU("Themes LP26 real GPU "+width,offscreen?360:130);
       await until('window.__dofPublicRouter?.state==="themes"&&window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.length===3&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"Themes package and geometry "+width);
       const a=await evalJS('window.__dashboardWebGPU.themesLP26');
       assert.deepEqual([...a.activeSurfaces].sort(),["back","clock","hero-and-icon"]);

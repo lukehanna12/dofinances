@@ -1107,7 +1107,7 @@ async function initialize(){
       regionData.set(uv,b+20);
       regions.push({slug:node.dataset.projectSlug,width:w,height:h,regularHeight:height,
         regularFraction:height/h,artworkLayer:layer,artworkOpacity:opacity,shadeAlpha,
-        artworkDetail:artwork?.detailSize??null,artworkPresentation:"same-fragment",artworkUV:uv,
+        artworkDetail:artwork?.detailSize??null,artworkDetailUploadMode:artwork?.detailUploadMode??null,artworkPresentation:"same-fragment",artworkUV:uv,
         canvasLocalTop:tileData[p+1]/dpr,canvasLocalLeft:tileData[p]/dpr,
         canvasLocalBandTop:(tileData[p+1]+tileData[p+3])/dpr-height,
         material:profile.material,scheme:profile.scheme,interactive:profile.interactive,

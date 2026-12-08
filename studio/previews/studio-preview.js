@@ -17,6 +17,16 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
     sidebar.getBoundingClientRect();
     delete document.body.dataset.studioNavRestoring;
   }
+  // A route selection can occur during the first drawer expansion. Finish
+  // that transition synchronously; the persistent shell must arrive open,
+  // never carry an in-flight expansion into the next detail route.
+  sidebar.addEventListener("click",event=>{
+    const link=event.target.closest("a[href]");
+    if(phase!=="open"||!link||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.target==="_blank"||new URL(link.href).origin!==location.origin)return;
+    document.body.dataset.studioNavRestoring="";
+    sidebar.getBoundingClientRect();
+    delete document.body.dataset.studioNavRestoring;
+  },true);
   const persist=open=>{try{sessionStorage.setItem(key,JSON.stringify({open}))}catch{}};
   const wake=()=>window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
   function syncCurrentPage(){
