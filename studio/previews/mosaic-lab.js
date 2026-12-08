@@ -2,7 +2,7 @@
 // specimen, never a landing-page target, timing state or shared preference.
 import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
-import {mountCanvasControls,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
+import {inspectorPresentation,mountCanvasControls,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
@@ -142,7 +142,20 @@ function mount(){
  if(popped)document.body.dataset.mosaicPopout="true";
  specimen.setAttribute("data-canvas-specimen","");specimen.setAttribute("aria-hidden","true");specimen.tabIndex=-1;
  specimen.removeAttribute("data-public-target");
- let model=readSpecimen(),pending=0;
+ let model=readSpecimen(),pending=0,persistTimer=0,dirty=false;
+ const pointerMode=matchMedia("(pointer:coarse) and (hover:none)");
+ const inspectorMode=()=>inspectorPresentation({userAgent:navigator.userAgent,platform:navigator.platform,maxTouchPoints:navigator.maxTouchPoints,mobile:navigator.userAgentData?.mobile===true,coarse:pointerMode.matches});
+ function persist(){
+  if(persistTimer){clearTimeout(persistTimer);persistTimer=0;}
+  if(!dirty)return;
+  try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));dirty=false;}catch{}
+ }
+ function deferPersistence(){dirty=true;clearTimeout(persistTimer);persistTimer=setTimeout(persist,180);}
+ window.addEventListener("pagehide",persist);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)persist();});
+ drawer.addEventListener("change",persist);
+ drawer.addEventListener("focusout",persist);
+
  function apply(){
   const v=resolvedState({action:{rest:model}},"action","rest",{});
   const paint=interpolateState(v,v,1);
@@ -164,7 +177,7 @@ function mount(){
   if(paint.rgba[3]>0)specimen.dataset.clockTint=paint.rgba.join(" ");else delete specimen.dataset.clockTint;
   window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
  }
- function commit(){if(!pending)pending=requestAnimationFrame(()=>{pending=0;try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}apply();});}
+ function commit(){deferPersistence();if(!pending)pending=requestAnimationFrame(()=>{pending=0;apply();});}
  const panel=el("section",{id:"studio-mosaic-lab"}),heading=el("h2",{textContent:"Material"}),status=el("p",{role:"status",hidden:true});
  const openKey="dofinances.studio.canvas.inspector.v1";
  let pageIndex=0, pages=[], anchor=null, reflowFrame=0;
@@ -178,12 +191,14 @@ function mount(){
  let initiallyOpen=false;try{initiallyOpen=sessionStorage.getItem(openKey)==="true";}catch{}
 
  drawer.addEventListener("keydown",e=>{if(e.key==="Escape"&&!popped){e.preventDefault();setOpen(false);syncNav();}});
- const reset=iconButton("reset","Reset specimen settings"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton("expand","Expand inspector");
+ const reset=iconButton("reset","Reset specimen settings"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton(inspectorMode().icon,inspectorMode().label);
+ function syncInspectorIcon(){const mode=inspectorMode();if(pop.dataset.canvasIcon===mode.icon)return;pop.replaceChildren(...iconButton(mode.icon,mode.label).childNodes);pop.dataset.canvasIcon=mode.icon;pop.title=mode.label;pop.setAttribute("aria-label",mode.label);}
+ pointerMode.addEventListener("change",syncInspectorIcon);
  reset.classList.add("mosaic-reset-all");
  close.onclick=()=>{if(popped)window.close();else{setOpen(false);syncNav();}};
  toggle.replaceChildren(...iconButton("panel","Toggle inspector").childNodes);toggle.title="Toggle inspector";toggle.setAttribute("aria-label","Toggle inspector");
  toggle.onclick=()=>{setOpen(drawer.dataset.open!=="true");syncNav();};
- pop.onclick=()=>{const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=no");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
+ pop.onclick=()=>{persist();const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=no");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
  reset.onclick=()=>{model=freshSpecimen();sync();commit();};
  const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},...(popped?[reset,close]:[pop])));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
@@ -326,6 +341,6 @@ function mount(){
  const statusObserver=new MutationObserver(schedulePagination);
  for(const node of [status,panel.querySelector(".canvas-color-status")].filter(Boolean))statusObserver.observe(node,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
  paginate();
- window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY){model=readSpecimen();sync();apply();}});
+ window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY&&!dirty){model=readSpecimen();sync();apply();}});
 }
 if(typeof document!=="undefined"&&document.body.dataset.studioCanvas==="true")mount();

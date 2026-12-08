@@ -55,7 +55,7 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(style,/\.cta6-action:hover,[\s\S]*?--home-cta-tint:1;/);
   assert.match(renderer,/HOME_CTA_SELECTOR="\.cta6-bottom-action > \[data-home-cta-glass\]"/);
   assert.match(renderer,/tile\.hasAttribute\("data-home-cta-glass"\)\|\|/);
-  assert.match(renderer,/makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\)\)/);
+  assert.match(renderer,/makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\),geometry\)/);
   assert.match(renderer,/drawHomeRuns\(pass,homeVisibleRuns\(tileCount,audit\.homeCtaGlass\.count\)\)/);
   assert.match(renderer,/tintModel:"shared-square-film",tintFilmStrength:0\.25,/);
   assert.match(renderer,/pressLightGain:GLASS_INTERACTION\.pressLight,/);

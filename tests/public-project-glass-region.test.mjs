@@ -96,7 +96,7 @@ test("Project foreground is presented with the fixed wallpaper glass frame",()=>
  assert.match(renderer,/if\(fixedProjectRoot\(\)\)\{[\s\S]*?engine\.renderAuthOnly\(\)/);
  assert.match(css,/position:sticky;top:0;height:100%;min-height:0;overflow:clip/);
  assert.match(css,/transform:translateY\(calc\(-1 \* var\(--project-presented-scroll,0px\)\)\)/);
- assert.match(renderer,/if\(key===projectRegionCaptureKey\)return/);
+ assert.match(renderer,/if\(!captureDependencies\.changed\(\)\)return/);
 });
 
 test("Internal artwork partition refracts without a synthetic reflective rim",()=>{
