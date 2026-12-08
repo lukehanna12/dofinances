@@ -158,6 +158,21 @@ try{
     assert.equal(await evalJS('document.getElementById("studio-mosaic-lab").dataset.showAdvanced'),String(!advanced.checked));
     const dock=await evalJS('(()=>{const z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {delta:Math.abs(z.bottom-t.bottom),right:t.left>z.right}})()');
     assert.ok(dock.delta<1&&dock.right,JSON.stringify(dock));
+    const verifyTintSwatch=async()=>{
+      const g=await evalJS('(()=>{const read=id=>{const w=document.getElementById(id),n=w.querySelector(".canvas-tint-swatch"),c=n.querySelector("span"),r=n.getBoundingClientRect(),q=c.getBoundingClientRect(),b=w.getBoundingClientRect(),s=getComputedStyle(n),cs=getComputedStyle(c),ws=getComputedStyle(w);return {size:[r.width,r.height],chip:[q.width,q.height],outerEdge:parseFloat(s.borderTopWidth),innerEdge:parseFloat(cs.borderTopWidth),outerColor:s.borderTopColor,middleColor:s.backgroundColor,innerColor:cs.borderTopColor,chipColor:cs.backgroundColor,radii:[s.borderTopLeftRadius,cs.borderTopLeftRadius],wrapper:[b.width,b.height],wrapperBg:ws.backgroundColor,wrapperBorder:parseFloat(ws.borderTopWidth),wrapperPadding:parseFloat(ws.paddingTop),enabled:n.getAttribute("aria-pressed"),slash:getComputedStyle(c,"::after").backgroundColor}};return {top:read("canvas-inspector-quick"),bottom:read("canvas-bottom-tint")}})()');
+      const {top,bottom}=g,near=(a,b)=>Math.abs(a-b)<.06;
+      for(let axis=0;axis<2;axis++){
+        assert.ok(near(bottom.chip[axis],top.chip[axis]*1.25),JSON.stringify(g));
+        const middle=(top.size[axis]-top.chip[axis])/2-top.outerEdge;
+        const scaledMiddle=(bottom.size[axis]-bottom.chip[axis])/2-bottom.outerEdge*1.25;
+        assert.ok(near(scaledMiddle,middle*1.25*2/3),JSON.stringify(g));
+        assert.ok(near(bottom.wrapper[axis],bottom.size[axis]),JSON.stringify(g));
+      }
+      for(const key of ["outerEdge","innerEdge","outerColor","middleColor","innerColor","chipColor","radii","enabled","slash"])assert.deepEqual(bottom[key],top[key],key);
+      assert.deepEqual([bottom.wrapperBg,bottom.wrapperBorder,bottom.wrapperPadding],["rgba(0, 0, 0, 0)",0,0]);
+      return g;
+    };
+    await verifyTintSwatch();
     await evalJS('(()=>{const c=document.querySelector("#canvas-bottom-tint input");c.value="#4b95d2";c.dispatchEvent(new Event("input"))})()');
     await until('document.querySelector("#canvas-inspector-quick input").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the top picker");
     const rail=await evalJS('Array.from(document.querySelectorAll("#canvas-tool-rail button"),n=>n.getAttribute("aria-keyshortcuts"))');
@@ -201,6 +216,7 @@ try{
     const mobile=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {page:document.documentElement.scrollWidth<=innerWidth,drawer:d.scrollWidth<=d.clientWidth+1,aligned:Math.abs(z.bottom-t.bottom)<1&&t.left>z.right}})()');
     assert.ok(Object.values(mobile).every(Boolean),JSON.stringify(mobile));
     const mobileGallery=await evalJS(gallerySnapshot),mobileAdvanced=await evalJS(advancedSnapshot);
+    await verifyTintSwatch();
     assert.ok(mobileGallery.x&&!mobileGallery.y&&mobileGallery.rows===3&&mobileGallery.columns===1&&mobileGallery.aspect>1.3&&mobileGallery.aspect<1.36,JSON.stringify(mobileGallery));
     assert.ok(mobileAdvanced.order&&mobileAdvanced.bottom>=0&&mobileAdvanced.bottom<=14&&mobileAdvanced.right>=0&&mobileAdvanced.right<=14,JSON.stringify(mobileAdvanced));
     const mobilePoint=await point(".canvas-wallpaper-gallery");

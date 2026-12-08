@@ -521,13 +521,27 @@ body[data-studio-canvas=true] #canvas-view-tools{position:static;transform:none;
 body[data-studio-canvas=true] #canvas-view-tools button{width:30px;height:30px;min-height:30px;display:grid;place-items:center}
 #canvas-view-tools output{width:39px}
 body[data-studio-canvas=true] #canvas-inspector-quick{position:static;display:flex;align-items:center;gap:3px;border:0;padding:0;background:none;flex:none}
-body[data-studio-canvas=true] #canvas-inspector-quick .canvas-font-wrap>button,body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch{width:32px;height:32px;min-height:32px;display:grid;place-items:center;border:1px solid var(--canvas-line);border-radius:5px;background:var(--canvas-control);padding:0}
-#canvas-inspector-quick .canvas-tint-swatch{position:relative;cursor:pointer}
-#canvas-inspector-quick .canvas-tint-swatch span{width:22px;height:22px;border-radius:4px;border:1px solid var(--canvas-line)}
-#canvas-inspector-quick .canvas-tint-swatch[aria-pressed=false] span{position:relative;opacity:.65}
-#canvas-inspector-quick .canvas-tint-swatch[aria-pressed=false] span::after{content:"";position:absolute;left:1px;right:1px;top:50%;height:1.5px;background:#ee5a60;transform:rotate(-45deg)}
-#canvas-inspector-quick .canvas-tint-swatch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-#canvas-inspector-quick .canvas-tint-swatch:focus-within{outline:2px solid #a1a1aa;outline-offset:1px}
+/* One swatch geometry and paint contract for the two tint inputs. */
+body[data-studio-canvas=true]{
+ --canvas-swatch-width:32px;--canvas-swatch-height:32px;--canvas-swatch-chip:22px;
+ --canvas-swatch-edge:1px;--canvas-swatch-scale:1.25;
+}
+body[data-studio-canvas=true] #canvas-inspector-quick .canvas-font-wrap>button{width:32px;height:32px;min-height:32px;display:grid;place-items:center;border:1px solid var(--canvas-line);border-radius:5px;background:var(--canvas-control);padding:0}
+body[data-studio-canvas=true] :is(#canvas-inspector-quick,#canvas-bottom-tint) .canvas-tint-swatch{
+ box-sizing:border-box;position:relative;display:grid;place-items:center;
+ width:var(--canvas-swatch-width);height:var(--canvas-swatch-height);min-height:0;
+ border:var(--canvas-swatch-edge) solid var(--canvas-line);border-radius:5px;background:var(--canvas-control);padding:0;cursor:pointer
+}
+body[data-studio-canvas=true] :is(#canvas-inspector-quick,#canvas-bottom-tint) .canvas-tint-swatch>span{
+ box-sizing:border-box;display:block;width:var(--canvas-swatch-chip);height:var(--canvas-swatch-chip);
+ border-radius:4px;border:var(--canvas-swatch-edge) solid var(--canvas-line)
+}
+:is(#canvas-inspector-quick,#canvas-bottom-tint) .canvas-tint-swatch[aria-pressed=false] span{position:relative;opacity:.65}
+:is(#canvas-inspector-quick,#canvas-bottom-tint) .canvas-tint-swatch[aria-pressed=false] span::after{content:"";position:absolute;left:1px;right:1px;top:50%;height:1.5px;background:#ee5a60;transform:rotate(-45deg)}
+body[data-studio-canvas=true] :is(#canvas-inspector-quick,#canvas-bottom-tint) .canvas-tint-swatch input[type=color]{
+ position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;padding:0;border:0
+}
+:is(#canvas-inspector-quick,#canvas-bottom-tint) .canvas-tint-swatch:focus-within{outline:2px solid #a1a1aa;outline-offset:1px}
 body[data-studio-canvas=true] #canvas-inspector-quick .canvas-font-menu{top:calc(100% + 6px);bottom:auto;left:auto;right:0;z-index:2147483646;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;width:280px;max-width:calc(100vw - 64px);border-radius:8px;background:var(--canvas-panel);border-color:var(--canvas-line)}
 #canvas-inspector-quick .canvas-font-menu[hidden]{display:none!important}
 #canvas-inspector-quick .canvas-font-menu button{overflow:hidden;text-overflow:ellipsis;display:block;text-align:left;font-size:11px;padding:3px 16px 3px 5px}
@@ -543,12 +557,9 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-actions button{fl
  body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments button{width:29px}
  body[data-studio-canvas=true] #canvas-view-tools button{width:27px}
  #canvas-view-tools output{width:34px}
- body[data-studio-canvas=true] #canvas-inspector-quick .canvas-font-wrap>button,body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch{width:29px}
+ body[data-studio-canvas=true] #canvas-inspector-quick .canvas-font-wrap>button{width:29px}
 }
 
-/* Keep the tint swatch visible at every width, including the compact header. */
-body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch>span{display:block}
-body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch input[type=color]{min-height:0;height:100%;padding:0;border:0}
 
 /* Inspector-owned typography controls. The stage has no bottom toolbar. */
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-panel{
@@ -659,11 +670,10 @@ body[data-studio-canvas=true] #canvas-tool-rail .canvas-secondary-tools button{b
 @media(max-width:500px){
  body[data-studio-canvas=true] #mosaic-canvas-study{padding:4px;gap:2px}
  body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments button{width:clamp(22px,6.6vw,29px);height:30px}
- body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset,
- body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch{width:25px;height:30px;min-height:30px}
+ body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset{width:25px;height:30px;min-height:30px}
+ body[data-studio-canvas=true]{--canvas-swatch-width:25px;--canvas-swatch-height:30px;--canvas-swatch-chip:17px}
  body[data-studio-canvas=true] #mosaic-canvas-study .canvas-header-left input[type=color]{width:25px;height:30px}
  #mosaic-canvas-study .canvas-header-actions{gap:3px}
- body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch>span{width:17px;height:17px}
 }
 @media(max-height:650px){
  body[data-studio-canvas=true] #canvas-tool-rail{gap:3px;padding:3px}
@@ -743,7 +753,7 @@ body[data-studio-canvas=true] #mosaic-canvas-study .canvas-header-left>input[typ
 @media(max-width:380px){
  body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments button{width:21px}
  body[data-studio-canvas=true] #mosaic-canvas-study .canvas-header-left>input[type=color]{width:16px;left:2px;padding:1px}
- body[data-studio-canvas=true] #mosaic-canvas-study #canvas-inspector-quick .canvas-tint-swatch{width:22px}
+ body[data-studio-canvas=true]{--canvas-swatch-width:22px}
 }
 
 /* Selected controls are raised above their unselected rail surface. */
@@ -824,13 +834,23 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card{
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px;pointer-events:none}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card[aria-pressed=true]{border:1px solid #fff;background:transparent}
-body[data-studio-canvas=true] #canvas-bottom-tint{position:fixed;z-index:2147483642;padding:4px;background:var(--canvas-panel);border:1px solid var(--canvas-line);border-radius:7px}
-#canvas-bottom-tint .canvas-tint-swatch{display:grid;place-items:center;position:relative;width:36px;height:36px;border-radius:5px;background:var(--canvas-control);cursor:pointer}
-#canvas-bottom-tint .canvas-tint-swatch span{display:block;width:22px;height:22px;border-radius:4px;border:1px solid var(--canvas-line)}
-#canvas-bottom-tint .canvas-tint-swatch[aria-pressed=false] span{position:relative;opacity:.65}
-#canvas-bottom-tint .canvas-tint-swatch[aria-pressed=false] span::after{content:"";position:absolute;left:1px;right:1px;top:50%;height:1.5px;background:#ee5a60;transform:rotate(-45deg)}
-#canvas-bottom-tint input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-#canvas-bottom-tint:focus-within{outline:2px solid #a1a1aa}
+/* The bottom swatch is the header component at 125%. Reduce only
+   its middle band by 1/3 on each side, leaving both edge strokes and
+   the chip at their full scaled size. The transparent positioning box
+   matches the transformed component, not a fourth painted layer. */
+body[data-studio-canvas=true] #canvas-bottom-tint{
+ --canvas-swatch-compact-width:calc((2 * var(--canvas-swatch-width) + var(--canvas-swatch-chip) + 2 * var(--canvas-swatch-edge)) / 3);
+ --canvas-swatch-compact-height:calc((2 * var(--canvas-swatch-height) + var(--canvas-swatch-chip) + 2 * var(--canvas-swatch-edge)) / 3);
+ position:fixed;z-index:2147483642;box-sizing:border-box;
+ width:calc(var(--canvas-swatch-compact-width) * var(--canvas-swatch-scale));
+ height:calc(var(--canvas-swatch-compact-height) * var(--canvas-swatch-scale));
+ padding:0;border:0;background:none;box-shadow:none;border-radius:0;
+}
+body[data-studio-canvas=true] #canvas-bottom-tint .canvas-tint-swatch{
+ position:absolute;bottom:0;right:0;
+ width:var(--canvas-swatch-compact-width);height:var(--canvas-swatch-compact-height);
+ transform:scale(var(--canvas-swatch-scale));transform-origin:bottom right
+}
 
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-format-panel{width:100%;justify-content:flex-start}
 .canvas-wallpaper-gallery[data-load-error=true]::after{content:"Image unavailable. Select again.";font-size:11px;color:#d4d4d8;align-self:center;min-width:0;overflow-wrap:anywhere}
