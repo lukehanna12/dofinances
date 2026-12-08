@@ -682,7 +682,7 @@ body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset{
 body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset svg{
  width:var(--studio-nav-icon-size);height:var(--studio-nav-icon-size);display:block;
  /* Optical compensation for dark ink on white versus white ink on dark glass. */
- stroke-width:calc(var(--studio-nav-icon-stroke) + .15);transform-origin:50% 50%;
+ stroke-width:1.9;transform-origin:50% 50%;
  transition:transform 160ms var(--ease-out,cubic-bezier(.23,1,.32,1));
 }
 @media(prefers-reduced-motion:reduce){
