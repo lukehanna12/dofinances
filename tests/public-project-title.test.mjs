@@ -58,3 +58,20 @@ test("four requested projects use single-line detail titles without changing gal
   }
  }
 });
+
+test("detail geometry publishes current measurements and preserves both ink guards",async()=>{
+ const {projectDetailInkLineHeight}=await import("../sites/_apex/assets/public-projects-title.js");
+ for(const size of [30,40,96,115]){
+  const metrics={fontBoundingBoxAscent:.8*size,fontBoundingBoxDescent:.2*size,actualBoundingBoxAscent:.78*size,actualBoundingBoxDescent:.22*size};
+  const h=projectDetailInkLineHeight(size,[metrics]);
+  const baseline=(h-metrics.fontBoundingBoxAscent-metrics.fontBoundingBoxDescent)/2+metrics.fontBoundingBoxAscent;
+  assert.ok(baseline-metrics.actualBoundingBoxAscent>=1-1e-9);
+  assert.ok(h-baseline-metrics.actualBoundingBoxDescent>=1-1e-9);
+ }
+ const source=readFileSync(new URL("../sites/_apex/assets/public-projects-title.js",import.meta.url),"utf8");
+ assert.match(source,/publish\("projectDetailMeasuredFont",String\(size\)\)/);
+ assert.match(source,/publish\("projectDetailMeasuredViewport",String\(window.innerWidth\)\)/);
+ const smoke=readFileSync(new URL("../scripts/verify-public-login-transition-browser.mjs",import.meta.url),"utf8");
+ assert.match(smoke,/Number\(title.dataset.projectDetailMeasuredFont\)===parseFloat\(getComputedStyle\(title\).fontSize\)/);
+ assert.match(smoke,/ink.top>=1&&ink.bottom<ink.h-1/);
+});

@@ -126,6 +126,9 @@ export function mountProjectDetailGeometry(hero){
  const lines=[...title.querySelectorAll(".project-showcase-title-line")];
  const ctx=document.createElement("canvas").getContext("2d");
  let offset=0,active=true;
+ // The receipt identifies the actual measurement, not merely the presence
+ // of a line-height from a previous layout or fallback font.
+ const publish=(name,value)=>{if(title.dataset[name]!==value)title.dataset[name]=value;};
  const update=()=>{
   if(!active||!hero.isConnected)return;
   const style=getComputedStyle(title),size=parseFloat(style.fontSize);
@@ -138,6 +141,8 @@ export function mountProjectDetailGeometry(hero){
    const value=projectDetailInkLineHeight(size,lines.map(line=>ctx.measureText(line.textContent)))+"px";
    if(title.style.getPropertyValue("--project-detail-line-height")!==value)
     title.style.setProperty("--project-detail-line-height",value);
+   publish("projectDetailMeasuredFont",String(size));
+   publish("projectDetailMeasuredViewport",String(window.innerWidth));
   }
   const rect=hero.getBoundingClientRect(),band=boundary.getBoundingClientRect(),icon=marker.getBoundingClientRect();
   // Translation changes neither flex alignment nor reserved horizontal space.
@@ -151,5 +156,5 @@ export function mountProjectDetailGeometry(hero){
  for(const node of [hero,heading,title,marker,boundary])observer.observe(node);
  update();
  document.fonts?.ready.then(update);
- return ()=>{active=false;observer.disconnect();};
+ return ()=>{active=false;observer.disconnect();delete title.dataset.projectDetailMeasuredFont;delete title.dataset.projectDetailMeasuredViewport;};
 }

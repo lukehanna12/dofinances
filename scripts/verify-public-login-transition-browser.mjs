@@ -1993,10 +1993,14 @@ try{
   await send("Page.navigate",{url:origin+"/projects#lightworks"});
   await until("location.pathname==='/projects/lightworks'&&document.querySelector('.public-project-detail')?.dataset.projectDetail==='lightworks'",190);
 
+  // Wait for geometry measured at the current viewport and actual font size,
+  // not a stale nonempty custom property left by the previous width. Keep
+  // the independent raster assertions and all original clearance tolerances.
+  const detailGeometryReady=width=>`(async()=>{await document.fonts.ready;const title=document.querySelector(".project-detail-hero .project-showcase-title");return innerWidth===${width}&&!!title?.style.getPropertyValue("--project-detail-line-height")&&Number(title.dataset.projectDetailMeasuredViewport)===innerWidth&&Number(title.dataset.projectDetailMeasuredFont)===parseFloat(getComputedStyle(title).fontSize);})()`;
   // Check full browser glyph coverage, including Lightworks' descender.
-  for(const width of [390,1000]){
+  for(const width of [390,1000,390,1000]){
     await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
-    await until("innerWidth==="+width+"&&!!document.querySelector('.project-detail-hero .project-showcase-title')?.style.getPropertyValue('--project-detail-line-height')",100,30);
+    await until(detailGeometryReady(width),100,30);
     const ink=await evaluate(`(async()=>{const {rasterClockAlpha,clockInkWidth,measureClockInkRight}=await import("/assets/home-dashboard/dashboard-glass-text.js");const title=document.querySelector(".project-detail-hero .project-showcase-title"),s=getComputedStyle(title),r=title.getBoundingClientRect(),text=[...title.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\\n"),dpr=devicePixelRatio,w=clockInkWidth(r.width,measureClockInkRight(text,s),dpr),h=Math.ceil(r.height*dpr),mask=rasterClockAlpha(text,s,w,h,dpr);let top=h,bottom=-1;for(let y=0;y<h;y++){if(mask.alpha.subarray(y*w,(y+1)*w).some(a=>a>0)){top=Math.min(top,y);bottom=y;}}return {text,w,h,top,bottom};})()`);
     assert.ok(ink.top>=1&&ink.bottom<ink.h-1,JSON.stringify(ink));
   }
@@ -2010,7 +2014,7 @@ try{
     await until("document.querySelector('.public-project-detail')?.dataset.projectDetail==="+JSON.stringify(slug),100,30);
     for(const width of [320,1000]){
       await send("Emulation.setDeviceMetricsOverride",{width,height:740,deviceScaleFactor:1,mobile:false});
-      await until("innerWidth==="+width+"&&!!document.querySelector('.project-detail-hero .project-showcase-title')?.style.getPropertyValue('--project-detail-line-height')",100,30);
+      await until(detailGeometryReady(width),100,30);
       const layout=await evaluate(`(()=>{const h=document.querySelector(".project-detail-hero"),lines=[...h.querySelectorAll(".project-showcase-title-line")],icon=h.querySelector(".project-showcase-number").getBoundingClientRect();return {lines:lines.map(n=>n.textContent),right:lines[0].getBoundingClientRect().right,iconLeft:icon.left};})()`);
       assert.deepEqual(layout.lines,[name]);
       assert.ok(layout.iconLeft-layout.right>=11,JSON.stringify(layout));
