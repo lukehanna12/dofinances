@@ -228,7 +228,7 @@ test("Sign-in preserves the opt-in exact WebGPU shader and supports native scrol
     "Hover spring must never erase the GPU sign-in material opacity or dismissal");
   assert.match(renderer,/pass\.setPipeline\(glassPipeline\);pass\.setBindGroup\(0,glassGroup\);\s*drawHomeRuns\(pass,homeRuns\);/);
   assert.match(renderer,/authContext\.configure\(\{device,format,alphaMode:"premultiplied",usage:GPUTextureUsage\.RENDER_ATTACHMENT\|GPUTextureUsage\.COPY_DST\}\)/);
-  assert.match(renderer,/authPass\.setPipeline\(glassPipeline\);authPass\.setBindGroup\(0,authGlassGroup\);\s*if\(audit.projectGlass\|\|dropdownSlots.some\(Boolean\)\|\|routeSourceEntries.some\(a=>a.length\)\)drawRoutePanes\(authPass\);\s*else authPass\.draw\(6,AUTH_PANE_CAPACITY,0,tileCount\);/);
+  assert.match(renderer,/authPass\.setPipeline\(glassPipeline\);authPass\.setBindGroup\(0,authGlassGroup\);\s*if\(audit.projectGlass\|\|dropdownSlots.some\(Boolean\)\|\|routeSourceEntries.some\(a=>a.length\)\)drawRoutePanes\(authPass\);\s*else authPass\.draw\(6,activeRoutePaneCount,0,tileCount\);/);
   assert.match(renderer,/document\.body\.dataset\.authGpuScene="ready"/);
   assert.match(homepageCss,/#public-route-content > #dashboard-auth-glass-scene\{/);
   assert.match(homepageCss,/z-index:0;[\s\S]*?pointer-events:none;/);
@@ -524,7 +524,7 @@ test("sign-in content scrolls normally without elastic overscroll; full WebGPU s
   assert.match(homeCss,/#public-route-content > #public-route-stage\{\s*position:relative;z-index:1/);
   assert.match(renderer,/routeOutlet\?\.insertBefore\(authCanvas,routeMount\|\|routeOutlet\.firstChild\)/);
   assert.match(renderer,/routeMount\?\.scrollHeight/);
-  assert.match(renderer,/makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\)\)/);
+  assert.match(renderer,/makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\),geometry\)/);
   assert.match(renderer,/authGlobalsBuffer/);
   assert.match(shader,/backdropPosition\.y-=state\.pointer\.w/);
   assert.match(router,/current=mount\(routeMount,/);
@@ -620,7 +620,7 @@ test("default fixed-viewport WebGPU preserves the original full mipmapped materi
   assert.match(renderer,/authUniform\[11\]=offsetCSS\*dpr/);
   assert.match(renderer,/authHover\.move\(event\.clientX\*dpr,\(event\.clientY-panePointerOrigin\(\)\)\*dpr\)/);
   assert.match(renderer,/sceneTop:authOriginTop\(\)/);
-  assert.match(renderer,/tileData\.set\(makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\)\),p\)/);
+  assert.match(renderer,/tileData\.set\(makeLayoutData\(node,dpr,homeCtas\?sceneTop:authOriginTop\(\),geometry\),p\)/);
   assert.match(renderer,/pass\.setPipeline\(glassPipeline\);pass\.setBindGroup\(0,authGlassGroup\)/);
   assert.match(shader,/let innerLOD=glassLOD/);
   assert.match(shader,/let outerLOD=glassLOD/);

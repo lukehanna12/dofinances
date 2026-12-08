@@ -39,7 +39,7 @@ test("settled Projects uses the original half mip chain, with full capture retai
  assert.doesNotMatch(rebuild,/projectRegionScene=rgba16Texture/);
  const capture=renderer.slice(renderer.indexOf("function renderProjectRegionCapture("),renderer.indexOf("function paintTrack("));
  assert.match(capture,/regionData\[b\+3\]<=0&&regionData\[b\+4\]<=0/);
- assert.match(capture,/if\(!visibleSources\.length\)\{[\s\S]*?projectRegionSceneView=projectRegionBaseView[\s\S]*?return;/);
+ assert.match(capture,/if\(!captureSlots\.length\)\{[\s\S]*?projectRegionSceneView=projectRegionBaseView[\s\S]*?return;/);
  assert.match(capture,/if\(!projectRegionScene\)\{[\s\S]*?projectRegionScene=rgba16Texture/);
  assert.match(capture,/projectRegionSceneView=projectRegionArtView/);
  assert.match(capture,/pass\.setPipeline\(projectRegionCapturePipeline\)/);

@@ -303,7 +303,7 @@ test("projects glass uses the exact existing WebGPU pane pipeline, not CSS optic
   assert.match(controls,/if\(filterOpen&&!filterWrap\.contains\(event\.target\)\)closeFilters\(\)/);
   assert.match(renderer,/audit\.projectGlass=\{renderer:"shared-webgpu-glassPipeline"/);
   assert.match(renderer,/authPass\.setPipeline\(glassPipeline\)/);
-  assert.match(renderer,/authPass\.draw\(6,AUTH_PANE_CAPACITY,0,tileCount\)/);
+  assert.match(renderer,/authPass\.draw\(6,activeRoutePaneCount,0,tileCount\)/);
   assert.match(renderer,/tileData\[p\+5\]=authPaneMaterialTag\(node\)/);
   assert.match(hover,/mode="nested"/);
   // Route panes still use the auth-scrolling backdrop; Home capsules do not.
