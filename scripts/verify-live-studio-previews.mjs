@@ -151,6 +151,8 @@ try{
     const gallery=await evalJS(gallerySnapshot);
     assert.equal(gallery.count,35);assert.ok(gallery.y&&!gallery.x&&gallery.columns===2&&gallery.aspect>1&&gallery.aspect<1.6,JSON.stringify(gallery));assert.equal(gallery.selected,"true");assert.equal(gallery.border,"rgb(255, 255, 255)");assert.equal(gallery.padding,"3px");assert.match(gallery.first,/cloud-veiled-colorful-fields/);
     const advancedSnapshot='(()=>{const label=document.querySelector(".canvas-advanced-toggle"),a=label.querySelector("input"),p=document.querySelector(".canvas-inspector-popout"),d=document.getElementById("studio-mosaic-drawer").getBoundingClientRect(),r=label.getBoundingClientRect(),s=getComputedStyle(p);return {checked:a.checked,order:a.getBoundingClientRect().left>=label.querySelector("span").getBoundingClientRect().right,bottom:d.bottom-r.bottom,right:d.right-r.right,w:p.getBoundingClientRect().width,background:s.backgroundColor,foreground:s.color,muted:getComputedStyle(label).color}})()';
+    assert.ok(await evalJS('document.querySelector(".canvas-advanced-toggle").hidden&&document.querySelector(".canvas-advanced-toggle").getClientRects().length===0'),"No advanced checkbox on Backdrop");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=optics]").click()');
     const advanced=await evalJS(advancedSnapshot);
     assert.ok(advanced.order&&advanced.bottom>=0&&advanced.bottom<=14&&advanced.right>=0&&advanced.right<=14&&advanced.w<=24,JSON.stringify(advanced));
     assert.deepEqual([advanced.background,advanced.foreground,advanced.muted],["rgb(24, 24, 27)","rgb(137, 137, 147)","rgb(133, 133, 143)"]);
@@ -159,15 +161,15 @@ try{
     const dock=await evalJS('(()=>{const z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {delta:Math.abs(z.bottom-t.bottom),right:t.left>z.right}})()');
     assert.ok(dock.delta<1&&dock.right,JSON.stringify(dock));
     const verifyTintSwatch=async()=>{
-      const g=await evalJS('(()=>{const read=id=>{const w=document.getElementById(id),n=w.querySelector(".canvas-tint-swatch"),c=n.querySelector("span"),r=n.getBoundingClientRect(),q=c.getBoundingClientRect(),b=w.getBoundingClientRect(),s=getComputedStyle(n),cs=getComputedStyle(c),ws=getComputedStyle(w);return {size:[r.width,r.height],chip:[q.width,q.height],outerEdge:parseFloat(s.borderTopWidth),innerEdge:parseFloat(cs.borderTopWidth),outerColor:s.borderTopColor,middleColor:s.backgroundColor,innerColor:cs.borderTopColor,chipColor:cs.backgroundColor,radii:[s.borderTopLeftRadius,cs.borderTopLeftRadius],wrapper:[b.width,b.height],wrapperBg:ws.backgroundColor,wrapperBorder:parseFloat(ws.borderTopWidth),wrapperPadding:parseFloat(ws.paddingTop),enabled:n.getAttribute("aria-pressed"),slash:getComputedStyle(c,"::after").backgroundColor}};return {top:read("canvas-inspector-quick"),bottom:read("canvas-bottom-tint")}})()');
-      const {top,bottom}=g;
+      const g=await evalJS('(()=>{const read=id=>{const w=document.getElementById(id),n=w.querySelector(".canvas-tint-swatch"),c=n.querySelector("span"),r=n.getBoundingClientRect(),q=c.getBoundingClientRect(),b=w.getBoundingClientRect(),s=getComputedStyle(n),cs=getComputedStyle(c),ws=getComputedStyle(w);return {size:[r.width,r.height],chip:[q.width,q.height],outerEdge:parseFloat(s.borderTopWidth),innerEdge:parseFloat(cs.borderTopWidth),outerColor:s.borderTopColor,middleColor:s.backgroundColor,innerColor:cs.borderTopColor,chipColor:cs.backgroundColor,radii:[s.borderTopLeftRadius,cs.borderTopLeftRadius],wrapper:[b.width,b.height],wrapperBg:ws.backgroundColor,wrapperBorder:parseFloat(ws.borderTopWidth),wrapperPadding:parseFloat(ws.paddingTop),enabled:n.getAttribute("aria-pressed"),slash:getComputedStyle(c,"::after").backgroundColor}};return {bottom:read("canvas-bottom-tint")}})()');
+      const {bottom}=g;
       assert.deepEqual(bottom.size,[36,36],JSON.stringify(g));
       assert.deepEqual(bottom.chip,[29,29],JSON.stringify(g));
       assert.deepEqual(bottom.wrapper,bottom.size);
       assert.deepEqual([bottom.outerEdge,bottom.innerEdge],[1,1]);
       for(let axis=0;axis<2;axis++)assert.equal((bottom.size[axis]-bottom.chip[axis])/2-bottom.outerEdge,2.5);
       assert.deepEqual(bottom.radii,["9px","5.5px"]);
-      for(const key of ["outerColor","middleColor","innerColor","chipColor","enabled","slash"])assert.deepEqual(bottom[key],top[key],key);
+      assert.deepEqual([bottom.outerColor,bottom.middleColor,bottom.innerColor],["rgb(39, 39, 42)","rgb(24, 24, 27)","rgb(39, 39, 42)"]);
       assert.deepEqual([bottom.wrapperBg,bottom.wrapperBorder,bottom.wrapperPadding],["rgba(0, 0, 0, 0)",0,0]);
       const alignment=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=d.getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {open:!d.inert,mobile,zoomDelta:Math.abs(z.bottom-t.bottom),inspectorDelta:Math.abs(mobile?t.right-r.right:t.bottom-r.bottom),sideGap:r.left-t.right,viewportGap:innerWidth-t.right,overlap:t.left<z.right&&t.right>z.left&&t.top<z.bottom&&t.bottom>z.top}})()');
       assert.ok(alignment.zoomDelta<.5&&!alignment.overlap,JSON.stringify(alignment));
@@ -177,9 +179,28 @@ try{
       }else assert.ok(Math.abs(alignment.viewportGap-8)<.5,JSON.stringify(alignment));
       return g;
     };
+    const verifyBackdropHeader=async()=>{
+      const read='(()=>{const h=document.getElementById("mosaic-canvas-study"),g=h.querySelector(".canvas-backdrop-segments"),w=document.getElementById("canvas-backdrop-color"),c=w.querySelector("input"),chip=w.querySelector("span"),v=w.querySelector("hr"),rail=document.querySelector("#canvas-tool-rail hr"),b=h.querySelector("[data-backdrop=color]"),s=getComputedStyle(h),vs=getComputedStyle(v),rs=getComputedStyle(rail),r=g.getBoundingClientRect(),hr=h.getBoundingClientRect(),q=w.getBoundingClientRect();return {background:s.backgroundColor,border:s.borderTopWidth,groupBackground:getComputedStyle(g).backgroundColor,hidden:w.hidden,visible:w.getClientRects().length>0,pickerCount:h.querySelectorAll("input[type=color]").length,inside:g.firstElementChild===w&&g.contains(v),left:q.right<=b.getBoundingClientRect().left,separator:[vs.borderLeftWidth,vs.borderLeftColor,vs.height],rail:[rs.borderTopWidth,rs.borderTopColor,rs.width],center:Math.abs(r.x+r.width/2-hr.x-hr.width/2),fits:r.left>=hr.left&&r.right<=h.querySelector("#canvas-header-reset").getBoundingClientRect().left,chip:getComputedStyle(chip).backgroundColor,disabled:c.disabled}})()';
+      let v=await evalJS(read);
+      assert.ok(v.hidden&&!v.visible&&v.disabled&&v.pickerCount===1&&v.inside,JSON.stringify(v));
+      assert.deepEqual([v.background,v.border,v.groupBackground],["rgba(0, 0, 0, 0)","1px","rgb(39, 39, 42)"]);
+      await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=color]").click()');
+      v=await evalJS(read);
+      assert.ok(!v.hidden&&v.visible&&!v.disabled&&v.left&&v.fits&&v.center<1,JSON.stringify(v));
+      assert.deepEqual(v.separator,v.rail);
+      const tintBefore=await evalJS('document.querySelector("#canvas-bottom-tint input").value');
+      await evalJS('(()=>{const c=document.querySelector("#canvas-backdrop-color input");c.value="#345678";c.dispatchEvent(new Event("input"))})()');
+      await until('document.querySelector("[data-section=backdrop] input[type=color]").value==="#345678"&&document.querySelector("#canvas-backdrop-color span").style.backgroundColor==="rgb(52, 86, 120)"',"Header color updates backdrop inspector");
+      assert.equal(await evalJS('document.querySelector("#canvas-bottom-tint input").value'),tintBefore);
+      await evalJS('(()=>{const c=document.querySelector("[data-section=backdrop] input[type=color]");c.value="#61758c";c.dispatchEvent(new Event("input"))})()');
+      assert.equal(await evalJS('document.querySelector("#canvas-backdrop-color input").value'),"#61758c");
+      await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
+      v=await evalJS(read);assert.ok(v.hidden&&!v.visible&&v.disabled,JSON.stringify(v));
+    };
     await verifyTintSwatch();
+    await verifyBackdropHeader();
     await evalJS('(()=>{const c=document.querySelector("#canvas-bottom-tint input");c.value="#4b95d2";c.dispatchEvent(new Event("input"))})()');
-    await until('document.querySelector("#canvas-inspector-quick input").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the top picker");
+    await until('document.querySelector("#canvas-theme-panel input[type=text]").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the tint inspector");
     const railPaint=await evalJS('(()=>{const rail=document.getElementById("canvas-tool-rail"),style=getComputedStyle(rail);return {background:style.backgroundColor,border:style.borderTopColor,borderWidth:style.borderTopWidth,groups:[...rail.querySelectorAll(".mosaic-simple-tabs,.canvas-secondary-tools")].map(n=>getComputedStyle(n).backgroundColor)}})()');
     assert.deepEqual(railPaint,{background:"rgba(0, 0, 0, 0)",border:"rgb(39, 39, 42)",borderWidth:"1px",groups:["rgb(39, 39, 42)","rgb(39, 39, 42)"]});
     const rail=await evalJS('Array.from(document.querySelectorAll("#canvas-tool-rail button"),n=>n.getAttribute("aria-keyshortcuts"))');
@@ -222,16 +243,18 @@ try{
     await until('document.getElementById("studio-mosaic-drawer").dataset.section==="backdrop"',"Mobile gallery opens");
     const mobile=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {page:document.documentElement.scrollWidth<=innerWidth,drawer:d.scrollWidth<=d.clientWidth+1,aligned:Math.abs(z.bottom-t.bottom)<1&&t.left>z.right}})()');
     assert.ok(Object.values(mobile).every(Boolean),JSON.stringify(mobile));
-    const mobileGallery=await evalJS(gallerySnapshot),mobileAdvanced=await evalJS(advancedSnapshot);
+    const mobileGallery=await evalJS(gallerySnapshot);
     await verifyTintSwatch();
+    await verifyBackdropHeader();
     assert.ok(mobileGallery.x&&!mobileGallery.y&&mobileGallery.rows===3&&mobileGallery.columns===1&&mobileGallery.aspect>1.3&&mobileGallery.aspect<1.36,JSON.stringify(mobileGallery));
-    assert.ok(mobileAdvanced.order&&mobileAdvanced.bottom>=0&&mobileAdvanced.bottom<=14&&mobileAdvanced.right>=0&&mobileAdvanced.right<=14,JSON.stringify(mobileAdvanced));
+    assert.ok(await evalJS('document.querySelector(".canvas-advanced-toggle").hidden&&document.querySelector(".canvas-advanced-toggle").getClientRects().length===0'));
     const mobilePoint=await point(".canvas-wallpaper-gallery");
     await cmd("Input.dispatchMouseEvent",{type:"mouseWheel",x:mobilePoint.x,y:mobilePoint.y,deltaX:0,deltaY:180});
     await until('('+gallerySnapshot+').left>0&&('+gallerySnapshot+').top===0',"Bottom wallpaper gallery scrolls horizontally");
     for(const [width,height,mobile] of [[320,568,true],[375,812,true],[430,932,true],[768,900,false],[844,390,true],[1280,844,false],[1600,900,false]]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});await pause(180);
       await verifyTintSwatch();
+      await verifyBackdropHeader();
       await evalJS('document.querySelector("#canvas-tool-rail [data-section=backdrop]").click()');
       await pause(180);await verifyTintSwatch();
       await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
@@ -280,9 +303,9 @@ try{
     await evalJS('document.querySelector(".canvas-tint-toggle").click()');
     await until('document.querySelector(".canvas-tint-toggle").getAttribute("aria-checked")==="true"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===.5',"Tint switch restores authored opacity");
     assert.deepEqual(await evalJS('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba.slice(0,3)'),[18/255,58/255,188/255]);
-    await evalJS('(()=>{const n=document.querySelector("#canvas-inspector-quick input[type=color]");n.value="#abcdef";n.dispatchEvent(new Event("input"))})()');
+    await evalJS('(()=>{const n=document.querySelector("#canvas-bottom-tint input[type=color]");n.value="#abcdef";n.dispatchEvent(new Event("input"))})()');
     await until('document.querySelector("#canvas-theme-panel input[type=text]")?.value==="#abcdef"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===171/255',"Compact tint swatch and material synchronize");
-    await evalJS('(()=>{const n=document.querySelector("#canvas-inspector-quick input[type=color]");n.value="#123abc";n.dispatchEvent(new Event("input"))})()');
+    await evalJS('(()=>{const n=document.querySelector("#canvas-bottom-tint input[type=color]");n.value="#123abc";n.dispatchEvent(new Event("input"))})()');
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===18/255',"Restore original test tint");
 
     await cmd("Page.reload",{ignoreCache:true});
@@ -319,7 +342,7 @@ try{
     assert.equal(await evalJS('getComputedStyle(document.getElementById("studio-mosaic-toggle")).display'),"none","Redundant header inspector toggle removed");
     assert.equal(await evalJS('document.querySelectorAll("#canvas-tool-rail [data-section]").length'),6);
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study [data-backdrop][aria-pressed=true]").length'),1,"One active backdrop segment");
-    assert.ok(await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study"),q=document.getElementById("canvas-inspector-quick"),t=document.getElementById("canvas-text-panel");return h.contains(q)&&!h.contains(document.getElementById("canvas-view-tools"))&&h.contains(document.getElementById("canvas-header-reset"))&&!h.querySelector("strong,#canvas-review-all,.canvas-font-wrap")&&document.querySelector(".mosaic-simple-page[data-section=text]").contains(t)&&!t.querySelector(".canvas-font-wrap,.canvas-tint-swatch")&&!document.querySelector("#canvas-theme-panel input[type=color]")&&!document.querySelector("#canvas-theme-panel .canvas-color-actions button:not([aria-label])")&&!document.querySelector("[data-section=tint] input[data-material-key=tintStrength]")})()'),"Requested perimeter controls relocated and redundant tint inputs removed");
+    assert.ok(await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study"),q=document.getElementById("canvas-backdrop-color"),t=document.getElementById("canvas-text-panel");return h.contains(q)&&!h.contains(document.getElementById("canvas-view-tools"))&&h.contains(document.getElementById("canvas-header-reset"))&&!h.querySelector("strong,#canvas-review-all,.canvas-font-wrap")&&document.querySelector(".mosaic-simple-page[data-section=text]").contains(t)&&!t.querySelector(".canvas-font-wrap,.canvas-tint-swatch")&&!document.querySelector("#canvas-theme-panel input[type=color]")&&!document.querySelector("#canvas-theme-panel .canvas-color-actions button:not([aria-label])")&&!document.querySelector("[data-section=tint] input[data-material-key=tintStrength]")})()'),"Requested perimeter controls relocated and redundant tint inputs removed");
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
     await until('window.__dashboardWebGPU?.studioSidebarButton?.materialTag===-7',"Canvas Projects back material");
     await evalJS('document.getElementById("studio-preview-toggle").click()');
@@ -435,8 +458,8 @@ try{
         assert.ok(!a.pageOverflow&&!a.overflow.length&&!a.outside.length&&!a.overlaps.length&&a.hit,JSON.stringify({key,...a}));
         const dock=await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study").getBoundingClientRect(),s=document.querySelector(".canvas-backdrop-segments").getBoundingClientRect(),r=document.getElementById("canvas-tool-rail").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),p=document.querySelector(".canvas-secondary-tools").getBoundingClientRect(),d=document.getElementById("studio-mosaic-drawer").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {center:Math.abs(h.x+h.width/2-s.x-s.width/2),left:z.left-r.right,lower:r.bottom-p.bottom,zoomBottom:Math.abs(z.bottom-(mobile?d.top-8:r.bottom)),panelFits:p.top>=r.top&&p.bottom<=r.bottom}})()');
         assert.ok(dock.center<1&&Math.abs(dock.left-8)<1&&dock.lower>=0&&dock.lower<=8&&dock.zoomBottom<1&&dock.panelFits,JSON.stringify({key,width,height,dock}));
-        const polish=await evalJS('(()=>{const r=document.getElementById("canvas-tool-rail").getBoundingClientRect(),a=document.querySelector("#canvas-tool-rail .mosaic-simple-tabs").getBoundingClientRect(),b=document.querySelector(".canvas-secondary-tools").getBoundingClientRect(),s=document.querySelector(".canvas-backdrop-segments").getBoundingClientRect(),c=document.getElementById("canvas-inspector-quick").getBoundingClientRect();const bad=[...document.querySelectorAll("#mosaic-canvas-study button>svg,#canvas-tool-rail button>svg,#studio-mosaic-lab button>svg,#canvas-view-tools button>svg")].filter(n=>n.getClientRects().length).map(n=>{const p=n.parentElement.getBoundingClientRect(),q=n.getBoundingClientRect();return {name:n.parentElement.getAttribute("aria-label"),popout:n.parentElement.classList.contains("canvas-inspector-popout"),dx:Math.abs(p.x+p.width/2-q.x-q.width/2),dy:Math.abs(p.y+p.height/2-q.y-q.height/2),w:q.width,h:q.height}}).filter(q=>q.dx>.8||q.dy>.8||Math.abs(q.w-q.h)>.5||(q.popout?q.w<12.5||q.w>14:q.w<17.5||q.w>19));return {bad,top:Math.abs((a.top-r.top)-(a.left-r.left)),bottom:Math.abs((r.bottom-b.bottom)-(b.left-r.left)),gap:s.left-c.right,refresh:parseFloat(getComputedStyle(document.querySelector("#canvas-header-reset svg")).strokeWidth)}})()');
-        assert.ok(!polish.bad.length&&polish.top<1&&polish.bottom<1&&polish.gap>=1&&polish.gap<=8&&polish.refresh>2,JSON.stringify({key,width,height,polish}));
+        const polish=await evalJS('(()=>{const r=document.getElementById("canvas-tool-rail").getBoundingClientRect(),a=document.querySelector("#canvas-tool-rail .mosaic-simple-tabs").getBoundingClientRect(),b=document.querySelector(".canvas-secondary-tools").getBoundingClientRect(),s=document.querySelector(".canvas-backdrop-segments").getBoundingClientRect();const bad=[...document.querySelectorAll("#mosaic-canvas-study button>svg,#canvas-tool-rail button>svg,#studio-mosaic-lab button>svg,#canvas-view-tools button>svg")].filter(n=>n.getClientRects().length).map(n=>{const p=n.parentElement.getBoundingClientRect(),q=n.getBoundingClientRect();return {name:n.parentElement.getAttribute("aria-label"),popout:n.parentElement.classList.contains("canvas-inspector-popout"),dx:Math.abs(p.x+p.width/2-q.x-q.width/2),dy:Math.abs(p.y+p.height/2-q.y-q.height/2),w:q.width,h:q.height}}).filter(q=>q.dx>.8||q.dy>.8||Math.abs(q.w-q.h)>.5||(q.popout?q.w<12.5||q.w>14:q.w<17.5||q.w>19));return {bad,top:Math.abs((a.top-r.top)-(a.left-r.left)),bottom:Math.abs((r.bottom-b.bottom)-(b.left-r.left)),refresh:parseFloat(getComputedStyle(document.querySelector("#canvas-header-reset svg")).strokeWidth)}})()');
+        assert.ok(!polish.bad.length&&polish.top<1&&polish.bottom<1&&polish.refresh>2,JSON.stringify({key,width,height,polish}));
         const pages=await evalJS('Number(document.querySelector("#studio-mosaic-drawer").dataset.controlPages)');
         if(key==="tint"){
           const tint=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel"),a=[...p.querySelectorAll(".canvas-hex-row button")],channels=[...p.querySelectorAll(".canvas-color-row")],r=channels.map(n=>n.getBoundingClientRect()),iconOK=a.every(b=>{const q=b.getBoundingClientRect(),s=b.querySelector("svg").getBoundingClientRect();return Math.abs(q.width-q.height)<.5&&Math.abs(q.x+q.width/2-s.x-s.width/2)<.5&&Math.abs(q.y+q.height/2-s.y-s.height/2)<.5});return {pages:Number(d.dataset.controlPages),iconOK,iconCount:a.length,channelCount:r.length,twoPerRow:r[0].y===r[1].y&&r[2].y===r[3].y&&r[0].x<r[1].x,visible:[...p.querySelectorAll("input,button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden}})()');
@@ -1321,7 +1344,7 @@ try{
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Mobile Canvas opens");
   await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[0].click()');
   await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="home"&&window.__dashboardWebGPU?.tiles>0',"return to landing preview",360);
-  assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&!document.getElementById("studio-mosaic-drawer")&&!document.getElementById("canvas-inspector-quick")'),"Canvas releases its editor and restores Home in the same document");
+  assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&!document.getElementById("studio-mosaic-drawer")&&!document.getElementById("canvas-backdrop-color")'),"Canvas releases its editor and restores Home in the same document");
   await evalJS('history.back()');
   await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas browser back",360);
   await evalJS('history.forward()');

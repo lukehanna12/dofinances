@@ -54,9 +54,13 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const label=make("div",{className:"canvas-backdrop-segments"});label.setAttribute("role","group");label.setAttribute("aria-label","Backdrop");
  const segments=BACKDROPS.map((k,i)=>{const b=k==="spectrum"?palette:iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();if(k==="photo")showBackdrop?.();};if(k!=="spectrum")label.append(b);return b;});
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
- const left=make("div",{className:"canvas-header-left"});left.append(color);
+ const colorSwatch=make("label",{className:"canvas-tint-swatch",title:"Custom backdrop color"}),colorChip=make("span");
+ colorSwatch.append(colorChip,color);
+ const colorGroup=make("div",{id:"canvas-backdrop-color"});
+ const divider=make("hr",{className:"canvas-backdrop-divider",ariaHidden:"true"});
+ colorGroup.append(colorSwatch,divider);label.prepend(colorGroup);
  const actions=make("div",{className:"canvas-header-actions"});if(toggle)actions.append(toggle);
- root.append(left,label,actions);
+ root.append(label,actions);
  // Both selectors operate on the same authored backdrop state and actual
  // GPU scene source. The inspector is not a separate preview.
  const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true);
@@ -84,7 +88,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null;
  function sync(){
-  backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));color.value=inspectorColor.value=cfg.color;color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color";
+  backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));color.value=inspectorColor.value=cfg.color;colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color";colorChip.style.backgroundColor=cfg.color;
   document.body.dataset.canvasBackdrop=cfg.backdrop;
   gallery.hidden=cfg.backdrop!=="photo";inspectorLabel.hidden=cfg.backdrop==="photo";reset.hidden=cfg.backdrop==="photo";
   wallpaperButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(CANVAS_WALLPAPERS[i].url===cfg.wallpaper)));
@@ -118,7 +122,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const plus=icon("canvas-zoom-in","Zoom in",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6m-3-3v6"/>');
  const resetView=icon("canvas-reset-view","Reset view",'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>');
  const zoomLabel=make("output",{textContent:"100%"});zoomLabel.setAttribute("aria-label","Canvas zoom");
- minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");tools.append(minus,zoomLabel,plus,resetView);const quick=document.getElementById("canvas-inspector-quick");if(quick)left.append(quick);if(resetButton){resetButton.id="canvas-header-reset";actions.append(resetButton);}document.body.append(surface,tools);
+ minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");tools.append(minus,zoomLabel,plus,resetView);if(resetButton){resetButton.id="canvas-header-reset";actions.append(resetButton);}document.body.append(surface,tools);
  const bottomTint=document.getElementById("canvas-bottom-tint");
  const box=make("div",{className:"canvas-object-box"});box.hidden=true;
  ["nw","ne","sw","se"].forEach(c=>{const n=make("span",{className:"canvas-corner-thumb"});n.dataset.corner=c;box.append(n);});

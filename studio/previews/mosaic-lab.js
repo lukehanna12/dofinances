@@ -236,6 +236,7 @@ export function mountCanvasLab(){
  function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&drawer.dataset.open==="true"));}
  function showPages(){
   drawer.dataset.section=current;
+  advancedLabel.hidden=current==="backdrop";
   heading.textContent=groups.find(g=>g.key===current)?.title||"Material";
   for(const g of groups)g.page.hidden=g.key!==current;
   paginate();syncNav();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));

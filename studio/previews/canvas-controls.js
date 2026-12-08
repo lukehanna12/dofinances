@@ -60,7 +60,6 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   channelsGrid.append(el("div",{className:"canvas-color-row"},el("span",{textContent:c}),number,slider));return {number,slider};
  });
  const dropper=iconButton("pipette","Sample color"),copy=iconButton("copy","Copy hex color"),hexField=el("input",{type:"text",ariaLabel:"Hexadecimal color",maxLength:7,spellcheck:false,autocomplete:"off"});
- const tintPicker=el("input",{type:"color",ariaLabel:"Choose tint color"});
  const reset=iconButton("reset","Reset tint");
  body.append(el("div",{className:"canvas-hex-row"},el("span",{textContent:"Hex"}),hexField,dropper,copy,reset));
  const status=el("span",{role:"status",className:"canvas-color-status"});body.append(status);
@@ -79,12 +78,10 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  const scaleNumber=el("input",{type:"number",min:".25",max:"3",step:".01",ariaLabel:"Scale value"});
  const weightSelect=el("select",{ariaLabel:"Font weight"});for(const value of FONT_WEIGHTS)weightSelect.append(el("option",{value:String(value),textContent:String(value)}));
  const scale=precisionSlider("Scale",.25,3,.01,scaleNumber),weight=precisionSlider("Weight",0,FONT_WEIGHTS.length-1,1,weightSelect);
- const swatch=el("label",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),tintPicker);
- const quick=el("div",{id:"canvas-inspector-quick",className:"canvas-control-panel",ariaLabel:"Inspector quick controls"},swatch);
  const bottomPicker=el("input",{type:"color",ariaLabel:"Choose canvas tint color"});
  const bottomSwatch=el("label",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),bottomPicker);
  const bottomQuick=el("div",{id:"canvas-bottom-tint",className:"canvas-control-panel"},bottomSwatch);
- document.body.append(quick,bottomQuick);
+ document.body.append(bottomQuick);
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.append(styles);
  tintHost.prepend(panel);textHost.append(vertical);
@@ -97,9 +94,9 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   if(t.hex!==previous){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];previous=t.hex;}
   map.style.backgroundColor="hsl("+h+" 100% 50%)";map.querySelector(".canvas-color-marker").style.cssText="left:"+(100*s)+"%;top:"+(100*(1-v))+"%";
   hue.value=h;const values=[...rgb,t.alpha];
-  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";swatch.firstElementChild.style.background=t.hex;swatch.setAttribute("aria-pressed",String(t.enabled));bottomSwatch.firstElementChild.style.background=t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
+  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";bottomSwatch.firstElementChild.style.background=t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
   channels.forEach(({number,slider},i)=>{if(document.activeElement!==number)number.value=values[i];slider.value=values[i];});
-  if(document.activeElement!==hexField)hexField.value=hex(rgb);tintPicker.value=hex(rgb);
+  if(document.activeElement!==hexField)hexField.value=hex(rgb);
   family.value=f.font;
   if(document.activeElement!==size)size.value=f.size;
   gridButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(GRID_COUNTS[i]===Number(f.grid))));
@@ -116,7 +113,7 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   const change=x=>{if(x===""||!Number.isFinite(Number(x)))return;if(i===3){const a=clamp(x,0,1);write("tint","enabled",true);write("tint","alpha",a);sync();}else{const rgb=parseHex(read().tint.hex)||[255,255,255];rgb[i]=Math.round(clamp(x,0,255));rgbColor(rgb);}};
   slider.oninput=()=>change(slider.value);number.oninput=()=>change(number.value);number.onblur=()=>{number.value=i===3?read().tint.alpha:(parseHex(read().tint.hex)||[255,255,255])[i];sync();};
  });
- for(const picker of [tintPicker,bottomPicker])picker.oninput=()=>{const rgb=parseHex(picker.value);if(rgb)rgbColor(rgb);};
+ bottomPicker.oninput=()=>{const rgb=parseHex(bottomPicker.value);if(rgb)rgbColor(rgb);};
  hexField.oninput=()=>{const rgb=/^#?[a-f0-9]{6}$/i.test(hexField.value)?parseHex(hexField.value):null;if(rgb)rgbColor(rgb);};
  hexField.onblur=()=>{const rgb=parseHex(hexField.value);if(rgb)rgbColor(rgb);hexField.value=read().tint.hex;};
  hexField.onkeydown=e=>{if(e.key==="Enter")hexField.blur();};
