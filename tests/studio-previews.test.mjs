@@ -10,7 +10,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
   try{
     packageStudio(dir);
-    assert.deepEqual(readdirSync(dir).sort(),["404.html","_headers","_redirects","_routes.json","assets","canvas.html","favicon.svg","index.html","landing-page.html","project-template.html"]);
+    assert.deepEqual(readdirSync(dir).sort(),["404.html","_headers","_redirects","_routes.json","assets","canvas.html","favicon.svg","index.html","landing-page.html","project-template.html","themes.html"]);
     for(const page of ["landing-page"]){
       const html=readFileSync(join(dir,page+".html"),"utf8");
       assert.ok(html.includes('data-studio-preview="'+page+'"'));
@@ -39,13 +39,19 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.match(router,/void openRoute\("\/project-template",\{push:true\}\)/);
     assert.doesNotMatch(router,/\["\/(?:login|projects)",\{/);
     assert.match(router,/history.replaceState\(\{dofinancesPublic:true\},"","\/landing-page"\)/);
-    for(const page of ["landing-page","canvas","project-template"]){
+    for(const page of ["landing-page","canvas","project-template","themes"]){
       const html=readFileSync(join(dir,page+".html"),"utf8");
       assert.equal((html.match(/<a href="\/project-template">Project Template<\/a>/g)||[]).length,1);
+      assert.equal((html.match(/<a href="\/themes">Themes<\/a>/g)||[]).length,1);
     }
     const template=readFileSync(join(dir,"project-template.html"),"utf8");
     assert.equal(template,readFileSync(join(dir,"landing-page.html"),"utf8").replace("<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
+    assert.equal(readFileSync(join(dir,"themes.html"),"utf8"),template.replace("<title>Project Template | DoFinances</title>","<title>Themes | DoFinances</title>"));
+    assert.match(router,/\["\/themes",\{module:"\/assets\/public-projects-entry.js"/);
     const detail=readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8");
+    assert.match(detail,/export function mountStudioThemes/);
+    assert.match(detail,/slug:"themes",name:"Themes"/);
+    assert.match(detail,/mountStudioDetail\(host,options,\{slug:"themes"/);
     assert.match(detail,/export function mountStudioProjectTemplate/);
     assert.match(detail,/mountProjectDetail\(host,project,\{onBack,onExitComplete,backToHome:true,presentation\}\)/);
     assert.match(detail,/slug:"project-template",name:"Project Template"/);

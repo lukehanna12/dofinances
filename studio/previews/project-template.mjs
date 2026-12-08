@@ -1,5 +1,5 @@
 // Studio-only adapter: use the canonical project-detail implementation and
-// persistent public shell, but expose just one illustrative project route.
+// persistent public shell, with two independently addressable illustrative screens.
 // Never change the production catalog, router, renderer or deployed assets.
 import {readFileSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
@@ -16,18 +16,20 @@ export function prepareStudioProjectTemplate(assets){
  if(first<0||last<0)throw Error("Missing public route registry");
  router=router.slice(0,first)+`const registry=new Map([
   ["/project-template",{module:"/assets/public-projects-entry.js",
-    css:["/assets/public-projects.css"],mount:"mountStudioProjectTemplate"}]
+    css:["/assets/public-projects.css"],mount:"mountStudioProjectTemplate"}],
+  ["/themes",{module:"/assets/public-projects-entry.js",
+    css:["/assets/public-projects.css"],mount:"mountStudioThemes"}]
 ]);
 `+router.slice(last);
- router=router.replace(/^const routePath=.*$/m,'const routePath=()=>location.pathname.replace(/\\/+$/,"")==="/project-template"?"/project-template":"/";');
+ router=router.replace(/^const routePath=.*$/m,'const routePath=()=>{const path=location.pathname.replace(/\\/+$/,"");return registry.has(path)?path:"/";};');
  // Retain the /projects data attribute for the actual shared Mosaic layout.
  // Only this specific Projects action is enabled; Work, login and icon
  // shortcuts remain inert in Studio. Canvas has no matching action.
  router=once(router,'for(const trigger of document.querySelectorAll(\'[data-public-target="/projects"]\')){','for(const trigger of document.querySelectorAll(\'[data-studio-projects-clock][data-public-target="/projects"]\')){');
  router=once(router,'void openRoute("/projects",{push:true});','void openRoute("/project-template",{push:true});');
  router=once(router,'else history.replaceState({dofinancesPublic:true},"","/");','else history.replaceState({dofinancesPublic:true},"","/landing-page");');
- router=once(router,'if(activeRoute==="/projects"&&routePath()==="/projects"&&state==="projects")','if(activeRoute==="/project-template"&&routePath()==="/project-template"&&state==="project-template")');
- router=once(router,'document.title=(path==="/login"?"Sign in":"Projects")+" | DoFinances";','document.title="Project Template | DoFinances";');
+ router=once(router,'if(activeRoute==="/projects"&&routePath()==="/projects"&&state==="projects")','if(registry.has(activeRoute)&&routePath()===activeRoute&&state===activeRoute.slice(1))');
+ router=once(router,'document.title=(path==="/login"?"Sign in":"Projects")+" | DoFinances";','document.title=(path==="/themes"?"Themes":"Project Template")+" | DoFinances";');
  // The original Home restoration, navigation history, reduced motion, and
  // 440ms optical dismissal remain the canonical router implementation.
  writeFileSync(route,router);
@@ -43,8 +45,13 @@ export function prepareStudioProjectTemplate(assets){
  detail=once(detail,'const hero=makeCard(project,index,{detail:true});','const hero=makeCard(project,index,{detail:true,presentation});');
  detail=once(detail,'of projectDetailBadges(project.slug)){','of (presentation?.badges??projectDetailBadges(project.slug))){');
  detail+=`
-export function mountStudioProjectTemplate(host,{onBack,onExitComplete}){
- const project={slug:"project-template",name:"Project Template",status:"review"};
+export function mountStudioProjectTemplate(host,options){
+ return mountStudioDetail(host,options,{slug:"project-template",name:"Project Template",status:"review"});
+}
+export function mountStudioThemes(host,options){
+ return mountStudioDetail(host,options,{slug:"themes",name:"Themes",status:"review"});
+}
+function mountStudioDetail(host,{onBack,onExitComplete},project){
  // The photograph and icon are sample assets, not a claim about a real project.
  const presentation={
   artwork:publicProjectArtworkSource({slug:"bootscript"},0),
@@ -64,5 +71,5 @@ export function mountStudioProjectTemplate(host,{onBack,onExitComplete}){
  writeFileSync(entry,detail);
  // The real detail back chip owns the route while mounted. The standalone
  // Studio opener is not a route pane, so hide its dormant DOM and canvas.
- writeFileSync(join(assets,"studio-project-template.css"),'body:has(.public-project-detail[data-project-detail="project-template"]) :is(#studio-preview-toggle,#studio-sidebar-glass){display:none!important}\n');
+ writeFileSync(join(assets,"studio-project-template.css"),'body:has(.public-project-detail:is([data-project-detail="project-template"],[data-project-detail="themes"])) :is(#studio-preview-toggle,#studio-sidebar-glass){display:none!important}\n');
 }
