@@ -15,6 +15,9 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      packages: read
     name: Test and build
     runs-on: ubuntu-latest
     steps:
@@ -24,6 +27,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@lukehanna12'
+      - name: Install verified LP26 dependency
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          npm install --prefix studio/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
+          node scripts/verify-lp26-dependency.mjs
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Run tests
@@ -57,6 +68,8 @@ jobs:
         run: node scripts/verify-sidebar-olive-health-browser.mjs
       - name: Build site
         run: npm run build
+      - name: Package qualified LP26 browser distribution for apex
+        run: node scripts/package-lp26-browser.mjs dist
       - name: Package lazy-loaded login module manifest
         run: node scripts/package-public-login-route.mjs
       - name: Verify persistent shell and reversible login route in Chromium
@@ -105,17 +118,28 @@ jobs:
     permissions:
       contents: read
       deployments: write
+      packages: read
     concurrency:
       group: dofinances-production
       cancel-in-progress: false
     steps:
       - name: Checkout Pages route handler
         uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: "@lukehanna12"
+      - name: Install verified LP26 dependency
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: npm install --prefix studio/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
       - name: Package public Studio previews and Canvas
         shell: bash
         run: |
           set -euo pipefail
           node scripts/package-studio-previews.mjs dist
+          node scripts/package-lp26-browser.mjs dist
           test ! -e dist/svg-editor
           test -s dist/landing-page.html
           test ! -e dist/project-example.html
