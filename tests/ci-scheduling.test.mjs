@@ -58,6 +58,12 @@ test("failures remain failures, later tests run, retries never repeat successful
  assert.ok(shouldRetry(themes,chromeFailure));
  assert.equal(shouldRetry(themes,{status:1,stderr:"AssertionError: incorrect optics"}),false);
  assert.equal(shouldRetry(themes,{status:1,stderr:"Error: Timeout verifying Themes LP26 real GPU 900"}),false);
+ for(const t of localSuites.filter(t=>t.retry==="chrome-startup")){
+  assert.equal(t.attempts,2);
+  assert.ok(shouldRetry(t,{status:1,stderr:"AssertionError [ERR_ASSERTION]: Chromium remote-debugging port unavailable: [ERROR:dbus]"}));
+  assert.ok(shouldRetry(t,{status:1,stderr:"Error: CI_BROWSER_STARTUP: DevTools port missing"}));
+  assert.equal(shouldRetry(t,{status:1,stderr:"AssertionError [ERR_ASSERTION]: Wrong control geometry"}),false);
+ }
  assert.ok(shouldRetry(detail,{status:1,stderr:"Error: Timeout verifying Detail artwork GPU /projects/bootscript\n"}));
  for(const stderr of ["AssertionError: incorrect optics","Error: Timeout verifying Detail artwork GPU source /projects/bootscript","Error: Timeout verifying Fixed artwork GPU coordinate map /projects/bootscript"])assert.equal(shouldRetry(detail,{status:1,stderr}),false);
 });

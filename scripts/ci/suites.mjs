@@ -8,7 +8,7 @@ import {detailCases} from "./detail-cases.mjs";
 export const root=resolve(dirname(fileURLToPath(import.meta.url)),"../..");
 export const liveLanes=5;
 const localOptions={
- "verify-readme-markdown-browser.mjs":{attempts:3,seconds:34},
+ "verify-readme-markdown-browser.mjs":{attempts:3,retry:"legacy",seconds:34},
  "verify-collections-glass-browser.mjs":{seconds:7},
  "verify-dashboard-home-centering-browser.mjs":{seconds:4},
  "verify-public-home-browser.mjs":{seconds:12},
@@ -16,7 +16,7 @@ const localOptions={
  "verify-public-login-transition-browser.mjs":{stage:"built",seconds:43},
 };
 export const localSuites=readdirSync(resolve(root,"scripts")).filter(n=>/^verify-.+-browser\.mjs$/.test(n)).sort().map(n=>({
- id:n.replace(/^verify-|-browser\.mjs$/g,""),stage:"local",script:"scripts/"+n,attempts:1,seconds:15,...localOptions[n]
+ id:n.replace(/^verify-|-browser\.mjs$/g,""),stage:"local",script:"scripts/"+n,attempts:2,retry:"chrome-startup",seconds:15,...localOptions[n]
 }));
 const live=(id,target,seconds,options={})=>({id,stage:"live",script:"scripts/verify-live-studio-previews.mjs",attempts:1,seconds,
  env:{DOFINANCES_SMOKE_TARGET:target},...options});
@@ -30,7 +30,7 @@ export const liveSuites=[
  live("studio-optics","optics",5,{attempts:3}),
  live("apex-optics","apex-optics",5,{attempts:3}),
  live("topbar","topbar",50,{attempts:3}),
- gpu("canvas-controls","canvas-controls",12,1,{DOFINANCES_SMOKE_REQUIRE_GPU:"1"}),
+ {...gpu("canvas-controls","canvas-controls",12,2,{DOFINANCES_SMOKE_REQUIRE_GPU:"1"}),retry:"chrome-startup"},
  {...gpu("themes-lp26","themes-lp26",74,2),retry:"chrome-startup"},
  // Each original detail viewport is still required, now independently
  // scheduled/retried with a fresh Chrome profile, never a DOM-only fallback.

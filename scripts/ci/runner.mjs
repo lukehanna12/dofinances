@@ -22,7 +22,9 @@ export function shouldRetry(task,result){
  if(result.status===0)return false;
  // Chrome's DevTools port is a fixture-launch prerequisite, not a
  // functional assertion. Some shared runners never publish it.
- const chromeStartup=/^(?:AssertionError \[ERR_ASSERTION\]: Chrome DevTools unavailable|Error: Chrome exited unexpectedly)\s*$/m.test(result.stderr||"");
+ const diagnostic=result.stderr||"";
+ const chromeStartup=/^AssertionError \[ERR_ASSERTION\]: (?:Chrome DevTools unavailable|Chromium remote-debugging port unavailable:|Chromium failed to expose DevTools|Chrome DevTools did not become ready|No Chrome DevTools port|Chrome remote debugging port unavailable;|Chromium debugging port unavailable:)/m.test(diagnostic)
+   ||/^Error: (?:Chrome exited unexpectedly|Chrome quit:|Chromium exited before starting|Chromium exited before DevTools started|Chrome exited early|Chrome exited before debugging was ready\.|Chrome exited |CI_BROWSER_STARTUP:)/m.test(diagnostic);
  if(task.retry==="chrome-startup")return chromeStartup;
  if(task.retry==="gpu-startup"){
   // Only an uncompleted real GPU initialization or Chrome startup may
