@@ -16,6 +16,11 @@ export function artworkCoverTransform(width,height,iw,ih,sx=1,sy=1,tx=0,ty=0,
    positionX*(1-x*sx)+(sx-1)*originX*x-tx/width*x,
    positionY*(1-y*sy)+(sy-1)*originY*y-ty/height*y];
 }
+// Rebase the same cover map from the moving hero to the fixed route
+// viewport. Both display and raw optical capture use this exact map.
+export function fixedArtworkUV(uv,height,heroTop,viewportTop){
+ return [uv[0],uv[1],uv[2],uv[3]+(heroTop-viewportTop)/height*uv[1]];
+}
 // Computed object-position is a percentage pair for these authored
 // cards; computed transform-origin is a pixel pair in the photo box.
 // Keep the original centered default for all other cards.

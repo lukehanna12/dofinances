@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {artworkCoverTransform,artworkCSSAlignment,artworkDetailSize,REGION_FLOATS,ART_LAYERS} from "../sites/_apex/assets/home-dashboard/dashboard-glass-artwork.js";
+import {artworkCoverTransform,fixedArtworkUV,artworkCSSAlignment,artworkDetailSize,REGION_FLOATS,ART_LAYERS} from "../sites/_apex/assets/home-dashboard/dashboard-glass-artwork.js";
 import {resolveInactiveClearRegion} from "../sites/_apex/assets/home-dashboard/dashboard-glass-material.js";
 import {serveProjectArtwork} from "../edge/project-artwork.mjs";
 import {publicProjectArtworkSource} from "../sites/_apex/assets/public-projects-catalog.js";
@@ -200,4 +200,23 @@ test("Touch button face and optics share a single SDF coverage; filter exit is o
  assert.match(controls,/filterButton.innerHTML=FILTER_EXIT_ICON/);
  assert.match(renderer,/setAttribute\("stroke-opacity",alpha.toFixed\(5\)\)/);
  assert.match(projects,/\[data-filter-exit-glyph\]\{[\s\S]*?transform:none!important;filter:none!important/);
+});
+
+
+test("dedicated artwork UV stays fixed at every visible viewport point during scrolling",()=>{
+ for(const [w,h] of [[390,310],[900,405],[1600,570]])for(const scale of [1,1.03,1.1]){
+  const base=artworkCoverTransform(w,h,1012,701,scale,scale,0,0,.5,.58,.5,.58);
+  for(const scroll of [0,10.25,73,140,250]){
+   const top=44-scroll,uv=fixedArtworkUV(base,h,top,44);
+   for(const y of [0,15.5,40]){
+    assert.ok(Math.abs((y+scroll)/h*uv[1]+uv[3]-(y/h*base[1]+base[3]))<1e-12);
+   }
+   assert.deepEqual(uv.slice(0,3),base.slice(0,3));
+  }
+ }
+ const renderer=src("sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js"),css=src("sites/_apex/assets/public-projects.css"),entry=src("sites/_apex/assets/public-projects-entry.js");
+ assert.match(renderer,/if\(node.hasAttribute\("data-project-detail-hero"\)&&routeOutlet\)\s*uv=fixedArtworkUV/);
+ assert.match(css,/translate:0 var\(--project-artwork-scroll,0px\)/);
+ assert.match(css,/translate:0 var\(--project-presented-scroll,0px\)/);
+ assert.match(entry,/scroll\?\.addEventListener\("scroll",syncArtworkScroll,\{passive:true,signal:abort.signal\}\)/);
 });

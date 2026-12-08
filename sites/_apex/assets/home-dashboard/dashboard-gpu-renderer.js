@@ -34,7 +34,7 @@ import {
  surfaceContentFromElement,
  planGlassLayers,GLASS_INTERACTION,projectFiniteNativeClearGlass,glassEntrance,glassPaneIntersectsViewport}
  from "./dashboard-glass-model.js";
-import {REGION_FLOATS,artworkCoverTransform,artworkCSSAlignment,createGlassArtworkAtlas} from "./dashboard-glass-artwork.js";
+import {REGION_FLOATS,artworkCoverTransform,fixedArtworkUV,artworkCSSAlignment,createGlassArtworkAtlas} from "./dashboard-glass-artwork.js";
 import {MATERIAL_FLOATS,glassMaterialFromElement,resolveRegularMaterial,regularMaterialLanes,validateGlassMaterial,resolveInactiveClearRegion}
  from "./dashboard-glass-material.js";
 import {createTintControls,tintForTile,tintParameters,rgbFromHex,SHOWCASE_TINTS,SHOWCASE_OPACITIES} from "./dashboard-tint.js";
@@ -1039,6 +1039,12 @@ async function initialize(){
         const matrix=style.transform==="none"?new DOMMatrixReadOnly():new DOMMatrixReadOnly(style.transform);
         uv=artworkCoverTransform(w,h,photo.naturalWidth,photo.naturalHeight,
           Math.abs(matrix.a)||1,Math.abs(matrix.d)||1,matrix.e,matrix.f,...artworkCSSAlignment(style));
+        // Keep artwork in route-viewport coordinates while the optical
+        // surface follows the committed hero geometry. No new raster
+        // source, capture size, texture or optical equation is introduced.
+        if(node.hasAttribute("data-project-detail-hero")&&routeOutlet)
+          uv=fixedArtworkUV(uv,h,cardRect.top,routeOutlet.getBoundingClientRect().top);
+
       }
       // Keep the 24-float region ABI and shared Clear optical path.
       // The previously reserved face0 RGB carries only the detail-page fade color.

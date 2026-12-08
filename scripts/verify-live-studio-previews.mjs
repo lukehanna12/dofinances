@@ -82,7 +82,39 @@ try{
   };
   const touch=(type,x,y,timestamp)=>cmd("Input.dispatchTouchEvent",{type,...(timestamp===undefined?{}:{timestamp}),touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
-  if(process.env.DOFINANCES_SMOKE_TARGET==="canvas-controls"){
+  if(process.env.DOFINANCES_SMOKE_TARGET==="detail-artwork"){
+    const studio=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
+    const apex=process.env.APEX_PREVIEW_ORIGIN||"https://dofinances.com";
+    const requireGPU=process.env.DOFINANCES_SMOKE_REQUIRE_GPU!=="0";
+    const snapshot='(()=>{const route=document.getElementById("public-route-content"),hero=document.querySelector("[data-project-detail-hero]"),photo=hero.querySelector(".project-showcase-photo"),rect=e=>e.getBoundingClientRect().top;const region=window.__dashboardWebGPU?.projectGlass?.regions?.find(r=>r.slug===hero.dataset.projectSlug);return {scroll:route.scrollTop,route:rect(route),hero:rect(hero),photo:rect(photo),title:rect(hero.querySelector("[data-project-detail-clock]")),band:rect(hero.querySelector(".project-showcase-regular-boundary")),body:rect(document.querySelector(".project-detail-body")),height:hero.getBoundingClientRect().height,uv:region?.artworkUV||null,regionTop:region?.canvasLocalTop??null}})()';
+    for(const [origin,path,width,height,density,mobile] of [[apex,"/projects/bootscript",900,720,1,false],[studio,"/project-template",900,720,1,false],[studio,"/themes",900,720,1,false],[apex,"/projects/bootscript",390,740,3,true],[studio,"/themes",390,740,3,true]]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:density,mobile});
+      await cmd("Emulation.setTouchEmulationEnabled",{enabled:mobile,maxTouchPoints:2});
+      await cmd("Page.navigate",{url:origin+path+"?"+(requireGPU?gpuQuery:"")+"release="+(process.env.GITHUB_SHA||Date.now())});
+      await until('document.querySelector(".public-project-detail.is-settled [data-project-detail-hero] img.project-showcase-photo")?.naturalWidth>0',"Detail artwork loaded "+path,360);
+      await until('document.querySelector(".project-detail-hero").classList.contains("is-photo-ready")&&Number(getComputedStyle(document.querySelector(".project-detail-hero .project-showcase-photo")).opacity)>.99',"Detail photo revealed "+path,360);
+      if(requireGPU){
+        await waitGPU("Detail artwork GPU "+path,360);
+        await until('window.__dashboardWebGPU?.projectGlass?.regions?.some(r=>r.artworkLayer>0&&r.artworkOpacity>.999)&&document.querySelector("[data-project-detail-clock]")?.hasAttribute("data-glass-text-ready")',"Detail artwork GPU source "+path,360);
+      }
+      const before=await evalJS(snapshot);
+      assert.ok(Math.abs(before.hero-before.route)<1,JSON.stringify(before));
+      assert.ok(await evalJS('(()=>{const e=document.getElementById("public-route-content");return e.scrollHeight-e.clientHeight>=80})()'),"Detail page must be scrollable");
+      await evalJS('document.getElementById("public-route-content").scrollTop=80');
+      await until('(()=>{const s='+snapshot+';return Math.abs(s.scroll-80)<1&&Math.abs(s.hero-('+before.hero+'-80))<1&&Math.abs(s.photo-'+before.photo+')<1})()',"Fixed photo and moving hero "+path,360);
+      if(requireGPU)await until('(()=>{const s='+snapshot+';return s.uv&&Math.abs(s.regionTop-('+before.regionTop+'-80))<1&&Math.abs(s.uv[3]-('+before.uv[3]+'-80/'+before.height+'*'+before.uv[1]+'))<.00001})()',"Fixed artwork GPU coordinate map "+path,360);
+      const after=await evalJS(snapshot);
+      for(const k of ["hero","title","band","body"])assert.ok(Math.abs(after[k]-before[k]+80)<1,JSON.stringify({path,k,before,after}));
+      assert.ok(Math.abs(after.photo-before.photo)<1,JSON.stringify({path,before,after}));
+      if(requireGPU){
+        assert.ok(after.uv.slice(0,3).every((v,i)=>Math.abs(v-before.uv[i])<1e-6));
+        assert.deepEqual(await evalJS("window.__dashboardWebGPU.errors"),[]);
+      }
+      await evalJS('document.getElementById("public-route-content").scrollTop=0');
+      await until('(()=>{const s='+snapshot+';return s.scroll===0&&Math.abs(s.hero-'+before.hero+')<1&&Math.abs(s.photo-'+before.photo+')<1})()',"Fixed photo restored "+path,360);
+      console.log("PASS: fixed artwork, scrolling title, glass band and body "+path+" "+width+"x"+height+" @"+density+(requireGPU?" GPU":" DOM"));
+    }
+  }else if(process.env.DOFINANCES_SMOKE_TARGET==="canvas-controls"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
     await cmd("Page.navigate",{url:origin+"/canvas?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});

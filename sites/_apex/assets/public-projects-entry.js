@@ -328,6 +328,15 @@ function mountProjectDetail(host,project,{onBack,onExitComplete,backToHome=false
   const unmountGeometry=mountProjectDetailGeometry(hero);
   // The detail view starts immediately below global navigation.
   const abort=new AbortController();
+  // The photograph is anchored to the route viewport, independently of
+  // the scrolling hero. The GPU-synchronized presentation overrides this
+  // native-scroll offset with its committed foreground offset in CSS.
+  const syncArtworkScroll=()=>{
+    const y=Math.max(0,scroll?.scrollTop||0)+"px";
+    if(root.style.getPropertyValue("--project-artwork-scroll")!==y)root.style.setProperty("--project-artwork-scroll",y);
+  };
+  scroll?.addEventListener("scroll",syncArtworkScroll,{passive:true,signal:abort.signal});
+  syncArtworkScroll();
   const unmountSections=mountProjectDetailSections({root,details,description,scroll,signal:abort.signal});
   unmountSections.syncHash();
   let closed=false,exiting=false,timer=null;
