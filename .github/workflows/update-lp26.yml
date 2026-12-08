@@ -1,0 +1,57 @@
+name: Update LP26 (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Qualified registry version or latest-qualified"
+        default: latest-qualified
+        required: true
+        type: string
+permissions:
+  contents: write
+  packages: read
+  actions: write
+concurrency:
+  group: manual-lp26-update
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.repository == 'lukehanna12/dofinances' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@lukehanna12'
+      - name: Resolve and verify requested qualified npm release
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUESTED" == latest-qualified || "$REQUESTED" =~ ^[0-9]+\.[0-9]+\.[0-9]+[-.A-Za-z0-9]+$ ]]
+          version="$(npm view "@lukehanna12/liquid-plexiglass-26@$REQUESTED" version --registry=https://npm.pkg.github.com)"
+          export LP_VERSION="$version"
+          node --input-type=module -e 'import fs from "node:fs";const f="studio/lp26/package.json",p=JSON.parse(fs.readFileSync(f));const v=process.env.LP_VERSION;if(!/^\d+\.\d+\.\d+[-.A-Za-z0-9]+$/.test(v))throw Error("Invalid registry response");p.dependencies["@lukehanna12/liquid-plexiglass-26"]=v;fs.writeFileSync(f,JSON.stringify(p,null,2)+"\n");'
+          npm install --prefix studio/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
+          node scripts/verify-lp26-dependency.mjs
+          node scripts/package-studio-previews.mjs dist
+          node scripts/package-lp26-browser.mjs dist
+          node --test tests/lp26-integration.test.mjs
+      - name: Commit pin and dispatch normal production qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- studio/lp26/package.json; then
+            echo "Already pinned to requested qualified release"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add studio/lp26/package.json
+          git commit -m "Update verified LP26 npm dependency"
+          git push origin HEAD:main
+          gh workflow run site.yml --ref main

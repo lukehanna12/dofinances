@@ -81,7 +81,32 @@ try{
   };
   const touch=(type,x,y,timestamp)=>cmd("Input.dispatchTouchEvent",{type,...(timestamp===undefined?{}:{timestamp}),touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
-  if(process.env.DOFINANCES_SMOKE_TARGET==="topbar"){
+  if(process.env.DOFINANCES_SMOKE_TARGET==="themes-lp26"){
+    const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
+    for(const [width,height,density,mobile] of [[900,720,1,false],[1600,900,1,false],[390,844,3,true]]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:density,mobile});
+      await cmd("Emulation.setTouchEmulationEnabled",{enabled:mobile,maxTouchPoints:2});
+      await cmd("Page.navigate",{url:origin+"/themes?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
+      await waitGPU("Themes LP26 real GPU "+width);
+      await until('window.__dofPublicRouter?.state==="themes"&&window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.length===3&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"Themes package and geometry "+width);
+      const a=await evalJS('window.__dashboardWebGPU.themesLP26');
+      assert.deepEqual([...a.activeSurfaces].sort(),["back","clock","hero-and-icon"]);
+      assert.ok(a.qualified&&/^[a-f0-9]{40}$/.test(a.sourceCommit));
+      assert.equal(a.backend,"linked-package-wgsl");
+      assert.deepEqual(await evalJS("window.__dashboardWebGPU.errors"),[]);
+      assert.ok(await evalJS('document.querySelector("[data-project-detail-clock]").hasAttribute("data-glass-text-ready")'));
+      assert.ok(await evalJS('document.querySelector("[data-project-detail-hero]").getBoundingClientRect().width>0'));
+      if(offscreen){
+        await until("window.__dashboardWebGPU?.offscreenRouteFrames>0","Themes actual route attachment");
+        const proof=await evalJS("window.__dashboardGpuControls.routeTitlePixelProof()");
+        assert.ok(proof.coverage>0&&proof.partial>0,JSON.stringify(proof));
+      }
+      await evalJS('document.querySelectorAll(".project-detail-nav-button")[1].click()');
+      await until('location.hash==="#features"',"Themes section link");
+      assert.ok(await evalJS(`!!document.querySelector('#studio-preview-sidebar a[href*="update-lp26.yml"]')`));
+      console.log("PASS: qualified LP26 GPU route "+width+"x"+height+" @"+density+" "+a.version);
+    }
+  }else if(process.env.DOFINANCES_SMOKE_TARGET==="topbar"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     // Canvas owns the compact picker and persists the same material model.
     await cmd("Page.navigate",{url:origin+"/canvas?release="+(process.env.GITHUB_SHA||Date.now())});

@@ -523,6 +523,9 @@ jobs:
           done
           exit 1
 
+      - name: Verify Themes qualified npm optical rendering
+        run: DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=themes-lp26 node scripts/verify-live-studio-previews.mjs
+
       - name: Verify retired LaTeXceL subdomain returns 404
         shell: bash
         run: |
