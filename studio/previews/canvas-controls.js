@@ -43,7 +43,7 @@ export function bindCanvasRanges(root){
   for(const type of ["pointerup","pointercancel","lostpointercapture"])range.addEventListener(type,finish);
  }
 }
-export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}){
+export function mountCanvasControls({read,write,textHost,tintHost}){
  const panel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel",ariaLabel:"Theme color control"});
  const tintEnabled=el("button",{type:"button",ariaLabel:"Enable tint"});
  const header=el("div",{className:"canvas-theme-header"},el("strong",{textContent:"Tint color"}),tintEnabled);

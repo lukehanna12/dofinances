@@ -207,10 +207,10 @@ test("Adaptive Canvas uses one vertical curve editor and preserves the fixed sha
  assert.ok(colors.every(Boolean));assert.equal(new Set(colors).size,5);
 });
 
-test("Canvas inspector is dismissible and its toggle remains available",()=>{
+test("Canvas inspector is dismissible and the tool rail replaces the redundant toggle",()=>{
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
  const lab=read("mosaic-lab.js"),css=read("mosaic-lab.css"),study=read("mosaic-canvas-study.css");
- assert.match(lab,/toggle\.hidden=popped/);assert.match(lab,/drawer\.inert=!open/);assert.match(lab,/canvas-tool-rail/);
+ assert.match(lab,/toggle\.hidden=true/);assert.match(lab,/current===key&&drawer\.dataset\.open==="true"/);assert.match(lab,/setOpen\(false\);syncNav\(\)/);assert.match(lab,/drawer\.inert=!open/);assert.match(lab,/canvas-tool-rail/);
  assert.match(css,/#studio-mosaic-toggle\[hidden\]\{display:none!important\}/);
  assert.doesNotMatch(css,/#studio-mosaic-drawer\[data-section=adaptive\]\{height:auto\}/);
  assert.match(css,/\.mosaic-adaptive-fields input\{position:absolute;top:-4px/);
@@ -273,3 +273,11 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  assert.match(svg,/pattern id="p" width="100" height="100"/);
  assert.match(svg,/width="50" height="50"/);
 });
+
+ test("Canvas perimeter toolbar exposes the requested controls without redundant tint or close buttons",()=>{
+ const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
+ const controls=read("canvas-controls.js"),lab=read("mosaic-lab.js"),study=read("mosaic-canvas-study.js");
+ assert.match(controls,/canvas-inspector-quick/);assert.match(controls,/el\("span"\),tintPicker/);assert.doesNotMatch(controls,/saveButton/);
+ assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?\[close\]:\[pop\]/);
+ assert.match(study,/root\.insertBefore\(tools,actions\)/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);
+ });

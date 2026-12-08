@@ -545,3 +545,7 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-actions button{fl
  #canvas-view-tools output{width:34px}
  body[data-studio-canvas=true] #canvas-inspector-quick .canvas-font-wrap>button,body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch{width:29px}
 }
+
+/* Keep the tint swatch visible at every width, including the compact header. */
+body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch>span{display:block}
+body[data-studio-canvas=true] #canvas-inspector-quick .canvas-tint-swatch input[type=color]{min-height:0;height:100%;padding:0;border:0}

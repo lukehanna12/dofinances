@@ -19,6 +19,7 @@ export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse
  m.tint.enabled=m.tint.enabled===true;m.tint.hex=/^#[0-9a-f]{6}$/i.test(m.tint.hex)?m.tint.hex:d.tint.hex;m.tint.alpha=numeric(m.tint.alpha,0,1,1);
  const ranges={intensity:[0,2],thickness:[.05,4],falloff:[.1,4],tintStrength:[0,2],colorPreservation:[0,2],refractionStrength:[0,3],refractionDepth:[.05,4],blur:[-8,8],exposure:[0,4]};
  for(const [k,[min,max]] of Object.entries(ranges))m.material[k]=numeric(m.material[k],min,max,d.material[k]);
+ m.material.tintStrength=d.material.tintStrength;
  for(const k of MATERIAL_CURVES)m.material[k]=materialCurve(m.material,k);
  return m;}
 // Fixed abscissae match the shader's five uniformly spaced linear knots.
@@ -316,7 +317,7 @@ function mount(){
  let backdropHost=null;if(!popped){tabs.append(el("hr"));backdropHost=group("backdrop","Backdrop");}
  function sync(){for(const paint of painters)paint();}
  if(!popped){
-  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},save:()=>{try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}commit();},textHost:text,tintHost:tint,openTint:()=>activate("tint")}));
+  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text,tintHost:tint}));
   const resetRail=iconButton("reset","Reset specimen settings");resetRail.onclick=()=>reset.click();
   rail.append(el("div",{className:"canvas-rail-spacer"}),resetRail);
   window.addEventListener("dofinances:canvas-layout",apply);

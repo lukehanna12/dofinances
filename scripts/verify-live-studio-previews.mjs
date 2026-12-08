@@ -146,14 +146,15 @@ try{
     assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker","spectrum"],"Redundant pure colors removed from Canvas backdrop choices");
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);
     await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
-    await until('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")==="true"',"open Canvas controls");
+    await until('!document.getElementById("studio-mosaic-drawer").inert',"open Canvas controls");
     assert.equal(await evalJS('getComputedStyle(document.getElementById("studio-mosaic-toggle")).display'),"none","Redundant header inspector toggle removed");
-    assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").getAttribute("aria-label")'),"Toggle inspector");
+    assert.equal(await evalJS('document.querySelectorAll("#canvas-tool-rail [data-section]").length'),6);
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study [data-backdrop][aria-pressed=true]").length'),1,"One active backdrop segment");
+    assert.ok(await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study"),q=document.getElementById("canvas-inspector-quick"),t=document.getElementById("canvas-text-panel");return h.contains(q)&&h.contains(document.getElementById("canvas-view-tools"))&&!t.querySelector(".canvas-font-wrap,.canvas-tint-swatch")&&!document.querySelector("#canvas-theme-panel input[type=color]")&&!document.querySelector("#canvas-theme-panel .canvas-color-actions button:not([aria-label])")&&!document.querySelector("[data-section=tint] input[data-material-key=tintStrength]")})()'),"Requested perimeter controls relocated and redundant tint inputs removed");
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
     await until('window.__dashboardWebGPU?.studioSidebarButton?.materialTag===-7',"Canvas Projects back material");
     await evalJS('document.getElementById("studio-preview-toggle").click()');
-    assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")'),"true");
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").inert'),false);
     await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Canvas sidebar opens after dismissal");
     await evalJS('document.getElementById("studio-preview-collapse").click()');
     await until('!document.getElementById("studio-preview-toggle").hidden',"Canvas sidebar collapse");
@@ -227,8 +228,8 @@ try{
     await evalJS('document.querySelector("#canvas-tool-rail [aria-pressed=true]").click()');
     assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").inert'),true);
     assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").hidden'),true);
-    await evalJS('document.getElementById("studio-mosaic-toggle").click()');
-    assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")'),"true");
+    await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=Array.from(document.querySelectorAll("#canvas-tool-rail [data-section]")).find(n=>n.dataset.section===d.dataset.section);b.click()})()');
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").inert'),false);
     await evalJS('document.querySelector("#canvas-tool-rail [aria-pressed=true]").click()');
     // Camera controls are separate from the authored specimen model. Verify
     // true pointer capture, wheel anchoring, pinch, GPU geometry and reset.
@@ -273,7 +274,7 @@ try{
       }
     }
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(150);
-    await evalJS('if(!document.getElementById("studio-mosaic-drawer").inert)document.getElementById("studio-mosaic-toggle").click()');await pause(150);
+    await evalJS('if(!document.getElementById("studio-mosaic-drawer").inert)(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=Array.from(document.querySelectorAll("#canvas-tool-rail [data-section]")).find(n=>n.dataset.section===d.dataset.section);b.click()})()');await pause(150);
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
     const ct=await evalJS(camera);
     await touch("touchStart",ct.x,ct.y);await touch("touchMove",ct.x+35,ct.y+28);await touch("touchEnd",0,0);
@@ -314,7 +315,7 @@ try{
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
     await evalJS('(()=>{const e=document.querySelector(\'input[aria-label="Scale value"]\'),w=document.querySelector(\'select[aria-label="Font weight"]\');e.value="1.25";e.dispatchEvent(new Event("change"));w.value="400";w.dispatchEvent(new Event("change"));})()');
     await until('getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontWeight==="400"&&document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value==="1.25"',"Precise scale and weight controls");
-    await evalJS('document.querySelector(".mosaic-reset-all").click();document.getElementById("studio-mosaic-toggle").click()');
+    await evalJS('document.querySelector(".mosaic-reset-all").click();(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=Array.from(document.querySelectorAll("#canvas-tool-rail [data-section]")).find(n=>n.dataset.section===d.dataset.section);b.click()})()');
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await until('innerWidth===390&&document.getElementById("canvas-text-panel").getBoundingClientRect().right<=390.5',"mobile toolbar");
     await pause(200);const mobileClosed=await evalJS(perimeter);
@@ -363,7 +364,7 @@ try{
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
     console.log("PASS: real touch slider drags, mobile single-row layout and all six backdrop choices preserve geometry at three widths");
-    await evalJS('document.getElementById("studio-mosaic-toggle").click()');
+    await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=Array.from(document.querySelectorAll("#canvas-tool-rail [data-section]")).find(n=>n.dataset.section===d.dataset.section);b.click()})()');
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
     console.log("PASS: Canvas perimeter controls, review mode, responsive specimen space and closed-inspector recovery");
     await cmd("Page.navigate",{url:origin+"/canvas?mosaic-popout=1"});
