@@ -216,15 +216,16 @@ export function mountCanvasLab(){
  reset.onclick=()=>{model=freshSpecimen();sync();commit();window.dispatchEvent(new Event("dofinances:canvas-reset-view"));};
  pop.classList.add("canvas-inspector-popout");
  const advanced=el("input",{type:"checkbox",ariaLabel:"Show advanced"});
- const advancedLabel=el("label",{className:"canvas-advanced-toggle"},advanced,el("span",{textContent:"Show advanced"}));
+ const advancedLabel=el("label",{className:"canvas-advanced-toggle"},el("span",{textContent:"Show advanced"}),advanced);
  try{advanced.checked=sessionStorage.getItem("dofinances.studio.canvas.advanced")==="true";}catch{}
  function syncAdvanced(){panel.dataset.showAdvanced=String(advanced.checked);try{sessionStorage.setItem("dofinances.studio.canvas.advanced",String(advanced.checked));}catch{}}
  advanced.onchange=syncAdvanced;syncAdvanced();
- const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},advancedLabel,...(popped?[reset,close]:[pop])));
+ const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},...(popped?[reset,close]:[pop])));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
  const content=el("div",{className:"mosaic-simple-content"}),groups=[],painters=[];
  const previous=el("button",{type:"button",textContent:"‹",ariaLabel:"Previous control page"}),next=el("button",{type:"button",textContent:"›",ariaLabel:"Next control page"}),pageLabel=el("output",{ariaLive:"polite"}),pager=el("nav",{className:"canvas-control-pages",ariaLabel:"Control pages",hidden:true},previous,pageLabel,next);
- panel.append(toolbar,...(popped?[tabs]:[]),content,status,pager);drawer.replaceChildren(panel);
+ const footer=el("footer",{className:"canvas-inspector-footer"},pager,advancedLabel);
+ panel.append(toolbar,...(popped?[tabs]:[]),content,status,footer);drawer.replaceChildren(panel);
  const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
  if(!popped){rail.append(tabs);document.body.append(rail);}
  const palette=iconButton("spectrum","Color boundaries"),cube=iconButton("cube","Optics"),lamp=iconButton("lamp","Lighting and edges");

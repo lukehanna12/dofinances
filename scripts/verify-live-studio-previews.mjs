@@ -147,10 +147,13 @@ try{
     await until('(()=>{const v=document.getElementById("canvas-viewport");return +v.dataset.zoom===1&&+v.dataset.panX===0&&+v.dataset.panY===0&&document.querySelector("[data-canvas-specimen]").__studioMosaic.fields.scale===1})()',"Top reset scale and position");
     await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
     await until('document.getElementById("studio-mosaic-drawer").dataset.section==="backdrop"&&!document.getElementById("studio-mosaic-drawer").inert&&!document.querySelector(".canvas-wallpaper-gallery").hidden',"Image opens gallery");
-    const gallery=await evalJS('(()=>{const g=document.querySelector(".canvas-wallpaper-gallery"),c=g.firstElementChild,s=getComputedStyle(c),r=c.getBoundingClientRect();return {count:g.children.length,scroll:g.scrollWidth>g.clientWidth,selected:c.getAttribute("aria-pressed"),border:s.borderTopColor,padding:s.paddingTop,aspect:r.width/r.height,first:c.querySelector("img").getAttribute("src")}})()');
-    assert.equal(gallery.count,35);assert.ok(gallery.scroll&&gallery.aspect>1&&gallery.aspect<1.6,JSON.stringify(gallery));assert.equal(gallery.selected,"true");assert.equal(gallery.border,"rgb(255, 255, 255)");assert.equal(gallery.padding,"3px");assert.match(gallery.first,/cloud-veiled-colorful-fields/);
-    const advanced=await evalJS('(()=>{const a=document.querySelector(".canvas-advanced-toggle input"),p=document.querySelector(".canvas-inspector-popout");return {checked:a.checked,order:a.getBoundingClientRect().right<p.getBoundingClientRect().left,w:p.getBoundingClientRect().width}})()');
-    assert.ok(advanced.order&&advanced.w<=24,JSON.stringify(advanced));
+    const gallerySnapshot='(()=>{const g=document.querySelector(".canvas-wallpaper-gallery"),c=g.firstElementChild,s=getComputedStyle(c),r=c.getBoundingClientRect(),cards=[...g.querySelectorAll(".canvas-wallpaper-card")],xs=cards.map(n=>n.offsetLeft),ys=cards.map(n=>n.offsetTop);return {count:cards.length,x:g.scrollWidth>g.clientWidth+1,y:g.scrollHeight>g.clientHeight+1,rows:new Set(ys.slice(0,3)).size,columns:new Set(xs.slice(0,3)).size,selected:c.getAttribute("aria-pressed"),border:s.borderTopColor,padding:s.paddingTop,aspect:r.width/r.height,first:c.querySelector("img").getAttribute("src"),left:g.scrollLeft,top:g.scrollTop}})()';
+    const gallery=await evalJS(gallerySnapshot);
+    assert.equal(gallery.count,35);assert.ok(gallery.y&&!gallery.x&&gallery.columns===2&&gallery.aspect>1&&gallery.aspect<1.6,JSON.stringify(gallery));assert.equal(gallery.selected,"true");assert.equal(gallery.border,"rgb(255, 255, 255)");assert.equal(gallery.padding,"3px");assert.match(gallery.first,/cloud-veiled-colorful-fields/);
+    const advancedSnapshot='(()=>{const label=document.querySelector(".canvas-advanced-toggle"),a=label.querySelector("input"),p=document.querySelector(".canvas-inspector-popout"),d=document.getElementById("studio-mosaic-drawer").getBoundingClientRect(),r=label.getBoundingClientRect(),s=getComputedStyle(p);return {checked:a.checked,order:a.getBoundingClientRect().left>=label.querySelector("span").getBoundingClientRect().right,bottom:d.bottom-r.bottom,right:d.right-r.right,w:p.getBoundingClientRect().width,background:s.backgroundColor,foreground:s.color,muted:getComputedStyle(label).color}})()';
+    const advanced=await evalJS(advancedSnapshot);
+    assert.ok(advanced.order&&advanced.bottom>=0&&advanced.bottom<=14&&advanced.right>=0&&advanced.right<=14&&advanced.w<=24,JSON.stringify(advanced));
+    assert.deepEqual([advanced.background,advanced.foreground,advanced.muted],["rgb(24, 24, 27)","rgb(137, 137, 147)","rgb(133, 133, 143)"]);
     await evalJS('document.querySelector(".canvas-advanced-toggle input").click()');
     assert.equal(await evalJS('document.getElementById("studio-mosaic-lab").dataset.showAdvanced'),String(!advanced.checked));
     const dock=await evalJS('(()=>{const z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {delta:Math.abs(z.bottom-t.bottom),right:t.left>z.right}})()');
@@ -179,6 +182,13 @@ try{
     await until('document.getElementById("studio-tooltip")?.hasAttribute("data-visible")',"Reset tooltip");
     assert.equal(await evalJS('document.querySelectorAll("#studio-tooltip kbd").length'),0);
 
+    // Finish tooltip checks before moving a native scrolling surface;
+    // tooltip dismissal on scroll is intentional.
+    await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
+    await until('document.getElementById("studio-mosaic-drawer").dataset.section==="backdrop"&&!document.getElementById("studio-mosaic-drawer").inert',"Side gallery reopened");
+    const galleryPoint=await point(".canvas-wallpaper-gallery");
+    await cmd("Input.dispatchMouseEvent",{type:"mouseWheel",x:galleryPoint.x,y:galleryPoint.y,deltaX:0,deltaY:180});
+    await until('('+gallerySnapshot+').top>0&&('+gallerySnapshot+').left===0',"Side wallpaper gallery scrolls vertically");
     if(origin.startsWith("https://")){
       const urls=await evalJS('Array.from(document.querySelectorAll(".canvas-wallpaper-card img"),n=>n.src)');
       for(let i=0;i<urls.length;i+=5)await Promise.all(urls.slice(i,i+5).map(async url=>{const r=await fetch(url,{method:"HEAD"});assert.ok(r.ok&&r.headers.get("content-type")?.startsWith("image/"),url+" "+r.status);}));
@@ -188,8 +198,14 @@ try{
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(150);
     await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
     await until('document.getElementById("studio-mosaic-drawer").dataset.section==="backdrop"',"Mobile gallery opens");
-    const mobile=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),g=document.querySelector(".canvas-wallpaper-gallery"),a=document.querySelector(".canvas-advanced-toggle"),p=document.querySelector(".canvas-inspector-popout"),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {page:document.documentElement.scrollWidth<=innerWidth,drawer:d.scrollWidth<=d.clientWidth+1,gallery:g.scrollWidth>g.clientWidth&&g.clientWidth>0,checkbox:a.getBoundingClientRect().right<p.getBoundingClientRect().left,aligned:Math.abs(z.bottom-t.bottom)<1&&t.left>z.right}})()');
+    const mobile=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {page:document.documentElement.scrollWidth<=innerWidth,drawer:d.scrollWidth<=d.clientWidth+1,aligned:Math.abs(z.bottom-t.bottom)<1&&t.left>z.right}})()');
     assert.ok(Object.values(mobile).every(Boolean),JSON.stringify(mobile));
+    const mobileGallery=await evalJS(gallerySnapshot),mobileAdvanced=await evalJS(advancedSnapshot);
+    assert.ok(mobileGallery.x&&!mobileGallery.y&&mobileGallery.rows===3&&mobileGallery.columns===1&&mobileGallery.aspect>1.3&&mobileGallery.aspect<1.36,JSON.stringify(mobileGallery));
+    assert.ok(mobileAdvanced.order&&mobileAdvanced.bottom>=0&&mobileAdvanced.bottom<=14&&mobileAdvanced.right>=0&&mobileAdvanced.right<=14,JSON.stringify(mobileAdvanced));
+    const mobilePoint=await point(".canvas-wallpaper-gallery");
+    await cmd("Input.dispatchMouseEvent",{type:"mouseWheel",x:mobilePoint.x,y:mobilePoint.y,deltaX:0,deltaY:180});
+    await until('('+gallerySnapshot+').left>0&&('+gallerySnapshot+').top===0',"Bottom wallpaper gallery scrolls horizontally");
     console.log("PASS: Canvas object selection, gated zoom and drag, inline editing, anchored resize, reset, 35-image gallery, tooltip shortcuts, advanced checkbox and aligned tint");
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="themes-lp26"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";

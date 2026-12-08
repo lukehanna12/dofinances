@@ -71,7 +71,14 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const reset=make("button",{type:"button",textContent:"Reset backdrop",ariaLabel:"Reset backdrop"});
  const gallery=make("div",{className:"canvas-wallpaper-gallery"});gallery.setAttribute("role","group");gallery.setAttribute("aria-label","Wallpaper images");
  const wallpaperButtons=CANVAS_WALLPAPERS.map(w=>{const b=make("button",{type:"button",title:w.name,ariaLabel:w.name,className:"canvas-wallpaper-card"});const thumbnail=make("img",{src:w.url,alt:"",loading:"lazy",decoding:"async",draggable:false});b.append(thumbnail);b.onclick=()=>{cfg.backdrop="photo";cfg.wallpaper=w.url;sync();};gallery.append(b);return b;});
- gallery.addEventListener("wheel",e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();gallery.scrollLeft+=e.deltaY;}},{passive:false});
+ // Translate a conventional wheel only when the bottom drawer actually
+ // has horizontal overflow. Side inspectors retain native vertical scroll.
+ gallery.addEventListener("wheel",e=>{
+  if(e.ctrlKey||e.metaKey||e.shiftKey||gallery.scrollWidth<=gallery.clientWidth+1||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?gallery.clientWidth:1);
+  if(delta<0&&gallery.scrollLeft<=0||delta>0&&gallery.scrollLeft>=gallery.scrollWidth-gallery.clientWidth-1)return;
+  e.preventDefault();gallery.scrollLeft+=delta;
+ },{passive:false});
  if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,gallery,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
