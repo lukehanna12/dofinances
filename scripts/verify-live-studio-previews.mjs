@@ -260,6 +260,16 @@ try{
         await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=document.querySelector("#canvas-tool-rail [data-section='+key+']");if(d.inert||d.dataset.section!=='+JSON.stringify(key)+')b.click()})()');await pause(80);
         const a=await evalJS(auditCanvas);
         assert.ok(!a.pageOverflow&&!a.overflow.length&&!a.outside.length&&!a.overlaps.length&&a.hit,JSON.stringify({key,...a}));
+        const pages=await evalJS('Number(document.querySelector("#studio-mosaic-drawer").dataset.controlPages)');
+        const reached=new Set();
+        const total=await evalJS('document.querySelectorAll("#studio-mosaic-lab [data-canvas-page-item]").length');
+        for(let i=0;i<pages;i++){
+          for(const item of await evalJS('Array.from(document.querySelectorAll("#studio-mosaic-lab [data-canvas-page-item]"),(n,index)=>n.hasAttribute("data-canvas-page-hidden")?null:index).filter(n=>n!==null)'))reached.add(item);
+          const fit=await evalJS('(()=>{const d=document.querySelector("#studio-mosaic-drawer"),p=document.querySelector("#studio-mosaic-lab");return {height:d.clientHeight,content:p.offsetHeight,scroll:d.scrollHeight,width:d.clientWidth,scrollWidth:d.scrollWidth}})()');
+          assert.ok(fit.content<=fit.height+1&&fit.scroll<=fit.height+1&&fit.scrollWidth<=fit.width+1,JSON.stringify({width,height,key,i,fit}));
+          if(i+1<pages)await evalJS('document.querySelector(".canvas-control-pages button:last-child").click()');
+        }
+        assert.equal(reached.size,total,"Every "+key+" row is reachable without scrolling at "+width+"×"+height);
       }
     }
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(150);
@@ -287,7 +297,15 @@ try{
     assert.ok(compactPDFCN.columns.split(" ").length===2&&compactPDFCN.description);
     const openBounds=await evalJS(perimeter);assert.ok(openBounds.inside&&!openBounds.overflow&&openBounds.height===closedBounds.height&&openBounds.width<closedBounds.width&&openBounds.radius==="5px",JSON.stringify(openBounds));
     await evalJS('document.getElementById("canvas-review-all").click()');
-    assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),6);
+    assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),1);
+    const reviewed=new Set();
+    for(let i=0;i<50;i++){
+      const state=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),n=document.querySelector(".canvas-control-pages button:last-child");return {section:d.dataset.section,done:n.disabled,fits:d.scrollHeight<=d.clientHeight+1&&d.scrollWidth<=d.clientWidth+1}})()');
+      assert.ok(state.fits,"Review all must not overflow: "+JSON.stringify(state));reviewed.add(state.section);
+      if(state.done)break;
+      await evalJS('document.querySelector(".canvas-control-pages button:last-child").click()');
+    }
+    assert.equal(reviewed.size,6,"Review all reaches every panel without scrolling");
     await evalJS('document.getElementById("canvas-review-all").click();document.querySelector("#canvas-tool-rail [data-section=backdrop]").click()');
     await evalJS('(()=>{const n=document.querySelector(".mosaic-simple-page[data-section=backdrop] select");n.value="spectrum";n.dispatchEvent(new Event("change"))})()');
     await until('document.body.dataset.canvasBackdrop==="spectrum"&&document.querySelector("#mosaic-canvas-study select").value==="spectrum"',"Shared backdrop selection");
@@ -322,7 +340,8 @@ try{
     const fixedInspector=await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height');
     // Touch gestures are real CDP events, not assignments to .value.
     async function dragCanvasRange(selector,assertion){
-      const rect=await evalJS('(()=>{const n=document.querySelector('+JSON.stringify(selector)+');n.scrollIntoView({block:"center",inline:"nearest"});const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,before:Number(n.value),hit:document.elementFromPoint(r.x+r.width*.24,r.y+r.height/2)===n}})()');
+      await evalJS('(()=>{const n=document.querySelector('+JSON.stringify(selector)+'),next=document.querySelector(".canvas-control-pages button:last-child");for(let i=0;i<20&&!n.getClientRects().length&&!next.disabled;i++)next.click()})()');
+      const rect=await evalJS('(()=>{const n=document.querySelector('+JSON.stringify(selector)+');const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,before:Number(n.value),hit:document.elementFromPoint(r.x+r.width*.24,r.y+r.height/2)===n}})()');
       assert.ok(rect.hit&&rect.h>=36,JSON.stringify(rect));
       const y=rect.y+rect.h/2;
       await touch("touchStart",rect.x+rect.w*.24,y);

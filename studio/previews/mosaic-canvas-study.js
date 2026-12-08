@@ -137,7 +137,7 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
   const toolbarRect=toolbar.getBoundingClientRect();
   document.body.style.setProperty("--canvas-footer-height",Math.max(0,innerHeight-toolbarRect.top)+"px");
-  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop:toolbarRect.top,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:840px), (max-height:450px)").matches});
+  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop:toolbarRect.top,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches});
   const controlsHeight=tools.offsetHeight+8;
   const available=Math.max(1,outer.height-controlsHeight);
   stage={...outer,height:available,y:outer.y-(outer.height-available)/2};
