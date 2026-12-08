@@ -71,6 +71,11 @@ export function utilityCanManage(utility){return !!utility&&UID.test(utility.uid
 export function utilityCanEdit(utility){return !!utility&&UID.test(utility.uid)&&["local","cloud"].includes(utility.route)&&["safe_update","manual_update","user_update"].includes(utility.source_mode);}
 // The owner bridge has a 16 KiB request bound. Pack by actual UTF-8 bytes
 // and the router's candidate limit, leaving room for the signed envelope.
+export function isPortedRebuild(utility){return utility?.uid==="0001a3"&&utility.route==="ported"&&utility.source_mode==="manual_update"&&utility.update_method==="manual_port_rebuild";}
+export function utilityPortedRequest(ticket,operation="advance"){
+ if(typeof ticket!=="string"||ticket.length>10000||!["advance","discard"].includes(operation))throw Error("Invalid ported update request.");
+ return {action:"ported_rebuild",ticket,operation};
+}
 export function utilityUpdateRequest(tickets,continuation){
  const body={action:"apply_updates",tickets:[],...(continuation?{continuation}:{})};
  const encoder=new TextEncoder();
@@ -176,7 +181,7 @@ export function initColosseumUtilities(){
  const s={utilities:[],page:0,cursors:[null],nextCursor:null,loaded:false,loading:false,working:false,
   activeUid:null,detail:null,detailError:null,detailCache:new Map(),detailSeq:0,requestSeq:0,
   sort:"name_asc",query:"",include:{},exclude:{},collectionChoices:null,collectionChoicePending:false,pageSize:25,total:null,updatedAt:null,selectionMode:false,
-  selection:new Set(),selectionTransitioning:false,editMode:false,editTransitioning:false,updateMode:false,updateTickets:new Map(),updateContinuations:new Map(),updateFailures:new Map(),pendingUpdates:[],
+  selection:new Set(),selectionTransitioning:false,editMode:false,editTransitioning:false,updateMode:false,updateTickets:new Map(),updateContinuations:new Map(),updateFailures:new Map(),portedBuilds:new Map(),pendingUpdates:[],
    renamingUid:null,renameInitial:"",renameDrafts:new Map(),editorMode:"add",editorItem:null,planned:null,pendingDelete:null,
   fileOffset:0,fileUnits:"binary",numericFilters:{filter_match:"and"}};
  const numericActive=()=>["min_size_bytes","max_size_bytes","min_stars"].some(key=>s.numericFilters[key]!==undefined);
@@ -274,7 +279,7 @@ export function initColosseumUtilities(){
    const title=esc(plain(utility.name)),uid=esc(utility.uid);
    const nameDraft=s.renameDrafts.get(utility.uid)?.name??utility.name;
    const name=esc(nameDraft),selected=s.selection.has(utility.uid),editable=utilityCanEdit(utility);
-   const pickInactive=s.selectionMode?'':' disabled tabindex="-1" aria-hidden="true"';
+   const pickInactive=s.selectionMode&&!(s.updateMode&&isPortedRebuild(utility))?'':' disabled tabindex="-1" aria-hidden="true"';
    const editInactive=s.editMode&&editable?'':' disabled tabindex="-1" aria-hidden="true"';
    return '<article class="ut-row" data-ut-uid="'+uid+'">'+
     '<button type="button" class="ut-row-main" data-ut-open="'+uid+'" aria-expanded="false" aria-controls="ut-panel-'+uid+'"'+(s.editMode||s.selectionMode?' disabled tabindex="-1"':'')+'>'+
@@ -324,7 +329,7 @@ export function initColosseumUtilities(){
    if(main){main.disabled=s.editMode||s.selectionMode||s.editTransitioning||s.selectionTransitioning;main.tabIndex=main.disabled?-1:0;}
    const pick=row.querySelector(".ut-row-pick");
    if(pick){
-    pick.disabled=!s.selectionMode||s.selectionTransitioning||s.working;
+    pick.disabled=!s.selectionMode||s.selectionTransitioning||s.working||s.updateMode&&isPortedRebuild(s.utilities.find(u=>u.uid===uid));
     pick.tabIndex=pick.disabled?-1:0;
     if(pick.disabled)pick.setAttribute("aria-hidden","true");else pick.removeAttribute("aria-hidden");
     const chosen=s.selection.has(uid);
@@ -607,7 +612,7 @@ export function initColosseumUtilities(){
   const seq=++s.detailSeq;
   if(!force&&s.detailCache.has(uid)){s.detail=s.detailCache.get(uid);renderDetail();return;}
   try{
-   const utility=s.updateMode?{found:true,utility:selectedUtility(),preview:await api({action:"update_preview",ticket:s.updateTickets.get(uid)})}:await api({action:"get",uid,files_limit:30,files_offset:0});
+   const utility=s.updateMode?{found:true,utility:selectedUtility(),preview:isPortedRebuild(selectedUtility())?null:await api({action:"update_preview",ticket:s.updateTickets.get(uid)})}:await api({action:"get",uid,files_limit:30,files_offset:0});
    if(seq!==s.detailSeq||s.activeUid!==uid)return;
    if(!utility.found)throw Error("This utility no longer exists in the catalog.");
    s.detail=utility;s.detailError=null;s.detailCache.set(uid,utility);renderDetail();
@@ -887,7 +892,10 @@ export function initColosseumUtilities(){
     if(!Array.isArray(data?.results))throw Error("Invalid update-check response.");
     for(const candidate of data.results){
      checked++;
-     if(candidate.status==="update_available"&&typeof candidate.update_ticket==="string"&&UID.test(candidate.inventory_uid)&&updateEligible(candidate)){
+     if(candidate.status==="update_available"&&isPortedRebuild({...candidate,uid:candidate.inventory_uid})&&typeof candidate.ported_update_ticket==="string"){
+      const u={...candidate,uid:candidate.inventory_uid,revision:candidate.saved_revision};
+      s.utilities.push(u);
+     }else if(candidate.status==="update_available"&&typeof candidate.update_ticket==="string"&&UID.test(candidate.inventory_uid)&&updateEligible(candidate)){
       s.updateTickets.set(candidate.inventory_uid,candidate.update_ticket);
       s.utilities.push({...candidate,uid:candidate.inventory_uid,revision:candidate.saved_revision});
      }else if(!["unchanged","pinned_reference","upstream_older"].includes(candidate.status))unverified++;
@@ -896,6 +904,15 @@ export function initColosseumUtilities(){
     if(afterUid!==null&&(!UID.test(afterUid||"")||seen.has(afterUid)))throw Error("Invalid update pagination.");
     if(afterUid)seen.add(afterUid);
    }while(afterUid);
+   try{
+    const saved=JSON.parse(sessionStorage.getItem("dofinances:shadcn-rebuild")||"null");
+    if(saved&&isPortedRebuild(saved.utility)&&typeof saved.utility.ported_update_ticket==="string"){
+     const fresh=s.utilities.find(u=>u.uid===saved.utility.uid);
+     if(!fresh)s.utilities.push(saved.utility);
+     else if(saved.state&&saved.state.phase!=="complete")Object.assign(fresh,saved.utility);
+     if(saved.state)s.portedBuilds.set(saved.utility.uid,saved.state);
+    }
+   }catch{}
    s.utilities.sort((a,b)=>String(a.name).localeCompare(String(b.name))||a.uid.localeCompare(b.uid));
    elements.updateResults.textContent=checked+" checked | "+s.utilities.length+" verified update"+(s.utilities.length===1?"":"s")+(unverified?" | "+unverified+" unverified or unavailable":"");
   }catch(error){elements.updateResults.textContent="Update check incomplete: "+(error.message||String(error));}
@@ -908,6 +925,7 @@ export function initColosseumUtilities(){
  }
  function updateCard(){
   const utility=selectedUtility();if(!utility)return "";
+  if(isPortedRebuild(utility))return portedUpdateCard(utility);
   if(s.detailError)return '<section class="ut-card" role="alert"><p>'+esc(s.detailError)+'</p></section>';
   const preview=s.detail?.preview;
   if(!preview)return '<section class="ut-card" role="status"><p>Loading pinned revision diff…</p></section>';
@@ -924,6 +942,40 @@ export function initColosseumUtilities(){
    '<div class="ut-diff-list">'+(files||'<p>No file differences within the declared scope.</p>')+'</div>'+
    (preview.next_offset!==null?'<button type="button" class="ut-small-button" data-ut-more-diff>Load more changes</button>':'')+text+'</section>';
  }
+ const portedPhases={staged:"Source staged",awaiting_stage:"Confirm staged source",planning:"Planning acquisition",acquiring:"Acquiring changed files",awaiting_acquisition:"Confirm acquisition",building:"Building in Apps Script",ready:"Candidate ready",candidate_deployed:"Private candidate deployed",qualifying:"Qualifying candidate",promotion_pending:"Verifying promoted deployment",published:"Published; cleaning up",blocked:"Build blocked",recovery_required:"Recovery required",discarded:"Candidate discarded"};
+ function portedUpdateCard(u){
+  const state=s.portedBuilds.get(u.uid),phase=state?.phase,started=!!phase&&phase!=="discarded";
+  const rows=(u.sources||[]).map(x=>'<p><strong>'+esc(x.repo)+'</strong> '+(x.changed?'Changed':'Unchanged')+'<br><code>'+esc(x.observed_revision)+'</code></p>').join("");
+  const progress=state?.pages!==undefined?'<p>Acquisition '+Number(state.page||0)+' / '+Number(state.pages)+' batches</p>':state?.passed!==undefined?'<p>'+Number(state.passed)+' / 24 functional tests passed</p>':'';
+  const canDiscard=started&&["staged","awaiting_stage","planning","acquiring","awaiting_acquisition","building","ready","blocked"].includes(phase);
+  return '<section class="ut-card ut-update-card"><div class="ut-card-header"><div><p class="ut-overline">Pinned multi-repository update</p><h2>'+esc(u.name)+'</h2></div><button class="ut-small-button ut-primary" type="button" data-ut-ported="advance" data-ut-ported-uid="'+esc(u.uid)+'"'+(s.working||s.selectionMode?' disabled':'')+'>'+(started?"Continue update":"Build update")+'</button></div>'+
+   '<p class="ut-action-note">Builds on private Google Apps Script using server-side WASM. The live deployment is unchanged until the candidate passes qualification. Continue explicitly when a long build is running; no polling.</p>'+
+   '<p role="status">'+esc(portedPhases[phase]||"Review the pinned revisions before starting.")+'</p>'+progress+(state?.detail?'<p>'+esc(state.detail)+'</p>':'')+(state?.reason?'<p>'+esc(state.reason.replaceAll("_"," "))+'</p>':'')+
+   '<div class="ut-diff-list">'+rows+'</div>'+(canDiscard?'<button type="button" class="ut-small-button" data-ut-ported="discard" data-ut-ported-uid="'+esc(u.uid)+'"'+(s.working?' disabled':'')+'>Discard candidate</button>':'')+'</section>';
+ }
+ async function advancePorted(uid,operation="advance"){
+  const u=s.utilities.find(x=>x.uid===uid);if(s.working||!isPortedRebuild(u)||typeof u.ported_update_ticket!=="string")return;
+  if(operation==="discard"&&!confirm("Discard the staged ShadCN candidate? The production deployment is not changed."))return;
+  busy(true);
+  try{
+   // Persist only the signed owner-bound ticket and display receipt. A tab
+   // refresh never automatically starts or checks a build.
+   try{sessionStorage.setItem("dofinances:shadcn-rebuild",JSON.stringify({utility:u,state:s.portedBuilds.get(uid)||null}));}catch{}
+   const result=await api(utilityPortedRequest(u.ported_update_ticket,operation));
+   if(result?.uid!==uid||typeof result.phase!=="string")throw Error("Unexpected ported update response.");
+   s.portedBuilds.set(uid,result);
+   if(result.phase==="complete"){
+    try{sessionStorage.removeItem("dofinances:shadcn-rebuild");}catch{}
+    s.utilities=s.utilities.filter(x=>x.uid!==uid);if(s.activeUid===uid)clearUpdateDetail();
+    elements.updateResults.textContent="ShadCN update verified and published.";
+   }else{
+    if(result.phase==="discarded"){try{sessionStorage.removeItem("dofinances:shadcn-rebuild");}catch{}}
+    else{try{sessionStorage.setItem("dofinances:shadcn-rebuild",JSON.stringify({utility:u,state:result}));}catch{}}
+    elements.updateResults.textContent=portedPhases[result.phase]||result.phase;
+   }
+  }catch(error){elements.updateResults.textContent="ShadCN update stopped: "+(error.message||String(error))+". Continue explicitly to reconcile."; }
+  finally{busy(false);renderList();syncModes();renderDetail();}
+ }
  async function loadDiff(path){
   const uid=s.activeUid,ticket=s.updateTickets.get(uid);if(!ticket||s.working)return;
   const seq=s.detailSeq;try{const diff=await api({action:"update_diff",ticket,relative_path:path});if(seq!==s.detailSeq||uid!==s.activeUid)return;s.detail={...s.detail,diff};renderDetail();}catch(error){actionError(error);}
@@ -933,9 +985,13 @@ export function initColosseumUtilities(){
   const seq=s.detailSeq;try{const page=await api({action:"update_preview",ticket,offset});if(seq!==s.detailSeq||uid!==s.activeUid)return;s.detail={...s.detail,preview:{...page,files:[...s.detail.preview.files,...page.files]}};renderDetail();}catch(error){actionError(error);}
  }
  function updateClick(event){
+  const ported=event.target.closest("[data-ut-ported]");
+  if(ported){void advancePorted(ported.dataset.utPortedUid,ported.dataset.utPorted);return true;}
   const apply=event.target.closest("[data-ut-apply]");
   if(apply){if(!s.selectionMode){const uid=apply.dataset.utApply;
-   if(s.utilities.find(u=>u.uid===uid)?.explicit_version)confirmUpdate([uid]);else void applyUpdates([uid]);}return true;}
+   const utility=s.utilities.find(u=>u.uid===uid);
+   if(isPortedRebuild(utility)){if(s.activeUid!==uid)choose(uid);else void advancePorted(uid);}
+   else if(utility?.explicit_version)confirmUpdate([uid]);else void applyUpdates([uid]);}return true;}
   const file=event.target.closest("[data-ut-diff]");
   if(file){void loadDiff(file.dataset.utDiff);return true;}
   if(event.target.closest("[data-ut-more-diff]")){void moreDiff();return true;}

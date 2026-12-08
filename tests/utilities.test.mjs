@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {initColosseumUtilities,utilityFiltersFromFields,utilitySearchIndex,utilityCanManage,utilityCanEdit,utilityLineDiff,utilityUpdateRequest} from "../sites/_apex/app/assets/utilities.js";
+import {initColosseumUtilities,utilityFiltersFromFields,utilitySearchIndex,utilityCanManage,utilityCanEdit,utilityLineDiff,utilityUpdateRequest,isPortedRebuild,utilityPortedRequest} from "../sites/_apex/app/assets/utilities.js";
 import {validateUtilityAnnotation} from "../sites/_apex/app/assets/utility-editorial-ui.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const html=source("sites/_apex/app/index.html");
@@ -392,4 +392,16 @@ test("update transport batches by actual UTF-8 request bytes and preserves ticke
  assert.throws(()=>utilityUpdateRequest(["x".repeat(16000)]),/request limit/);
  assert.throws(()=>utilityUpdateRequest([]),/request limit/);
  assert.match(js,/tickets=\[\.\.\.batch\.remaining_tickets,\.\.\.tickets\.slice\(request\.tickets\.length\)\]/);
+});
+
+
+test("ShadCN ported rebuild requires the fixed route and explicit manual action",()=>{
+ const u={uid:"0001a3",route:"ported",source_mode:"manual_update",update_method:"manual_port_rebuild"};
+ assert.equal(isPortedRebuild(u),true);
+ assert.equal(isPortedRebuild({...u,uid:"0001a4"}),false);
+ assert.equal(isPortedRebuild({...u,source_mode:"safe_update"}),false);
+ assert.deepEqual(utilityPortedRequest("signed-ticket"),{action:"ported_rebuild",ticket:"signed-ticket",operation:"advance"});
+ assert.throws(()=>utilityPortedRequest("signed-ticket","auto"),/Invalid ported update/);
+ assert.match(js,/if\(isPortedRebuild\(utility\)\)return portedUpdateCard/);
+ assert.match(js,/sessionStorage\.setItem\("dofinances:shadcn-rebuild"/);
 });
