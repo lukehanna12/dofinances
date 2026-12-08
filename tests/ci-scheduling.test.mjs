@@ -52,6 +52,12 @@ test("failures remain failures, later tests run, retries never repeat successful
  assert.deepEqual(calls,["pass","transient","transient","fail","fail","after"]);
  assert.deepEqual(results.map(r=>[r.id,r.status,r.attempt]),[["pass",0,1],["transient",0,2],["fail",1,2],["after",0,1]]);
  const detail=liveSuites.find(t=>t.id==="detail-apex-desktop");
+ const themes=liveSuites.find(t=>t.id==="themes-lp26");
+ const chromeFailure={status:1,stderr:"AssertionError [ERR_ASSERTION]: Chrome DevTools unavailable\n"};
+ assert.ok(shouldRetry(detail,chromeFailure));
+ assert.ok(shouldRetry(themes,chromeFailure));
+ assert.equal(shouldRetry(themes,{status:1,stderr:"AssertionError: incorrect optics"}),false);
+ assert.equal(shouldRetry(themes,{status:1,stderr:"Error: Timeout verifying Themes LP26 real GPU 900"}),false);
  assert.ok(shouldRetry(detail,{status:1,stderr:"Error: Timeout verifying Detail artwork GPU /projects/bootscript\n"}));
  for(const stderr of ["AssertionError: incorrect optics","Error: Timeout verifying Detail artwork GPU source /projects/bootscript","Error: Timeout verifying Fixed artwork GPU coordinate map /projects/bootscript"])assert.equal(shouldRetry(detail,{status:1,stderr}),false);
 });

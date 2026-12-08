@@ -31,7 +31,7 @@ export const liveSuites=[
  live("apex-optics","apex-optics",5,{attempts:3}),
  live("topbar","topbar",50,{attempts:3}),
  gpu("canvas-controls","canvas-controls",12,1,{DOFINANCES_SMOKE_REQUIRE_GPU:"1"}),
- gpu("themes-lp26","themes-lp26",74),
+ {...gpu("themes-lp26","themes-lp26",74,2),retry:"chrome-startup"},
  // Each original detail viewport is still required, now independently
  // scheduled/retried with a fresh Chrome profile, never a DOM-only fallback.
  ...detailCases.map(({id,seconds})=>

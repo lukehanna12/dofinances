@@ -20,10 +20,14 @@ export function execute(task){
 
 export function shouldRetry(task,result){
  if(result.status===0)return false;
+ // Chrome's DevTools port is a fixture-launch prerequisite, not a
+ // functional assertion. Some shared runners never publish it.
+ const chromeStartup=/^(?:AssertionError \[ERR_ASSERTION\]: Chrome DevTools unavailable|Error: Chrome exited unexpectedly)\s*$/m.test(result.stderr||"");
+ if(task.retry==="chrome-startup")return chromeStartup;
  if(task.retry==="gpu-startup"){
-  // Do not turn an optical or geometry assertion failure into a pass.
-  // Only an uncompleted real GPU initialization or Chrome startup may retry.
-  return !/AssertionError/.test(result.stderr)&&/Error: (?:Timeout verifying Detail artwork GPU (?:\/projects\/bootscript|\/project-template|\/themes)\s*$|Chrome DevTools unavailable|Chrome exited unexpectedly)/m.test(result.stderr);
+  // Only an uncompleted real GPU initialization or Chrome startup may
+  // retry. An optical, coordinate, or geometry assertion never does.
+  return chromeStartup||(!/AssertionError/.test(result.stderr)&&/^Error: Timeout verifying Detail artwork GPU (?:\/projects\/bootscript|\/project-template|\/themes)\s*$/m.test(result.stderr));
  }
  return true; // preserve the historically authorized retry policy
 }
