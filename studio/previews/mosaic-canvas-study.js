@@ -125,8 +125,8 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");tools.append(minus,zoomLabel,plus,resetView);if(resetButton){
   resetButton.id="canvas-header-reset";actions.append(resetButton);
   const glyph=resetButton.querySelector("svg"),reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
-  // The dedicated refresh glyph is authored in canvas-controls, with its
-  // arrowhead joined to the end of a counterclockwise circular arc.
+  // The dedicated refresh glyph is authored in canvas-controls: the
+  // conventional Lucide rotate-ccw shape normalized to a 16-unit height.
   // Occasional pointer feedback. Retarget a CSS transition from its current
   // angle rather than restarting a keyframe on rapid consecutive clicks.
   // Keyboard and reduced-motion resets stay immediate.

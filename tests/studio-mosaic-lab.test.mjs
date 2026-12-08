@@ -285,7 +285,7 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=tools\.getBoundingClientRect\(\)\.top/);assert.match(controls,/canvas-color-channels/);
  });
 
- test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:var\(--studio-nav-icon-stroke\)/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color"/);});
+ test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:calc\(var\(--studio-nav-icon-stroke\) \+ \.15\)/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color"/);});
 
 test("Canvas header uses a shared chip geometry and a stable midpoint with an out-of-flow color extension",()=>{
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
@@ -298,7 +298,7 @@ test("Canvas header uses a shared chip geometry and a stable midpoint with an ou
  assert.match(css,/transition:transform 160ms var\(--ease-out,cubic-bezier\(\.23,1,\.32,1\)\)/);
  assert.match(study,/e\.detail===0\|\|reducedMotion\.matches/);
  assert.match(study,/turn-=360/);
- assert.match(read("canvas-controls.js"),/refresh:'<path d="M5\.07179677 16A8 8 0 1 0 5\.07179677 8"\/><path d="M4 4l1\.07179677 4 4-1\.07179677"\/>/);
+ assert.match(read("canvas-controls.js"),/refresh:'<path d="M4 12a8 8 0 1 0 8-8 8\.66666667 8\.66666667 0 0 0-5\.99111111 2\.43555556L4 8\.44444444"\/><path d="M4 4v4\.44444444h4\.44444444"\/>/);
  assert.match(read("mosaic-lab.js"),/iconButton\(popped\?"reset":"refresh","Reset specimen settings"\)/);
  assert.doesNotMatch(study,/setAttribute\("d",/);
  assert.match(study,/reducedMotion\.addEventListener\("change"/);
