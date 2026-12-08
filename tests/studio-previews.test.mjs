@@ -10,7 +10,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
   const dir=mkdtempSync(join(tmpdir(),"studio-package-"));
   try{
     packageStudio(dir);
-    assert.deepEqual(readdirSync(dir).sort(),["404.html","_headers","_redirects","_routes.json","assets","canvas.html","favicon.svg","index.html","landing-page.html"]);
+    assert.deepEqual(readdirSync(dir).sort(),["404.html","_headers","_redirects","_routes.json","assets","canvas.html","favicon.svg","index.html","landing-page.html","project-template.html"]);
     for(const page of ["landing-page"]){
       const html=readFileSync(join(dir,page+".html"),"utf8");
       assert.ok(html.includes('data-studio-preview="'+page+'"'));
@@ -35,7 +35,17 @@ test("Studio deploy contains only the requested previews and public assets",()=>
         original.replace('stroke-width="2"','stroke-width="0.62"').replace('stroke="currentColor"','stroke="white"'));
     }
     const router=readFileSync(join(dir,"assets/public-home-transition.js"),"utf8");
-    assert.ok(router.includes('if(push||path!=="/projects"'));
+    assert.match(router,/\["\/project-template",\{module:"\/assets\/public-projects-entry.js"/);
+    assert.match(router,/void openRoute\("\/project-template",\{push:true\}\)/);
+    assert.doesNotMatch(router,/\["\/(?:login|projects)",\{/);
+    assert.match(router,/history.replaceState\(\{dofinancesPublic:true\},"","\/landing-page"\)/);
+    const template=readFileSync(join(dir,"project-template.html"),"utf8");
+    assert.equal(template,readFileSync(join(dir,"landing-page.html"),"utf8").replace("<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
+    const detail=readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8");
+    assert.match(detail,/export function mountStudioProjectTemplate/);
+    assert.match(detail,/mountProjectDetail\(host,project,\{onBack,onExitComplete,backToHome:true,presentation\}\)/);
+    assert.match(detail,/slug:"project-template",name:"Project Template"/);
+    assert.match(detail,/mountProjectDetailSections\(\{root,details,description,scroll,signal:abort.signal\}\)/);
     assert.ok(!existsSync(join(dir,"project-example.html")));
     assert.ok(!existsSync(join(dir,"assets/project-example")));
     assert.ok(!readFileSync(join(dir,"landing-page.html"),"utf8").includes('href="/project-example"'));

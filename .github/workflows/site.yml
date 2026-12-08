@@ -320,6 +320,9 @@ jobs:
             grep -Fq 'id="cta6-mosaic"' "$body"
             ! grep -Fq 'href="/svg-editor/' "$body"
           done
+          curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "$origin/project-template?release=${GITHUB_SHA}" -o "$body"
+          grep -Fq '<title>Project Template | DoFinances</title>' "$body"
+          grep -Fq 'id="cta6-mosaic"' "$body"
           curl --retry 4 --retry-all-errors --retry-delay 2 -fsSL --max-time 25 "$origin/canvas?release=${GITHUB_SHA}" -o "$body"
           grep -Fq 'data-studio-canvas="true"' "$body"
           grep -Fq 'id="studio-mosaic-drawer"' "$body"

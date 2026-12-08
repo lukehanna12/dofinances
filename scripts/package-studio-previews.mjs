@@ -5,6 +5,7 @@ import {resolve,join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
 import {cornerRenderer} from "../studio/previews/studio-corner-renderer.mjs";
+import {prepareStudioProjectTemplate} from "../studio/previews/project-template.mjs";
 import {landingControls,studioGlowSurface,studioIconGlow} from "../studio/previews/studio-landing-controls.mjs";
 import {prepareMosaicShader} from "../studio/previews/mosaic-shader-tools.js";
 import {prepareLandingOptics,versionLandingOptics} from "./package-public-home-optics.mjs";
@@ -148,11 +149,7 @@ export function packageStudio(output){
   const menuPath=join(assets,"public-home-menu.js");
   writeFileSync(menuPath,once(readFileSync(menuPath,"utf8"),
     'if(!compact.matches)return;','if(!compact.matches&&document.body.dataset.studioTopbar!=="custom")return;'));
-  const router=join(assets,"public-home-transition.js");
-  let routing=readFileSync(router,"utf8");
-  routing=routing.replace(/^const routePath=.*$/m,'const routePath=()=>"/";');
-  routing=once(routing,'  if(!registry.has(path)||busy||current)return;','  if(push||path!=="/projects"||routePath()!=="/projects"||!registry.has(path)||busy||current)return;');
-  writeFileSync(router,routing);
+  prepareStudioProjectTemplate(assets);
   const apexShell=readFileSync(join(apex,"index.html"),"utf8");
   const shell=once(apexShell,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page"]){
@@ -193,11 +190,12 @@ export function packageStudio(output){
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/mosaic-interaction.js?v='+version("mosaic-interaction.js")+'"></script>\n</body>');
     }
     writeFileSync(join(dest,page+".html"),decorated);
+    writeFileSync(join(dest,"project-template.html"),once(decorated,"<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
   }
   writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n/landing-screen /landing-page 302\n");
   writeFileSync(join(dest,"index.html"),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/landing-page"><title>Studio | DoFinances</title></head><body><a href="/landing-page">Landing Page</a></body></html>');
   writeFileSync(join(dest,"404.html"),decorate('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not found | Studio</title></head><body style="background:#111;color:white;font:16px system-ui;padding:32px"><h1>Not found</h1><p>This Studio page has been removed.</p></body></html>'));
-  writeFileSync(join(dest,"_headers"),"/landing-page\n  Cache-Control: no-store, max-age=0, must-revalidate\n/landing-page.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/canvas\n  Cache-Control: no-store, max-age=0, must-revalidate\n/canvas.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-cache\n");
+  writeFileSync(join(dest,"_headers"),"/landing-page\n  Cache-Control: no-store, max-age=0, must-revalidate\n/landing-page.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/canvas\n  Cache-Control: no-store, max-age=0, must-revalidate\n/canvas.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/project-template\n  Cache-Control: no-store, max-age=0, must-revalidate\n/project-template.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-cache\n");
   writeFileSync(join(dest,"_routes.json"),JSON.stringify({version:1,include:["/login","/login/"],exclude:[]}));
   for(const forbidden of ["app","gallery","svg-editor","project-example.html","assets/public-login-manifest.json"])if(existsSync(join(dest,forbidden)))throw Error("Unexpected Studio artifact: "+forbidden);
   return dest;

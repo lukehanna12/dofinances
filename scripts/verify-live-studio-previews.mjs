@@ -867,10 +867,28 @@ try{
   const initial=await evalJS(fixedRect);
   assert.equal(initial.width,36);assert.equal(initial.height,36);assert.equal(initial.radius,"10px");assert.equal(initial.position,"fixed");
   assert.equal(initial.x,12);assert.equal(initial.y,4);assert.equal(initial.open,"false");assert.deepEqual(initial.links,["Landing Page","Canvas"]);
-  await evalJS('document.querySelector(".cta6-bottom-action [data-public-target]").click();document.querySelector(".cta6-bottom-action a").click();document.querySelector(".public-github").click()');
+  await evalJS('document.querySelector(".cta6-bottom-action a").click();document.querySelector(".public-github").click()');
   await pause(550);
   assert.equal(await evalJS("location.pathname"),"/landing-page");
   assert.equal(await evalJS('document.getElementById("public-route-content").hidden'),true);
+  // Exercise the actual route transition, not a full document navigation.
+  await evalJS('window.__studioTemplateShell=document.getElementById("cta6-mosaic");window.__studioTemplateDismiss=null;window.addEventListener("dofinances:home-dismiss",e=>{window.__studioTemplateDismiss=e.detail.durationMs},{once:true});document.querySelector("[data-studio-projects-clock]").click()');
+  assert.equal(await evalJS("window.__studioTemplateDismiss"),440);
+  await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Studio project template enters");
+  assert.ok(await evalJS('window.__studioTemplateShell===document.getElementById("cta6-mosaic")&&document.querySelector("[data-project-detail-clock]").textContent.trim()==="Project Template"&&document.querySelector(".project-detail-hero").dataset.publicProjectGlass==="card"'));
+  assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(e=>e.textContent)'),["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
+  await until('document.querySelector(".project-detail-hero img.project-showcase-photo")?.naturalWidth>0&&window.__dashboardWebGPU?.projectGlass?.count>=3',"Template artwork and shared GPU panes");
+  await evalJS('document.querySelector(".project-detail-nav-button:nth-of-type(2)").click()');
+  await until('location.hash==="#features"',"Template section navigation");
+  await evalJS('document.querySelector("[data-project-detail-back]").click()');
+  await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content").hidden',"Template reverse transition");
+  assert.ok(await evalJS('window.__studioTemplateShell===document.getElementById("cta6-mosaic")'));
+  await evalJS('history.forward()');
+  await until('location.pathname==="/project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Template browser forward");
+  await evalJS('history.back()');
+  await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content").hidden',"Template browser back");
+  await pause(550);
+  console.log("PASS: Studio project template shared optical route, hero, section navigation and persistent history");
   // A pointer gesture leaving the fixed button must neither move it nor
   // open the sidebar. The shared hover/press spring remains in the GPU.
   await mouse("mouseMoved",initial.x+18,initial.y+18);
@@ -899,6 +917,11 @@ try{
   await until('!document.getElementById("studio-preview-toggle").hidden&&document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="false"',"Landing sidebar closed");
   assert.equal((await evalJS(fixedRect)).x,initial.x);
   console.log("PASS: Studio navigation, fixed shared back chip, ordered optical dismissal, retained sidebar state, and mobile Canvas alignment");
+  await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"#features"});
+  await until('location.pathname==="/project-template"&&document.querySelector("[data-project-detail=project-template]")&&location.hash==="#features"',"Direct Studio template URL");
+  await waitGPU("Direct template GPU attachment");
+  await evalJS('document.querySelector("[data-project-detail-back]").click()');
+  await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"',"Direct template returns to Studio landing");
 
   }else{
   // The same optical assets are now public on the real homepage. Confirm
