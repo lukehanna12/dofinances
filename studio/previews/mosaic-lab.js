@@ -205,7 +205,7 @@ export function mountCanvasLab(){
  let initiallyOpen=false;try{initiallyOpen=sessionStorage.getItem(openKey)==="true";}catch{}
 
  drawer.addEventListener("keydown",e=>{if(e.key==="Escape"&&!popped){e.preventDefault();setOpen(false);syncNav();}});
- const reset=iconButton("reset","Reset specimen settings"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton(inspectorMode().icon,inspectorMode().label);
+ const reset=iconButton(popped?"reset":"refresh","Reset specimen settings"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton(inspectorMode().icon,inspectorMode().label);
  function syncInspectorIcon(){const mode=inspectorMode();if(pop.dataset.canvasIcon===mode.icon)return;pop.replaceChildren(...iconButton(mode.icon,mode.label).childNodes);pop.dataset.canvasIcon=mode.icon;pop.title=mode.label;pop.setAttribute("aria-label",mode.label);}
  pointerMode.addEventListener("change",syncInspectorIcon,{signal});
  reset.classList.add("mosaic-reset-all");

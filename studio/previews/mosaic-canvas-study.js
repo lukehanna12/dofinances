@@ -125,9 +125,8 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");tools.append(minus,zoomLabel,plus,resetView);if(resetButton){
   resetButton.id="canvas-header-reset";actions.append(resetButton);
   const glyph=resetButton.querySelector("svg"),reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
-  // Match the sidebar glyph's 18 × 16 authored clamp: preserve a round
-  // 16-unit arrow and its unscaled 1.75-unit stroke, centered at (12,12).
-  glyph?.querySelector("path")?.setAttribute("d","M4 12A8 8 0 1 1 6.34314575 17.65685425M4 6v6h6");
+  // The dedicated refresh glyph is authored in canvas-controls, with its
+  // arrowhead joined to the end of a counterclockwise circular arc.
   // Occasional pointer feedback. Retarget a CSS transition from its current
   // angle rather than restarting a keyframe on rapid consecutive clicks.
   // Keyboard and reduced-motion resets stay immediate.
