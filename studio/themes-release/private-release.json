@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "sourceCommit": "592ea16abdb3e9770cd2df0109ce209e5e3b95d2",
+  "sourceCommit": "be6d1b75b659622b410ff54d98ad7659f040dfdc",
   "version": "0.1.0-rc.6",
   "private": true,
   "verifiedArtifactFiles": 28,
-  "artifactManifestSHA256": "025b1deb8bf613adb6a5ecd8d703d31afa53071d298dffa7e0fc42463f92bbcb",
+  "artifactManifestSHA256": "a22cbb8282031355e198c75080bee6c87e22119a5dad854dfad1b93543b679d1",
   "gateScope": [
     "resolution-independence",
     "evidence-consistent-fidelity",
@@ -14,6 +14,6 @@
     "general-maintenance"
   ],
   "verification": "source-bound private artifact integrity passed",
-  "workflowRun": "48006220394",
+  "workflowRun": "48013650907",
   "scope": "Standalone release under the documented six gates; no fresh native measurements or unrestricted native equivalence certification."
 }

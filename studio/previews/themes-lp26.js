@@ -20,7 +20,7 @@ const button=document.createElement("button");button.type="button";button.textCo
 const status=document.createElement("output");status.setAttribute("aria-live","polite");bar.append(status,button);body.append(bar);
 function label(){status.textContent="LP26 "+selected.version+" · "+selected.sourceCommit.slice(0,8);}
 label();
-let library,disposed=false,renderers=[],frame=0,running=false,dirty=false,scene,sourceKey="",vectorKey="",vectors=[];
+let library,disposed=false,renderers=[],frame=0,running=false,dirty=false,scene,sourceKey="",vectorKey="",vectors=[],sharedRenderer=null,sharedTarget=null,sharedScene=null;
 async function verifyApi(p){
  const l=await load(p);
  for(const k of ["ContinuousScene","Glass","glassEffect","createCanvasRenderer","prepareVectorPath","render","presentationRGBA8","nativeClockGlassVibrantLayer"])if(typeof l[k]!=="function")throw Error("Incompatible LP26 browser API: "+k);
@@ -29,7 +29,7 @@ async function verifyApi(p){
 button.addEventListener("click",async()=>{
  button.disabled=true;status.textContent="Checking qualified releases…";
  try{
-  const response=await fetch("https://dofinances.com/api/studio/themes-library/update",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:"{}"});
+  const response=await fetch("https://dofinances.com/api/studio/themes-library/update",{method:"POST",credentials:"include",cache:"no-store",headers:{"Content-Type":"application/json"},body:"{}"});
   const result=await response.json();
   if(!response.ok)throw Error(result.error||"Update failed");
   if(!valid(result))throw Error("Invalid release metadata");
@@ -37,7 +37,10 @@ button.addEventListener("click",async()=>{
   // Fetch and import only on explicit click; retain the previous release if
   // propagation, compatibility, or storage fails. Reload starts a new run.
   const next=await verifyApi(result);
-  for(const name of ["vector-path.wgsl","continuous.wgsl","canvas.wgsl"]){const r=await fetch(pathFor(result)+name);if(!r.ok)throw Error("Release assets are not yet available");}
+  const files=Array.isArray(result.files)?result.files:["vector-path.wgsl","continuous.wgsl","canvas.wgsl"];
+  if(files.length>40||files.some(name=>!(/^[A-Za-z0-9_-]+\.(?:mjs|wgsl)$/).test(name)))throw Error("Invalid release asset list");
+  const available=await Promise.all(files.map(name=>fetch(pathFor(result)+name,{method:"HEAD",cache:"no-store"})));
+  if(available.some(r=>!r.ok))throw Error("Release assets are not yet available; retry the update button.");
   const probeScene=new next.ContinuousScene(2,2,new Float32Array([.2,.2,.2,1,.2,.2,.2,1,.2,.2,.2,1,.2,.2,.2,1]));
   const probe=await next.createCanvasRenderer({width:4,height:4},probeScene,{offscreen:true});
   try{probe.draw(next.glassEffect({rect:[0,0,4,4],shape:"rectangle",glass:next.Glass.regular}),{samples:1});await probe.idle();if((await probe.readPixels()).length!==64)throw Error("New release render probe failed");}
@@ -75,7 +78,7 @@ function source(w,h,bandHeight,top){
  x.fillStyle=gradient;x.fillRect(0,canvas.height-fade,canvas.width,fade);
  return sceneFromRGBA(x.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,w,h);
 }
-function teardown(){for(const r of renderers){r.renderer?.dispose();r.canvas.remove();r.element.classList.remove("lp26-active");}renderers=[];for(const v of vectors){v.canvas.remove();v.element.classList.remove("lp26-vector-active");}vectors=[];vectorKey="";}
+function teardown(){sharedRenderer?.dispose();sharedRenderer=null;sharedTarget=null;sharedScene=null;for(const r of renderers){r.canvas.remove();r.element.classList.remove("lp26-active");}renderers=[];for(const v of vectors){v.canvas.remove();v.element.classList.remove("lp26-vector-active");delete v.element.dataset.lp26VectorRoute;delete v.element.dataset.lp26PaintedPixels;}vectors=[];vectorKey="";}
 const title=hero?.querySelector(".project-showcase-title"),icon=hero?.querySelector(".project-showcase-lucide");
 function glyphImage(element,scale,pad=0){
  const b=element.getBoundingClientRect(),w=b.width,h=b.height;
@@ -153,7 +156,7 @@ async function drawVectors(box,dpr){
    next.push({element,canvas});
   }catch(e){failures.push((element===title?"Title":"Icon")+": "+e.message);}
  }
- for(const v of previous){v.canvas.remove();v.element.classList.remove("lp26-vector-active");}
+ for(const v of previous){v.canvas.remove();v.element.classList.remove("lp26-vector-active");if(!next.some(n=>n.element===v.element)){delete v.element.dataset.lp26VectorRoute;delete v.element.dataset.lp26PaintedPixels;}}
  for(const v of next){hero.append(v.canvas);v.element.classList.add("lp26-vector-active");}
  vectors=next;vectorKey=key;body.dataset.lp26VectorLayers=String(vectors.length);
  if(failures.length){body.dataset.lp26VectorError=failures.join("; ");status.textContent="LP26 "+selected.sourceCommit.slice(0,8)+" · "+failures.join("; ");}
@@ -168,27 +171,38 @@ async function draw(){
   const dimensions=[box.width,box.height,height].join("|"),key=[dimensions,box.top,innerHeight,wallpaper.naturalWidth].join("|");
   if(sourceKey!==key){
    scene=source(box.width,box.height,height,box.top);sourceKey=key;
-   if(renderers[0]?.key===dimensions){for(const r of renderers)r.renderer.updateScene(r.canvas.className==="lp26-band"?scene:rawScene);}
-   else {teardown();
+   if(renderers[0]?.key!==dimensions){teardown();
    for(const [element,cls] of [[hero,"lp26-upper"],[hero,"lp26-band"],[back,"lp26-chip"]]){
     const canvas=document.createElement("canvas");canvas.className=cls;canvas.setAttribute("aria-hidden","true");element.prepend(canvas);
-    const item={canvas,element,key:dimensions,renderer:null};renderers.push(item);item.renderer=await library.createCanvasRenderer(canvas,cls==="lp26-band"?scene:rawScene);
+    const item={canvas,element,key:dimensions};renderers.push(item);
    }}
   }
   const specs=[{x:0,y:0,w:box.width,h:box.height-height,r:0,style:"clear"},{x:0,y:box.height-height,w:box.width,h:height,r:0,style:"clear"},{x:b.left-box.left,y:b.top-box.top,w:b.width,h:b.height,r:10,style:"regular"}];
   for(let i=0;i<renderers.length;i++){
-   const {canvas,element,renderer}=renderers[i],s=specs[i],w=Math.max(1,Math.round(s.w*dpr)),h=Math.max(1,Math.round(s.h*dpr));
+   const {canvas,element}=renderers[i],s=specs[i],w=Math.max(1,Math.round(s.w*dpr)),h=Math.max(1,Math.round(s.h*dpr));
    if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;canvas.style.height=s.h+"px";
    const rect=i<2?[0,0,box.width,box.height]:[s.x,s.y,s.w,s.h];
    // The original band is a clipped portion of the *hero* geometry,
    // not a new rectangular glass surface with its own top rim.
    const surface=library.glassEffect({rect,shape:s.r?"rounded-rectangle":"rectangle",radii:[s.r,s.r,s.r,s.r],glass:new library.Glass({style:s.style,scheme:"dark"}),windowActive:i===1?false:null});
-   renderer.draw(surface,{origin:[s.x,s.y],density:dpr,magnification:1,samples:2});
-   await renderer.idle();element.classList.add("lp26-active");
+   const input=i===1?scene:rawScene;
+   if(!sharedRenderer){sharedTarget={width:w,height:h};sharedRenderer=await library.createCanvasRenderer(sharedTarget,input,{offscreen:true});sharedScene=input;}
+   else if(sharedScene!==input){sharedRenderer.updateScene(input);sharedScene=input;}
+   sharedTarget.width=w;sharedTarget.height=h;
+   sharedRenderer.draw(surface,{origin:[s.x,s.y],density:dpr,magnification:1,samples:2});
+   await sharedRenderer.idle();
+   const bytes=await sharedRenderer.readPixels();
+   if(bytes.length!==w*h*4)throw Error("Incomplete LP26 presentation frame");
+   // LP26 readPixels returns encoded, premultiplied RGBA8; the carrier is
+   // opaque in these rectangular views except at the chip's rounded edge.
+   const straight=new Uint8ClampedArray(bytes);
+   for(let k=0;k<straight.length;k+=4){const a=straight[k+3];if(a>0&&a<255)for(let j=0;j<3;j++)straight[k+j]=Math.round(straight[k+j]*255/a);}
+   canvas.getContext("2d").putImageData(new ImageData(straight,w,h),0,0);
+   element.classList.add("lp26-active");
   }
-  body.dataset.lp26Rendered=selected.sourceCommit;
+  delete body.dataset.lp26Error;body.dataset.lp26Rendered=selected.sourceCommit;
   await drawVectors(box,dpr);
- }catch(e){teardown();sourceKey="";status.textContent="LP26 render failed: "+e.message;body.dataset.lp26Error=e.message;}
+ }catch(e){teardown();sourceKey="";delete body.dataset.lp26Rendered;status.textContent="LP26 render failed: "+e.message;body.dataset.lp26Error=e.message;}
  finally{running=false;if(dirty)schedule();}
 }
 function schedule(){dirty=true;if(!running&&!frame)frame=requestAnimationFrame(()=>{frame=0;void draw();});}
@@ -198,7 +212,7 @@ wallpaper.addEventListener("load",schedule);outlet.addEventListener("scroll",sch
 try{
  library=await verifyApi(selected);
 }catch(e){
- selected={sourceCommit:base,version:body.dataset.lp26Version};status.textContent="Selected release unavailable; using "+base.slice(0,8);
+ selected={sourceCommit:base,version:body.dataset.lp26Version};try{localStorage.removeItem(storageKey);}catch{}status.textContent="Selected release unavailable; using "+base.slice(0,8);
  try{library=await verifyApi(selected);}catch(err){status.textContent="LP26 unavailable: "+err.message;}
 }
 if(library)schedule();

@@ -29,3 +29,10 @@ body[data-studio-themes] .project-showcase-title.lp26-vector-active{-webkit-text
 body[data-studio-themes] .lp26-upper{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:1}
 body[data-studio-themes] .lp26-wallpaper{background-image:linear-gradient(rgba(19,20,21,.12),rgba(19,20,21,.12)),url("/assets/home-dashboard/dashboard-cloud-veiled-colorful-fields.avif");background-repeat:no-repeat;background-size:cover;background-color:#262521}
 body[data-studio-themes] .lp26-active.public-projects-back{border-width:0!important}
+
+/* A failed GPU or in-flight load must not expose a blank hero. The
+   background here is the original authored source, not substitute glass. */
+body[data-studio-themes] .project-detail-hero:not(.lp26-active){background-image:linear-gradient(rgba(19,20,21,.12),rgba(19,20,21,.12)),url("/assets/home-dashboard/dashboard-cloud-veiled-colorful-fields.avif")!important;background-size:cover!important;background-position:center!important}
+body[data-studio-themes] .lp26-update{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));box-sizing:border-box;max-width:calc(100% - 24px)}
+body[data-studio-themes] .lp26-update output{min-width:0;flex:1}
+body[data-studio-themes] .lp26-update button{flex:none;min-height:32px}

@@ -45,3 +45,15 @@ also uses the library's native settled clock-gradient vibrancy operation.
 This is not a claim of full native clock-material or silhouette equivalence.
 The old optical shader is not loaded. The original design is the visual
 reference, not exact pixel equivalence. The release update remains manual.
+
+## Pass 30 release and resource lifecycle
+
+The initial bundle is now the independently verified be6d1b75 release
+(run 48013650907). This is a one-time bootstrap update in this corrective
+deployment; future release resolution remains exclusively button-triggered.
+Use one shared offscreen LP26 canvas renderer for the three analytic surfaces,
+with direct LP26 readback and ordinary final pixel presentation. Vector
+evaluators remain library-owned and transient. Validate all advertised
+browser files before switching to a newly selected release. No stale painted
+marker is retained for a failed foreground. No original optical shader is
+used as a fallback.

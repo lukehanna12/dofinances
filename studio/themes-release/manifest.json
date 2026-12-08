@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "version": "0.1.0-rc.6",
-  "sourceCommit": "592ea16abdb3e9770cd2df0109ce209e5e3b95d2",
+  "sourceCommit": "be6d1b75b659622b410ff54d98ad7659f040dfdc",
   "private": true,
   "qualification": "Private distribution artifacts only; not a native-equivalence or comparative-superiority certification.",
   "tools": {
@@ -63,8 +63,8 @@
     },
     {
       "path": "browser/distribution-report.json",
-      "bytes": 15484,
-      "sha256": "4f4f6db33d3e54ec448d95fcf218dc48dba3cde8de7ede4f56576efae5e57164"
+      "bytes": 15488,
+      "sha256": "dab4df52054358fca855929b9274276fa1bc975bb03c0d932d61b7c70077cbf3"
     },
     {
       "path": "browser/half-sampler.wgsl",
@@ -73,8 +73,8 @@
     },
     {
       "path": "browser/index.mjs",
-      "bytes": 415187,
-      "sha256": "d6b6419c7a636cfbe8d47183f9ab9b69839e8e1d81315d6e9875e4e760cbcca1"
+      "bytes": 419361,
+      "sha256": "43b89fe17ed881e35d688818be90f0c666e433d82faf41defd45d7d11583f966"
     },
     {
       "path": "browser/native-affine.mjs",
@@ -118,8 +118,8 @@
     },
     {
       "path": "browser-extensions/distribution-report.json",
-      "bytes": 14309,
-      "sha256": "a00faaa5b59ce98a802892bb66bd6db73cb12a1191f481cee7ed1b8fe5b3241e"
+      "bytes": 14313,
+      "sha256": "f1ff56a79148b71c538c628a4fc0075e0376f25471a00c5e388228342702d51e"
     },
     {
       "path": "browser-extensions/extension-materials-mosaic-tint.wgsl",
@@ -143,13 +143,13 @@
     },
     {
       "path": "dofinances-liquid-plexiglass-26-0.1.0-rc.6.tgz",
-      "bytes": 566991,
-      "sha256": "1b5e2af161cac0668a7a44b248c16caa7ab2172125688cc3d144a1047a23d684"
+      "bytes": 574168,
+      "sha256": "6a7d1f9948cabd3eb6f3bc5292263157f4aab28ff8b76ea9f29ea62b072fb5b0"
     },
     {
       "path": "liquid-plexiglass-26-0.1.0-rc.6.crate",
-      "bytes": 481349,
-      "sha256": "68924195c322d9e3d944297397d16e0ce34e88a250d8a2b96e02cd8660d4ad54"
+      "bytes": 487976,
+      "sha256": "3bbf1a925b787381a4e3a30509b61a76dad841d3f00f94f70089e6f4514fdf69"
     }
   ]
 }
