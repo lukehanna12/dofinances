@@ -188,3 +188,11 @@ body[data-studio-canvas=true] #canvas-text-panel{z-index:2147483644}
 #canvas-scale-panel .canvas-vertical-control select{padding-right:22px;background-position:right 6px center}
 #studio-mosaic-lab [data-section=backdrop] input[type=color]{height:36px;border-radius:10px}
 #canvas-tool-rail .mosaic-simple-tabs hr{margin:2px auto}
+
+/* Selected adaptive lanes retain their original independently assigned
+   colors; the monochrome selection token applies only to ordinary controls. */
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-nav button[aria-pressed=true]{
+ background:color-mix(in srgb,var(--curve-accent) 14%,#181818);color:var(--curve-accent);border-color:var(--curve-accent);
+}
+body[data-studio-canvas=true] #canvas-tool-rail button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+body[data-studio-canvas=true] #canvas-tool-rail button:not([aria-pressed=true]):hover{background:#353535}
