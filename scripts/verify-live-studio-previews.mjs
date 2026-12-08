@@ -517,6 +517,22 @@ try{
       await mouse("mouseMoved",5,5);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock restored after ink proof");
       await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;return true})()');
+      const utilitySelector=".cta6-bottom-action > [data-studio-utility],.cta6-bottom-action > a[data-home-cta-glass]";
+      const utilityState=i=>'(()=>{const n=document.querySelectorAll('+JSON.stringify(utilitySelector)+')['+i+'],r=n.getBoundingClientRect(),c=window.__dashboardWebGPU?.homeCtaGlass?.capsules['+i+'];return {held:n.hasAttribute("data-studio-utility-held"),x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,scale:r.height/n.offsetHeight,tint:parseFloat(getComputedStyle(n).getPropertyValue("--home-cta-tint")),gpu:c?.height,radius:c?.radius}})()';
+      const utilitySettled=(i,scale,held)=>'(()=>{const v='+utilityState(i)+';return v.held==='+held+'&&Math.abs(v.scale-'+scale+')<.003&&Math.abs(v.gpu-v.h)<.18&&Math.abs(v.radius-12*'+scale+')<.18&&Math.abs(v.tint-'+(scale===1?0:1)+')<.01})()';
+      await cmd("Emulation.setDeviceMetricsOverride",{width:800,height:844,deviceScaleFactor:1,mobile:false});
+      await mouse("mouseMoved",5,5);
+      await until('innerWidth===800&&document.body.dataset.homeLayout==="centered"&&!matchMedia("(hover:none) and (pointer:coarse)").matches',"Desktop centered utility layout");
+      for(let i=0;i<3;i++){
+        await until(utilitySettled(i,1,false),"Desktop utility "+i+" at rest");
+        const before=await evalJS(utilityState(i));
+        await mouse("mouseMoved",before.x,before.y);
+        await until(utilitySettled(i,1.08,false),"Desktop utility "+i+" hover enlarges DOM and GPU");
+        assert.ok(await evalJS("document.querySelectorAll("+JSON.stringify(utilitySelector)+")["+i+"].matches(':hover')"),"Actual mouse hover targets utility "+i);
+        await mouse("mouseMoved",5,5);
+        await until(utilitySettled(i,1,false),"Desktop utility "+i+" leave restores rest");
+      }
+      console.log("PASS: all three Studio utility mouse hovers enlarge with synchronized GPU radius and return to rest");
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
       await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
       const touchRest=await settleClock(390,844,after.frame);
@@ -533,9 +549,6 @@ try{
       assert.ok(geometry.every(c=>Math.abs(c.height-54)<.15&&Math.abs(c.radius-12)<.15),JSON.stringify(geometry));
       assert.deepEqual(geometry.map(c=>Math.round(c.width)),[54,100,54]);
       console.log("PASS: Studio utility resting GPU pigment and new rounded geometry on all three touch buttons");
-      const utilitySelector=".cta6-bottom-action > [data-studio-utility],.cta6-bottom-action > a[data-home-cta-glass]";
-      const utilityState=i=>'(()=>{const n=document.querySelectorAll('+JSON.stringify(utilitySelector)+')['+i+'],r=n.getBoundingClientRect(),c=window.__dashboardWebGPU?.homeCtaGlass?.capsules['+i+'];return {held:n.hasAttribute("data-studio-utility-held"),x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,scale:r.height/n.offsetHeight,tint:parseFloat(getComputedStyle(n).getPropertyValue("--home-cta-tint")),gpu:c?.height,radius:c?.radius}})()';
-      const utilitySettled=(i,scale,held)=>'(()=>{const v='+utilityState(i)+';return v.held==='+held+'&&Math.abs(v.scale-'+scale+')<.003&&Math.abs(v.gpu-v.h)<.18&&Math.abs(v.radius-12*'+scale+')<.18&&Math.abs(v.tint-'+(scale===1?0:1)+')<.01})()';
       for(let i=0;i<3;i++){
         const before=await evalJS(utilityState(i));
         await touch("touchStart",before.x,before.y);
@@ -556,18 +569,6 @@ try{
       const touchAfter=await settleClock(390,844,touchRest.frame);assert.ok(touchAfter.maskUploads>=touchRest.maskUploads);assert.equal(touchAfter.geometryBuilds,touchRest.geometryBuilds);assert.equal(touchAfter.coverageMode,"destination-pixel");assert.ok(Math.abs(touchAfter.sampleDensity-touchAfter.maskDpr*touchAfter.scale)<.0001);assert.ok((touchAfter.inFlight||0)<=1);
       console.log("PASS: Studio independent clock text, continuous capped width, former-hover rest, no capsule, hover/press scales, rapid hover and touch drag reuse and responsive glyph coverage "+JSON.stringify({timings,stable,after,touchRest,touchAfter}));
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
-      await cmd("Emulation.setDeviceMetricsOverride",{width:800,height:844,deviceScaleFactor:1,mobile:false});
-      await mouse("mouseMoved",5,5);
-      await until('innerWidth===800&&document.body.dataset.homeLayout==="centered"&&matchMedia("(hover:hover) and (pointer:fine)").matches',"Desktop centered utility layout");
-      for(let i=0;i<3;i++){
-        await until(utilitySettled(i,1,false),"Desktop utility "+i+" at rest");
-        const before=await evalJS(utilityState(i));
-        await mouse("mouseMoved",before.x,before.y);
-        await until(utilitySettled(i,1.08,false),"Desktop utility "+i+" hover enlarges DOM and GPU");
-        await mouse("mouseMoved",5,5);
-        await until(utilitySettled(i,1,false),"Desktop utility "+i+" leave restores rest");
-      }
-      console.log("PASS: all three Studio utility mouse hovers enlarge with synchronized GPU radius and return to rest");
       await cmd("Emulation.setDeviceMetricsOverride",{width:640,height:470,deviceScaleFactor:3,mobile:false});
       await evalJS('window.dispatchEvent(new Event("resize"))');
       await until('window.__dashboardWebGPU?.studioProjectsClock?.maskDpr===3&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"3x destination density");

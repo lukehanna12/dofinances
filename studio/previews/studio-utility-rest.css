@@ -61,15 +61,16 @@ body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[d
   transform-origin:center;
   -webkit-touch-callout:none;
 }
-@media(hover:hover) and (pointer:fine){
-  body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):is(:hover,:focus-visible){
-    transform:scale(1.08);
-    --home-cta-tint:1;
-  }
-  body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):active{
-    transform:scale(1.0476);
-    --home-cta-tint:1;
-  }
+/* Mouse hover is driven by actual pointer interaction, including
+   desktop browsers reporting no primary pointer. Coarse touch overrides
+   below suppress sticky hover and use the explicit hold state. */
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):is(:hover,:focus-visible){
+  transform:scale(1.08);
+  --home-cta-tint:1;
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):active{
+  transform:scale(1.0476);
+  --home-cta-tint:1;
 }
 @media(hover:none) and (pointer:coarse){
   body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):not([data-studio-utility-held]):not(:focus-visible){
