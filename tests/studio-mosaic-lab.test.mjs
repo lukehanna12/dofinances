@@ -207,10 +207,10 @@ test("Adaptive Canvas uses one vertical curve editor and preserves the fixed sha
  assert.ok(colors.every(Boolean));assert.equal(new Set(colors).size,5);
 });
 
-test("Canvas drawer keeps its height and only shows its opener when closed",()=>{
+test("Canvas inspector is dismissible and its toggle remains available",()=>{
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
  const lab=read("mosaic-lab.js"),css=read("mosaic-lab.css"),study=read("mosaic-canvas-study.css");
- assert.match(lab,/toggle\.hidden=open/);assert.doesNotMatch(lab,/Hide controls/);
+ assert.match(lab,/toggle\.hidden=popped/);assert.match(lab,/drawer\.inert=!open/);assert.match(lab,/canvas-tool-rail/);
  assert.match(css,/#studio-mosaic-toggle\[hidden\]\{display:none!important\}/);
  assert.doesNotMatch(css,/#studio-mosaic-drawer\[data-section=adaptive\]\{height:auto\}/);
  assert.match(css,/\.mosaic-adaptive-fields input\{position:absolute;top:-4px/);
@@ -228,4 +228,15 @@ test("Canvas compact controls expose exact grid counts and discrete weight value
  assert.equal(freshSpecimen().fields.grid,1);
  assert.equal(freshSpecimen().fields.italic,false);
  assert.equal(freshSpecimen().fields.underline,false);
+});
+
+test("Canvas perimeter bounds reclaim space when the inspector closes",async()=>{
+ const {canvasStageBounds}=await import("../studio/previews/mosaic-canvas-study.js");
+ const base={width:1280,height:844,headerBottom:56,footerTop:786,railRight:62,mobile:false};
+ const closed=canvasStageBounds(base),open=canvasStageBounds({...base,inspector:{left:936,top:64}});
+ assert.equal(closed.width,1194);assert.equal(open.width,850);assert.equal(closed.height,open.height);
+ assert.ok(closed.x>open.x);
+ const mobile={width:390,height:844,headerBottom:100,footerTop:740,railRight:56,mobile:true};
+ const mc=canvasStageBounds(mobile),mo=canvasStageBounds({...mobile,inspector:{left:64,top:410}});
+ assert.equal(mc.width,mo.width);assert.ok(mc.height>mo.height&&mc.y>mo.y);
 });

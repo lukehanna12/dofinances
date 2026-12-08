@@ -2,7 +2,7 @@
 // specimen, never a landing-page target, timing state or shared preference.
 import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
-import {mountCanvasControls,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
+import {mountCanvasControls,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
@@ -152,23 +152,51 @@ function mount(){
  }
  function commit(){if(!pending)pending=requestAnimationFrame(()=>{pending=0;try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}apply();});}
  const panel=el("section",{id:"studio-mosaic-lab"}),heading=el("h2",{textContent:"Material"}),status=el("p",{role:"status",hidden:true});
- const openKey="dofinances.studio.canvas.simple.drawer.v1";
- function setOpen(value){const open=popped||value;toggle.hidden=open;if(!open&&drawer.contains(document.activeElement))toggle.focus({preventScroll:true});drawer.dataset.open=String(open);drawer.inert=!open;toggle.setAttribute("aria-expanded",String(open));toggle.querySelector("span").textContent="Material controls";if(!popped)try{sessionStorage.setItem(openKey,String(open));}catch{}}
- let initiallyOpen=true;try{initiallyOpen=sessionStorage.getItem(openKey)!=="false";}catch{}setOpen(initiallyOpen);
+ const openKey="dofinances.studio.canvas.inspector.v1";
+ let review=false;
+ function setOpen(value){
+  const open=popped||value;toggle.hidden=popped;
+  if(!open&&drawer.contains(document.activeElement))toggle.focus({preventScroll:true});
+  drawer.dataset.open=String(open);drawer.inert=!open;toggle.setAttribute("aria-expanded",String(open));
+  if(!popped)try{sessionStorage.setItem(openKey,String(open));}catch{}
+  window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
+ }
+ let initiallyOpen=false;try{initiallyOpen=sessionStorage.getItem(openKey)==="true";}catch{}
 
- drawer.addEventListener("keydown",e=>{if(e.key==="Escape"&&!popped){e.preventDefault();setOpen(false);}});
- const reset=el("button",{type:"button",textContent:"Reset all",className:"mosaic-reset-all"}),close=el("button",{type:"button",textContent:popped?"Close window":"Close"}),pop=el("button",{type:"button",textContent:"Pop out"});
- close.onclick=()=>popped?window.close():setOpen(false);
- toggle.onclick=()=>{if(drawer.dataset.open!=="true"){setOpen(true);close.focus({preventScroll:true});}};
- pop.onclick=()=>{const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=yes");if(win){win.focus();setOpen(false);}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
+ drawer.addEventListener("keydown",e=>{if(e.key==="Escape"&&!popped){e.preventDefault();setOpen(false);syncNav();}});
+ const reset=iconButton("reset","Reset all"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton("expand","Pop out");
+ reset.classList.add("mosaic-reset-all");
+ close.onclick=()=>{if(popped)window.close();else{setOpen(false);syncNav();}};
+ toggle.replaceChildren(...iconButton("panel","Toggle inspector").childNodes);toggle.title="Toggle inspector";toggle.setAttribute("aria-label","Toggle inspector");
+ toggle.onclick=()=>{setOpen(drawer.dataset.open!=="true");syncNav();};
+ pop.onclick=()=>{const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=yes");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
  reset.onclick=()=>{model=freshSpecimen();sync();commit();};
  const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},reset,...(popped?[]:[pop]),close));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
  const content=el("div",{className:"mosaic-simple-content"}),groups=[],painters=[];
- panel.append(toolbar,tabs,content,status);drawer.replaceChildren(panel);
+ panel.append(toolbar,...(popped?[tabs]:[]),content,status);drawer.replaceChildren(panel);
+ const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
+ if(!popped){rail.append(tabs);document.body.append(rail);}
+ const reviewButton=el("button",{type:"button",id:"canvas-review-all",textContent:"Review all",ariaPressed:"false"});
+ reviewButton.onclick=()=>{review=!review;setOpen(true);showPages();};
  let current="text";
- function activate(key){current=key;drawer.dataset.section=key;drawer.scrollTop=0;for(const g of groups){g.page.hidden=g.key!==key;g.button.setAttribute("aria-pressed",String(g.key===key));}}
- function group(key,title){const page=el("section",{className:"mosaic-simple-page"}),button=el("button",{type:"button",textContent:title});page.dataset.section=key;button.onclick=()=>activate(key);tabs.append(button);content.append(page);const grid=el("div",{className:"mosaic-simple-grid"});page.append(grid);groups.push({key,page,button});return grid;}
+ function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(!review&&g.key===current&&drawer.dataset.open==="true"));}
+ function showPages(){
+  drawer.dataset.section=current;drawer.dataset.review=String(review);drawer.scrollTop=0;
+  heading.textContent=review?"All controls":groups.find(g=>g.key===current)?.title||"Material";
+  reviewButton.textContent=review?"Canvas view":"Review all";reviewButton.setAttribute("aria-pressed",String(review));
+  for(const g of groups)g.page.hidden=!review&&g.key!==current;
+  syncNav();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
+ }
+ function activate(key,open=true){current=key;review=false;if(open)setOpen(true);showPages();}
+ function group(key,title){
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"font",tint:"drop",edge:"sun",optics:"lens",adaptive:"graph"})[key],title);
+  page.dataset.section=key;button.dataset.section=key;
+  button.onclick=()=>{if(!popped&&!review&&current===key&&drawer.dataset.open==="true"){setOpen(false);syncNav();}else activate(key);};
+  tabs.append(button);content.append(page);
+  if(!popped)page.append(el("h3",{className:"canvas-review-heading",textContent:title}));
+  const grid=el("div",{className:"mosaic-simple-grid"});page.append(grid);groups.push({key,title,page,button});return grid;
+ }
  function row(grid,label,description,control){const wrap=el("label",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),control);if(description)wrap.append(el("small",{textContent:description}));grid.append(wrap);return wrap;}
  function textField(grid,label,key,type,options){const input=type==="select"?el("select"):el("input",{type});input.setAttribute("aria-label",label);if(type==="select")for(const s of options)input.append(el("option",{value:s,textContent:s}));row(grid,label,"",input);painters.push(()=>{if(type==="checkbox")input.checked=Boolean(model.fields[key]);else input.value=model.fields[key];});input.addEventListener(type==="text"?"input":"change",()=>{model.fields[key]=type==="checkbox"?input.checked:input.value;commit();});}
  function slider(grid,label,key,min,max,step,description,bucket="material"){
@@ -182,8 +210,8 @@ function mount(){
  }
  // Typography and pigment live in the dedicated compact panels. Detached
  // material controls retain a local typography tab for editing the same model.
+ const text=group("text",popped?"Text":"Typography");
  if(popped){
-  const text=group("text","Text");
   textField(text,"Text","text","text");slider(text,"Font size (px)","size",8,240,1,"Logical glyph size.","fields");
   textField(text,"Font family","font","select",FONT_FAMILIES);
   textField(text,"Font weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
@@ -205,12 +233,15 @@ function mount(){
  painters.push(mountAdaptive(adaptive,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
  function sync(){for(const paint of painters)paint();}
  if(!popped){
-  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},save:()=>{try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}commit();}}));
+  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},save:()=>{try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}commit();},textHost:text,tintHost:tint,openTint:()=>activate("tint")}));
+  const backdrop=iconButton("image","Backdrop");backdrop.onclick=()=>document.querySelector("#mosaic-canvas-study select")?.focus();
+  const resetRail=iconButton("reset","Reset all");resetRail.onclick=()=>reset.click();
+  rail.append(el("hr"),backdrop,el("div",{className:"canvas-rail-spacer"}),resetRail);
   window.addEventListener("dofinances:canvas-layout",apply);
  }
- sync();activate(popped?"text":"tint");apply();
+ sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- if(!popped)mountCanvasStudy();
+ if(!popped)mountCanvasStudy({toggle,reviewButton});
  window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY){model=readSpecimen();sync();apply();}});
 }
 if(typeof document!=="undefined"&&document.body.dataset.studioCanvas==="true")mount();

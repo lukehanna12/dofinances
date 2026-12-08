@@ -18,8 +18,16 @@ export function backdropSVG(name,color="#61758c"){
  else return null;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${body}</svg>`;
 }
+// Keep the optical specimen centered in the unobstructed rectangle, not
+// in the full viewport and not beneath a hidden inspector.
+export function canvasStageBounds({width,height,headerBottom,footerTop,railRight,inspector,mobile}){
+ const left=railRight+12,top=headerBottom+10;
+ const right=Math.max(left+40,inspector&&!mobile?inspector.left-12:width-12);
+ const bottom=Math.max(top+40,inspector&&mobile?inspector.top-10:Math.min(height,footerTop)-10);
+ return {width:right-left,height:bottom-top,x:(left+right)/2,y:(top+bottom)/2};
+}
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props);
-export function mountCanvasStudy(){
+export function mountCanvasStudy({toggle,reviewButton}={}){
  if(document.getElementById("mosaic-canvas-study"))return;
  const defaults={backdrop:"gradient",color:"#61758c"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
@@ -27,12 +35,13 @@ export function mountCanvasStudy(){
  if(!BACKDROPS.includes(cfg.backdrop)){const old={black:"#000000",charcoal:"#202020",gray:"#808080",white:"#ffffff"};if(old[cfg.backdrop]){cfg.color=old[cfg.backdrop];cfg.backdrop="color";}else cfg.backdrop=defaults.backdrop;}
  cfg.color=hex(cfg.color);
  const root=make("section",{id:"mosaic-canvas-study"});root.setAttribute("aria-label","Mosaic evaluation backdrop");
- const title=make("strong",{textContent:"Mosaic | Canvas"});
+ const title=make("strong",{textContent:"Canvas"});
  const backdrop=make("select");backdrop.setAttribute("aria-label","Backdrop");
  for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Original photograph",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Custom color",gradient:"Luminance ramp",bands:"Grayscale steps",checker:"Checkerboard",spectrum:"Color boundaries"})[k]}));
  const label=make("label");label.append(make("span",{textContent:"Backdrop"}),backdrop);
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
- root.append(title,label,color);
+ const actions=make("div",{className:"canvas-header-actions"});if(reviewButton)actions.append(reviewButton);if(toggle)actions.append(toggle);
+ root.append(title,label,color,actions);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null;
@@ -49,23 +58,23 @@ export function mountCanvasStudy(){
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}
  }
  backdrop.onchange=()=>{cfg.backdrop=backdrop.value;sync();};color.onchange=()=>{cfg.color=color.value;sync();};sync();
- const drawer=document.getElementById("studio-mosaic-drawer"),toolbar=document.getElementById("canvas-text-panel"),theme=document.getElementById("canvas-theme-panel"),side=document.getElementById("canvas-scale-panel");
+ const drawer=document.getElementById("studio-mosaic-drawer"),toolbar=document.getElementById("canvas-text-panel"),rail=document.getElementById("canvas-tool-rail");
  let last="";
  function positionSpecimen(){
   const headerRect=root.getBoundingClientRect();
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
-  const top=headerRect.bottom+10,bottom=drawer?.dataset.open==="true"?innerHeight-drawer.offsetHeight:innerHeight-44;
-  document.body.style.setProperty("--canvas-tools-bottom",Math.max(8,innerHeight-bottom+6)+"px");
-  const stageBottom=(toolbar?.getBoundingClientRect().top||bottom)-10;
-  const left=side?side.getBoundingClientRect().right+12:12;
-  const right=theme&&innerWidth>930?Math.min(innerWidth-12,theme.getBoundingClientRect().left-12):innerWidth-12;
-  const values=[Math.max(40,right-left),Math.max(40,stageBottom-top),Math.max(top,(top+stageBottom)/2),(left+right)/2];
+  const top=headerRect.bottom+10;
+  document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
+  const toolbarRect=toolbar.getBoundingClientRect();
+  document.body.style.setProperty("--canvas-footer-height",Math.max(0,innerHeight-toolbarRect.top)+"px");
+  const stage=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop:toolbarRect.top,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:720px)").matches});
+  const values=[stage.width,stage.height,stage.y,stage.x];
   const next=values.join(",");if(last===next)return;last=next;
   for(const [key,value] of Object.entries({"--canvas-stage-width":values[0],"--canvas-stage-height":values[1],"--canvas-live-center":values[2],"--canvas-specimen-x":values[3]+"px"}))document.body.style.setProperty(key,typeof value==="number"?value+"px":value);
   window.dispatchEvent(new Event("dofinances:canvas-layout"));
  }
- const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,toolbar,theme,side])if(n)observer.observe(n);
- if(drawer)new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open"]});
+ const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,toolbar,rail])if(n)observer.observe(n);
+ if(drawer)new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open","data-review"]});
  window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen);
  window.addEventListener("resize",positionSpecimen,{passive:true});positionSpecimen();
 }

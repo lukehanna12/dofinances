@@ -4,18 +4,19 @@ export const GRID_COUNTS=Object.freeze([1,3,5,8]);
 export const FONT_WEIGHTS=Object.freeze([100,200,300,400,500,600,700,800,900,950]);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)));
 const el=(tag,props={},...children)=>{const e=Object.assign(document.createElement(tag),props);e.append(...children);return e;};
-const icons={font:'<path d="M4 19 11 5l7 14M7 14h8M18 9h3m-1.5 0v10"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',pipette:'<path d="m14 5 5 5M4 20l2-5L17 4a2 2 0 0 1 3 3L9 18l-5 2Z"/>',reset:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',bold:'<path d="M6 4h8a4 4 0 0 1 0 8H6zm0 8h9a4 4 0 0 1 0 8H6z"/>',italic:'<path d="M11 4h8M5 20h8M15 4 9 20"/>',underline:'<path d="M5 4v9a7 7 0 0 0 14 0V4M4 21h16"/>'};
-const iconButton=(name,label)=>{const b=el("button",{type:"button",title:label,ariaLabel:label});b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';return b;};
+const icons={panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',drop:'<path d="M12 3c-3 5-7 8-7 12a7 7 0 0 0 14 0c0-4-4-7-7-12Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',lens:'<circle cx="12" cy="12" r="9"/><path d="m5 7 14 10M7 19 17 5"/>',graph:'<path d="M3 4v17h18M5 16l5-5 4 3 6-8"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',expand:'<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7m0 7 7-7"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',font:'<path d="M4 19 11 5l7 14M7 14h8M18 9h3m-1.5 0v10"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',pipette:'<path d="m14 5 5 5M4 20l2-5L17 4a2 2 0 0 1 3 3L9 18l-5 2Z"/>',reset:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',bold:'<path d="M6 4h8a4 4 0 0 1 0 8H6zm0 8h9a4 4 0 0 1 0 8H6z"/>',italic:'<path d="M11 4h8M5 20h8M15 4 9 20"/>',underline:'<path d="M5 4v9a7 7 0 0 0 14 0V4M4 21h16"/>'};
+export const iconButton=(name,label)=>{const b=el("button",{type:"button",title:label,ariaLabel:label});b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';return b;};
 const parseHex=value=>{let h=String(value).trim().replace(/^#/,"");if(/^[a-f0-9]{3}$/i.test(h))h=[...h].map(x=>x+x).join("");return /^[a-f0-9]{6}$/i.test(h)?[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)):null;};
 const hex=rgb=>"#"+rgb.map(n=>Math.round(clamp(n,0,255)).toString(16).padStart(2,"0")).join("");
 export function rgbToHSV(rgb){const [r,g,b]=rgb.map(n=>n/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;return [d?(max===r?(g-b)/d+(g<b?6:0):max===g?(b-r)/d+2:(r-g)/d+4)*60:0,max?d/max:0,max];}
 export function hsvToRGB(h,s,v){h=((h%360)+360)%360/60;const i=Math.floor(h),f=h-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s);return [[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i].map(x=>Math.round(255*x));}
-export function mountCanvasControls({read,write,save}){
+export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}){
  const panel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel",ariaLabel:"Theme color control"});
- const header=el("div",{className:"canvas-theme-header"},el("strong",{textContent:"Theme Color Control"}));
- const collapse=el("button",{type:"button",textContent:"−",ariaLabel:"Collapse theme color controls",ariaExpanded:"true"});header.append(collapse);
+ const tintEnabled=el("button",{type:"button",ariaLabel:"Enable tint"});
+ const header=el("div",{className:"canvas-theme-header"},el("strong",{textContent:"Tint color"}),tintEnabled);
+ tintEnabled.onclick=()=>{write("tint","enabled",!read().tint.enabled);sync();};
  const body=el("div",{className:"canvas-theme-body"}),family=el("select",{ariaLabel:"Font family"});for(const font of FONT_FAMILIES)family.append(el("option",{value:font,textContent:font}));
- body.append(family);
+ textHost.append(el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font family"}),family));
  const map=el("div",{id:"canvas-color-map",role:"presentation"},el("div",{className:"canvas-color-white"}),el("div",{className:"canvas-color-black"}),el("span",{className:"canvas-color-marker"}));
  const hue=el("input",{type:"range",min:"0",max:"360",step:"1",ariaLabel:"Hue",id:"canvas-color-hue"});
  body.append(map,hue);
@@ -46,15 +47,21 @@ export function mountCanvasControls({read,write,save}){
  const styles=el("section",{id:"canvas-format-panel",className:"canvas-control-panel",ariaLabel:"Text formatting"});
  const formatButtons=["bold","italic","underline"].map(k=>{const b=iconButton(k,k[0].toUpperCase()+k.slice(1));b.onclick=()=>{write("fields",k,!read().fields[k]);sync();};styles.append(b);return b;});
  const vertical=el("section",{id:"canvas-scale-panel",className:"canvas-control-panel",ariaLabel:"Scale and weight"});
- function verticalSlider(label,min,max,step){const output=el("output"),input=el("input",{type:"range",min:String(min),max:String(max),step:String(step),ariaLabel:label});input.setAttribute("aria-orientation","vertical");vertical.append(el("label",{className:"canvas-vertical-control"},el("span",{textContent:label}),output,input));return {output,input};}
+ function verticalSlider(label,min,max,step){const output=el("output"),input=el("input",{type:"range",min:String(min),max:String(max),step:String(step),ariaLabel:label});input.setAttribute("aria-orientation","horizontal");vertical.append(el("label",{className:"canvas-vertical-control"},el("span",{textContent:label}),output,input));return {output,input};}
  const scale=verticalSlider("Scale",.25,3,.01),weight=verticalSlider("Weight",0,FONT_WEIGHTS.length-1,1);
- document.body.append(panel,toolbar,styles,vertical);
+ const swatch=el("button",{type:"button",ariaLabel:"Tint and color",title:"Tint and color",className:"canvas-tint-swatch"},el("span"));
+ swatch.onclick=openTint;
+ // Keep the live inputs and their handlers; only change their layout ownership.
+ toolbar.prepend(swatch);toolbar.append(styles);
+ tintHost.prepend(panel);textHost.append(vertical);
+ document.body.append(toolbar);
  let h=0,s=0,v=1,previous="";
  function sync(){
   const m=read(),f=m.fields,t=m.tint,rgb=parseHex(t.hex)||[255,255,255];
   if(t.hex!==previous){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];previous=t.hex;}
   map.style.backgroundColor="hsl("+h+" 100% 50%)";map.querySelector(".canvas-color-marker").style.cssText="left:"+(100*s)+"%;top:"+(100*(1-v))+"%";
-  hue.value=h;const values=[...rgb,t.enabled?t.alpha:0];
+  hue.value=h;const values=[...rgb,t.alpha];
+  tintEnabled.textContent=t.enabled?"On":"Off";tintEnabled.setAttribute("aria-pressed",String(t.enabled));swatch.firstElementChild.style.background=t.hex;swatch.setAttribute("aria-pressed",String(t.enabled));
   channels.forEach(({number,slider},i)=>{if(document.activeElement!==number)number.value=values[i];slider.value=values[i];});
   if(document.activeElement!==hexField)hexField.value=hex(rgb);
   family.value=f.font;fontOptions.forEach((b,i)=>b.setAttribute("aria-pressed",String(FONT_FAMILIES[i]===f.font)));
@@ -86,12 +93,5 @@ export function mountCanvasControls({read,write,save}){
  text.oninput=()=>write("fields","text",text.value);
  scale.input.oninput=()=>{write("fields","scale",Number(scale.input.value));sync();};
  weight.input.oninput=()=>{write("fields","weight",String(FONT_WEIGHTS[Number(weight.input.value)]));sync();};
- function setCollapsed(collapsed){body.hidden=collapsed;collapse.textContent=collapsed?"+":"−";collapse.setAttribute("aria-expanded",String(!collapsed));collapse.setAttribute("aria-label",collapsed?"Expand theme color controls":"Collapse theme color controls");}
- collapse.onclick=()=>setCollapsed(!body.hidden);setCollapsed(matchMedia("(max-width:700px)").matches);
- let drag=null;
- header.addEventListener("pointerdown",e=>{if(e.target===collapse||e.button!==0||!e.isPrimary)return;const r=panel.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};header.setPointerCapture(e.pointerId);});
- header.addEventListener("pointermove",e=>{if(!drag||!header.hasPointerCapture(e.pointerId))return;panel.style.right="auto";panel.style.left=clamp(e.clientX-drag.x,0,innerWidth-panel.offsetWidth)+"px";panel.style.top=clamp(e.clientY-drag.y,0,innerHeight-panel.offsetHeight)+"px";});
- for(const type of ["pointerup","pointercancel","lostpointercapture"])header.addEventListener(type,()=>{drag=null;window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));});
- window.addEventListener("resize",()=>{if(panel.style.left){const r=panel.getBoundingClientRect();panel.style.left=clamp(r.left,0,Math.max(0,innerWidth-r.width))+"px";panel.style.top=clamp(r.top,0,Math.max(0,innerHeight-r.height))+"px";}});
  sync();return sync;
 }
