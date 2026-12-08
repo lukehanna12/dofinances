@@ -301,3 +301,12 @@ test("Canvas header uses a shared chip geometry and a stable midpoint with an ou
  assert.match(study,/M4 12A8 8 0 1 1 6\.34314575 17\.65685425M4 6v6h6/);
  assert.match(study,/reducedMotion\.addEventListener\("change"/);
 });
+
+test("Canvas swatch presses recolor the shared two-pixel border in place",()=>{
+ const css=readFileSync(new URL("../studio/previews/canvas-controls.css",import.meta.url),"utf8");
+ assert.ok(css.includes("--canvas-swatch-edge:2px;--canvas-swatch-chip-edge:1px;--canvas-swatch-radius:6px;"));
+ assert.ok(css.includes("border:var(--canvas-swatch-edge) solid var(--canvas-line);border-radius:var(--canvas-swatch-radius)"));
+ assert.ok(css.includes(".canvas-tint-swatch:is(:active,:focus-within){border-color:#fff;outline:none}"));
+ assert.ok(css.includes("--canvas-swatch-radius:9px;"));
+ assert.ok(!css.includes(".canvas-tint-swatch:focus-within{outline:2px solid"));
+});
