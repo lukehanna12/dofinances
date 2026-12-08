@@ -862,7 +862,8 @@ test("Studio landing enlarges glyphs, core, and matches its neighboring lattice"
   assert.match(css,/width:52%;height:52%/);
   assert.match(css,/width:calc\(70% \+ 1\.4px\);height:calc\(70% \+ 1\.4px\)/);
   const html=readFileSync(join(dir,"landing-page.html"),"utf8");
-  assert.match(html,/data-studio-utility="downloads"[^]*?stroke-width="1.8"[^]*?M14 21H4/);
+  assert.match(html,/data-studio-utility="downloads"[^>]*><svg[^>]*stroke-width="2"[^>]*><path d="M21 15v4/);
+  assert.match(html,/data-studio-utility="settings"[^>]*><svg[^>]*stroke-width="2"[^>]*><path d="M12.22 2/);
   const glow=await import(new URL("file://"+join(dir,"assets/public-home-icon-glow.js")));
   const tile={left:0,top:0,width:950/11,height:950/11};
   const reach=glow.glowInteractionRect(tile),core=glow.glowCoreRect(tile);
