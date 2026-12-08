@@ -146,6 +146,9 @@ export function packageStudio(output,{utilityRestColor=true}={}){
         if(index>=0)referenceIconData.set(routeScreenLanes(routeScreen,routeReferenceScreen,dpr),(tileCount+index)*GLASS_ICON_FLOATS);
       }`);
   gpu=once(gpu,'const shareGlyph=sharedReference&&glyphVectorIndex>0;','const shareGlyph=sharedReference&&glyphVectorIndex>0&&glyphMaskOwner!==routeScreen?.owner;');
+  if(utilityRestColor)gpu=once(gpu,
+    'return studioNavAnimating||homeGroupOpacity>.001',
+    'return panes.some(node=>node.hasAttribute("data-home-cta-glass")&&node.getAnimations().some(a=>a.playState==="running"))||studioNavAnimating||homeGroupOpacity>.001');
   writeFileSync(renderer,gpu);
   const textPath=join(dash,"dashboard-glass-text.js");
   let text=readFileSync(textPath,"utf8");

@@ -53,3 +53,40 @@ body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[d
   /* The shader owns the same 1px outline on touch, not a second DOM edge. */
   border-color:transparent!important;
 }
+
+/* The same enlarged shape drives DOM paint, live GPU SDF and hit testing.
+   Desktop hold keeps a small compression relative to hover, not rest.
+   Touch hold is explicit because :active can be deferred on mobile. */
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]){
+  transform-origin:center;
+  -webkit-touch-callout:none;
+}
+@media(hover:hover) and (pointer:fine){
+  body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):is(:hover,:focus-visible){
+    transform:scale(1.08);
+    --home-cta-tint:1;
+  }
+  body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):active{
+    transform:scale(1.0476);
+    --home-cta-tint:1;
+  }
+}
+@media(hover:none) and (pointer:coarse){
+  body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):not([data-studio-utility-held]):not(:focus-visible){
+    transform:scale(1);
+    --home-cta-tint:0;
+  }
+  body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):is([data-studio-utility-held],:focus-visible){
+    transform:scale(1.08);
+    --home-cta-tint:1;
+  }
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"] .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"])[data-studio-utility-held]{
+  transform:scale(1.08);
+  --home-cta-tint:1;
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-home-layout="centered"]:not([data-gpu-scene="ready"]) .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"])[data-studio-utility-held]{
+  background:rgba(17,63,36,.55);
+  -webkit-backdrop-filter:blur(12px) saturate(1.12);
+  backdrop-filter:blur(12px) saturate(1.12);
+}

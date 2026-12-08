@@ -90,6 +90,40 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
     drawer.append(panel);
 
   }
+  // Touch feedback for the centered utility row only. The CSS transform
+  // changes the actual DOM bounds; the shared GPU resolver reads those
+  // bounds and scales the corner radii in every optical frame.
+  if(document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioCanvas!=="true"){
+    const utilities=[...document.querySelectorAll(".cta6-bottom-action > .studio-utility-square,.cta6-bottom-action > a[data-home-cta-glass]")];
+    let held=null;
+    const clearUtility=()=>{
+      if(!held)return;
+      delete held.node.dataset.studioUtilityHeld;held=null;wake();
+    };
+    for(const node of utilities){
+      node.addEventListener("pointerdown",event=>{
+        if(event.pointerType!=="touch"||!event.isPrimary||event.button!==0||document.body.dataset.homeLayout!=="centered")return;
+        clearUtility();held={node,id:event.pointerId};node.dataset.studioUtilityHeld="";wake();
+      },{passive:true});
+      // Prevent the link-preview callout only during a touch hold. Mouse
+      // context menus and keyboard behavior keep their normal semantics.
+      node.addEventListener("contextmenu",event=>{if(held?.node===node)event.preventDefault();});
+      node.addEventListener("lostpointercapture",event=>{if(held?.id===event.pointerId)clearUtility();});
+      for(const type of ["transitionrun","transitionend","transitioncancel"])
+        node.addEventListener(type,event=>{if(event.propertyName==="transform"||event.propertyName==="--home-cta-tint")wake();});
+    }
+    window.addEventListener("pointermove",event=>{
+      if(held?.id!==event.pointerId)return;
+      const r=held.node.getBoundingClientRect();
+      if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)clearUtility();
+    },{passive:true});
+    for(const type of ["pointerup","pointercancel"])
+      window.addEventListener(type,event=>{if(held?.id===event.pointerId)clearUtility();},{passive:true});
+    for(const type of ["blur","pagehide","dofinances:public-route-mounted"])window.addEventListener(type,clearUtility);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)clearUtility();});
+    new MutationObserver(()=>{if(document.body.dataset.homeLayout!=="centered")clearUtility();})
+      .observe(document.body,{attributes:true,attributeFilter:["data-home-layout"]});
+  }
   // Keep original pointer/click effects: prevent only navigation default
   // actions. The copied public router also refuses every route push.
   if(document.body.dataset.studioPreview==="landing-page"||document.body.dataset.studioPreview==="project-example"){
