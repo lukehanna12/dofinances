@@ -583,14 +583,14 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-channels{
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row{
- grid-template-columns:16px minmax(0,1fr);grid-template-rows:24px 22px;column-gap:4px;row-gap:0;min-width:0;
+ grid-template-columns:12px minmax(0,1fr) 36px;grid-template-rows:28px;column-gap:3px;row-gap:0;min-width:0;
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row>span{grid-column:1;grid-row:1}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row input[type=number]{
- grid-column:2;grid-row:1;justify-self:end;width:46px;max-width:100%;height:24px;min-height:24px;padding:1px 3px;font-size:12px;
+ grid-column:3;grid-row:1;justify-self:end;width:36px;max-width:100%;height:26px;min-height:26px;padding:1px 2px;font-size:12px;
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row input[type=range]{
- grid-column:1/-1;grid-row:2;height:22px;min-height:22px;
+ grid-column:2;grid-row:1;height:28px;min-height:28px;
 }
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel .canvas-hex-row{gap:4px;align-items:center}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel .canvas-hex-row>span{flex:none}
@@ -609,17 +609,23 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel .canvas-col
 @media(max-width:840px) and (min-height:451px),(max-width:599px){
  body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer,
  body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-review=true]{
- height:min(max(326px,43dvh),calc(100dvh - var(--canvas-header-bottom) - 68px));
+ height:min(max(360px,43dvh),calc(100dvh - var(--canvas-header-bottom) - 68px));
  }
 }
 @media(pointer:coarse){
- body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row{grid-template-rows:24px 36px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row{grid-template-rows:36px}
  body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row input[type=range]{height:36px;min-height:36px}
  body[data-studio-canvas=true] #studio-mosaic-lab #canvas-color-map{height:60px}
 }
 @media(max-height:450px){
  body[data-studio-canvas=true] #studio-mosaic-lab #canvas-color-map{height:46px}
- body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row{grid-template-rows:22px 22px}
- body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row input[type=range]{height:22px;min-height:22px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row{grid-template-rows:26px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-row input[type=range]{height:26px;min-height:26px}
  body[data-studio-canvas=true] #studio-mosaic-lab #canvas-color-hue{height:22px;min-height:22px}
+}
+
+@media(max-width:400px){
+ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel .canvas-theme-body{gap:4px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-channels{column-gap:6px}
+ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-color-map{height:48px}
 }
