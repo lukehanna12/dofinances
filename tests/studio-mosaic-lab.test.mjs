@@ -302,11 +302,13 @@ test("Canvas header uses a shared chip geometry and a stable midpoint with an ou
  assert.match(study,/reducedMotion\.addEventListener\("change"/);
 });
 
-test("Canvas swatch presses recolor the shared two-pixel border in place",()=>{
+test("Canvas swatches use a single two-pixel border on the visible chip",()=>{
  const css=readFileSync(new URL("../studio/previews/canvas-controls.css",import.meta.url),"utf8");
- assert.ok(css.includes("--canvas-swatch-edge:2px;--canvas-swatch-chip-edge:1px;--canvas-swatch-radius:6px;"));
- assert.ok(css.includes("border:var(--canvas-swatch-edge) solid var(--canvas-line);border-radius:var(--canvas-swatch-radius)"));
- assert.ok(css.includes(".canvas-tint-swatch:is(:active,:focus-within){border-color:#fff;outline:none}"));
- assert.ok(css.includes("--canvas-swatch-radius:9px;"));
+ assert.ok(css.includes("--canvas-swatch-edge:2px;--canvas-swatch-radius:4px;"));
+ assert.ok(css.includes("border:0;border-radius:0;background:transparent;padding:0;cursor:pointer"));
+ assert.ok(css.includes("border-radius:var(--canvas-swatch-radius);border:var(--canvas-swatch-edge) solid var(--canvas-line)"));
+ assert.ok(css.includes(".canvas-tint-swatch:is(:active,:focus-within)>span{border-color:#fff}"));
+ assert.ok(css.includes("--canvas-swatch-radius:5.5px;"));
+ assert.ok(css.includes("width:100%;height:100%;place-items:end"));
  assert.ok(!css.includes(".canvas-tint-swatch:focus-within{outline:2px solid"));
 });

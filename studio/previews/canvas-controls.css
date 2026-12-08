@@ -526,25 +526,30 @@ body[data-studio-canvas=true] #canvas-backdrop-color[hidden]{display:none}
 /* One swatch geometry and paint contract for the two tint inputs. */
 body[data-studio-canvas=true]{
  --canvas-swatch-width:32px;--canvas-swatch-height:32px;--canvas-swatch-chip:22px;
- --canvas-swatch-edge:2px;--canvas-swatch-chip-edge:1px;--canvas-swatch-radius:6px;
+ --canvas-swatch-edge:2px;--canvas-swatch-radius:4px;
 }
 body[data-studio-canvas=true] :is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch{
  box-sizing:border-box;position:relative;display:grid;place-items:center;
  width:var(--canvas-swatch-width);height:var(--canvas-swatch-height);min-height:0;
- border:var(--canvas-swatch-edge) solid var(--canvas-line);border-radius:var(--canvas-swatch-radius);background:var(--canvas-control);padding:0;cursor:pointer
+ border:0;border-radius:0;background:transparent;padding:0;cursor:pointer
 }
 body[data-studio-canvas=true] :is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch>span{
  box-sizing:border-box;display:block;width:var(--canvas-swatch-chip);height:var(--canvas-swatch-chip);
- border-radius:4px;border:var(--canvas-swatch-chip-edge) solid var(--canvas-line)
+ border-radius:var(--canvas-swatch-radius);border:var(--canvas-swatch-edge) solid var(--canvas-line);background-clip:padding-box
 }
-:is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch[aria-pressed=false] span{position:relative;opacity:.65}
+:is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch[aria-pressed=false] span{position:relative}
+:is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch[aria-pressed=false] span::before{
+ content:"";position:absolute;inset:0;border-radius:max(0px,calc(var(--canvas-swatch-radius) - var(--canvas-swatch-edge)));
+ background:rgba(24,24,27,.35);pointer-events:none
+}
 :is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch[aria-pressed=false] span::after{content:"";position:absolute;left:1px;right:1px;top:50%;height:1.5px;background:#ee5a60;transform:rotate(-45deg)}
 body[data-studio-canvas=true] :is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch input[type=color]{
  position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;padding:0;border:0
 }
-/* Press and keyboard/native-picker focus recolor the existing 2px border.
-   No extra ring, offset, radius change or layout movement. */
-body[data-studio-canvas=true] :is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch:is(:active,:focus-within){border-color:#fff;outline:none}
+/* Only the visible color chip has a border. Recolor that same 2px
+   stroke on press/focus, including when tint is disabled. */
+body[data-studio-canvas=true] :is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch:is(:active,:focus-within)>span{border-color:#fff}
+body[data-studio-canvas=true] :is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch:focus-within{outline:none}
 body[data-studio-canvas=true] :is(#canvas-backdrop-color,#canvas-bottom-tint) .canvas-tint-swatch input[type=color]:focus-visible{outline:none}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-actions{justify-content:flex-end}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-color-actions button{flex:none}
@@ -846,19 +851,19 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card{
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px;pointer-events:none}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-card[aria-pressed=true]{border:1px solid #fff;background:transparent}
-/* Bottom tint: a fixed square with concentric corners at every viewport.
-   Keep the shared paint, disabled indicator, and native color input;
-   the positioning box itself contributes no additional painted layer. */
+/* Bottom tint: preserve the 36px hit target but anchor the single visible
+   chip to its bottom-right corner. Its painted edge, not an empty frame,
+   now meets the zoom panel baseline and the right-side margin. */
 body[data-studio-canvas=true] #canvas-bottom-tint{
  position:fixed;z-index:2147483642;box-sizing:border-box;
  width:36px;height:36px;padding:0;border:0;background:none;box-shadow:none;border-radius:0;
- --canvas-swatch-radius:9px;
+ --canvas-swatch-radius:5.5px;
 }
 body[data-studio-canvas=true] #canvas-bottom-tint .canvas-tint-swatch{
- width:100%;height:100%;border-radius:var(--canvas-swatch-radius)
+ width:100%;height:100%;place-items:end
 }
 body[data-studio-canvas=true] #canvas-bottom-tint .canvas-tint-swatch>span{
- width:29px;height:29px;border-radius:5.5px
+ width:29px;height:29px
 }
 
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-format-panel{width:100%;justify-content:flex-start}

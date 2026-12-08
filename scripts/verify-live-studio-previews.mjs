@@ -177,24 +177,23 @@ try{
     const dock=await evalJS('(()=>{const z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {delta:Math.abs(z.bottom-t.bottom),right:t.left>z.right}})()');
     assert.ok(dock.delta<1&&dock.right,JSON.stringify(dock));
     const verifySwatchOutline=async(id,radius)=>{
-      const result=await evalJS('(()=>{const n=document.querySelector("#'+id+' .canvas-tint-swatch"),i=n.querySelector("input");const read=()=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return {width:s.borderTopWidth,color:s.borderTopColor,radius:s.borderRadius,outline:s.outlineStyle,rect:[r.x,r.y,r.width,r.height],chip:getComputedStyle(n.querySelector("span")).borderTopWidth}};i.blur();const rest=read();i.focus({preventScroll:true});const focused=read();i.blur();return {rest,focused,restored:read()}})()');
-      assert.equal(result.rest.width,"2px");assert.equal(result.rest.color,"rgb(39, 39, 42)");assert.equal(result.rest.radius,radius);assert.equal(result.rest.chip,"1px");
+      const result=await evalJS('(()=>{const n=document.querySelector("#'+id+' .canvas-tint-swatch"),i=n.querySelector("input");const read=()=>{const c=n.querySelector("span"),s=getComputedStyle(c),w=getComputedStyle(n),r=c.getBoundingClientRect();return {width:s.borderTopWidth,color:s.borderTopColor,radius:s.borderRadius,outline:w.outlineStyle,rect:[r.x,r.y,r.width,r.height],outer:w.borderTopWidth,background:w.backgroundColor}};i.blur();const rest=read();i.focus({preventScroll:true});const focused=read();i.blur();return {rest,focused,restored:read()}})()');
+      assert.equal(result.rest.width,"2px");assert.equal(result.rest.color,"rgb(39, 39, 42)");assert.equal(result.rest.radius,radius);assert.equal(result.rest.outer,"0px");assert.equal(result.rest.background,"rgba(0, 0, 0, 0)");
       assert.deepEqual(result.focused,{...result.rest,color:"rgb(255, 255, 255)"},"White focus border occupies the same geometry");assert.equal(result.focused.outline,"none");
       assert.deepEqual(result.restored,result.rest,"Blur restores the grey border");
     };
     const verifyTintSwatch=async()=>{
-      await verifySwatchOutline("canvas-bottom-tint","9px");
+      await verifySwatchOutline("canvas-bottom-tint","5.5px");
       const g=await evalJS('(()=>{const read=id=>{const w=document.getElementById(id),n=w.querySelector(".canvas-tint-swatch"),c=n.querySelector("span"),r=n.getBoundingClientRect(),q=c.getBoundingClientRect(),b=w.getBoundingClientRect(),s=getComputedStyle(n),cs=getComputedStyle(c),ws=getComputedStyle(w);return {size:[r.width,r.height],chip:[q.width,q.height],outerEdge:parseFloat(s.borderTopWidth),innerEdge:parseFloat(cs.borderTopWidth),outerColor:s.borderTopColor,middleColor:s.backgroundColor,innerColor:cs.borderTopColor,chipColor:cs.backgroundColor,radii:[s.borderTopLeftRadius,cs.borderTopLeftRadius],wrapper:[b.width,b.height],wrapperBg:ws.backgroundColor,wrapperBorder:parseFloat(ws.borderTopWidth),wrapperPadding:parseFloat(ws.paddingTop),enabled:n.getAttribute("aria-pressed"),slash:getComputedStyle(c,"::after").backgroundColor}};return {bottom:read("canvas-bottom-tint")}})()');
       const {bottom}=g;
       assert.deepEqual(bottom.size,[36,36],JSON.stringify(g));
       assert.deepEqual(bottom.chip,[29,29],JSON.stringify(g));
       assert.deepEqual(bottom.wrapper,bottom.size);
-      assert.deepEqual([bottom.outerEdge,bottom.innerEdge],[2,1]);
-      for(let axis=0;axis<2;axis++)assert.equal((bottom.size[axis]-bottom.chip[axis])/2-bottom.outerEdge,1.5);
-      assert.deepEqual(bottom.radii,["9px","5.5px"]);
-      assert.deepEqual([bottom.outerColor,bottom.middleColor,bottom.innerColor],["rgb(39, 39, 42)","rgb(24, 24, 27)","rgb(39, 39, 42)"]);
+      assert.deepEqual([bottom.outerEdge,bottom.innerEdge],[0,2]);
+      assert.deepEqual(bottom.radii,["0px","5.5px"]);
+      assert.deepEqual([bottom.middleColor,bottom.innerColor],["rgba(0, 0, 0, 0)","rgb(39, 39, 42)"]);
       assert.deepEqual([bottom.wrapperBg,bottom.wrapperBorder,bottom.wrapperPadding],["rgba(0, 0, 0, 0)",0,0]);
-      const alignmentExpression='(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=d.getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {open:!d.inert,mobile,zoomDelta:Math.abs(z.bottom-t.bottom),inspectorDelta:Math.abs(mobile?t.right-r.right:t.bottom-r.bottom),sideGap:r.left-t.right,viewportGap:innerWidth-t.right,overlap:t.left<z.right&&t.right>z.left&&t.top<z.bottom&&t.bottom>z.top}})()';
+      const alignmentExpression='(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=d.getBoundingClientRect(),t=document.querySelector("#canvas-bottom-tint .canvas-tint-swatch>span").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {open:!d.inert,mobile,zoomDelta:Math.abs(z.bottom-t.bottom),inspectorDelta:Math.abs(mobile?t.right-r.right:t.bottom-r.bottom),sideGap:r.left-t.right,viewportGap:innerWidth-t.right,overlap:t.left<z.right&&t.right>z.left&&t.top<z.bottom&&t.bottom>z.top}})()';
       await until('(()=>{const a='+alignmentExpression+';return a.zoomDelta<.5&&!a.overlap&&(a.open?(a.inspectorDelta<.5&&(a.mobile||Math.abs(a.sideGap-12)<.5)):Math.abs(a.viewportGap-8)<.5)})()',"Canvas tint/inspector layout settled");
       const alignment=await evalJS(alignmentExpression);
       assert.ok(alignment.zoomDelta<.5&&!alignment.overlap,JSON.stringify(alignment));
@@ -215,7 +214,7 @@ try{
       assert.equal(v.anchor,baseline.anchor,"Fill extension cannot move the center console");assert.equal(v.baseWidth,baseline.baseWidth);
       assert.ok(!v.hidden&&v.visible&&!v.disabled&&v.left&&v.fits&&v.center<1,JSON.stringify(v));
       assert.deepEqual(v.separator,v.rail);
-      await verifySwatchOutline("canvas-backdrop-color","6px");
+      await verifySwatchOutline("canvas-backdrop-color","4px");
       const tintBefore=await evalJS('document.querySelector("#canvas-bottom-tint input").value');
       await evalJS('(()=>{const c=document.querySelector("#canvas-backdrop-color input");c.value="#345678";c.dispatchEvent(new Event("input"))})()');
       await until('document.querySelector("[data-section=backdrop] input[type=color]").value==="#345678"&&document.querySelector("#canvas-backdrop-color span").style.backgroundColor==="rgb(52, 86, 120)"',"Header color updates backdrop inspector");
