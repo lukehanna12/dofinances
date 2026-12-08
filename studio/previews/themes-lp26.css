@@ -1,0 +1,16 @@
+body[data-studio-themes] #workspace-shell,body[data-studio-themes] #studio-preview-toggle,body[data-studio-themes] #studio-sidebar-glass{display:none!important}
+body[data-studio-themes] .lp26-band{position:absolute;left:0;bottom:0;width:100%;pointer-events:none;z-index:1}
+body[data-studio-themes] .lp26-chip{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body[data-studio-themes] .public-projects-back{position:relative;isolation:isolate}
+body[data-studio-themes] .public-projects-back svg{position:relative;z-index:1}
+body[data-studio-themes] .lp26-active.public-projects-back{background:transparent!important;backdrop-filter:none!important}
+body[data-studio-themes] .lp26-update{position:fixed;bottom:12px;right:12px;z-index:1000;display:flex;gap:8px;align-items:center;max-width:calc(100vw - 24px);padding:6px 8px;border:1px solid #ffffff20;border-radius:10px;background:#252525;color:#fff;font:12px system-ui}
+body[data-studio-themes] .lp26-update button{border:1px solid #ffffff30;background:#343434;color:#fff;padding:6px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;font:inherit}
+body[data-studio-themes] .lp26-update output{max-width:60vw;overflow-wrap:anywhere}
+body[data-studio-themes] .lp26-update button:disabled{opacity:.5;cursor:wait}
+
+
+body[data-studio-themes] .project-showcase-content{z-index:2}
+body[data-studio-themes] .lp26-vector{position:absolute;z-index:3;pointer-events:none}
+body[data-studio-themes] .project-showcase-title.lp26-vector-active{color:transparent!important}
+body[data-studio-themes] .project-showcase-lucide.lp26-vector-active{opacity:0!important}

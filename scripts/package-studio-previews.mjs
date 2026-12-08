@@ -1,3 +1,4 @@
+import {packageThemes} from "../studio/previews/themes-package.mjs";
 // Rebuild Studio from a clean public-only allowlist; never publish the
 // authenticated app, retired gallery, or Vite's login bundle.
 import {cpSync,mkdirSync,readFileSync,writeFileSync,rmSync,readdirSync,existsSync} from "node:fs";
@@ -210,13 +211,13 @@ export function packageStudio(output,{utilityRestColor=true}={}){
     decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/'+templateCss+'?v='+templateVersion+'">\n</head>');
     writeFileSync(join(dest,page+".html"),decorated);
     writeFileSync(join(dest,"project-template.html"),once(decorated,"<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
-    writeFileSync(join(dest,"themes.html"),once(decorated,"<title>DoFinances</title>","<title>Themes | DoFinances</title>"));
+    packageThemes({repo:resolve(import.meta.dirname,".."),assets,dest,html:decorated});
   }
   writeFileSync(join(dest,"_redirects"),"/ /landing-page 302\n/landing-screen /landing-page 302\n");
   writeFileSync(join(dest,"index.html"),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/landing-page"><title>Studio | DoFinances</title></head><body><a href="/landing-page">Landing Page</a></body></html>');
   writeFileSync(join(dest,"404.html"),decorate('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not found | Studio</title></head><body style="background:#111;color:white;font:16px system-ui;padding:32px"><h1>Not found</h1><p>This Studio page has been removed.</p></body></html>'));
   writeFileSync(join(dest,"_headers"),"/landing-page\n  Cache-Control: no-store, max-age=0, must-revalidate\n/landing-page.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/canvas\n  Cache-Control: no-store, max-age=0, must-revalidate\n/canvas.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/project-template\n  Cache-Control: no-store, max-age=0, must-revalidate\n/project-template.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/themes\n  Cache-Control: no-store, max-age=0, must-revalidate\n/themes.html\n  Cache-Control: no-store, max-age=0, must-revalidate\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-cache\n");
-  writeFileSync(join(dest,"_routes.json"),JSON.stringify({version:1,include:["/login","/login/"],exclude:[]}));
+  writeFileSync(join(dest,"_routes.json"),JSON.stringify({version:1,include:["/login","/login/","/themes-library/*"],exclude:[]}));
   for(const forbidden of ["app","gallery","svg-editor","project-example.html","assets/public-login-manifest.json"])if(existsSync(join(dest,forbidden)))throw Error("Unexpected Studio artifact: "+forbidden);
   return dest;
 }
