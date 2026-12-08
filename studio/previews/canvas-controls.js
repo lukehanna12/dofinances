@@ -52,17 +52,17 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  textHost.append(el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font family"}),family));
  const map=el("div",{id:"canvas-color-map",role:"presentation"},el("div",{className:"canvas-color-white"}),el("div",{className:"canvas-color-black"}),el("span",{className:"canvas-color-marker"}));
  const hue=el("input",{type:"range",min:"0",max:"360",step:"1",ariaLabel:"Hue",id:"canvas-color-hue"});
- body.append(map,hue);
+ const channelsGrid=el("div",{className:"canvas-color-channels"});
+ body.append(map,hue,channelsGrid);
  const channels=["R","G","B","A"].map((c,i)=>{
   const props={min:"0",max:i===3?"1":"255",step:i===3?".01":"1"};
   const number=el("input",{type:"number",...props,ariaLabel:c+" value"}),slider=el("input",{type:"range",...props,ariaLabel:c+" slider"});
-  body.append(el("div",{className:"canvas-color-row"},el("span",{textContent:c}),number,slider));return {number,slider};
+  channelsGrid.append(el("div",{className:"canvas-color-row"},el("span",{textContent:c}),number,slider));return {number,slider};
  });
  const dropper=iconButton("pipette","Sample color"),copy=iconButton("copy","Copy hex color"),hexField=el("input",{type:"text",ariaLabel:"Hexadecimal color",maxLength:7,spellcheck:false,autocomplete:"off"});
  const tintPicker=el("input",{type:"color",ariaLabel:"Choose tint color"});
- body.append(el("div",{className:"canvas-hex-row"},el("span",{textContent:"Hex"}),hexField,dropper,copy));
  const reset=iconButton("reset","Reset tint");
- body.append(el("div",{className:"canvas-color-actions"},reset));
+ body.append(el("div",{className:"canvas-hex-row"},el("span",{textContent:"Hex"}),hexField,dropper,copy,reset));
  const status=el("span",{role:"status",className:"canvas-color-status"});body.append(status);
  panel.append(header,body);
  const toolbar=el("section",{id:"canvas-text-panel",className:"canvas-control-panel",ariaLabel:"Canvas text controls"});
@@ -77,7 +77,7 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  const text=el("input",{type:"text",ariaLabel:"Text",placeholder:"Enter text",maxLength:160});
  const grid=el("div",{className:"canvas-grid-segments",role:"group",ariaLabel:"Specimen grid"});
  const gridButtons=GRID_COUNTS.map(n=>{const b=el("button",{type:"button",textContent:n===1?"1":n+"×"+n});b.dataset.grid=String(n);b.onclick=()=>{write("fields","grid",n);sync();};grid.append(b);return b;});
- toolbar.append(size,text,grid);
+ toolbar.append(text);
  const styles=el("section",{id:"canvas-format-panel",className:"canvas-control-panel",ariaLabel:"Text formatting"});
  const formatButtons=["bold","italic","underline"].map(k=>{const b=iconButton(k,k[0].toUpperCase()+k.slice(1));b.onclick=()=>{write("fields",k,!read().fields[k]);sync();};styles.append(b);return b;});
  const vertical=el("section",{id:"canvas-scale-panel",className:"canvas-control-panel",ariaLabel:"Scale and weight"});
@@ -95,15 +95,8 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  toolbar.append(styles);
  tintHost.prepend(panel);textHost.append(vertical);
  const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"})),gridField=el("div",{className:"canvas-inspector-field"},el("span",{textContent:"Grid"}));
- mobileDetails.append(sizeField,gridField);textHost.prepend(mobileDetails);
- const narrow=matchMedia("(max-width:840px), (max-height:450px)");
- function placeQuickControls(){
-  if(narrow.matches){sizeField.append(size);gridField.append(grid);mobileDetails.hidden=false;}
-  else{toolbar.insertBefore(size,text);toolbar.insertBefore(grid,styles);mobileDetails.hidden=true;}
-  window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
- }
- narrow.addEventListener("change",placeQuickControls);
- document.body.append(toolbar);placeQuickControls();
+ sizeField.append(size);gridField.append(grid);mobileDetails.append(sizeField,gridField);
+ textHost.prepend(toolbar,mobileDetails);
  let h=0,s=0,v=1,previous="";
  function sync(){
   const m=read(),f=m.fields,t=m.tint,rgb=parseHex(t.hex)||[255,255,255];

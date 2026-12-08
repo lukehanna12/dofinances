@@ -87,7 +87,7 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
  for(const n of [backdrop,inspectorSelect])n.onchange=()=>{cfg.backdrop=n.value;sync();};
  for(const n of [color,inspectorColor])n.oninput=n.onchange=()=>{cfg.color=n.value;sync();};
  reset.onclick=()=>{Object.assign(cfg,defaults);sync();};sync();
- const drawer=document.getElementById("studio-mosaic-drawer"),toolbar=document.getElementById("canvas-text-panel"),rail=document.getElementById("canvas-tool-rail");
+ const drawer=document.getElementById("studio-mosaic-drawer"),rail=document.getElementById("canvas-tool-rail");
  // A transparent input surface sits above the GPU specimen, but below
  // every control. Camera transforms affect the actual glyph geometry.
  const surface=make("div",{id:"canvas-viewport",tabIndex:0});
@@ -137,16 +137,16 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
   const headerRect=root.getBoundingClientRect();
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
-  const toolbarRect=toolbar.getBoundingClientRect();
-  document.body.style.setProperty("--canvas-footer-height",Math.max(0,innerHeight-toolbarRect.top)+"px");
-  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop:toolbarRect.top,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches});
+  const footerTop=innerHeight;
+  document.body.style.setProperty("--canvas-footer-height","0px");
+  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches});
   stage=outer;
   const values=[stage.width,stage.height,stage.y,stage.x];
   const next=values.join(",");if(last===next)return;last=next;
   surface.style.cssText="left:"+(stage.x-stage.width/2)+"px;top:"+(stage.y-stage.height/2)+"px;width:"+stage.width+"px;height:"+stage.height+"px";
   renderView();
  }
- const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,toolbar,rail,tools])if(n)observer.observe(n);
+ const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,rail,tools])if(n)observer.observe(n);
  if(drawer)new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open","data-review"]});
  window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen);
  window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true});positionSpecimen();

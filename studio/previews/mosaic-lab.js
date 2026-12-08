@@ -208,8 +208,8 @@ function mount(){
  // Pages hold existing DOM controls, not cloned inputs. An atomic row is
  // never split, and resizing preserves the current row whenever possible.
  function pageItems(grid){
-  const wrappers=new Set(["canvas-theme-panel","canvas-scale-panel"]);
-  const classes=["canvas-theme-body","canvas-mobile-details"];
+  const wrappers=new Set(["canvas-scale-panel"]);
+  const classes=["canvas-mobile-details"];
   const rows=[];
   function walk(n){
    if(n.hidden)return;
@@ -233,7 +233,7 @@ function mount(){
  }
  function paginate(){
   const group=groups.find(g=>g.key===current);
-  if(!group||!drawer.clientHeight)return;
+  if(!group||!drawer.clientHeight||drawer.inert)return;
   const focus=document.activeElement;
   const preferred=pages.flat().find(n=>n.contains(focus))||anchor;
   delete panel.dataset.paginated;

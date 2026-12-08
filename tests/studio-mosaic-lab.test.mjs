@@ -279,5 +279,5 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  const controls=read("canvas-controls.js"),lab=read("mosaic-lab.js"),study=read("mosaic-canvas-study.js");
  assert.match(controls,/canvas-inspector-quick/);assert.match(controls,/el\("span"\),tintPicker/);assert.doesNotMatch(controls,/saveButton/);
  assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?\[close\]:\[pop\]/);
- assert.match(study,/root\.insertBefore\(tools,actions\)/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);
+ assert.match(study,/root\.insertBefore\(tools,actions\)/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=innerHeight/);assert.match(controls,/canvas-color-channels/);
  });
