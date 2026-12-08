@@ -261,7 +261,7 @@ try{
     await dragCanvasRange('.mosaic-simple-page[data-section=optics] input[aria-label=Refraction]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.refractionStrength>2');
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');await pause(80);
     await dragCanvasRange('#canvas-scale-panel input[aria-label=Scale]','Number(document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value)>2');
-    assert.ok(await evalJS('!!document.querySelector(".canvas-mobile-details [data-grid=\"8\"]")'),"Mobile grid remains accessible in typography");
+    assert.ok(await evalJS('Array.from(document.querySelectorAll(".canvas-mobile-details [data-grid]")).some(n=>n.dataset.grid==="8")'),"Mobile grid remains accessible in typography");
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
     console.log("PASS: real touch slider drags, mobile single-row layout and all six backdrop choices preserve geometry at three widths");
