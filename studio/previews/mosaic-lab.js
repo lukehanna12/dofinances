@@ -129,11 +129,13 @@ function mountAdaptive(grid,read,write){
  }
  ADAPTIVE_AXES.forEach((axis,i)=>{const b=el("button",{type:"button",textContent:axis[1]});b.dataset.curve=axis[0];b.onclick=()=>select(i);buttons.push(b);nav.append(b);});
  reset.onclick=()=>{finish();write(key(),[1,1,1,1,1]);draw(true);};
- new ResizeObserver(()=>{if(plot.clientWidth>0)draw();}).observe(plot);
+ const observer=new ResizeObserver(()=>{if(plot.clientWidth>0)draw();});observer.observe(plot);
  select(0);
- return ()=>{finish();draw(true);};
+ const paint=()=>{finish();draw(true);};paint.dispose=()=>observer.disconnect();return paint;
 }
-function mount(){
+let disposeLab=null;
+export function mountCanvasLab(){
+ if(disposeLab)return disposeLab;
  const drawer=document.getElementById("studio-mosaic-drawer"),toggle=document.getElementById("studio-mosaic-toggle");
  const specimen=document.querySelector("[data-studio-projects-clock]");
  if(!drawer||!toggle||!specimen)return;
@@ -142,6 +144,7 @@ function mount(){
  if(popped)document.body.dataset.mosaicPopout="true";
  specimen.setAttribute("data-canvas-specimen","");specimen.setAttribute("aria-hidden","true");specimen.tabIndex=-1;
  specimen.removeAttribute("data-public-target");
+ const lifetime=new AbortController(),signal=lifetime.signal;
  let model=readSpecimen(),pending=0,persistTimer=0,dirty=false;
  const pointerMode=matchMedia("(pointer:coarse) and (hover:none)");
  const inspectorMode=()=>inspectorPresentation({userAgent:navigator.userAgent,platform:navigator.platform,maxTouchPoints:navigator.maxTouchPoints,mobile:navigator.userAgentData?.mobile===true,coarse:pointerMode.matches});
@@ -151,8 +154,8 @@ function mount(){
   try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));dirty=false;}catch{}
  }
  function deferPersistence(){dirty=true;clearTimeout(persistTimer);persistTimer=setTimeout(persist,180);}
- window.addEventListener("pagehide",persist);
- document.addEventListener("visibilitychange",()=>{if(document.hidden)persist();});
+ window.addEventListener("pagehide",persist,{signal});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)persist();},{signal});
  drawer.addEventListener("change",persist);
  drawer.addEventListener("focusout",persist);
 
@@ -204,7 +207,7 @@ function mount(){
  drawer.addEventListener("keydown",e=>{if(e.key==="Escape"&&!popped){e.preventDefault();setOpen(false);syncNav();}});
  const reset=iconButton("reset","Reset specimen settings"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton(inspectorMode().icon,inspectorMode().label);
  function syncInspectorIcon(){const mode=inspectorMode();if(pop.dataset.canvasIcon===mode.icon)return;pop.replaceChildren(...iconButton(mode.icon,mode.label).childNodes);pop.dataset.canvasIcon=mode.icon;pop.title=mode.label;pop.setAttribute("aria-label",mode.label);}
- pointerMode.addEventListener("change",syncInspectorIcon);
+ pointerMode.addEventListener("change",syncInspectorIcon,{signal});
  reset.classList.add("mosaic-reset-all");
  close.onclick=()=>{if(popped)window.close();else{setOpen(false);syncNav();}};
  toggle.replaceChildren(...iconButton("panel","Toggle inspector").childNodes);toggle.title="Toggle inspector";toggle.setAttribute("aria-label","Toggle inspector");
@@ -340,19 +343,29 @@ function mount(){
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text,tintHost:tint}));
   rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
-  window.addEventListener("dofinances:canvas-layout",()=>apply(true));
-  document.fonts?.addEventListener("loadingdone",()=>apply(true));
+  window.addEventListener("dofinances:canvas-layout",()=>apply(true),{signal});
+  document.fonts?.addEventListener("loadingdone",()=>apply(true),{signal});
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- if(!popped)mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,resetScale:()=>{model.fields.scale=1;sync();commit();}});
- new ResizeObserver(schedulePagination).observe(drawer);
- window.addEventListener("resize",schedulePagination,{passive:true});
- window.addEventListener("dofinances:canvas-panel-moved",schedulePagination);
- document.addEventListener("change",e=>{if(e.target.matches("#mosaic-canvas-study select,[data-section=backdrop] select"))schedulePagination();});
+ const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,resetScale:()=>{model.fields.scale=1;sync();commit();}}):null;
+ const paginationObserver=new ResizeObserver(schedulePagination);paginationObserver.observe(drawer);
+ window.addEventListener("resize",schedulePagination,{passive:true,signal});
+ window.addEventListener("dofinances:canvas-panel-moved",schedulePagination,{signal});
+ document.addEventListener("change",e=>{if(e.target.matches("#mosaic-canvas-study select,[data-section=backdrop] select"))schedulePagination();},{signal});
  const statusObserver=new MutationObserver(schedulePagination);
  for(const node of [status,panel.querySelector(".canvas-color-status")].filter(Boolean))statusObserver.observe(node,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
  paginate();
- window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY&&!dirty){model=readSpecimen();sync();apply();}});
+ window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY&&!dirty){model=readSpecimen();sync();apply();}},{signal});
+ disposeLab=()=>{
+  persist();lifetime.abort();paginationObserver.disconnect();statusObserver.disconnect();
+  for(const paint of painters)paint.dispose?.();
+  if(pending)cancelAnimationFrame(pending);if(reflowFrame)cancelAnimationFrame(reflowFrame);
+  disposeStudy?.();rail.remove();drawer.remove();toggle.remove();
+  delete document.body.dataset.canvasStudy;delete document.body.dataset.canvasTarget;delete document.body.dataset.mosaicPopout;
+  disposeLab=null;
+ };
+ return disposeLab;
 }
-if(typeof document!=="undefined"&&document.body.dataset.studioCanvas==="true")mount();
+export function unmountCanvasLab(){disposeLab?.();}
+if(typeof document!=="undefined"&&document.body.dataset.studioCanvas==="true")mountCanvasLab();

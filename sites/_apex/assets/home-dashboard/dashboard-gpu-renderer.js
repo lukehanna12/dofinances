@@ -341,9 +341,10 @@ function submitGatedFrame(){
  }),fallback);
 }
 function requestRender(){
-  if(opticalAuditPaused||!homeActive()||!engine||stopped||raf)return;
+  if(opticalAuditPaused||document.body.dataset.studioSurfaceSwitching!==undefined||!homeActive()||!engine||stopped||raf)return;
   raf=requestAnimationFrame(()=>{
     raf=0;
+    if(document.body.dataset.studioSurfaceSwitching!==undefined)return;
     try{if(!engine.ensureOptics())return;}catch(error){void fallback(error);return;}
     const resizing=audit.resizePending===true;
     if(studioDetailActive())trackRunning=false;
@@ -780,7 +781,25 @@ async function initialize(){
     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
   });
   const sourcePainter=createGlassSourcePainter(device,format);
-  const studioEmission=document.body.dataset.studioCanvas!=="true"&&studioLogoSampling(document.body)?await createStudioLogoEmission(device,format):null;
+  let studioEmission=document.body.dataset.studioCanvas!=="true"&&studioLogoSampling(document.body)?await createStudioLogoEmission(device,format):null;
+  async function switchStudioSurface(){
+    if(stopped)return;
+    if(raf)cancelAnimationFrame(raf);raf=0;
+    await device.queue.onSubmittedWorkDone();
+    if(document.body.dataset.studioCanvas==="true"){
+      studioEmission?.dispose();studioEmission=null;trackRunning=false;
+    }else if(!studioEmission&&studioLogoSampling(document.body)){
+      studioEmission=await createStudioLogoEmission(device,format);
+    }
+    await optics.prepare();
+    dismissStart=null;restoreStart=null;trackResumeRequested=false;
+    trackRunning=document.body.dataset.studioCanvas!=="true"&&!reducedMotion.matches;
+    lastFrameTime=performance.now();lastMotionSubmission=0;
+    rebuild();scenePending=true;retainedRouteSnapshot=null;
+    root.dataset.gpuTileCount=String(audit.tiles);
+    document.querySelectorAll(".cta6-tile--plain,.cta6-tile--icon").forEach(tile=>tile.classList.add("cta6-tile--webgpu"));
+    audit.studioSurfaceSwitches=(audit.studioSurfaceSwitches||0)+1;
+  }
   const nativeOcclusion=createNativeForegroundOcclusion(document);
   const silhouetteAtlas=createGlassSilhouetteAtlas(device,requestRender,continuous?{vectorOnly:true,hasVector:img=>Boolean(continuous.indexFor(img))}:{});
   let iconData=new Float32Array(0),iconBuffer=null,referenceIconData=new Float32Array(0),referenceIconBuffer=null;
@@ -1041,11 +1060,11 @@ async function initialize(){
       const clockSlot=tileCount+i;
       regionData[clockSlot*REGION_FLOATS+19]=rendererProfile.regionTag(node,document.body);
       if(node.hasAttribute("data-glass-text")&&tintData[clockSlot*4+3]>0){
-        const size=Number.parseFloat(getComputedStyle(node).fontSize);
+        const size=Number.parseFloat((framePaneGeometry.get(node)?.style||getComputedStyle(node)).fontSize);
         regionData[clockSlot*REGION_FLOATS+12]=Number.isFinite(size)?size:0;
       }
       if(node.hasAttribute("data-studio-projects-clock")){
-        const gain=Math.max(0,Math.min(1.8,Number.parseFloat(getComputedStyle(node).getPropertyValue("--studio-clock-glow"))||0));
+        const gain=Math.max(0,Math.min(1.8,Number.parseFloat((framePaneGeometry.get(node)?.style||getComputedStyle(node)).getPropertyValue("--studio-clock-glow"))||0));
         regionData[(tileCount+i)*REGION_FLOATS+7]=gain;
         if(audit.studioProjectsClock){
           audit.studioProjectsClock.glow=gain;
@@ -1059,7 +1078,7 @@ async function initialize(){
         // Unused region lanes on the CTA only. The same analytic coverage
         // applies to black pigment and glass, including fractional pixels.
         regionData[b+6]=1;
-        regionData[b+7]=Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"))||0));
+        regionData[b+7]=Math.max(0,Math.min(1,Number.parseFloat((framePaneGeometry.get(node)?.style||getComputedStyle(node)).getPropertyValue("--home-cta-tint"))||0));
         continue;
       }
       if(node.hasAttribute("data-project-detail-clock")){
@@ -1081,13 +1100,14 @@ async function initialize(){
       const warmMobile=(!node.hasAttribute("data-project-detail-hero")||matchMedia("(any-pointer:coarse)").matches)&&
         !node.classList.contains("project-showcase-dissolve-ghost")&&
         cardRect.bottom>sceneTop-80&&cardRect.top<sceneTop+physicalHeight/dpr;
+      const photoStyle=photo?getComputedStyle(photo):null;
       const needsDetail=!authUsesCompositor()&&
         (warmMobile||node.matches(":hover,:focus-visible,.is-expanded,:has(>.project-showcase-trigger:focus-visible)")||
-          Number.parseFloat(getComputedStyle(photo).opacity)>0);
+          Number.parseFloat(photoStyle?.opacity)>0);
       const artwork=artworkAtlas.sync(node,needsDetail,!authUsesCompositor());
       let opacity=0,layer=0,uv=[1,1,0,0];
       if(artwork){
-        const style=getComputedStyle(artwork.photo);
+        const style=artwork.photo===photo?photoStyle:getComputedStyle(artwork.photo);
         opacity=Number.parseFloat(style.opacity)||0;
         layer=artwork.layer+1;
         if(artwork.detailView){
@@ -1661,7 +1681,8 @@ async function initialize(){
       const slot=tileCount+i,p=slot*TILE_FLOATS,node=panes[i];
       // Filtering uses the genuine HTML hidden state. Skip these panes
       // rather than emitting stray 1px refracting quads at the origin.
-      if(!node||node.hidden||getComputedStyle(node).display==="none"){
+      const computed=node&&!node.hidden?getComputedStyle(node):null;
+      if(!node||node.hidden||computed.display==="none"){
         tileData.fill(0,p,p+TILE_FLOATS);
         tileData[p]=-100000;tileData[p+1]=-100000;
         tileData[p+2]=1;tileData[p+3]=1;
@@ -1669,7 +1690,7 @@ async function initialize(){
         cornerInert[slot]=1;
         continue;
       }
-      const geometry={rect:node.getBoundingClientRect(),style:getComputedStyle(node)};
+      const geometry={rect:node.getBoundingClientRect(),style:computed};
       framePaneGeometry.set(node,geometry);
       tileData.set(makeLayoutData(node,dpr,homeCtas?sceneTop:authOriginTop(),geometry),p);
       // Per-surface finite Blur/LOD word is owned by makeLayoutData.
@@ -1682,7 +1703,7 @@ async function initialize(){
       tileData[p+5]=authPaneMaterialTag(node);
       // Clock-text has no rounded-rectangle radius; its unused radius lane
       // transports only the live geometric scale of the heading.
-      if(node.hasAttribute("data-glass-text"))tileData[p+4]=projectHeadingScale(node);
+      if(node.hasAttribute("data-glass-text"))tileData[p+4]=projectHeadingScale(node,computed);
       // Preserve the actual DOM left edge; the raster extent, not the
       // rounded CSS advance, owns the Home clock's optical draw bounds.
       if((node.id==="dashboard-title"||node.hasAttribute("data-project-detail-clock"))&&node===glyphMaskOwner){
@@ -1690,18 +1711,18 @@ async function initialize(){
         tileData[p+3]=glyphMaskDimensions[1];
       }
       if(node===studioClock?.owner){
-        const scale=projectHeadingScale(node);
+        const scale=projectHeadingScale(node,computed);
         tileData[p+2]=studioClock.width*scale;tileData[p+3]=studioClock.height*scale;
         audit.studioProjectsClock.scale=scale;
         audit.studioProjectsClock.slot=i;
       }
       const studioNavPane=node.hasAttribute("data-studio-sidebar-toggle");
-      const paneOpacity=studioNavPane?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node).opacity)||0)):node.hasAttribute("data-glass-text")&&node!==glyphMaskOwner&&node!==studioClock?.owner?0:(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))?Math.max(0,Math.min(1,
-        Number.parseFloat(getComputedStyle(node).opacity)||0)):homeCtas?
+      const paneOpacity=studioNavPane?Math.max(0,Math.min(1,Number.parseFloat(computed.opacity)||0)):node.hasAttribute("data-glass-text")&&node!==glyphMaskOwner&&node!==studioClock?.owner?0:(node.hasAttribute("data-glass-dropdown")||node.hasAttribute("data-glass-text"))?Math.max(0,Math.min(1,
+        Number.parseFloat(computed.opacity)||0)):homeCtas?
         homeGroupOpacity*Math.max(0,Math.min(1,
-          Number.parseFloat(getComputedStyle(node).opacity)||0)):
+          Number.parseFloat(computed.opacity)||0)):
         projects?Math.max(0,Math.min(1,
-          Number.parseFloat(getComputedStyle(node).opacity)||0)):opacity;
+          Number.parseFloat(computed.opacity)||0)):opacity;
       const homeBrand=homeCtas&&node.id==="dashboard-title";
       tileData[p+18]=paneOpacity*(homeBrand?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.parentElement).opacity)||0)):node.hasAttribute("data-project-detail-clock")?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(node.closest(".project-detail-hero")).opacity)||0)):node===studioClock?.owner?homeGroupOpacity:1);tileData[p+19]=0;
       if(homeCtas&&!homeBrand&&node.hasAttribute("data-home-cta-glass")&&!touchCtaPaint.matches){
@@ -1709,7 +1730,7 @@ async function initialize(){
         // pane beneath it can leak a subpixel rim where WebKit's compositor
         // rounds the two surfaces differently. Fade that rim in only when
         // the shared tint transition begins; preserve full hover optics.
-        const reveal=Math.max(0,Math.min(1,(Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"))||0)/.04));
+        const reveal=Math.max(0,Math.min(1,(Number.parseFloat(computed.getPropertyValue("--home-cta-tint"))||0)/.04));
         tileData[p+18]*=reveal;
       }
       if(homeBrand){
@@ -1773,7 +1794,7 @@ async function initialize(){
       }
       if(projects&&projectRole==="expand-close"&&node.hasAttribute("data-project-close-dismissing")){
         const progress=reducedMotion.matches?1:Math.max(0,Math.min(1,
-          Number.parseFloat(getComputedStyle(node).getPropertyValue("--project-close-dissolve"))||0));
+          Number.parseFloat(computed.getPropertyValue("--project-close-dissolve"))||0));
         const drift=tileDismissDrift(progress,0,5,tileData[p],tileData[p+2],physicalWidth,dpr);
         const size=Math.min(tileData[p+2],tileData[p+3])/(120*dpr);
         tileData[p]+=drift.x*dpr*size;
@@ -1824,7 +1845,7 @@ async function initialize(){
         }
       }
       cornerInert[slot]=paneOpacity<.025||tileData[p+19]>=1||node.hasAttribute("data-glass-text")||
-        (projects&&(node.matches(".project-showcase-dissolve-ghost,.is-contracting")||getComputedStyle(node).pointerEvents==="none"))?1:0;
+        (projects&&(node.matches(".project-showcase-dissolve-ghost,.is-contracting")||computed.pointerEvents==="none"))?1:0;
       roles.push(homeCtas?"home-cta-"+i:
         projects?node.dataset.publicProjectGlass:
         node.hasAttribute("data-auth-glass-card")?"card":
@@ -1855,7 +1876,7 @@ async function initialize(){
               tileData[p+2]/dpr,tileData[p+3]/dpr),
             content:surfaceContentFromElement(node),opacity:tileData[p+18],
             paintOwner:touchCtaPaint.matches?"gpu-single-fragment":"dom-pigment-and-gpu-glass",
-            tint:Number.parseFloat(getComputedStyle(node).getPropertyValue("--home-cta-tint"))||0};
+            tint:Number.parseFloat((framePaneGeometry.get(node)?.style||getComputedStyle(node)).getPropertyValue("--home-cta-tint"))||0};
         })};
       audit.authGlass=null;audit.projectGlass=null;
       const brand=panes.find(node=>node.id==="dashboard-title");
@@ -2914,7 +2935,7 @@ async function initialize(){
   routeOutlet?.addEventListener("touchmove",armElasticRefresh,{passive:true});
   window.addEventListener("dofinances:glass-dropdown-change",requestRender);
   window.addEventListener("dofinances:logo-oval-change",requestRender);
-  if(studioEmission)window.addEventListener("dofinances:studio-emission-frame",requestRender);
+  if(studioLogoSampling(document.body))window.addEventListener("dofinances:studio-emission-frame",requestRender);
   window.addEventListener("dofinances:public-route-mounted",requestRender);
   document.addEventListener("load",event=>{if(event.target?.localName==="img")requestRender();},true);
   document.fonts?.ready.then(()=>{sourcePainter.invalidate();requestRender();});
@@ -2977,7 +2998,8 @@ async function initialize(){
   // reflowTiles rewrites only tile positions; invalidateBackdrop triggers
   // the scene+mip rebuild. Neither action reads rendered DOM pixels.
   window.__dashboardGpuControls=Object.freeze({
-    prepareRouteOptics:path=>optics.prefetch(rendererProfile.requiresLinkedOptics(document.body,path,window.__dofPublicRouter?.state)),
+    prepareRouteOptics:path=>optics.prefetch(rendererProfile.requiresLinkedOptics({dataset:{}},path,"")),
+    switchStudioSurface,
     reflowTiles:()=>{if(!stopped){engine.rebuild();requestRender()}},
     setMaterial:(element,material)=>{
       validateGlassMaterial(material);
@@ -2985,14 +3007,14 @@ async function initialize(){
       element.setAttribute("data-glass-material",material);requestRender();
     },
     invalidateBackdrop:()=>{if(!stopped){scenePending=true;requestRender()}},
-    ...(OFFSCREEN_CI&&studioEmission&&new URLSearchParams(location.search).has("glass-source-proof")?{
+    ...(OFFSCREEN_CI&&studioLogoSampling(document.body)&&new URLSearchParams(location.search).has("glass-source-proof")?{
       async pauseOffscreenOpticalAudit(paused){
         if(!reducedMotion.matches)throw Error("Optical audit requires stationary reduced-motion geometry");
         opticalAuditPaused=paused===true;
         if(opticalAuditPaused){
           if(raf){cancelAnimationFrame(raf);raf=0;}
           await device.queue.onSubmittedWorkDone();
-        }else{lastFrameTime=performance.now();requestRender();}
+        }else{lastFrameTime=performance.now();onSize(true);requestRender();}
         return audit.frameCount;
       }
     }:{}),

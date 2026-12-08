@@ -295,7 +295,7 @@ test("projects glass uses the exact existing WebGPU pane pipeline, not CSS optic
   assert.match(renderer,/tileDismissScale\(progress\)/);
   assert.match(renderer,/tileData\[p\+19\]=progress;/);
   assert.match(renderer,/headerDissolve:projectDismissElapsed>=0/);
-  assert.match(renderer,/node\.hidden\|\|getComputedStyle\(node\)\.display==="none"/);
+  assert.match(renderer,/node\.hidden\|\|computed\.display==="none"/);
   assert.match(controls,/github\.href="https:\/\/github\.com\/lukehanna12"/);
   assert.match(controls,/github\.target="_blank"/);
   assert.match(controls,/github\.rel="noopener noreferrer"/);

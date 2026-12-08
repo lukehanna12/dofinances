@@ -21,11 +21,19 @@ export function prepareStudioProjectTemplate(assets){
     css:["/assets/public-projects.css"],mount:"mountStudioThemes"}]
 ]);
 `+router.slice(last);
- router=router.replace(/^const routePath=.*$/m,'const routePath=()=>{const path=location.pathname.replace(/\\/+$/,"");return registry.has(path)?path:"/";};');
+ router=router.replace(/^const routePath=.*$/m,'const routePath=()=>{const path=location.pathname.replace(/\\/+$/,"");return path==="/canvas"||registry.has(path)?path:"/";};');
  // Retain the /projects data attribute for the actual shared Mosaic layout.
  // Only this specific Projects action is enabled; Work, login and icon
  // shortcuts remain inert in Studio. Canvas has no matching action.
- router=once(router,'for(const trigger of document.querySelectorAll(\'[data-public-target="/projects"]\')){','for(const trigger of document.querySelectorAll(\'[data-studio-projects-clock][data-public-target="/projects"]\')){');
+ const projectTriggerStart=router.indexOf("for(const trigger of document.querySelectorAll("),projectTriggerEnd=router.indexOf("// Only the live landing page dispatches",projectTriggerStart);
+ if(projectTriggerStart<0||projectTriggerEnd<0)throw Error("Missing public Projects trigger");
+ router=router.slice(0,projectTriggerStart)+`document.addEventListener("click",event=>{
+  const trigger=event.target.closest?.('[data-studio-projects-clock][data-public-target="/projects"]');
+  if(!trigger||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||busy||current)return;
+  event.preventDefault();
+  void openRoute("/projects",{push:true});
+});
+`+router.slice(projectTriggerEnd);
  router=once(router,'void openRoute("/projects",{push:true});','void openRoute("/project-template",{push:true});');
  router=once(router,'else history.replaceState({dofinancesPublic:true},"","/");','else history.replaceState({dofinancesPublic:true},"","/landing-page");');
  router=once(router,'if(activeRoute==="/projects"&&routePath()==="/projects"&&state==="projects")','if(registry.has(activeRoute)&&routePath()===activeRoute&&state===activeRoute.slice(1))');
@@ -39,7 +47,57 @@ export function prepareStudioProjectTemplate(assets){
  router=once(router,'      reopenPath=path;closeRoute();','      if(!busy)void switchStudioDetail(path);');
  router=router.replaceAll('path+detailHash);','path+location.search+detailHash);');
  router=once(router,'  const loaded=loadModule(path);','  const loaded=Promise.all([loadModule(path),window.__dashboardGpuControls?.prepareRouteOptics(path)]).then(([mount])=>mount);');
+ router=once(router,'addEventListener("popstate",()=>{\n  const path=routePath();','addEventListener("popstate",()=>{\n  const path=routePath();\n  if(path==="/canvas"||body.dataset.studioCanvas==="true"){void navigateStudioSurface(new URL(location.href),false);return;}');
+ router=once(router,'  }finally{busy=false;}\n}\nfunction closeRoute','  }finally{busy=false;drainStudioSurface();}\n}\nfunction closeRoute');
+ router=once(router,'  }else{\n    reopenPath=null;\n    restoreHome();\n  }\n}\nsignIn','  }else{\n    reopenPath=null;\n    restoreHome();\n  }\n  drainStudioSurface();\n}\nsignIn');
+ router=once(router,'if(registry.has(routePath())){','if(routePath()==="/canvas")state="canvas";\nif(registry.has(routePath())){');
  router+=`
+let pendingSurface=null;
+async function studioRendererSettled(){
+ const root=document.getElementById("cta6-mosaic");
+ if(!root||window.__dashboardGpuControls||["unavailable","fallback"].includes(root.dataset.glassStartup))return;
+ await new Promise(resolve=>window.addEventListener("dofinances:glass-startup",resolve,{once:true}));
+}
+function drainStudioSurface(){
+ const queued=pendingSurface;pendingSurface=null;
+ if(queued)queueMicrotask(()=>navigateStudioSurface(queued.target,queued.push));
+}
+async function navigateStudioSurface(target,push=true){
+ const path=target.pathname.replace(/\\/+$/,"");
+ if(!isStudioShellRoute(path))return;
+ if(busy||state==="exiting"){pendingSurface={target,push};return;}
+ if(path==="/canvas"&&body.dataset.studioCanvas==="true")return;
+ const canvas=path==="/canvas";
+ busy=true;
+ try{
+  const surfaces=await import("/assets/studio-route-surfaces.js");
+  await Promise.all([surfaces.prepareStudioSurface(canvas),studioRendererSettled()]);
+  await window.__dashboardGpuControls?.prepareRouteOptics(path);
+  body.dataset.studioSurfaceSwitching="";
+  if(current){current.unmount();current=null;activeRoute=null;routeMount.replaceChildren();}
+  outlet.hidden=true;outlet.scrollTop=0;
+  delete body.dataset.directLogin;delete body.dataset.publicRoute;
+  if(push)history.pushState({dofinancesPublic:true},"",target.pathname+target.search+target.hash);
+  state=canvas?"canvas":"home";
+  await surfaces.changeStudioSurface(canvas);
+  document.title=canvas?"Mosaic Canvas | DoFinances":"DoFinances";
+  await window.__dashboardGpuControls?.switchStudioSurface();
+  delete body.dataset.studioSurfaceSwitching;
+  dispatchEvent(new Event("dofinances:public-route-mounted"));
+  busy=false;
+  if(!canvas){
+   if(registry.has(path))await openRoute(path,{direct:true});
+   else restoreHome();
+  }
+ }catch(error){
+  console.error("Studio surface transition failed",error);
+  delete body.dataset.studioSurfaceSwitching;
+  location.assign(target.href);
+ }finally{
+  busy=false;
+  drainStudioSurface();
+ }
+}
 async function switchStudioDetail(path){
  if(!registry.has(path)||busy||!current||state==="exiting")return;
  busy=true;
@@ -57,11 +115,13 @@ async function switchStudioDetail(path){
  }catch(error){
   console.error("Studio route switch failed",error);
   location.reload();
- }finally{busy=false;}
+ }finally{busy=false;drainStudioSurface();}
 }
 installStudioNavigation(document.getElementById("studio-preview-sidebar"),target=>{
- if(body.dataset.studioCanvas==="true"||!isStudioShellRoute(target.pathname)||busy||state==="exiting")return false;
+ if(!isStudioShellRoute(target.pathname)||new URLSearchParams(location.search).has("mosaic-popout"))return false;
  const path=target.pathname.replace(/\\/+$/,"");
+ if(path==="/canvas"||body.dataset.studioCanvas==="true"){void navigateStudioSurface(target);return true;}
+ if(busy||state==="exiting")return false;
  if(path===location.pathname.replace(/\\/+$/,""))return true;
  if(path==="/landing-page"){
   history.pushState({dofinancesPublic:true},"",target.pathname+target.search+target.hash);

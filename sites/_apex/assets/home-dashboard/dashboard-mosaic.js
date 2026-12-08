@@ -22,8 +22,8 @@ const centerGlass=new Set(["4:2","2:4","2:6","3:5","3:3","4:3"]);
 // Seventh row, left to right: 1 = icon-less glass; 0 = empty slot.
 // Exact requested pattern: 11010100101 (six glass squares).
 const entryGlassColumns=new Set([0,1,3,5,8,10]);
-const root=document.getElementById("cta6-mosaic");
-if(root&&document.body.dataset.studioCanvas!=="true"){
+export function mountDashboardMosaic(root=document.getElementById("cta6-mosaic")){
+ if(!root||root.children.length||document.body.dataset.studioCanvas==="true")return;
   const cells=document.createDocumentFragment();
   for(let index=0;index<66;index++){
     const row=Math.floor(index/11);
@@ -71,3 +71,4 @@ if(root&&document.body.dataset.studioCanvas!=="true"){
   }
   root.replaceChildren(cells,entry);
 }
+if(typeof document!=="undefined")mountDashboardMosaic();

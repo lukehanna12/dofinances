@@ -58,10 +58,11 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  // Both selectors operate on the same authored backdrop state and actual
  // GPU scene source. The inspector is not a separate preview.
  const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true);
+ const lifetime=new AbortController(),signal=lifetime.signal;
  const compact=matchMedia("(max-width:720px)");
  const shortLabels={photo:"Photo",color:"Color",gradient:"Ramp",bands:"Steps",checker:"Checker",spectrum:"Spectrum"};
  function syncHeaderLabels(){for(const option of backdrop.options)option.textContent=compact.matches?shortLabels[option.value]:Array.from(inspectorSelect.options).find(o=>o.value===option.value).textContent;}
- compact.addEventListener("change",syncHeaderLabels);syncHeaderLabels();
+ compact.addEventListener("change",syncHeaderLabels,{signal});syncHeaderLabels();
  const inspectorLabel=make("label",{className:"canvas-inspector-field"}),inspectorColorLabel=make("label",{className:"canvas-inspector-field"});
  inspectorLabel.append(make("span",{textContent:"Backdrop"}),inspectorSelect);
  inspectorColorLabel.append(make("span",{textContent:"Custom color"}),inspectorColor);
@@ -130,7 +131,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  });
  function finish(e){if(!pointers.delete(e.pointerId))return;if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);if(!pointers.size)delete surface.dataset.grabbing;}
  for(const type of ["pointerup","pointercancel","lostpointercapture"])surface.addEventListener(type,finish);
- window.addEventListener("blur",()=>{for(const id of [...pointers.keys()])finish({pointerId:id});});
+ window.addEventListener("blur",()=>{for(const id of [...pointers.keys()])finish({pointerId:id});},{signal});
  surface.addEventListener("blur",()=>{delete surface.dataset.pointerFocus;});
  surface.addEventListener("keydown",e=>{delete surface.dataset.pointerFocus;const shifts={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]};if(shifts[e.key]){e.preventDefault();view.x+=shifts[e.key][0];view.y+=shifts[e.key][1];scheduleView();}else if(["+","=","-","Home","0"].includes(e.key)){e.preventDefault();if(e.key==="Home"||e.key==="0")resetCamera();else zoomAt(e.key==="-"?1/1.25:1.25);}});
  function positionSpecimen(){
@@ -151,7 +152,13 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   renderView();
  }
  const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,rail,tools])if(n)observer.observe(n);
- if(drawer)new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open","data-review"]});
- window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen);
- window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true});positionSpecimen();
+ const attributes=new MutationObserver(positionSpecimen);if(drawer)attributes.observe(drawer,{attributes:true,attributeFilter:["data-open","data-review"]});
+ window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen,{signal});
+ window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true,signal});positionSpecimen();
+ return ()=>{
+  lifetime.abort();observer.disconnect();attributes.disconnect();if(frame)cancelAnimationFrame(frame);
+  revision++;image.onload=null;for(const node of [image,root,surface,tools])node.remove();
+  for(const key of ["--studio-nav-center","--canvas-header-bottom","--canvas-footer-height","--canvas-stage-width","--canvas-stage-height","--canvas-live-center","--canvas-specimen-x","--canvas-specimen-y","--canvas-view-zoom"])document.body.style.removeProperty(key);
+  delete document.body.dataset.canvasBackdrop;
+ };
 }

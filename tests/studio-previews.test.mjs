@@ -627,7 +627,7 @@ test("Studio project selection and production content feed remain independent",a
 
 test("Offscreen optical timing isolation is explicitly gated and cannot pause normal visible glass",()=>{
   const renderer=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
-  assert.ok(renderer.includes('OFFSCREEN_CI&&studioEmission&&new URLSearchParams(location.search).has("glass-source-proof")'));
+  assert.ok(renderer.includes('OFFSCREEN_CI&&studioLogoSampling(document.body)&&new URLSearchParams(location.search).has("glass-source-proof")'));
   assert.ok(renderer.includes("if(!reducedMotion.matches)throw Error("));
   assert.ok(renderer.includes("await device.queue.onSubmittedWorkDone();"));
   const smoke=readFileSync(new URL("../scripts/verify-live-studio-previews.mjs",import.meta.url),"utf8");

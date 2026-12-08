@@ -1098,14 +1098,14 @@ try{
   assert.deepEqual(proof.mesh,beforeScale.mesh,"DPR change preserves continuous optical topology");
   assert.ok(proof.maximum>0&&proof.maximum<=beforeScale.maximum,"Actual resampled afterglow survives output scaling");
   if(offscreen){assert.equal(await evalJS("window.__dashboardWebGPU.frameCount"),dprFrozen);await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(false)");}
-  await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===3840',"Full GPU source resumes at DPR 3",360);
+  try{await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===Math.floor(innerWidth*devicePixelRatio)&&window.__dashboardWebGPU?.outputLattice?.dpr===3',"Full GPU source resumes at DPR 3",360);}catch(error){console.error("DPR resume diagnostic",await evalJS('(()=>({width:innerWidth,dpr:devicePixelRatio,audit:window.__dashboardWebGPU}))()'));throw error;}
   console.log("PASS: active optical history and topology preserved at DPR 1 to 3; native output "+proof.from+" to "+proof.to);
   await pause(3100);
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[]});
   await pause(350);
-  await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===1280',"Full GPU presentation restored at DPR 1",360);
+  await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===Math.floor(innerWidth*devicePixelRatio)&&window.__dashboardWebGPU?.outputLattice?.dpr===1',"Full GPU presentation restored at DPR 1",360);
   const fixedRect='(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {x:r.x,y:r.y,width:r.width,height:r.height,radius:s.borderTopLeftRadius,position:s.position,open:b.getAttribute("aria-expanded"),hidden:b.hidden,links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()';
   const initial=await evalJS(fixedRect);
   assert.equal(initial.width,36);assert.equal(initial.height,36);assert.equal(initial.radius,"10px");assert.equal(initial.position,"fixed");
@@ -1143,8 +1143,9 @@ try{
   assert.equal(await evalJS('document.body.dataset.studioNavPhase'),"dismissing");
   assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").dataset.open'),"false","Sidebar cannot cover an unfinished disappearance");
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Ordered sidebar opening");
-  await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
-  await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")',"Canvas preview");
+  await evalJS('window.__studioCanvasShell=document.getElementById("studio-preview-sidebar");window.__studioCanvasMosaic=document.getElementById("cta6-mosaic");document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
+  await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas preview",360);
+  assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&window.__dashboardWebGPU.tiles===0'),"Canvas uses existing document and switches to its own optical variant");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
   assert.ok(await evalJS('document.getElementById("studio-preview-toggle").hidden&&document.querySelectorAll("#studio-preview-sidebar a").length===4'));
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -1154,7 +1155,13 @@ try{
   await evalJS('document.getElementById("studio-preview-toggle").click()');
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Mobile Canvas opens");
   await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[0].click()');
-  await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"',"return to landing preview");
+  await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="home"&&window.__dashboardWebGPU?.tiles>0',"return to landing preview",360);
+  assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&!document.getElementById("studio-mosaic-drawer")&&!document.getElementById("canvas-inspector-quick")'),"Canvas releases its editor and restores Home in the same document");
+  await evalJS('history.back()');
+  await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas browser back",360);
+  await evalJS('history.forward()');
+  await until('location.pathname==="/landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="home"&&window.__dashboardWebGPU?.tiles>0',"Canvas browser forward",360);
+  assert.ok(await evalJS('window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&document.querySelectorAll("#canvas-viewport").length===0'),"Repeated navigation retains shell and removes detached editor");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
   await evalJS('document.getElementById("studio-preview-collapse").click()');
   await until('!document.getElementById("studio-preview-toggle").hidden&&document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")==="false"',"Landing sidebar closed");

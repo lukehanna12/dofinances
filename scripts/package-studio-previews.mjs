@@ -50,7 +50,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   fade=once(fade,'    const key=JSON.stringify([next,grid.clientHeight]);','    if(studioClock&&centered){const t=clamp01((760-width)/280);next[1]+=.60*(950/11)*t*t*(3-2*t);}\n    const key=JSON.stringify([next,grid.clientHeight]);');
   writeFileSync(fadePath,fade);
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js","studio-route-navigation.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css","canvas-controls.js","canvas-controls.css"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-route-navigation.js","studio-route-surfaces.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css","canvas-controls.js","canvas-controls.css"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
@@ -169,6 +169,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   const shell=once(apexShell,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page"]){
     const html=once(shell,'<body class="public-home">','<body class="public-home" data-studio-preview="'+page+'"'+'>');
+    let surfaceGroups=null,canvasMarkup=null;
     const preview=versionLandingOptics(html,optics,page==="landing-page");
     let decorated=decorate(preview);
     if(page==="landing-page"){
@@ -197,7 +198,9 @@ export function packageStudio(output,{utilityRestColor=true}={}){
       const withDrawer=once(specimen,'<aside id="studio-preview-sidebar"',drawer+'<aside id="studio-preview-sidebar"');
       const editor=once(once(withDrawer,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>'),"</body>",'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
       const study=once(once(editor,"</head>",'<link rel="stylesheet" href="/assets/mosaic-canvas-study.css?v='+version("mosaic-canvas-study.css")+'">\n</head>'),"<title>DoFinances</title>","<title>Mosaic Canvas | DoFinances</title>");
-      writeFileSync(join(dest,"canvas.html"),once(study,"</head>",'<link rel="stylesheet" href="/assets/canvas-controls.css?v='+version("canvas-controls.css")+'">\n</head>'));
+      surfaceGroups={home:groups[0][0],canvas:specimen.match(specimenGroup)[0],drawer};
+      canvasMarkup=once(study,"</head>",'<link rel="stylesheet" href="/assets/canvas-controls.css?v='+version("canvas-controls.css")+'">\n</head>');
+      writeFileSync(join(dest,"canvas.html"),canvasMarkup);
       // Mount after Canvas is generated; production has an independent asset allowlist.
       for(const file of ["studio-topbar-editor.css","studio-topbar-editor.js"])cpSync(join(src,file),join(assets,file));
       decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar-editor.css?v='+version("studio-topbar-editor.css")+'">\n</head>');
@@ -213,6 +216,16 @@ export function packageStudio(output,{utilityRestColor=true}={}){
     const templateCss="studio-project-template.css";
     const templateVersion=createHash("sha256").update(readFileSync(join(assets,templateCss))).digest("hex").slice(0,16);
     decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/'+templateCss+'?v='+templateVersion+'">\n</head>');
+    if(surfaceGroups){
+      const hrefs=(markup,names)=>names.map(name=>{
+        const match=[...markup.matchAll(/(?:src|href)="([^"]+)"/g)].find(m=>m[1].split("?")[0]==="/assets/"+name);
+        if(!match)throw Error("Missing Studio route asset "+name);return match[1];
+      });
+      const homeCSS=["studio-topbar.css","studio-topbar-editor.css","studio-project-template.css",...(utilityRestColor?["studio-utility-rest.css"]:[])];
+      const homeJS=["studio-topbar.js","studio-topbar-editor.js","mosaic-interaction.js"];
+      const canvasCSS=["mosaic-lab.css","mosaic-canvas-study.css","canvas-controls.css"];
+      writeFileSync(join(assets,"studio-surface-assets.js"),"export default "+JSON.stringify({...surfaceGroups,homeCSS:hrefs(decorated,homeCSS),homeJS:hrefs(decorated,homeJS),canvasCSS:hrefs(canvasMarkup,canvasCSS),canvasJS:hrefs(canvasMarkup,["mosaic-lab.js"])[0]})+";\n");
+    }
     writeFileSync(join(dest,page+".html"),decorated);
     for(const [path,title] of [["project-template","Project Template"],["themes","Themes"]]){
       let detail=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-detail-route="'+path+'"');

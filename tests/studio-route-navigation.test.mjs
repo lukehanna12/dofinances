@@ -4,5 +4,5 @@ test("navigation retains exact renderer proof flags and discards detached contro
  const url=studioRouteURL("/themes","https://stu.dofinances.com/canvas?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-popout=1&release=abc&unknown=4");
  assert.equal(url.href,"https://stu.dofinances.com/themes?webgpu-offscreen-ci=1&glass-source-proof=1&release=abc");
  assert.equal(studioRouteURL("https://github.com/foo","https://stu.dofinances.com/canvas?glass-source-proof=1").href,"https://github.com/foo");
- assert.equal(isStudioShellRoute("/project-template/"),true);assert.equal(isStudioShellRoute("/canvas"),false);
+ assert.equal(isStudioShellRoute("/project-template/"),true);assert.equal(isStudioShellRoute("/canvas"),true);
 });

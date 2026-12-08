@@ -27,7 +27,7 @@ function display(record,value){
  node.__studioMosaic=value;
 }
 function tick(now){
- frame=0;let moving=false,changed=false,urgent=false;
+ frame=0;if(document.body.dataset.studioCanvas==="true")return;let moving=false,changed=false,urgent=false;
  for(const r of records.values()){
   if(!r.transition)continue;
   const {from,to,at,ms}=r.transition,t=ms?clamp((now-at)/ms,0,1):1;
@@ -43,7 +43,7 @@ function tick(now){
  if(moving&&!frame)frame=requestAnimationFrame(tick);
 }
 function choose(r,mode,explicitDuration){
- if(r.studyState)return;
+ if(document.body.dataset.studioCanvas==="true"||r.studyState)return;
  if(mode!=="rest"&&!timing(config,r.name,mode).enabled)mode=r.hover&&timing(config,r.name,"hover").enabled?"hover":"rest";
  if(mode===r.mode)return;
  const from=r.value||stateFor(r.name,"rest"),to=stateFor(r.name,mode);
@@ -88,7 +88,7 @@ function bind(name,node){
  window.addEventListener("blur",()=>{r.hover=false;delete node.dataset.studioClockTouchPressed;cancel(r);});
 }
 export function refreshMosaicStates(){
- config=readStates();defaults=stateDefaults();
+ config=readStates();defaults=stateDefaults();if(document.body.dataset.studioCanvas==="true")return;
  for(const r of records.values()){r.transition=null;r.value=stateFor(r.name,r.studyState||r.mode);display(r,r.value);}
  window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));
 }
@@ -111,10 +111,11 @@ export function mountMosaicInteraction(){
  for(const [name,node] of Object.entries(mosaicOwners()))bind(name,node);
  window.addEventListener("storage",e=>{if([STATE_KEY,"dofinances.studio.mosaic.ui.v1","dofinances.studio.clock-tint.v2","dofinances.studio.mosaic.material.v1",null].includes(e.key))refreshMosaicStates();});
  const group=document.querySelector(".cta6-bottom-action");const github=document.getElementById("studio-custom-github");
- const resize=()=>{if(!group)return;const logo=(document.querySelector("#studio-custom-github svg")||github)?.getBoundingClientRect(),tile=document.querySelector(".cta6-tile");if(!logo||!tile)return;const height=parseFloat(getComputedStyle(tile).height)||tile.getBoundingClientRect().height;const curve=document.querySelector("[data-studio-projects-clock]")?.style.getPropertyValue("--studio-clock-size-curve");if(curve)group.style.setProperty("--studio-clock-size-curve",curve);if(height>0)group.style.setProperty("--studio-corner-top",(logo.bottom+1.8*height)+"px");};
+ const resize=()=>{if(!group||document.body.dataset.studioCanvas==="true")return;const logo=(document.querySelector("#studio-custom-github svg")||github)?.getBoundingClientRect(),tile=document.querySelector(".cta6-tile");if(!logo||!tile)return;const height=parseFloat(getComputedStyle(tile).height)||tile.getBoundingClientRect().height;const curve=document.querySelector("[data-studio-projects-clock]")?.style.getPropertyValue("--studio-clock-size-curve");if(curve)group.style.setProperty("--studio-clock-size-curve",curve);if(height>0)group.style.setProperty("--studio-corner-top",(logo.bottom+1.8*height)+"px");};
  const ro=new ResizeObserver(resize);ro.observe(document.documentElement);if(github)ro.observe(github);
  const root=document.getElementById("cta6-mosaic");if(root)new MutationObserver(()=>{const tile=root.querySelector(".cta6-tile");if(tile)ro.observe(tile);resize();}).observe(root,{childList:true,subtree:false});
- window.addEventListener("resize",resize,{passive:true});resize();requestAnimationFrame(resize);document.fonts?.ready.then(resize);
+ window.addEventListener("resize",resize,{passive:true});
+ window.addEventListener("dofinances:studio-surface-changed",()=>{if(document.body.dataset.studioCanvas==="true"){if(frame)cancelAnimationFrame(frame);frame=0;for(const r of records.values()){r.transition=null;r.pointer=null;r.hover=false;r.mode="rest";}}else{refreshMosaicStates();resize();}});resize();requestAnimationFrame(resize);document.fonts?.ready.then(resize);
 }
 
 // Landing is a clean preview, but still receives live state edits and

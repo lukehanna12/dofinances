@@ -661,6 +661,7 @@ export function createSurfaceLight(tile,img,palette,field,convert){
   };
   state.resize=resize;
   segmentsFor(new URL(img.getAttribute("src"),document.baseURI).href).then(segments=>{
+    if(!liveSurfaces.has(state))return;
     state.segments=segments;
     if(state.remote&&opticalWorker){pendingInits.set(state.id,state);queueFlush();}
     else resize();
@@ -674,7 +675,8 @@ export function disposeSurfaceLight(state){
   liveSurfaces.delete(state);remoteStates.delete(state.id);pendingInputs.delete(state.id);pendingInits.delete(state.id);pendingResizes.delete(state.id);
   if(!liveSurfaces.size&&resolutionQuery){resolutionQuery.removeEventListener('change',resolutionChanged);resolutionQuery=null;}
   if(state.remote)opticalWorker?.postMessage({kind:"dispose",id:state.id});
-  state.remote=false;
+  state.remote=false;surfaceStates.delete(state.canvas);state.canvas.remove();
+  state.canvas.width=state.canvas.height=1;delete state.tile.dataset.studioSurfaceReady;
 }
 // Diagnostic subscribers own their float fields only during an active audit.
 export function stopSurfaceLightAudit(canvas){

@@ -4,7 +4,7 @@ import {release,prelinked,loadKernels} from "./studio-lp26-kernels.js";
 const detailState=state=>state==="themes"||state==="project-template";
 export const rendererProfile=Object.freeze({
  enabled:true,
- requiresLinkedOptics:(body,path,state)=>body.dataset.studioCanvas==="true"||!!body.dataset.studioDetailRoute||detailState(state)||detailState(path.replace(/^\/|\/$/g,"")),
+ requiresLinkedOptics:(body,path,state)=>body.dataset.studioCanvas==="true"||!!body.dataset.studioDetailRoute||detailState(state)||(path.replace(/^\/|\/$/g,"")==="canvas"||detailState(path.replace(/^\/|\/$/g,""))),
  routeActive:detailState,
  suspendHomeTrack:body=>Boolean(body.dataset.studioDetailRoute),
  regionTag(node,body){

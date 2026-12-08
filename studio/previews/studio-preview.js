@@ -145,7 +145,10 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   // Touch feedback for the centered utility row only. The CSS transform
   // changes the actual DOM bounds; the shared GPU resolver reads those
   // bounds and scales the corner radii in every optical frame.
-  if(document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioCanvas!=="true"){
+  let utilitiesMounted=false;
+  function mountUtilityFeedback(){
+    if(utilitiesMounted||document.body.dataset.studioPreview!=="landing-page"||document.body.dataset.studioCanvas==="true")return;
+    utilitiesMounted=true;
     const utilities=[...document.querySelectorAll(".cta6-bottom-action > .studio-utility-square,.cta6-bottom-action > a[data-home-cta-glass]")];
     let held=null;
     const clearUtility=()=>{
@@ -176,6 +179,7 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
     new MutationObserver(()=>{if(document.body.dataset.homeLayout!=="centered")clearUtility();})
       .observe(document.body,{attributes:true,attributeFilter:["data-home-layout"]});
   }
+  mountUtilityFeedback();window.addEventListener("dofinances:studio-surface-changed",mountUtilityFeedback);
   // Keep original pointer/click effects: prevent only navigation default
   // actions. The copied public router also refuses every route push.
   if(document.body.dataset.studioPreview==="landing-page"||document.body.dataset.studioPreview==="project-example"){

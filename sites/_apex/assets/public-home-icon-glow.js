@@ -299,6 +299,9 @@ export function mountStudioIconGlow(root){
     // its semantic shortcuts, without constructing decorative light DOM,
     // canvases, SVG geometry requests or worker meshes for hidden content.
     if(!prepare){
+      for(const old of entries.filter(e=>!e.tile.isConnected))disposeSurfaceLight(old.surface);
+      entries=entries.filter(e=>e.tile.isConnected);
+      for(const tile of lightStates.keys())if(!tile.isConnected)lightStates.delete(tile);
       if(navigable)for(const tile of root.querySelectorAll(".cta6-tile--icon"))ensureProjectLink(tile);
       syncLinks();return;
     }
@@ -550,6 +553,7 @@ export function mountStudioIconGlow(root){
     setOpticalPrewarmEnabled(true);refresh(true);syncLinks();
   });
   window.addEventListener("dofinances:glass-startup",()=>{syncLinks();});
+  window.addEventListener("dofinances:studio-surface-changed",()=>{setOpticalPrewarmEnabled(home());gesture=null;leave();refresh();});
   window.addEventListener("popstate",()=>{
     if(home()){setOpticalPrewarmEnabled(true);if(!entries.length)refresh(true);}
     syncLinks();

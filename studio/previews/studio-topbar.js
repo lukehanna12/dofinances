@@ -22,7 +22,7 @@ function createCustomLayout(){
   };
   const geometry=()=>JSON.stringify([inner.clientWidth,links.getBoundingClientRect().width,...[...links.children].map(el=>el.getBoundingClientRect().width)]);
   function layout(force=false){
-    if(!active||(!force&&lastWidth===inner.clientWidth&&lastGeometry===geometry()&&fits()))return;
+    if(document.body.dataset.studioCanvas==="true"||!active||(!force&&lastWidth===inner.clientWidth&&lastGeometry===geometry()&&fits()))return;
     lastWidth=inner.clientWidth;
     const focused=document.activeElement,wasOpen=!panel.hidden;
     // All original nodes are retained; measure the real font and padding in
@@ -69,6 +69,7 @@ function createCustomLayout(){
   document.fonts?.ready.then(()=>layout(true));
   document.fonts?.addEventListener("loadingdone",()=>layout(true));
   window.addEventListener("resize",()=>layout(true),{passive:true});
+  window.addEventListener("dofinances:studio-surface-changed",()=>layout(true));
   window.visualViewport?.addEventListener("resize",()=>layout(),{passive:true});
   return {enable};
 }
@@ -116,7 +117,7 @@ function createCustomStudy(){
   position.id="studio-custom-github-position";
   let active=false,lastWidth=-1,lastGeometry="";
   function resize(){
-    if(!active||lastWidth===window.innerWidth)return;
+    if(document.body.dataset.studioCanvas==="true"||!active||lastWidth===window.innerWidth)return;
     lastWidth=window.innerWidth;
     const v=customGithubValues(lastWidth);
     for(const key of ["scale","top","right","opacity"])
@@ -128,6 +129,7 @@ function createCustomStudy(){
       github.id="studio-custom-github";
       position.append(github);resize();document.body.append(position);
       window.addEventListener("resize",resize,{passive:true});
+      window.addEventListener("dofinances:studio-surface-changed",()=>{lastWidth=-1;resize();});
     }
   };
 }

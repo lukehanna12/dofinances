@@ -1,4 +1,4 @@
-// Route-local link policy. Canvas currently owns a different document shell.
+// Route-local link policy for the four persistent Studio surfaces.
 // Keep proof/renderer query flags when crossing a document boundary; never
 // carry detached-editor state into ordinary Studio navigation.
 export function studioRouteURL(href,current){
@@ -10,7 +10,7 @@ export function studioRouteURL(href,current){
  }
  return target;
 }
-export function isStudioShellRoute(path){return ["/landing-page","/project-template","/themes"].includes(path.replace(/\/+$/,""));}
+export function isStudioShellRoute(path){return ["/landing-page","/canvas","/project-template","/themes"].includes(path.replace(/\/+$/,""));}
 export function installStudioNavigation(sidebar,go){
  if(!sidebar)return;
  sidebar.addEventListener("click",event=>{
