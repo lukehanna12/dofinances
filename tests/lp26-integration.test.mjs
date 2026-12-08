@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,readdirSync,rmSync,existsSync} from "node:fs";
 import {join} from "node:path";
+import {pathToFileURL} from "node:url";
 import {packageStudio} from "../scripts/package-studio-previews.mjs";
 import {packageLP26} from "../scripts/package-lp26-browser.mjs";
 import {root,verifyInstalledLP26} from "../scripts/verify-lp26-dependency.mjs";
@@ -23,7 +24,14 @@ test("qualified package serves both origins; only Themes receives the optics bri
   const html=readFileSync(join(studio,"themes.html"),"utf8");
   assert.match(html,/themes-lp26-loader\.js/);assert.match(html,/actions\/workflows\/update-lp26\.yml/);
   const renderer=readFileSync(join(studio,"assets/home-dashboard/themes-lp26-renderer.js"),"utf8");
-  assert.ok(renderer.includes(release.version+"/index.mjs"));
+  const lib=await import(pathToFileURL(join(source,"web/index.mjs")));
+  if(typeof lib.linkPortableFragmentKernels==="function"){
+   assert.match(renderer,/prelinked:true/);
+   assert.match(renderer,/lpAir_evaluateOpaque/);
+   assert.ok(renderer.includes(release.version));
+   assert.doesNotMatch(renderer,/lp26\/[^"']+\/index\.mjs/);
+   assert.doesNotMatch(renderer,/lpThemeModules=Promise\.all/);
+  }else assert.ok(renderer.includes(release.version+"/index.mjs"));
   assert.match(renderer,/activeSurfaces/);
   assert.match(renderer,/data-project-detail-hero/);
   assert.match(renderer,/data-project-detail-clock/);

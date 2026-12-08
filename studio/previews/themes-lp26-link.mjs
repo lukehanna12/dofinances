@@ -10,11 +10,13 @@ function namespace(source,prefix,group){
 }
 const vec=(a)=>"vec4<f32>("+a.map(x=>Number(x).toFixed(12)).join(",")+")";
 function clockMatrices(p){return p.matrices.map((m,i)=>"const lpClockMatrix"+i+"=array<f32,20>("+m.map(x=>Number(x).toFixed(12)).join(",")+");").join("\n");}
-export function linkThemesLP26(host,air,appearance,clock,continuous){
+export function linkThemesLP26(host,air,appearance,clock,continuous,prelinked=false,opaque=false){
+ if(!prelinked){
  const [,start,end]=functionRange(air,"sampleAir");
  // Replace only the package's resource transport with the site's existing
  // source sampling ABI. All downstream AIR kernels remain package code.
  air=air.slice(0,start+1)+"\n return lpHostSource(uv,z);\n"+air.slice(end-1);
+ }
  const bridge=`
 var<private> lpSourceRaw:bool;
 var<private> lpSourceBias:f32;
@@ -123,5 +125,12 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
   let refracted=lpAir_evaluate(q).rgba.rgb;
   glass=clearTint(lpThemeFace(clamp(refracted+vec3<f32>(edge+hover*.075),vec3<f32>(0.0),vec3<f32>(1.0)),darkFace),icon.tint,.25);
  }`);
- return host+"\n"+namespace(air,"lpAir_",3)+"\n"+namespace(appearance,"lpAppearance_",2)+"\n"+bridge+"\n"+text;
+ // Only lpAirQuery constructs these full-coverage calls. External coverage
+ // remains in the host compositor exactly as before.
+ if(opaque&&!prelinked)throw Error("Opaque linkage requires the qualified library linker");
+ const bodies=bridge+"\n"+text;
+ const specialized=opaque?bodies.replaceAll("lpAir_evaluate(","lpAir_evaluateOpaque("):bodies;
+ // The icon adapter is embedded into the host, and also uses full coverage.
+ const shell=opaque?host.replaceAll("lpAir_evaluate(","lpAir_evaluateOpaque("):host;
+ return shell+"\n"+(prelinked?air:namespace(air,"lpAir_",3))+"\n"+(prelinked?appearance:namespace(appearance,"lpAppearance_",2))+"\n"+specialized;
 }
