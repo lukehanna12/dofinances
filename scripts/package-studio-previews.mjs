@@ -159,7 +159,6 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   const menuPath=join(assets,"public-home-menu.js");
   writeFileSync(menuPath,once(readFileSync(menuPath,"utf8"),
     'if(!compact.matches)return;','if(!compact.matches&&document.body.dataset.studioTopbar!=="custom")return;'));
-  for(const file of ["studio-themes.css","studio-themes.js","studio-themes-space-grotesk.ttf","studio-themes-space-grotesk-OFL.txt"])cpSync(join(src,file),join(assets,file));
   prepareStudioProjectTemplate(assets);
   const apexShell=readFileSync(join(apex,"index.html"),"utf8");
   const shell=once(apexShell,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');

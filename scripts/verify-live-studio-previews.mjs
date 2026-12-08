@@ -1043,6 +1043,8 @@ try{
   assert.equal(await evalJS('document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent'),"Project Template");
   await evalJS('document.getElementById("studio-preview-collapse").click()');
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Close template sidebar");
+  const readSharedTemplate='(()=>{const r=document.querySelector(".public-project-detail"),b=r.querySelector(".project-detail-body"),h=r.querySelector(".project-detail-hero");return {body:b.textContent.replace(/Project Template|Themes/g,"Sample"),background:getComputedStyle(r).backgroundColor,bodyBackground:getComputedStyle(b).backgroundColor,bodyFont:getComputedStyle(b).fontFamily,hero:h.dataset.publicProjectGlass,images:[...r.querySelectorAll("img")].map(n=>n.getAttribute("src")),sections:[...r.querySelectorAll(".project-detail-section-title")].map(n=>n.textContent)}})()';
+  const sharedTemplate=await evalJS(readSharedTemplate);
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent==="Landing Page"',"Template back restores sidebar selection");
   console.log("PASS: Studio sidebar Project Template link and current-page selection");
@@ -1055,35 +1057,10 @@ try{
   assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(e=>e.textContent)'),["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
   assert.equal(await evalJS('document.querySelector(".project-detail-hero").dataset.publicProjectGlass'),"card");
   await evalJS('document.getElementById("studio-preview-collapse").click()');
-  await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Themes study visible");
-  await until('document.querySelector("[data-project-detail=themes]")?.dataset.themeSelection==="graphite"',"Themes live palette study");
-  await until('document.fonts.check(\'500 16px "Studio Space Grotesk"\')&&document.querySelector(".theme-art img")?.naturalWidth>0',"Themes font and image");
-  await evalJS('document.querySelector("input[value=aubergine]").click()');
-  assert.equal(await evalJS('document.querySelector("[data-project-detail=themes]").dataset.themeSelection'),"aubergine");
-  assert.equal(await evalJS('document.querySelector(".theme-specimen").style.getPropertyValue("--sample-bg")'),"#080216");
-  assert.ok(await evalJS('parseFloat(document.querySelector("[data-theme-contrast]").textContent)>=7'));
-  await evalJS('document.querySelector(".theme-reset").click()');
-  assert.equal(await evalJS('document.querySelector("[data-project-detail=themes]").dataset.themeSelection'),"graphite");
-  assert.equal(await evalJS('document.querySelector(".theme-reset").disabled'),true);
-  assert.equal(await evalJS('document.activeElement.value'),"graphite");
-  await evalJS('document.querySelector(".project-detail-nav-button:last-of-type").click()');
-  await until('location.hash==="#examples"',"Themes Examples");
-  await evalJS('document.querySelector(".theme-example[data-palette=still-life]").click()');
-  await until('location.hash===""&&document.querySelector("[data-project-detail=themes]").dataset.themeSelection==="still-life"',"Themes example selects and returns");
-  for(const width of [390,768,1280]){
-    await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width===390});
-    await until('innerWidth==='+width,"Themes viewport "+width);
-    await pause(200);
-    const geometry=await evalJS('(()=>{const root=document.querySelector("[data-project-detail=themes]"),body=root.querySelector(".project-detail-body"),study=root.querySelector(".theme-workbench");return {overflow:body.scrollWidth>body.clientWidth+2,width:study.getBoundingClientRect().width,font:getComputedStyle(root.querySelector(".theme-controls h3")).fontFamily,prose:parseFloat(getComputedStyle(root.querySelector(".theme-copy")).fontSize)}})()');
-    assert.equal(geometry.overflow,false,JSON.stringify(geometry));assert.ok(geometry.width>0&&geometry.font.includes("Studio Space Grotesk")&&geometry.prose>=16);
-    if(width===390){
-      const mobile=await evalJS('(()=>{const root=document.querySelector("[data-project-detail=themes]"),nav=root.querySelector(".project-detail-nav");return {github:getComputedStyle(document.querySelector(".public-github")).display,nav:getComputedStyle(nav).gridTemplateColumns,controls:[...nav.querySelectorAll("button")].map(b=>({height:b.getBoundingClientRect().height,width:b.getBoundingClientRect().width}))}})()');
-      assert.equal(mobile.github,"none");assert.equal(mobile.nav.split(" ").length,3);assert.ok(mobile.controls.every(v=>v.height>=44&&v.width>=44));
-    }
-  }
-  console.log("PASS: Themes live palette selection, contrast, restore, example navigation, typography and responsive layout");
-  await evalJS('document.querySelector(".project-detail-nav-button").click()');
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Close Themes sidebar");
+  assert.deepEqual(await evalJS(readSharedTemplate),sharedTemplate,"Themes is the same shared project template presentation");
+  assert.equal(await evalJS('!!document.querySelector(".theme-workbench,[data-theme-selection],link[href*=studio-themes]")'),false);
+  console.log("PASS: Themes restored to the shared Project Template presentation");
   await evalJS('document.querySelector(".project-detail-nav-button:nth-of-type(2)").click()');
   await until('location.pathname==="/themes"&&location.hash==="#features"',"Themes section navigation");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
