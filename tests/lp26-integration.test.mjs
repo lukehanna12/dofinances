@@ -25,19 +25,24 @@ test("qualified package serves both origins; Studio routes share the gated optic
   for(const page of ["landing-page","canvas","project-template","themes"])assert.match(readFileSync(join(studio,page+".html"),"utf8"),/themes-lp26-loader\.js/);
   assert.match(readFileSync(join(studio,"assets/studio-notification.mjs"),"utf8"),/notificationState,advanceNotification,notificationDuration,notificationPose/);
   assert.match(html,/themes-lp26-loader\.js/);assert.match(html,/actions\/workflows\/update-lp26\.yml/);
-  const renderer=readFileSync(join(studio,"assets/home-dashboard/themes-lp26-renderer.js"),"utf8");
+  const renderer=readFileSync(join(studio,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
+  const profile=readFileSync(join(studio,"assets/home-dashboard/dashboard-renderer-profile.js"),"utf8");
+  const kernels=readFileSync(join(studio,"assets/home-dashboard/studio-lp26-kernels.js"),"utf8");
+  assert.equal(existsSync(join(studio,"assets/home-dashboard/themes-lp26-renderer.js")),false);
   const lib=await import(pathToFileURL(join(source,"web/index.mjs")));
   if(typeof lib.linkPortableFragmentKernels==="function"){
-   assert.match(renderer,/prelinked:true/);
-   assert.match(renderer,/lpAir_evaluateOpaque/);
-   assert.ok(renderer.includes(release.version));
-   assert.doesNotMatch(renderer,/lp26\/[^"']+\/index\.mjs/);
-   assert.doesNotMatch(renderer,/lpThemeModules=Promise\.all/);
-  }else assert.ok(renderer.includes(release.version+"/index.mjs"));
-  assert.match(renderer,/activeSurfaces/);
-  assert.match(renderer,/data-project-detail-hero/);
-  assert.match(renderer,/data-project-detail-clock/);
-  assert.match(renderer,/data-project-detail-back/);
-  assert.doesNotMatch(renderer,/npm\.pkg\.github\.com|api\.github\.com|NODE_AUTH_TOKEN/);
+   assert.match(kernels,/prelinked=true/);
+   const data=readFileSync(join(studio,"assets/home-dashboard/studio-lp26-data.js"),"utf8");
+   assert.match(data,/lpAir_evaluateOpaque/);
+   assert.match(kernels,/import\("\.\/studio-lp26-data\.js"\)/);
+   assert.doesNotMatch(renderer,/lpAir_evaluateOpaque|lpThemeModules/);
+  }else assert.ok(kernels.includes(release.version+"/index.mjs"));
+  assert.ok(kernels.includes(release.version));
+  assert.match(renderer,/createOpticsVariants/);
+  assert.match(profile,/activeSurfaces/);
+  assert.match(profile,/data-project-detail-hero/);
+  assert.match(profile,/data-project-detail-clock/);
+  assert.match(profile,/data-project-detail-back/);
+  assert.doesNotMatch(profile+kernels,/npm\.pkg\.github\.com|api\.github\.com|NODE_AUTH_TOKEN/);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
