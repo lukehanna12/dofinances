@@ -298,4 +298,6 @@ test("Canvas header uses a shared chip geometry and a stable midpoint with an ou
  assert.match(css,/transition:transform 160ms var\(--ease-out,cubic-bezier\(\.23,1,\.32,1\)\)/);
  assert.match(study,/e\.detail===0\|\|reducedMotion\.matches/);
  assert.match(study,/turn-=360/);
+ assert.match(study,/M4 12A8 8 0 1 1 6\.34314575 17\.65685425M4 6v6h6/);
+ assert.match(study,/reducedMotion\.addEventListener\("change"/);
 });
