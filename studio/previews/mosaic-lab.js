@@ -8,7 +8,19 @@ export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
 export const freshSpecimen=()=>({fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
-export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}return {fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};}
+export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
+ const numeric=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null&&n!==""?Math.max(min,Math.min(max,Number(n))):fallback;
+ m.fields.text=typeof m.fields.text==="string"?m.fields.text.slice(0,160):d.fields.text;
+ m.fields.font=FONT_FAMILIES.includes(m.fields.font)?m.fields.font:d.fields.font;
+ m.fields.size=numeric(m.fields.size,8,240,d.fields.size);m.fields.scale=numeric(m.fields.scale,.25,3,1);m.fields.gain=numeric(m.fields.gain,0,1.8,1);
+ m.fields.weight=["100","200","300","400","500","600","700","800","900","950"].includes(String(m.fields.weight))?String(m.fields.weight):d.fields.weight;
+ m.fields.grid=GRID_COUNTS.includes(Number(m.fields.grid))?Number(m.fields.grid):1;
+ for(const k of ["bold","italic","underline"])m.fields[k]=m.fields[k]===true;
+ m.tint.enabled=m.tint.enabled===true;m.tint.hex=/^#[0-9a-f]{6}$/i.test(m.tint.hex)?m.tint.hex:d.tint.hex;m.tint.alpha=numeric(m.tint.alpha,0,1,1);
+ const ranges={intensity:[0,2],thickness:[.05,4],falloff:[.1,4],tintStrength:[0,2],colorPreservation:[0,2],refractionStrength:[0,3],refractionDepth:[.05,4],blur:[-8,8],exposure:[0,4]};
+ for(const [k,[min,max]] of Object.entries(ranges))m.material[k]=numeric(m.material[k],min,max,d.material[k]);
+ for(const k of MATERIAL_CURVES)m.material[k]=materialCurve(m.material,k);
+ return m;}
 // Fixed abscissae match the shader's five uniformly spaced linear knots.
 export const ADAPTIVE_AXES=Object.freeze([
  ["edge","Edge","Edge profile","Near edge","Far edge"],
@@ -145,7 +157,8 @@ function mount(){
   const stageWidth=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-width"))||innerWidth;
   const stageHeight=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-height"))||innerHeight;
   const fit=Math.min(1,stageWidth/Math.max(1,specimen.offsetWidth),stageHeight/Math.max(1,specimen.offsetHeight));
-  specimen.style.setProperty("transform","scale("+v.fields.scale*fit+")","important");
+  const zoom=Number(bodyStyle.getPropertyValue("--canvas-view-zoom"))||1;
+  specimen.style.setProperty("transform","scale("+v.fields.scale*fit*zoom+")","important");
   specimen.dataset.mosaicState="rest";specimen.__studioMosaic=paint;
   if(paint.rgba[3]>0)specimen.dataset.clockTint=paint.rgba.join(" ");else delete specimen.dataset.clockTint;
   window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
@@ -164,7 +177,7 @@ function mount(){
  let initiallyOpen=false;try{initiallyOpen=sessionStorage.getItem(openKey)==="true";}catch{}
 
  drawer.addEventListener("keydown",e=>{if(e.key==="Escape"&&!popped){e.preventDefault();setOpen(false);syncNav();}});
- const reset=iconButton("reset","Reset all"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton("expand","Pop out");
+ const reset=iconButton("reset","Reset specimen settings"),close=iconButton("x",popped?"Close window":"Close"),pop=iconButton("expand","Pop out");
  reset.classList.add("mosaic-reset-all");
  close.onclick=()=>{if(popped)window.close();else{setOpen(false);syncNav();}};
  toggle.replaceChildren(...iconButton("panel","Toggle inspector").childNodes);toggle.title="Toggle inspector";toggle.setAttribute("aria-label","Toggle inspector");
@@ -215,6 +228,7 @@ function mount(){
   textField(text,"Text","text","text");slider(text,"Font size (px)","size",8,240,1,"Logical glyph size.","fields");
   textField(text,"Font family","font","select",FONT_FAMILIES);
   textField(text,"Font weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
+  textField(text,"Grid","grid","select",GRID_COUNTS.map(String));
   textField(text,"Bold","bold","checkbox");textField(text,"Italic","italic","checkbox");textField(text,"Underline","underline","checkbox");
   slider(text,"Scale","scale",.25,3,.01,"Geometry scale multiplier.","fields");
  }
@@ -235,13 +249,13 @@ function mount(){
  function sync(){for(const paint of painters)paint();}
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},save:()=>{try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}commit();},textHost:text,tintHost:tint,openTint:()=>activate("tint")}));
-  const resetRail=iconButton("reset","Reset all");resetRail.onclick=()=>reset.click();
+  const resetRail=iconButton("reset","Reset specimen settings");resetRail.onclick=()=>reset.click();
   rail.append(el("div",{className:"canvas-rail-spacer"}),resetRail);
   window.addEventListener("dofinances:canvas-layout",apply);
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- if(!popped)mountCanvasStudy({toggle,reviewButton,backdropHost});
+ if(!popped)mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale:()=>{model.fields.scale=1;sync();commit();}});
  window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY){model=readSpecimen();sync();apply();}});
 }
 if(typeof document!=="undefined"&&document.body.dataset.studioCanvas==="true")mount();

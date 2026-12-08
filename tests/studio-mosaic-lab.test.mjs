@@ -254,3 +254,22 @@ test("Canvas shared control styles do not override selected or specialized contr
  assert.ok(css.includes(":is(.canvas-control-panel,#mosaic-canvas-study,#studio-mosaic-lab,#canvas-tool-rail) :where(button,select,input:not([type=range]):not([type=color]):not([type=checkbox]))"));
  assert.ok(!css.includes(":is(.canvas-control-panel,#mosaic-canvas-study,#studio-mosaic-lab,#canvas-tool-rail) :is(button,select,input:not([type=range]):not([type=color]):not([type=checkbox]))"));
 });
+
+
+test("Canvas zoom preserves its pointer anchor and bounds its movable center",async()=>{
+ const {zoomCanvasView,limitCanvasView,VIEW_MIN,VIEW_MAX}=await import("../studio/previews/mosaic-canvas-study.js");
+ const center={x:300,y:200},anchor={x:450,y:250},v={x:10,y:-10,zoom:1};
+ assert.deepEqual(zoomCanvasView(v,center,anchor,2),{x:-130,y:-70,zoom:2});
+ assert.deepEqual(zoomCanvasView(zoomCanvasView(v,center,anchor,2),center,anchor,.5),v);
+ assert.equal(zoomCanvasView(v,center,anchor,100).zoom,VIEW_MAX);
+ assert.equal(zoomCanvasView(v,center,anchor,.001).zoom,VIEW_MIN);
+ assert.deepEqual(limitCanvasView({x:1000,y:-1000,zoom:2},{width:300,height:200}),{x:150,y:-100,zoom:2});
+});
+
+test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio",async()=>{
+ const {backdropSVG}=await import("../studio/previews/mosaic-canvas-study.js");
+ const svg=backdropSVG("checker","#ffffff",390,844);
+ assert.match(svg,/width="390" height="844" viewBox="0 0 390 844"/);
+ assert.match(svg,/pattern id="p" width="100" height="100"/);
+ assert.match(svg,/width="50" height="50"/);
+});

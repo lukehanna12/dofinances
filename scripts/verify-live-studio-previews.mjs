@@ -200,6 +200,52 @@ try{
     await evalJS('document.getElementById("studio-mosaic-toggle").click()');
     assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").getAttribute("aria-expanded")'),"true");
     await evalJS('Array.from(document.querySelectorAll(".mosaic-actions button")).find(b=>b.getAttribute("aria-label")==="Close").click()');
+    // Camera controls are separate from the authored specimen model. Verify
+    // true pointer capture, wheel anchoring, pinch, GPU geometry and reset.
+    const camera='(()=>{const s=document.getElementById("canvas-viewport"),r=s.getBoundingClientRect(),n=document.querySelector("[data-canvas-specimen]"),b=n.getBoundingClientRect();return {zoom:Number(s.dataset.zoom),panX:Number(s.dataset.panX),panY:Number(s.dataset.panY),x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,sx:b.x+b.width/2,sy:b.y+b.height/2,sw:b.width,sh:b.height,grab:getComputedStyle(s).cursor,scale:new DOMMatrix(getComputedStyle(n).transform).a,gpu:window.__dashboardWebGPU?.studioProjectsClock?.scale}})()';
+    const closeEnough=(a,b,t=1)=>assert.ok(Math.abs(a-b)<=t,JSON.stringify({a,b,t}));
+    const c0=await evalJS(camera);
+    closeEnough(c0.sx,c0.x);closeEnough(c0.sy,c0.y);assert.equal(c0.grab,"grab");
+    await mouse("mousePressed",c0.x,c0.y,"left",1);
+    await until('getComputedStyle(document.getElementById("canvas-viewport")).cursor==="grabbing"',"closed-hand cursor");
+    await mouse("mouseMoved",c0.x+70,c0.y+35,"left",1);await mouse("mouseReleased",c0.x+70,c0.y+35,"left",0);
+    await until('Number(document.getElementById("canvas-viewport").dataset.panX)>60',"mouse pan");
+    const c1=await evalJS(camera);closeEnough(c1.sx-c0.sx,70);closeEnough(c1.sy-c0.sy,35);assert.equal(c1.grab,"grab");
+    await cmd("Input.dispatchMouseEvent",{type:"mouseWheel",x:c1.x,y:c1.y,deltaX:0,deltaY:-120});
+    await until('Number(document.getElementById("canvas-viewport").dataset.zoom)>1.2',"wheel zoom");
+    const c2=await evalJS(camera);assert.ok(c2.sw>c1.sw*1.2);closeEnough((c2.sx-c2.x)/c2.zoom,c1.panX);
+    await until('Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-new DOMMatrix(getComputedStyle(document.querySelector("[data-canvas-specimen]")).transform).a)<.01',"GPU zoom scale follows live geometry");
+    await evalJS('document.getElementById("canvas-zoom-out").click()');
+    await until('Number(document.getElementById("canvas-viewport").dataset.zoom)<'+c2.zoom,"zoom-out control");
+    await evalJS('document.getElementById("canvas-reset-view").click()');
+    await until('document.getElementById("canvas-viewport").dataset.zoom==="1"&&document.getElementById("canvas-viewport").dataset.panX==="0"',"reset view");
+    const cr=await evalJS(camera);closeEnough(cr.sx,cr.x);closeEnough(cr.sy,cr.y);closeEnough(cr.sw,c0.sw);
+    // Check all categories and perimeter geometry at normal, wide,
+    // intermediate and mobile portrait/landscape sizes.
+    const auditCanvas='(()=>{const d=document.getElementById("studio-mosaic-drawer"),h=document.getElementById("mosaic-canvas-study"),t=document.getElementById("canvas-text-panel"),rail=document.getElementById("canvas-tool-rail"),v=document.getElementById("canvas-viewport"),z=document.getElementById("canvas-view-tools"),nodes=[d,h,t,rail,v,z],r=nodes.map(n=>n.getBoundingClientRect());const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.75&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.75;return {width:innerWidth,height:innerHeight,overflow:nodes.filter(n=>n!==rail&&n.scrollWidth>n.clientWidth+2).map(n=>n.id),outside:nodes.filter((n,i)=>r[i].left<-.75||r[i].right>innerWidth+.75||r[i].top<-.75||r[i].bottom>innerHeight+.75).map(n=>n.id),overlaps:r.flatMap((a,i)=>r.slice(i+1).map((b,j)=>overlap(a,b)?[nodes[i].id,nodes[i+j+1].id]:null).filter(Boolean)),pageOverflow:document.documentElement.scrollWidth>innerWidth,hit:document.elementFromPoint(r[4].x+r[4].width/2,r[4].y+r[4].height/2)===v,stage:[r[4].width,r[4].height]}})()';
+    for(const [width,height,mobile] of [[1600,900,false],[1024,768,false],[768,900,false],[430,932,true],[390,844,true],[320,568,true],[844,390,true]]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
+      await until("innerWidth==="+width,"Canvas audit viewport");await pause(180);
+      for(const key of ["text","tint","edge","optics","adaptive","backdrop"]){
+        await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=document.querySelector("#canvas-tool-rail [data-section='+key+']");if(d.inert||d.dataset.section!=='+JSON.stringify(key)+')b.click()})()');await pause(80);
+        const a=await evalJS(auditCanvas);
+        assert.ok(!a.pageOverflow&&!a.overflow.length&&!a.outside.length&&!a.overlaps.length&&a.hit,JSON.stringify({key,...a}));
+      }
+    }
+    await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(150);
+    await evalJS('if(!document.getElementById("studio-mosaic-drawer").inert)document.getElementById("studio-mosaic-toggle").click()');await pause(150);
+    await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+    const ct=await evalJS(camera);
+    await touch("touchStart",ct.x,ct.y);await touch("touchMove",ct.x+35,ct.y+28);await touch("touchEnd",0,0);
+    await until('Number(document.getElementById("canvas-viewport").dataset.panX)>25',"touch pan");
+    const pinch=(type,half)=>cmd("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x:ct.x-half,y:ct.y,id:1},{x:ct.x+half,y:ct.y,id:2}]});
+    await pinch("touchStart",25);await pinch("touchMove",55);await pinch("touchEnd",0);
+    await until('Number(document.getElementById("canvas-viewport").dataset.zoom)>1.7',"two-finger pinch");
+    await evalJS('document.getElementById("canvas-reset-view").click()');
+    await until('document.getElementById("canvas-viewport").dataset.zoom==="1"&&document.getElementById("canvas-viewport").dataset.panY==="0"',"touch reset");
+    await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
+    await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});await pause(180);
+    console.log("PASS: camera pan, wheel zoom, pinch, reset and six inspector categories at seven viewport sizes");
     // Verify actual layout at desktop and mobile, not only CSS declarations.
     const perimeter='(()=>{const b=document.body,s=getComputedStyle(b),r=id=>document.getElementById(id).getBoundingClientRect(),d=r("studio-mosaic-drawer"),t=r("canvas-text-panel"),h=r("mosaic-canvas-study"),rail=r("canvas-tool-rail");return {width:parseFloat(s.getPropertyValue("--canvas-stage-width")),height:parseFloat(s.getPropertyValue("--canvas-stage-height")),x:parseFloat(s.getPropertyValue("--canvas-specimen-x")),y:parseFloat(s.getPropertyValue("--canvas-live-center")),inside:t.left>=0&&t.right<=innerWidth+.5&&h.right<=innerWidth+.5&&rail.top>=h.bottom&&d.right<=innerWidth+.5,overflow:document.documentElement.scrollWidth>innerWidth,railSize:document.querySelector("#canvas-tool-rail button").getBoundingClientRect().width,radius:getComputedStyle(document.querySelector("#canvas-tool-rail button")).borderRadius}})()';
     await until('document.getElementById("studio-mosaic-drawer").inert',"Inspector closed");

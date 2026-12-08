@@ -4,7 +4,8 @@ const KEY="dofinances.studio.canvas.backdrop.v2";
 export const BACKDROPS=Object.freeze(["photo","color","gradient","bands","checker","spectrum"]);
 const W=1600,H=900;
 const hex=value=>/^#[0-9a-f]{6}$/i.test(value)?value:"#61758c";
-export function backdropSVG(name,color="#61758c"){
+export function backdropSVG(name,color="#61758c",width=W,height=H){
+ const w=name==="checker"?Math.max(1,Math.round(width)):W,h=name==="checker"?Math.max(1,Math.round(height)):H;
  const solid={black:"#000000",charcoal:"#202020",gray:"#808080",white:"#ffffff",color:hex(color)};
  const rect=(x,y,w,h,fill)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
  let body="";
@@ -13,10 +14,10 @@ export function backdropSVG(name,color="#61758c"){
  else if(name==="bands")body=Array.from({length:8},(_,i)=>rect(i*200,0,200,H,"#"+Math.round(i*255/7).toString(16).padStart(2,"0").repeat(3))).join("");
  else if(name==="checker"){
   const n=50;
-  body='<defs><pattern id="p" width="'+(2*n)+'" height="'+(2*n)+'" patternUnits="userSpaceOnUse">'+rect(0,0,2*n,2*n,"#eee")+rect(0,0,n,n,"#202020")+rect(n,n,n,n,"#202020")+'</pattern></defs>'+rect(0,0,W,H,"url(#p)");
+  body='<defs><pattern id="p" width="'+(2*n)+'" height="'+(2*n)+'" patternUnits="userSpaceOnUse">'+rect(0,0,2*n,2*n,"#eee")+rect(0,0,n,n,"#202020")+rect(n,n,n,n,"#202020")+'</pattern></defs>'+rect(0,0,w,h,"url(#p)");
  }else if(name==="spectrum")body=Array.from({length:8},(_,i)=>rect(i*200,0,200,H,["#17131b","#a72a42","#f6bc39","#f4f3e7","#247d58","#2d73c7","#6744b2","#1b1a22"][i])).join("");
  else return null;
- return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${body}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${body}</svg>`;
 }
 // Keep the optical specimen centered in the unobstructed rectangle, not
 // in the full viewport and not beneath a hidden inspector.
@@ -26,8 +27,18 @@ export function canvasStageBounds({width,height,headerBottom,footerTop,railRight
  const bottom=Math.max(top+40,inspector&&mobile?inspector.top-10:Math.min(height,footerTop)-10);
  return {width:right-left,height:bottom-top,x:(left+right)/2,y:(top+bottom)/2};
 }
+// Camera coordinates are CSS pixels relative to the available stage center.
+export const VIEW_MIN=.25,VIEW_MAX=4;
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+export function zoomCanvasView(view,center,anchor,factor){
+ const zoom=clamp(view.zoom*factor,VIEW_MIN,VIEW_MAX),ratio=zoom/view.zoom;
+ return {zoom,x:anchor.x-center.x-(anchor.x-center.x-view.x)*ratio,y:anchor.y-center.y-(anchor.y-center.y-view.y)*ratio};
+}
+export function limitCanvasView(view,stage){
+ return {zoom:clamp(view.zoom,VIEW_MIN,VIEW_MAX),x:clamp(view.x,-stage.width/2,stage.width/2),y:clamp(view.y,-stage.height/2,stage.height/2)};
+}
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props);
-export function mountCanvasStudy({toggle,reviewButton,backdropHost}={}){
+export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={}){
  if(document.getElementById("mosaic-canvas-study"))return;
  const defaults={backdrop:"gradient",color:"#61758c"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
@@ -45,10 +56,14 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost}={}){
  // Both selectors operate on the same authored backdrop state and actual
  // GPU scene source. The inspector is not a separate preview.
  const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true);
+ const compact=matchMedia("(max-width:720px)");
+ const shortLabels={photo:"Photo",color:"Color",gradient:"Ramp",bands:"Steps",checker:"Checker",spectrum:"Spectrum"};
+ function syncHeaderLabels(){for(const option of backdrop.options)option.textContent=compact.matches?shortLabels[option.value]:Array.from(inspectorSelect.options).find(o=>o.value===option.value).textContent;}
+ compact.addEventListener("change",syncHeaderLabels);syncHeaderLabels();
  const inspectorLabel=make("label",{className:"canvas-inspector-field"}),inspectorColorLabel=make("label",{className:"canvas-inspector-field"});
  inspectorLabel.append(make("span",{textContent:"Backdrop"}),inspectorSelect);
  inspectorColorLabel.append(make("span",{textContent:"Custom color"}),inspectorColor);
- const reset=make("button",{type:"button",textContent:"Reset scene",ariaLabel:"Reset backdrop"});
+ const reset=make("button",{type:"button",textContent:"Reset backdrop",ariaLabel:"Reset backdrop"});
  if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
@@ -56,34 +71,84 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost}={}){
  function sync(){
   backdrop.value=inspectorSelect.value=cfg.backdrop;color.value=inspectorColor.value=cfg.color;color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color";
   document.body.dataset.canvasBackdrop=cfg.backdrop;
-  const next=backdropSVG(cfg.backdrop,cfg.color);
+  const next=backdropSVG(cfg.backdrop,cfg.color,innerWidth,innerHeight);
   if(next!==sourceKey){sourceKey=next;const token=++revision;
-   image.removeAttribute("data-glass-paint");image.hidden=true;
-   if(next){image.onload=()=>{if(token!==revision)return;image.hidden=false;image.setAttribute("data-glass-paint","scene");window.__dashboardGpuControls?.invalidateBackdrop();};image.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(next);}
-   else{image.onload=null;image.removeAttribute("src");}
+   if(next){
+    const candidate=new Image();
+    candidate.onload=()=>{if(token!==revision)return;image.onload=()=>{if(token!==revision)return;image.hidden=false;image.setAttribute("data-glass-paint","scene");window.__dashboardGpuControls?.invalidateBackdrop();};image.src=candidate.src;};
+    candidate.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(next);
+   }else{image.onload=null;image.removeAttribute("data-glass-paint");image.hidden=true;image.removeAttribute("src");}
    window.__dashboardGpuControls?.invalidateBackdrop();
   }
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}
  }
  for(const n of [backdrop,inspectorSelect])n.onchange=()=>{cfg.backdrop=n.value;sync();};
- for(const n of [color,inspectorColor])n.onchange=()=>{cfg.color=n.value;sync();};
+ for(const n of [color,inspectorColor])n.oninput=n.onchange=()=>{cfg.color=n.value;sync();};
  reset.onclick=()=>{Object.assign(cfg,defaults);sync();};sync();
  const drawer=document.getElementById("studio-mosaic-drawer"),toolbar=document.getElementById("canvas-text-panel"),rail=document.getElementById("canvas-tool-rail");
- let last="";
+ // A transparent input surface sits above the GPU specimen, but below
+ // every control. Camera transforms affect the actual glyph geometry.
+ const surface=make("div",{id:"canvas-viewport",tabIndex:0});
+ surface.setAttribute("role","region");surface.setAttribute("aria-label","Canvas viewport. Drag to pan; scroll or pinch to zoom. Arrow keys pan; plus and minus zoom; Home resets.");
+ const tools=make("div",{id:"canvas-view-tools",className:"canvas-control-panel"});
+ tools.setAttribute("role","group");tools.setAttribute("aria-label","Canvas view controls");
+ const icon=(name,label,path)=>{const b=make("button",{type:"button",id:name,title:label,ariaLabel:label});b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';return b;};
+ const minus=icon("canvas-zoom-out","Zoom out",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6"/>');
+ const plus=icon("canvas-zoom-in","Zoom in",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6m-3-3v6"/>');
+ const resetView=icon("canvas-reset-view","Reset view",'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>');
+ const zoomLabel=make("output",{textContent:"100%"});zoomLabel.setAttribute("aria-label","Canvas zoom");
+ tools.append(minus,zoomLabel,plus,resetView);document.body.append(surface,tools);
+ let stage=null,view={x:0,y:0,zoom:1},last="",frame=0;
+ const pointers=new Map();
+ function renderView(){
+  if(!stage)return;
+  view=limitCanvasView(view,stage);
+  const values={"--canvas-stage-width":stage.width+"px","--canvas-stage-height":stage.height+"px","--canvas-live-center":stage.y+"px","--canvas-specimen-x":(stage.x+view.x)+"px","--canvas-specimen-y":(stage.y+view.y)+"px","--canvas-view-zoom":String(view.zoom)};
+  for(const [key,value] of Object.entries(values))document.body.style.setProperty(key,value);
+  zoomLabel.textContent=Math.round(view.zoom*100)+"%";minus.disabled=view.zoom<=VIEW_MIN;plus.disabled=view.zoom>=VIEW_MAX;
+  surface.dataset.zoom=String(view.zoom);surface.dataset.panX=String(view.x);surface.dataset.panY=String(view.y);
+  window.dispatchEvent(new Event("dofinances:canvas-layout"));
+ }
+ function scheduleView(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;renderView();});}
+ function zoomAt(factor,anchor){if(!stage)return;view=limitCanvasView(zoomCanvasView(view,stage,anchor||stage,factor),stage);scheduleView();}
+ function resetCamera(){view={x:0,y:0,zoom:1};resetScale?.();scheduleView();}
+ minus.onclick=()=>zoomAt(1/1.25);plus.onclick=()=>zoomAt(1.25);resetView.onclick=resetCamera;
+ surface.addEventListener("wheel",e=>{if(!stage)return;e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.height:1);zoomAt(Math.exp(-clamp(delta,-400,400)*.0025),{x:e.clientX,y:e.clientY});},{passive:false});
+ function geometry(){const p=[...pointers.values()];return p.length===2?{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.max(1,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y))}:p[0];}
+ surface.addEventListener("pointerdown",e=>{
+  if(e.button!==0||pointers.size>=2)return;
+  e.preventDefault();surface.dataset.pointerFocus="true";surface.focus({preventScroll:true});
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});surface.setPointerCapture(e.pointerId);surface.dataset.grabbing="true";
+ });
+ surface.addEventListener("pointermove",e=>{
+  if(!pointers.has(e.pointerId)||!stage)return;
+  const before=geometry();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const after=geometry();
+  if(pointers.size===2)view=zoomCanvasView(view,stage,before,after.d/before.d);
+  view=limitCanvasView({...view,x:view.x+after.x-before.x,y:view.y+after.y-before.y},stage);scheduleView();
+ });
+ function finish(e){if(!pointers.delete(e.pointerId))return;if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);if(!pointers.size)delete surface.dataset.grabbing;}
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])surface.addEventListener(type,finish);
+ window.addEventListener("blur",()=>{for(const id of [...pointers.keys()])finish({pointerId:id});});
+ surface.addEventListener("blur",()=>{delete surface.dataset.pointerFocus;});
+ surface.addEventListener("keydown",e=>{delete surface.dataset.pointerFocus;const shifts={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]};if(shifts[e.key]){e.preventDefault();view.x+=shifts[e.key][0];view.y+=shifts[e.key][1];scheduleView();}else if(["+","=","-","Home","0"].includes(e.key)){e.preventDefault();if(e.key==="Home"||e.key==="0")resetCamera();else zoomAt(e.key==="-"?1/1.25:1.25);}});
  function positionSpecimen(){
   const headerRect=root.getBoundingClientRect();
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
   const toolbarRect=toolbar.getBoundingClientRect();
   document.body.style.setProperty("--canvas-footer-height",Math.max(0,innerHeight-toolbarRect.top)+"px");
-  const stage=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop:toolbarRect.top,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:720px)").matches});
+  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop:toolbarRect.top,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:840px), (max-height:450px)").matches});
+  const controlsHeight=tools.offsetHeight+8;
+  const available=Math.max(1,outer.height-controlsHeight);
+  stage={...outer,height:available,y:outer.y-(outer.height-available)/2};
   const values=[stage.width,stage.height,stage.y,stage.x];
   const next=values.join(",");if(last===next)return;last=next;
-  for(const [key,value] of Object.entries({"--canvas-stage-width":values[0],"--canvas-stage-height":values[1],"--canvas-live-center":values[2],"--canvas-specimen-x":values[3]+"px"}))document.body.style.setProperty(key,typeof value==="number"?value+"px":value);
-  window.dispatchEvent(new Event("dofinances:canvas-layout"));
+  surface.style.cssText="left:"+(stage.x-stage.width/2)+"px;top:"+(stage.y-stage.height/2)+"px;width:"+stage.width+"px;height:"+stage.height+"px";
+  tools.style.left=outer.x+"px";tools.style.top=(outer.y+outer.height/2-tools.offsetHeight)+"px";
+  renderView();
  }
- const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,toolbar,rail])if(n)observer.observe(n);
+ const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,toolbar,rail,tools])if(n)observer.observe(n);
  if(drawer)new MutationObserver(positionSpecimen).observe(drawer,{attributes:true,attributeFilter:["data-open","data-review"]});
  window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen);
- window.addEventListener("resize",positionSpecimen,{passive:true});positionSpecimen();
+ window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true});positionSpecimen();
 }

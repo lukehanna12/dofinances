@@ -4,7 +4,7 @@ export const GRID_COUNTS=Object.freeze([1,3,5,8]);
 export const FONT_WEIGHTS=Object.freeze([100,200,300,400,500,600,700,800,900,950]);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)));
 const el=(tag,props={},...children)=>{const e=Object.assign(document.createElement(tag),props);e.append(...children);return e;};
-const icons={panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',drop:'<path d="M12 3c-3 5-7 8-7 12a7 7 0 0 0 14 0c0-4-4-7-7-12Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',lens:'<circle cx="12" cy="12" r="9"/><path d="m5 7 14 10M7 19 17 5"/>',graph:'<path d="M3 4v17h18M5 16l5-5 4 3 6-8"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',expand:'<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7m0 7 7-7"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',font:'<path d="M4 19 11 5l7 14M7 14h8M18 9h3m-1.5 0v10"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',pipette:'<path d="m14 5 5 5M4 20l2-5L17 4a2 2 0 0 1 3 3L9 18l-5 2Z"/>',reset:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',bold:'<path d="M6 4h8a4 4 0 0 1 0 8H6zm0 8h9a4 4 0 0 1 0 8H6z"/>',italic:'<path d="M11 4h8M5 20h8M15 4 9 20"/>',underline:'<path d="M5 4v9a7 7 0 0 0 14 0V4M4 21h16"/>'};
+const icons={panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',drop:'<path d="M12 3c-3 5-7 8-7 12a7 7 0 0 0 14 0c0-4-4-7-7-12Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',lens:'<circle cx="12" cy="12" r="9"/><path d="m8 4 4 8m8-4-8 4m4 8-4-8m-8 4 8-4"/>',graph:'<path d="M3 4v17h18M5 16l5-5 4 3 6-8"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',expand:'<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7m0 7 7-7"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',font:'<path d="M4 19 11 5l7 14M7 14h8M18 9h3m-1.5 0v10"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',pipette:'<path d="m14 5 5 5M4 20l2-5L17 4a2 2 0 0 1 3 3L9 18l-5 2Z"/>',reset:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',bold:'<path d="M6 4h8a4 4 0 0 1 0 8H6zm0 8h9a4 4 0 0 1 0 8H6z"/>',italic:'<path d="M11 4h8M5 20h8M15 4 9 20"/>',underline:'<path d="M5 4v9a7 7 0 0 0 14 0V4M4 21h16"/>'};
 export const iconButton=(name,label)=>{const b=el("button",{type:"button",title:label,ariaLabel:label});b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';return b;};
 const parseHex=value=>{let h=String(value).trim().replace(/^#/,"");if(/^[a-f0-9]{3}$/i.test(h))h=[...h].map(x=>x+x).join("");return /^[a-f0-9]{6}$/i.test(h)?[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)):null;};
 const hex=rgb=>"#"+rgb.map(n=>Math.round(clamp(n,0,255)).toString(16).padStart(2,"0")).join("");
@@ -27,8 +27,8 @@ export function bindCanvasRanges(root){
    range.value=String(next);changed=true;range.dispatchEvent(new Event("input",{bubbles:true}));
   };
   range.addEventListener("pointerdown",e=>{
-   if(e.pointerType==="mouse"||!e.isPrimary||e.button!==0||range.disabled||pointer!==null)return;
-   e.preventDefault();pointer=e.pointerId;changed=false;
+   if(!e.isPrimary||e.button!==0||range.disabled||pointer!==null)return;
+   e.preventDefault();range.focus({preventScroll:true});pointer=e.pointerId;changed=false;
    range.setPointerCapture(pointer);update(e);
   });
   range.addEventListener("pointermove",e=>{if(e.pointerId===pointer){e.preventDefault();update(e);}});
@@ -94,7 +94,7 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  tintHost.prepend(panel);textHost.append(vertical);
  const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"})),gridField=el("div",{className:"canvas-inspector-field"},el("span",{textContent:"Grid"}));
  mobileDetails.append(sizeField,gridField);textHost.prepend(mobileDetails);
- const narrow=matchMedia("(max-width:720px)");
+ const narrow=matchMedia("(max-width:840px), (max-height:450px)");
  function placeQuickControls(){
   if(narrow.matches){sizeField.append(size);gridField.append(grid);mobileDetails.hidden=false;}
   else{toolbar.insertBefore(size,text);toolbar.insertBefore(grid,styles);mobileDetails.hidden=true;}
@@ -108,7 +108,7 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
   if(t.hex!==previous){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];previous=t.hex;}
   map.style.backgroundColor="hsl("+h+" 100% 50%)";map.querySelector(".canvas-color-marker").style.cssText="left:"+(100*s)+"%;top:"+(100*(1-v))+"%";
   hue.value=h;const values=[...rgb,t.alpha];
-  tintEnabled.textContent=t.enabled?"On":"Off";tintEnabled.setAttribute("aria-pressed",String(t.enabled));swatch.firstElementChild.style.background=t.hex;swatch.setAttribute("aria-pressed",String(t.enabled));
+  tintEnabled.textContent=t.enabled?"On":"Off";tintEnabled.setAttribute("aria-label",t.enabled?"Disable tint":"Enable tint");tintEnabled.setAttribute("aria-pressed",String(t.enabled));swatch.firstElementChild.style.background=t.hex;swatch.setAttribute("aria-pressed",String(t.enabled));
   channels.forEach(({number,slider},i)=>{if(document.activeElement!==number)number.value=values[i];slider.value=values[i];});
   if(document.activeElement!==hexField)hexField.value=hex(rgb);
   family.value=f.font;fontOptions.forEach((b,i)=>b.setAttribute("aria-pressed",String(FONT_FAMILIES[i]===f.font)));
@@ -126,7 +126,7 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  hue.oninput=()=>{h=Number(hue.value);color(hsvToRGB(h,s,v));};
  channels.forEach(({number,slider},i)=>{
   const change=x=>{if(x===""||!Number.isFinite(Number(x)))return;if(i===3){const a=clamp(x,0,1);write("tint","enabled",true);write("tint","alpha",a);sync();}else{const rgb=parseHex(read().tint.hex)||[255,255,255];rgb[i]=Math.round(clamp(x,0,255));rgbColor(rgb);}};
-  slider.oninput=()=>change(slider.value);number.oninput=()=>change(number.value);number.onblur=()=>sync();
+  slider.oninput=()=>change(slider.value);number.oninput=()=>change(number.value);number.onblur=()=>{number.value=i===3?read().tint.alpha:(parseHex(read().tint.hex)||[255,255,255])[i];sync();};
  });
  hexField.oninput=()=>{const rgb=/^#?[a-f0-9]{6}$/i.test(hexField.value)?parseHex(hexField.value):null;if(rgb)rgbColor(rgb);};
  hexField.onblur=()=>{const rgb=parseHex(hexField.value);if(rgb)rgbColor(rgb);hexField.value=read().tint.hex;};
