@@ -64,7 +64,7 @@ test("Home rounded rectangles share WebGPU geometry, tint and press lighting",()
   assert.match(renderer,/authHover\.setPressed\(true,\{tapImpulse:homePress\|\|closePress\}\)/);
   assert.match(renderer,/if\(homeRelease\)pointerPressFramePending=true;/);
   assert.match(renderer,/backdrop:"GPU-composited-moving-squares"/);
-  assert.match(renderer,/compositeGlassPipeline=device\.createRenderPipelineAsync\(/);
+  assert.match(readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-pipelines.js",import.meta.url),"utf8"),/compositeGlassPipeline=device\.createRenderPipelineAsync\(/);
   assert.match(renderer,/drawHomeRuns\(underlay,homeRuns\)/);
   assert.match(renderer,/mipComposite\(encoder,compositeScene,compositeMips\)/);
  assert.match(renderer,/function mipComposite\(encoder,texture,groups\)\{[\s\S]*?mip\.setBindGroup\(0,groups\[level-1\]\)/);

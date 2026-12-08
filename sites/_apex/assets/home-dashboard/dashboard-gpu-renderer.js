@@ -17,6 +17,9 @@
  * GAP Q: browser presentation/color/EDR not Apple's output pipeline.
  */
 import "./dashboard-mosaic.js";
+import {rendererProfile} from "./dashboard-renderer-profile.js";
+import {createOpticsVariants} from "./dashboard-optics-variants.js";
+import {createGlassPipelinePair} from "./dashboard-pipelines.js";
 import {createStorageWriter,createCaptureDependencies} from "./dashboard-frame-data.js";
 import {nativePublicBlurRadius,observedBlurWord} from "./sidebar-glass-oracle.js";
 import {createInteractionController,TILE_FLOATS} from "./dashboard-interaction.js";
@@ -324,6 +327,8 @@ const homeFrameGate=createHomeFrameGate(requestRender);
 // hidden. Do not allow those transient states to bypass GPU backpressure.
 // Route-owned scroll/paint remains on its independent original path.
 const studioDetailActive=()=>Boolean(document.body.dataset.studioPreview)&&["themes","project-template"].includes(window.__dofPublicRouter?.state);
+const routeOpticsActive=()=>["login","projects"].includes(window.__dofPublicRouter?.state)||rendererProfile.routeActive(window.__dofPublicRouter?.state);
+const routeOpticsTransition=()=>window.__dofPublicRouter?.state==="exiting"||routeOpticsActive();
 const gateHomeFrame=()=>!opticalAuditPaused&&(routeOutlet?.hidden||studioDetailActive());
 function submitGatedFrame(){
  audit.homeGpuFramesInFlight=1;
@@ -339,6 +344,7 @@ function requestRender(){
   if(opticalAuditPaused||!homeActive()||!engine||stopped||raf)return;
   raf=requestAnimationFrame(()=>{
     raf=0;
+    if(!engine.ensureOptics())return;
     const resizing=audit.resizePending===true;
     if(studioDetailActive())trackRunning=false;
     const gated=gateHomeFrame();
@@ -352,7 +358,7 @@ function requestRender(){
       // Maintain the original 30fps square track clock, while allowing the
       // exiting sign-in glass to follow Motion between those heavy full-scene
       // submissions. This pass never draws/advances a square.
-      if(["exiting","login","projects"].includes(window.__dofPublicRouter?.state)&&
+      if(routeOpticsTransition()&&(!OFFSCREEN_CI||!rendererProfile.enabled)&&
          document.body.dataset.authGpuScene==="ready"){
         try{engine.renderAuthOnly()}catch(error){void fallback(error);return;}
       }
@@ -372,7 +378,7 @@ function requestRender(){
       const resized=resizing?engine.flushResize():null;
       if(resized!==null){
         animating=resized;
-      }else if(["login","projects"].includes(window.__dofPublicRouter?.state)&&
+      }else if(routeOpticsActive()&&(!OFFSCREEN_CI||!rendererProfile.enabled)&&
          document.body.dataset.authGpuScene==="ready"&&
          (authUsesCompositor()||fixedProjectRoot()||performance.now()<authScrollRefreshUntil)){
         animating=engine.renderAuthOnly();
@@ -651,11 +657,15 @@ async function initialize(){
   // A failed optional vector asset or candidate pipeline must not force a
   // visitor onto a less faithful CSS renderer. The original WebGPU program
   // is still available on the very same device, before any scene is shown.
+  const wantsLinkedOptics=()=>rendererProfile.requiresLinkedOptics(document.body,location.pathname,window.__dofPublicRouter?.state);
+  let baseGlassSource="",initialOpticsLinked=false;
   async function createPublicPipelines(candidate){
   mark("compile-wgsl");
-  const glassSource=(nativeF16?"enable f16;\n":"")+(candidate?specializeContinuousGlass(sources[2],candidate.code):sources[2]).replaceAll(
+  baseGlassSource=(nativeF16?"enable f16;\n":"")+(candidate?specializeContinuousGlass(sources[2],candidate.code):sources[2]).replaceAll(
     "__ORACLE_HALF_BODY__",
     nativeF16?"return vec3<f32>(vec3<f16>(v));":"return v;");
+  initialOpticsLinked=wantsLinkedOptics();
+  const glassSource=initialOpticsLinked?await rendererProfile.link(baseGlassSource,{device,continuous:!!candidate,audit}):baseGlassSource;
   if(glassSource.includes("__ORACLE_HALF_BODY__"))
     throw Error("Native half-conversion shader specialization did not apply");
   const modules=[sources[0],sources[1],glassSource].map((code,i)=>device.createShaderModule({
@@ -694,18 +704,7 @@ async function initialize(){
   });
   // Same shader and blend law for on-screen squares and their live,
   // GPU-only backdrop surface. No separate color/glass implementation.
-  const glassBlend={
-    color:{srcFactor:"src-alpha",dstFactor:"one-minus-src-alpha",operation:"add"},
-    alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha",operation:"add"}
-  };
-  const glassPipeline=device.createRenderPipelineAsync({
-    label:"Oracle refraction per instanced tile; manual trilinear mip sampling",
-    layout:"auto",
-    vertex:{module:modules[2],entryPoint:"vsGlass"},
-    fragment:{module:modules[2],entryPoint:"fsGlass",targets:[{
-      format,blend:glassBlend
-    }]},primitive:{topology:"triangle-list"}
-  });
+  const {glassPipeline,compositeGlassPipeline,glassBlend}=createGlassPipelinePair(device,modules[2],format);
   const compositeBackdropPipeline=device.createRenderPipelineAsync({
     label:"Static backdrop -> live Home glass underlay",
     layout:"auto",
@@ -713,14 +712,6 @@ async function initialize(){
     fragment:{module:modules[2],entryPoint:"fsCopy",
       targets:[{format:"rgba16float"}]},
     primitive:{topology:"triangle-list"}
-  });
-  const compositeGlassPipeline=device.createRenderPipelineAsync({
-    label:"Original moving squares -> live Home glass underlay",
-    layout:"auto",
-    vertex:{module:modules[2],entryPoint:"vsGlass"},
-    fragment:{module:modules[2],entryPoint:"fsGlass",targets:[{
-      format:"rgba16float",blend:glassBlend
-    }]},primitive:{topology:"triangle-list"}
   });
   const projectRegionCapturePipeline=device.createRenderPipelineAsync({
     label:"Raw project artwork -> half-resolution Clear backdrop (no glass)",
@@ -756,7 +747,17 @@ async function initialize(){
   if(!pipelines)pipelines=await createPublicPipelines(null);
   audit.glassRenderer=continuous?"continuous-candidate":"baseline";
   if(continuous)audit.continuousVectors={curveCount:continuous.curveCount,bytes:continuous.bytes};
-  const {backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline}=pipelines;
+  const {backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,compositeBackdropPipeline,projectRegionCapturePipeline}=pipelines;
+  let {glassPipeline,compositeGlassPipeline}=pipelines;
+  const optics=createOpticsVariants({initial:initialOpticsLinked,initialPair:{glassPipeline,compositeGlassPipeline},desired:wantsLinkedOptics,
+    build:async linked=>{
+      const source=linked?await rendererProfile.link(baseGlassSource,{device,continuous:!!continuous,audit}):baseGlassSource;
+      const module=device.createShaderModule({label:linked?"Studio LP26 optics":"Original Home optics",code:source});
+      const pair=createGlassPipelinePair(device,module,format);
+      const [g,c]=await Promise.all([pair.glassPipeline,pair.compositeGlassPipeline,compileCheck(module,"route optics")]);
+      return {glassPipeline:g,compositeGlassPipeline:c};
+    },activate:(pair,linked)=>{glassPipeline=pair.glassPipeline;compositeGlassPipeline=pair.compositeGlassPipeline;retainedRouteSnapshot=null;rebindGlassGroups();audit.activeOptics=linked?"lp26":"home";},wake:requestRender,fail:fallback});
+  audit.activeOptics=initialOpticsLinked?"lp26":"home";
   const routeClearModule=device.createShaderModule({label:"Exact transparent retained-route clear",code:
     "@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{let uv=vec2<f32>(f32((i<<1u)&2u),f32(i&2u));return vec4<f32>(uv.x*2.0-1.0,1.0-2.0*uv.y,0.0,1.0);}@fragment fn fs()->@location(0) vec4<f32>{return vec4<f32>(0.0);}"});
   const routeClearPipeline=await device.createRenderPipelineAsync({label:"Transparent retained-route clear",layout:"auto",
@@ -841,7 +842,7 @@ async function initialize(){
   const captureDependencies=createCaptureDependencies();
   const framePaneGeometry=new Map();
   const mosaicCanDefer=()=>Boolean(audit.track?.dismissed)&&dismissStart!==null&&
-    restoreStart===null&&!trackResumeRequested&&["login","projects"].includes(window.__dofPublicRouter?.state);
+    restoreStart===null&&!trackResumeRequested&&routeOpticsActive();
   function storageBuffer(previous,size){
     // Geometry changes do not change the storage ABI or instance count.
     // Keep buffers and their capacity until the actual byte size changes.
@@ -1038,6 +1039,7 @@ async function initialize(){
       // Clock-only lane: actual untransformed CSS font size, with live
       // transform applied by the shader. No extra style read if untinted.
       const clockSlot=tileCount+i;
+      regionData[clockSlot*REGION_FLOATS+19]=rendererProfile.regionTag(node,document.body);
       if(node.hasAttribute("data-glass-text")&&tintData[clockSlot*4+3]>0){
         const size=Number.parseFloat(getComputedStyle(node).fontSize);
         regionData[clockSlot*REGION_FLOATS+12]=Number.isFinite(size)?size:0;
@@ -1117,6 +1119,7 @@ async function initialize(){
     }
     // Evict only unused detail sources; the lower refraction atlas is retained.
     for(const view of artworkAtlas.trimDetails(usedDetails)){detailGroups.delete(view);routeCompositeDetailGroups.delete(view);}
+    rendererProfile.finishRegions({panes,regions,regionData,tileCount,regionFloats:REGION_FLOATS,audit,sceneTop,geometry:framePaneGeometry,body:document.body});
     writeStorage(regionBuffer,regionData);
     if(audit.projectGlass){
       audit.projectGlass.regions=regions;
@@ -2328,11 +2331,12 @@ async function initialize(){
     return studioNavButton.hasAttribute("data-studio-nav-dismiss-at")&&tileData[p+19]>=1;
   }
   function render(){
+    if(!optics.ensure())return false;
     if(mosaicLayoutDirty&&!mosaicCanDefer())rebuild();
     // Also sample reduced-motion preference on every active frame. Some
     // headless/host browsers do not dispatch a MediaQueryList change event
     // when system preferences are changed while WebGPU is already active.
-    const allowTrack=homeActive()&&root?.dataset.gpuStatus==="ready"&&
+    const allowTrack=homeActive()&&!rendererProfile.suspendHomeTrack(document.body)&&root?.dataset.gpuStatus==="ready"&&
       !reducedMotion.matches&&(trackResumeRequested||
         (dismissStart===null&&restoreStart===null));
     if(trackRunning!==allowTrack){
@@ -2643,7 +2647,7 @@ async function initialize(){
     return true;
   }
   function renderAuthOnly(){
-    if(!authContext||!instanceCount||stopped)return false;
+    if(!authContext||!instanceCount||stopped||!optics.ensure())return false;
     const now=performance.now();
     const dt=Math.max(0,(now-lastAuthFrameTime)/1000);
     lastAuthFrameTime=now;
@@ -2702,7 +2706,8 @@ async function initialize(){
   await coverageReady;
   mark("authored-assets-ready");
   await waitForVisibleHome();
-  engine={rebuild,render,renderAuthOnly,flushResize,dispose,device};
+  await optics.prepare();
+  engine={rebuild,render,renderAuthOnly,flushResize,dispose,device,ensureOptics:optics.ensure};
   mark("submit-first-gpu-frame");
   device.pushErrorScope("out-of-memory");
   device.pushErrorScope("validation");
@@ -2883,7 +2888,7 @@ async function initialize(){
       return;
     }
     authScrollRefreshUntil=performance.now()+AUTH_ELASTIC_SETTLE_MS;
-    if(["login","projects"].includes(window.__dofPublicRouter?.state)&&
+    if(routeOpticsActive()&&
        document.body.dataset.authGpuScene==="ready"){
       try{
         engine.renderAuthOnly();
@@ -2897,7 +2902,7 @@ async function initialize(){
   // Wheel/touch can initiate native elastic motion before (or even without)
   // scrollTop changing. Keep checking the observed compositor displacement.
   const armElasticRefresh=()=>{
-    if(authUsesCompositor()||fixedProjectRoot()||!["login","projects"].includes(window.__dofPublicRouter?.state))return;
+    if(authUsesCompositor()||fixedProjectRoot()||!routeOpticsActive())return;
     authScrollRefreshUntil=performance.now()+AUTH_ELASTIC_SETTLE_MS;
     requestRender();
   };
