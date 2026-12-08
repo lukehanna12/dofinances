@@ -167,7 +167,7 @@ function mount(){
  function commit(){if(!pending)pending=requestAnimationFrame(()=>{pending=0;try{localStorage.setItem(CANVAS_MATERIAL_KEY,JSON.stringify(model));}catch{}apply();});}
  const panel=el("section",{id:"studio-mosaic-lab"}),heading=el("h2",{textContent:"Material"}),status=el("p",{role:"status",hidden:true});
  const openKey="dofinances.studio.canvas.inspector.v1";
- let review=false, reviewOrigin="text", pageIndex=0, pages=[], anchor=null, reflowFrame=0;
+ let pageIndex=0, pages=[], anchor=null, reflowFrame=0;
  function setOpen(value){
   const open=popped||value;toggle.hidden=true;
   if(!open&&drawer.contains(document.activeElement))document.querySelector("#canvas-tool-rail [data-section="+current+"]")?.focus({preventScroll:true});
@@ -185,26 +185,26 @@ function mount(){
  toggle.onclick=()=>{setOpen(drawer.dataset.open!=="true");syncNav();};
  pop.onclick=()=>{const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=no");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
  reset.onclick=()=>{model=freshSpecimen();sync();commit();};
- const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},reset,...(popped?[close]:[pop])));
+ const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},...(popped?[reset,close]:[pop])));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
  const content=el("div",{className:"mosaic-simple-content"}),groups=[],painters=[];
  const previous=el("button",{type:"button",textContent:"‹",ariaLabel:"Previous control page"}),next=el("button",{type:"button",textContent:"›",ariaLabel:"Next control page"}),pageLabel=el("output",{ariaLive:"polite"}),pager=el("nav",{className:"canvas-control-pages",ariaLabel:"Control pages",hidden:true},previous,pageLabel,next);
  panel.append(toolbar,...(popped?[tabs]:[]),content,status,pager);drawer.replaceChildren(panel);
  const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
  if(!popped){rail.append(tabs);document.body.append(rail);}
- const reviewButton=el("button",{type:"button",id:"canvas-review-all",textContent:"Review all",ariaPressed:"false"});
- reviewButton.onclick=()=>{review=!review;if(review){reviewOrigin=current;current=groups[0].key;}else current=reviewOrigin;pageIndex=0;anchor=null;setOpen(true);showPages();};
+ const palette=iconButton("spectrum","Color boundaries"),cube=iconButton("cube","Optics"),lamp=iconButton("lamp","Lighting and edges");
+ palette.dataset.backdrop="spectrum";cube.dataset.shortcut="optics";lamp.dataset.shortcut="edge";
+ const secondary=el("div",{className:"canvas-secondary-tools",role:"group",ariaLabel:"Scene shortcuts"},palette,cube,lamp);
+ cube.onclick=()=>activate("optics");lamp.onclick=()=>activate("edge");
  let current="text";
  function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&drawer.dataset.open==="true"));}
  function showPages(){
-  drawer.dataset.section=current;drawer.dataset.review=String(review);
-  if(review)toolbar.append(pager);else panel.append(pager);
+  drawer.dataset.section=current;
   heading.textContent=groups.find(g=>g.key===current)?.title||"Material";
-  reviewButton.textContent=review?"Canvas view":"Review all";reviewButton.setAttribute("aria-pressed",String(review));
   for(const g of groups)g.page.hidden=g.key!==current;
   paginate();syncNav();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
- function activate(key,open=true){current=key;review=false;pageIndex=0;anchor=null;if(open)setOpen(true);showPages();}
+ function activate(key,open=true){current=key;pageIndex=0;anchor=null;if(open)setOpen(true);showPages();}
  // Pages hold existing DOM controls, not cloned inputs. An atomic row is
  // never split, and resizing preserves the current row whenever possible.
  function pageItems(grid){
@@ -224,11 +224,10 @@ function mount(){
   const selected=pages[pageIndex]||[];
   for(const item of pages.flat())item.toggleAttribute("data-canvas-page-hidden",!selected.includes(item));
   anchor=selected[0]||null;
-  pager.hidden=pages.length<=1&&!review;
-  const category=groups.findIndex(g=>g.key===current);
-  pageLabel.textContent=(review?(category+1)+" / "+groups.length+" | ":"")+(pageIndex+1)+" / "+Math.max(1,pages.length);
-  previous.disabled=pageIndex===0&&(!review||category===0);
-  next.disabled=pageIndex>=pages.length-1&&(!review||category===groups.length-1);
+  pager.hidden=pages.length<=1;
+  pageLabel.textContent=(pageIndex+1)+" / "+Math.max(1,pages.length);
+  previous.disabled=pageIndex===0;
+  next.disabled=pageIndex>=pages.length-1;
   drawer.dataset.controlPage=String(pageIndex+1);drawer.dataset.controlPages=String(Math.max(1,pages.length));
  }
  function paginate(){
@@ -241,7 +240,7 @@ function mount(){
   const rows=pageItems(group.page.querySelector(".mosaic-simple-grid"));
   for(const n of rows)n.dataset.canvasPageItem="";
   panel.dataset.paginated="true";
-  pager.hidden=!review;
+  pager.hidden=true;
   const fits=()=>panel.getBoundingClientRect().height<=drawer.clientHeight+.5;
   if(fits()){pages=[rows];showControlPage(0);return;}
   pager.hidden=false;
@@ -263,18 +262,14 @@ function mount(){
  function stepPage(delta){
   const target=pageIndex+delta;
   if(target>=0&&target<pages.length){showControlPage(target);return;}
-  if(!review)return;
-  const category=groups.findIndex(g=>g.key===current)+delta;
-  if(!groups[category])return;
-  current=groups[category].key;pageIndex=0;anchor=null;showPages();
-  if(delta<0)showControlPage(pages.length-1);
+
  }
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
  function group(key,title){
   const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"font",tint:"drop",edge:"sun",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
-  button.onclick=()=>{if(!popped&&!review&&current===key&&drawer.dataset.open==="true"){setOpen(false);syncNav();}else activate(key);};
+  button.onclick=()=>{if(!popped&&current===key&&drawer.dataset.open==="true"){setOpen(false);syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
 
   const grid=el("div",{className:"mosaic-simple-grid"});page.append(grid);groups.push({key,title,page,button});return grid;
@@ -318,13 +313,12 @@ function mount(){
  function sync(){for(const paint of painters)paint();}
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text,tintHost:tint}));
-  const resetRail=iconButton("reset","Reset specimen settings");resetRail.onclick=()=>reset.click();
-  rail.append(el("div",{className:"canvas-rail-spacer"}),resetRail);
+  rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
   window.addEventListener("dofinances:canvas-layout",apply);
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- if(!popped)mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale:()=>{model.fields.scale=1;sync();commit();}});
+ if(!popped)mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,resetScale:()=>{model.fields.scale=1;sync();commit();}});
  new ResizeObserver(schedulePagination).observe(drawer);
  window.addEventListener("resize",schedulePagination,{passive:true});
  window.addEventListener("dofinances:canvas-panel-moved",schedulePagination);

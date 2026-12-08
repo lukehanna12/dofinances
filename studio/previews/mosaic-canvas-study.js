@@ -25,7 +25,7 @@ export function backdropSVG(name,color="#61758c",width=W,height=H){
 export function canvasStageBounds({width,height,headerBottom,footerTop,railRight,inspector,mobile}){
  const left=railRight+12,top=headerBottom+10;
  const right=Math.max(left+40,inspector&&!mobile?inspector.left-12:width-12);
- const bottom=Math.max(top+40,inspector&&mobile?inspector.top-10:Math.min(height,footerTop)-10);
+ const bottom=Math.max(top+40,Math.min(height,footerTop,inspector&&mobile?inspector.top:height)-10);
  return {width:right-left,height:bottom-top,x:(left+right)/2,y:(top+bottom)/2};
 }
 // Camera coordinates are CSS pixels relative to the available stage center.
@@ -39,7 +39,7 @@ export function limitCanvasView(view,stage){
  return {zoom:clamp(view.zoom,VIEW_MIN,VIEW_MAX),x:clamp(view.x,-stage.width/2,stage.width/2),y:clamp(view.y,-stage.height/2,stage.height/2)};
 }
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props);
-export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={}){
+export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetScale}={}){
  if(document.getElementById("mosaic-canvas-study"))return;
  const defaults={backdrop:"gradient",color:"#61758c"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
@@ -47,14 +47,14 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
  if(!BACKDROPS.includes(cfg.backdrop)){const old={black:"#000000",charcoal:"#202020",gray:"#808080",white:"#ffffff"};if(old[cfg.backdrop]){cfg.color=old[cfg.backdrop];cfg.backdrop="color";}else cfg.backdrop=defaults.backdrop;}
  cfg.color=hex(cfg.color);
  const root=make("section",{id:"mosaic-canvas-study"});root.setAttribute("aria-label","Mosaic evaluation backdrop");
- const title=make("strong",{textContent:"Canvas"});
  const backdrop=make("select");backdrop.setAttribute("aria-label","Backdrop");
  for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Original photograph",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Custom color",gradient:"Luminance ramp",bands:"Grayscale steps",checker:"Checkerboard",spectrum:"Color boundaries"})[k]}));
  const label=make("div",{className:"canvas-backdrop-segments"});label.setAttribute("role","group");label.setAttribute("aria-label","Backdrop");
- const segments=BACKDROPS.map((k,i)=>{const b=iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker",spectrum:"spectrum"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();};label.append(b);return b;});
+ const segments=BACKDROPS.map((k,i)=>{const b=k==="spectrum"?palette:iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();};if(k!=="spectrum")label.append(b);return b;});
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
- const actions=make("div",{className:"canvas-header-actions"});if(reviewButton)actions.append(reviewButton);if(toggle)actions.append(toggle);
- root.append(title,label,color,actions);
+ const left=make("div",{className:"canvas-header-left"});left.append(color);
+ const actions=make("div",{className:"canvas-header-actions"});if(toggle)actions.append(toggle);
+ root.append(left,label,actions);
  // Both selectors operate on the same authored backdrop state and actual
  // GPU scene source. The inspector is not a separate preview.
  const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true);
@@ -99,7 +99,7 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
  const plus=icon("canvas-zoom-in","Zoom in",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6m-3-3v6"/>');
  const resetView=icon("canvas-reset-view","Reset view",'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>');
  const zoomLabel=make("output",{textContent:"100%"});zoomLabel.setAttribute("aria-label","Canvas zoom");
- tools.append(minus,zoomLabel,plus,resetView);root.insertBefore(tools,actions);const quick=document.getElementById("canvas-inspector-quick");if(quick)actions.append(quick);document.body.append(surface);
+ tools.append(minus,zoomLabel,plus,resetView);const quick=document.getElementById("canvas-inspector-quick");if(quick)actions.append(quick);if(resetButton){resetButton.id="canvas-header-reset";actions.append(resetButton);}document.body.append(surface,tools);
  let stage=null,view={x:0,y:0,zoom:1},last="",frame=0;
  const pointers=new Map();
  function renderView(){
@@ -137,9 +137,13 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost,resetScale}={
   const headerRect=root.getBoundingClientRect();
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
-  const footerTop=innerHeight;
+  const mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;
+  const inspector=drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,railRect=rail.getBoundingClientRect();
+  const bottom=mobile&&inspector?inspector.top-8:railRect.bottom;
+  tools.style.left=(railRect.right+8)+"px";tools.style.bottom=(innerHeight-bottom)+"px";
+  const footerTop=tools.getBoundingClientRect().top;
   document.body.style.setProperty("--canvas-footer-height","0px");
-  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:rail.getBoundingClientRect().right,inspector:drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,mobile:matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches});
+  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:railRect.right,inspector,mobile});
   stage=outer;
   const values=[stage.width,stage.height,stage.y,stage.x];
   const next=values.join(",");if(last===next)return;last=next;

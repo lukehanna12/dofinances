@@ -143,14 +143,14 @@ try{
     assert.equal(await evalJS('!!document.querySelector("[data-studio-extra-clock],[data-studio-utility]")'),false,"No inherited corner labels or utility controls");
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.canvasStudy?.active&&window.__dashboardWebGPU?.canvasStudy?.drawnSquares===0&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"Actual GPU specimen without landing squares");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),0);
-    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker","spectrum"],"Redundant pure colors removed from Canvas backdrop choices");
+    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker"],"Redundant pure colors removed from Canvas backdrop choices");
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);
     await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('!document.getElementById("studio-mosaic-drawer").inert',"open Canvas controls");
     assert.equal(await evalJS('getComputedStyle(document.getElementById("studio-mosaic-toggle")).display'),"none","Redundant header inspector toggle removed");
     assert.equal(await evalJS('document.querySelectorAll("#canvas-tool-rail [data-section]").length'),6);
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study [data-backdrop][aria-pressed=true]").length'),1,"One active backdrop segment");
-    assert.ok(await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study"),q=document.getElementById("canvas-inspector-quick"),t=document.getElementById("canvas-text-panel");return h.contains(q)&&h.contains(document.getElementById("canvas-view-tools"))&&document.querySelector(".mosaic-simple-page[data-section=text]").contains(t)&&!t.querySelector(".canvas-font-wrap,.canvas-tint-swatch")&&!document.querySelector("#canvas-theme-panel input[type=color]")&&!document.querySelector("#canvas-theme-panel .canvas-color-actions button:not([aria-label])")&&!document.querySelector("[data-section=tint] input[data-material-key=tintStrength]")})()'),"Requested perimeter controls relocated and redundant tint inputs removed");
+    assert.ok(await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study"),q=document.getElementById("canvas-inspector-quick"),t=document.getElementById("canvas-text-panel");return h.contains(q)&&!h.contains(document.getElementById("canvas-view-tools"))&&h.contains(document.getElementById("canvas-header-reset"))&&!h.querySelector("strong,#canvas-review-all,.canvas-font-wrap")&&document.querySelector(".mosaic-simple-page[data-section=text]").contains(t)&&!t.querySelector(".canvas-font-wrap,.canvas-tint-swatch")&&!document.querySelector("#canvas-theme-panel input[type=color]")&&!document.querySelector("#canvas-theme-panel .canvas-color-actions button:not([aria-label])")&&!document.querySelector("[data-section=tint] input[data-material-key=tintStrength]")})()'),"Requested perimeter controls relocated and redundant tint inputs removed");
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
     await until('window.__dashboardWebGPU?.studioSidebarButton?.materialTag===-7',"Canvas Projects back material");
     await evalJS('document.getElementById("studio-preview-toggle").click()');
@@ -214,10 +214,8 @@ try{
     }
     await evalJS('document.querySelector("#canvas-format-panel button[aria-label=Italic]").click();document.querySelector("#canvas-format-panel button[aria-label=Underline]").click();document.querySelector("#canvas-format-panel button[aria-label=Bold]").click()');
     await until('(()=>{const n=document.querySelector("[data-canvas-specimen]"),s=getComputedStyle(n);return s.fontStyle==="italic"&&s.textDecorationLine==="underline"&&Number(s.fontWeight)>=700})()',"Canvas typography controls");
-    await evalJS('document.querySelector("#canvas-inspector-quick .canvas-font-wrap>button").click()');
-    assert.ok(await evalJS('(()=>{const menu=document.querySelector(".canvas-font-menu"),button=document.querySelector(".canvas-font-wrap>button");return !menu.hidden&&menu.getBoundingClientRect().top>=button.getBoundingClientRect().bottom})()'),"Font-family menu opens downwards from the header");
-    await evalJS('document.querySelector(".canvas-font-menu button:nth-child(4)").click()');
-    await until('document.querySelector(".canvas-inspector-field select").value==="Arial"&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Arial"',"Both font controls stay synchronized");
+    await evalJS('(()=>{const n=document.querySelector(".canvas-inspector-field select");n.value="Arial";n.dispatchEvent(new Event("change"))})()');
+    await until('document.querySelector(".canvas-inspector-field select").value==="Arial"&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Arial"',"Inspector font family reaches specimen");
 
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=edge]").click()');
     await evalJS('(()=>{const i=document.querySelector("[data-material-key=intensity]");i.value=".55";i.dispatchEvent(new Event("change"));})()');
@@ -225,12 +223,12 @@ try{
     assert.equal(await evalJS('localStorage.getItem("dofinances.studio.mosaic.states.v1")'),oldLanding);
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
     await until('document.querySelector("[data-canvas-specimen]").textContent==="Mosaic"',"Reset standalone specimen");
-    await evalJS('document.querySelector("#canvas-tool-rail [aria-pressed=true]").click()');
+    await evalJS('document.querySelector("#canvas-tool-rail .mosaic-simple-tabs [aria-pressed=true]").click()');
     assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").inert'),true);
     assert.equal(await evalJS('document.getElementById("studio-mosaic-toggle").hidden'),true);
     await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=Array.from(document.querySelectorAll("#canvas-tool-rail [data-section]")).find(n=>n.dataset.section===d.dataset.section);b.click()})()');
     assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").inert'),false);
-    await evalJS('document.querySelector("#canvas-tool-rail [aria-pressed=true]").click()');
+    await evalJS('document.querySelector("#canvas-tool-rail .mosaic-simple-tabs [aria-pressed=true]").click()');
     // Camera controls are separate from the authored specimen model. Verify
     // true pointer capture, wheel anchoring, pinch, GPU geometry and reset.
     const camera='(()=>{const s=document.getElementById("canvas-viewport"),r=s.getBoundingClientRect(),n=document.querySelector("[data-canvas-specimen]"),b=n.getBoundingClientRect();return {zoom:Number(s.dataset.zoom),panX:Number(s.dataset.panX),panY:Number(s.dataset.panY),x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,sx:b.x+b.width/2,sy:b.y+b.height/2,sw:b.width,sh:b.height,grab:getComputedStyle(s).cursor,scale:new DOMMatrix(getComputedStyle(n).transform).a,gpu:window.__dashboardWebGPU?.studioProjectsClock?.scale}})()';
@@ -253,7 +251,7 @@ try{
     const cr=await evalJS(camera);closeEnough(cr.sx,cr.x);closeEnough(cr.sy,cr.y);closeEnough(cr.sw,c0.sw);
     // Check all categories and perimeter geometry at normal, wide,
     // intermediate and mobile portrait/landscape sizes.
-    const auditCanvas='(()=>{const d=document.getElementById("studio-mosaic-drawer"),h=document.getElementById("mosaic-canvas-study"),t=document.getElementById("canvas-text-panel"),rail=document.getElementById("canvas-tool-rail"),v=document.getElementById("canvas-viewport"),z=document.getElementById("canvas-view-tools"),nodes=[d,h,rail,v],r=nodes.map(n=>n.getBoundingClientRect());const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.75&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.75;return {width:innerWidth,height:innerHeight,overflow:nodes.filter(n=>n!==rail&&n.scrollWidth>n.clientWidth+2).map(n=>n.id),outside:nodes.filter((n,i)=>r[i].left<-.75||r[i].right>innerWidth+.75||r[i].top<-.75||r[i].bottom>innerHeight+.75).map(n=>n.id),overlaps:r.flatMap((a,i)=>r.slice(i+1).map((b,j)=>overlap(a,b)?[nodes[i].id,nodes[i+j+1].id]:null).filter(Boolean)),pageOverflow:document.documentElement.scrollWidth>innerWidth,hit:document.elementFromPoint(r[3].x+r[3].width/2,r[3].y+r[3].height/2)===v,stage:[r[3].width,r[3].height]}})()';
+    const auditCanvas='(()=>{const d=document.getElementById("studio-mosaic-drawer"),h=document.getElementById("mosaic-canvas-study"),t=document.getElementById("canvas-text-panel"),rail=document.getElementById("canvas-tool-rail"),v=document.getElementById("canvas-viewport"),z=document.getElementById("canvas-view-tools"),nodes=[d,h,rail,v,z],r=nodes.map(n=>n.getBoundingClientRect());const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.75&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.75;return {width:innerWidth,height:innerHeight,overflow:nodes.filter(n=>n!==rail&&n.scrollWidth>n.clientWidth+2).map(n=>n.id),outside:nodes.filter((n,i)=>r[i].left<-.75||r[i].right>innerWidth+.75||r[i].top<-.75||r[i].bottom>innerHeight+.75).map(n=>n.id),overlaps:r.flatMap((a,i)=>r.slice(i+1).map((b,j)=>overlap(a,b)?[nodes[i].id,nodes[i+j+1].id]:null).filter(Boolean)),pageOverflow:document.documentElement.scrollWidth>innerWidth,hit:document.elementFromPoint(r[3].x+r[3].width/2,r[3].y+r[3].height/2)===v,stage:[r[3].width,r[3].height]}})()';
     for(const [width,height,mobile] of [[1600,900,false],[1024,768,false],[768,900,false],[430,932,true],[390,844,true],[320,568,true],[844,390,true]]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
       await until("innerWidth==="+width,"Canvas audit viewport");await pause(180);
@@ -261,6 +259,8 @@ try{
         await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=document.querySelector("#canvas-tool-rail [data-section='+key+']");if(d.inert||d.dataset.section!=='+JSON.stringify(key)+')b.click()})()');await pause(80);
         const a=await evalJS(auditCanvas);
         assert.ok(!a.pageOverflow&&!a.overflow.length&&!a.outside.length&&!a.overlaps.length&&a.hit,JSON.stringify({key,...a}));
+        const dock=await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study").getBoundingClientRect(),s=document.querySelector(".canvas-backdrop-segments").getBoundingClientRect(),r=document.getElementById("canvas-tool-rail").getBoundingClientRect(),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),p=document.querySelector(".canvas-secondary-tools").getBoundingClientRect(),d=document.getElementById("studio-mosaic-drawer").getBoundingClientRect(),mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;return {center:Math.abs(h.x+h.width/2-s.x-s.width/2),left:z.left-r.right,lower:r.bottom-p.bottom,zoomBottom:Math.abs(z.bottom-(mobile?d.top-8:r.bottom)),panelFits:p.top>=r.top&&p.bottom<=r.bottom}})()');
+        assert.ok(dock.center<1&&Math.abs(dock.left-8)<1&&dock.lower>=0&&dock.lower<=8&&dock.zoomBottom<1&&dock.panelFits,JSON.stringify({key,width,height,dock}));
         const pages=await evalJS('Number(document.querySelector("#studio-mosaic-drawer").dataset.controlPages)');
         if(key==="tint"){
           const tint=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel"),a=[...p.querySelectorAll(".canvas-hex-row button")],channels=[...p.querySelectorAll(".canvas-color-row")],r=channels.map(n=>n.getBoundingClientRect()),iconOK=a.every(b=>{const q=b.getBoundingClientRect(),s=b.querySelector("svg").getBoundingClientRect();return Math.abs(q.width-q.height)<.5&&Math.abs(q.x+q.width/2-s.x-s.width/2)<.5&&Math.abs(q.y+q.height/2-s.y-s.height/2)<.5});return {pages:Number(d.dataset.controlPages),iconOK,iconCount:a.length,channelCount:r.length,twoPerRow:r[0].y===r[1].y&&r[2].y===r[3].y&&r[0].x<r[1].x,visible:[...p.querySelectorAll("input,button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden}})()');
@@ -302,19 +302,16 @@ try{
     assert.deepEqual([compactPDFCN.width,compactPDFCN.background,compactPDFCN.border,compactPDFCN.radius,compactPDFCN.rowBackground,compactPDFCN.rowBorder],[320,"rgb(9, 9, 11)","rgb(39, 39, 42)","8px","rgba(0, 0, 0, 0)","0px"],JSON.stringify(compactPDFCN));
     assert.ok(compactPDFCN.columns.split(" ").length===2&&compactPDFCN.description,JSON.stringify(compactPDFCN));
     const openBounds=await evalJS(perimeter);assert.ok(openBounds.inside&&!openBounds.overflow&&openBounds.height===closedBounds.height&&openBounds.width<closedBounds.width&&openBounds.radius==="5px",JSON.stringify(openBounds));
-    await evalJS('document.getElementById("canvas-review-all").click()');
-    assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),1);
-    const reviewed=new Set();
-    for(let i=0;i<50;i++){
-      const state=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),n=document.querySelector(".canvas-control-pages button:last-child");return {section:d.dataset.section,done:n.disabled,fits:d.scrollHeight<=d.clientHeight+1&&d.scrollWidth<=d.clientWidth+1}})()');
-      assert.ok(state.fits,"Review all must not overflow: "+JSON.stringify(state));reviewed.add(state.section);
-      if(state.done)break;
-      await evalJS('document.querySelector(".canvas-control-pages button:last-child").click()');
-    }
-    assert.equal(reviewed.size,6,"Review all reaches every panel without scrolling");
-    await evalJS('document.getElementById("canvas-review-all").click();document.querySelector("#canvas-tool-rail [data-section=backdrop]").click()');
+    assert.ok(await evalJS('!document.getElementById("canvas-review-all")&&document.querySelectorAll("#canvas-tool-rail .canvas-secondary-tools button").length===3'),"Review removed; three lower tools");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-shortcut=optics]").click()');
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").dataset.section'),"optics");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-shortcut=edge]").click()');
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").dataset.section'),"edge");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-backdrop=spectrum]").click()');
+    await until('document.body.dataset.canvasBackdrop==="spectrum"',"Palette selects color boundaries");
+    await evalJS('document.querySelector("#canvas-tool-rail .mosaic-simple-tabs [data-section=backdrop]").click()');
     await evalJS('(()=>{const n=document.querySelector(".mosaic-simple-page[data-section=backdrop] select");n.value="spectrum";n.dispatchEvent(new Event("change"))})()');
-    await until('document.body.dataset.canvasBackdrop==="spectrum"&&document.querySelector("#mosaic-canvas-study [data-backdrop=spectrum]").getAttribute("aria-pressed")==="true"',"Shared backdrop selection");
+    await until('document.body.dataset.canvasBackdrop==="spectrum"&&document.querySelector("#canvas-tool-rail [data-backdrop=spectrum]").getAttribute("aria-pressed")==="true"',"Shared backdrop selection");
     await evalJS('document.querySelector(\'button[aria-label="Reset backdrop"]\').click()');
     await until('document.body.dataset.canvasBackdrop==="gradient"',"Reset backdrop");
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
@@ -327,7 +324,7 @@ try{
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
     await until('parseFloat(document.body.style.getPropertyValue("--canvas-stage-height"))<'+mobileClosed.height,"Mobile inspector reserves vertical space");
     const mobileOpen=await evalJS(perimeter);assert.ok(mobileOpen.inside&&!mobileOpen.overflow&&mobileOpen.width===mobileClosed.width&&mobileOpen.height<mobileClosed.height,JSON.stringify(mobileOpen));
-    const canvasLayout='(()=>{const nodes=["mosaic-canvas-study","canvas-tool-rail","studio-mosaic-drawer","canvas-text-panel"];return nodes.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10)}).concat([["x","y","width","height"].map(k=>Math.round(document.querySelector("[data-canvas-specimen]").getBoundingClientRect()[k]*10)/10)])})()';
+    const canvasLayout='(()=>{const nodes=["mosaic-canvas-study","canvas-tool-rail","studio-mosaic-drawer","canvas-text-panel","canvas-view-tools"];return nodes.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10)}).concat([["x","y","width","height"].map(k=>Math.round(document.querySelector("[data-canvas-specimen]").getBoundingClientRect()[k]*10)/10)])})()';
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
     await pause(180);
     for(const width of [320,390,430]){
@@ -335,7 +332,7 @@ try{
       await until("innerWidth==="+width,"Mobile viewport "+width);await pause(200);
       const base=await evalJS(canvasLayout);
       for(const value of ["photo","color","gradient","bands","checker","spectrum"]){
-        await evalJS('(()=>{document.querySelector("#mosaic-canvas-study [data-backdrop="+'+JSON.stringify(value)+'+"]").click()})()');
+        await evalJS('(()=>{document.querySelector("[data-backdrop="+'+JSON.stringify(value)+'+"]").click()})()');
         await until('document.body.dataset.canvasBackdrop==='+JSON.stringify(value),"Backdrop selection "+value);
         await pause(100);assert.deepEqual(await evalJS(canvasLayout),base,"Scene changes must never reposition controls or specimen at "+width+"px");
       }
@@ -371,7 +368,7 @@ try{
     console.log("PASS: real touch slider drags, inspector typography layout and all six backdrop choices preserve geometry at three widths");
     await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=Array.from(document.querySelectorAll("#canvas-tool-rail [data-section]")).find(n=>n.dataset.section===d.dataset.section);b.click()})()');
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
-    console.log("PASS: Canvas perimeter controls, review mode, responsive specimen space and closed-inspector recovery");
+    console.log("PASS: Canvas perimeter controls, secondary shortcuts, responsive specimen space and closed-inspector recovery");
     await cmd("Page.navigate",{url:origin+"/canvas?mosaic-popout=1"});
     await until('document.body.dataset.mosaicPopout==="true"&&document.getElementById("studio-mosaic-lab")?.dataset.mounted==="true"',"detached Canvas editor");
     assert.equal(await evalJS('getComputedStyle(document.getElementById("studio-preview-sidebar")).display'),"none");
