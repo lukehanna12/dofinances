@@ -84,12 +84,16 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
   record.detailTexture=null;record.detailView=null;record.detailSize=null;record.detailBytes=0;
   return view;
  }
- function ensureDetail(record,photo,layer){
+ function ensureDetail(record,photo,layer,directNativeSize=false){
   if(record.detailView||record.detailPending||record.detailFailed)return;
   record.detailPending=true;
   const size=artworkDetailSize(photo.naturalWidth,photo.naturalHeight,
     Math.min(4096,device.limits.maxTextureDimension2D));
-  createImageBitmap(photo,{resizeWidth:size[0],resizeHeight:size[1],resizeQuality:"high"}).then(bitmap=>{
+  const makeBitmap=()=>createImageBitmap(photo,{resizeWidth:size[0],resizeHeight:size[1],resizeQuality:"high"});
+  const direct=directNativeSize&&size[0]===photo.naturalWidth&&size[1]===photo.naturalHeight;
+  // The Studio illustration is already decoded at its display dimensions.
+  // Keep the exact resizing path for other artwork and a fallback if direct upload throws.
+  (direct?Promise.resolve(null):makeBitmap()).then(async bitmap=>{
    let detail;
    try{
     if(disposed||slots.get(layer)!==record)return;
@@ -98,7 +102,10 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
       size,mipLevelCount:count,format:"rgba8unorm",
       usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|
         GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT});
-    device.queue.copyExternalImageToTexture({source:bitmap},{texture:detail},size);
+    if(direct){
+     try{device.queue.copyExternalImageToTexture({source:photo},{texture:detail},size);record.detailUploadMode="decoded-image";}
+     catch(error){bitmap=await makeBitmap();if(disposed||slots.get(layer)!==record)return;device.queue.copyExternalImageToTexture({source:bitmap},{texture:detail},size);record.detailUploadMode="bitmap-fallback";}
+    }else{device.queue.copyExternalImageToTexture({source:bitmap},{texture:detail},size);record.detailUploadMode="resized-bitmap";}
     const encoder=device.createCommandEncoder({label:"Artwork display mip chain"});
     for(let level=1;level<count;level++){
      const sub=mip=>detail.createView({baseMipLevel:mip,mipLevelCount:1});
@@ -112,7 +119,7 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
     record.detailTexture=detail;record.detailView=detail.createView();record.detailSize=size;
     record.detailBytes=Math.ceil(size[0]*size[1]*4*4/3);
     detail=null;record.detailUse=++clock;
-   }finally{detail?.destroy();bitmap.close();}
+   }finally{detail?.destroy();bitmap?.close();}
   }).catch(error=>{
    // Keep the same single-fragment ownership if a display upload fails.
    if(disposed||slots.get(layer)!==record)return;
@@ -156,7 +163,7 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
   // display texture concurrently with the optical mip atlas, not after it.
   if(gpuArtwork&&needsDetail){
    record.detailUse=++clock;
-   ensureDetail(record,photo,layer);
+   ensureDetail(record,photo,layer,card.dataset.studioArtworkOwner==="bootscript"&&source.endsWith("/bootscript-holsoe-still-life.v1.webp"));
   }
   if(!record.ready)return null;
   if(gpuArtwork&&needsDetail&&!record.detailView){
@@ -165,7 +172,7 @@ export function createGlassArtworkAtlas(device,mipPipeline,wake,detailMipPipelin
   if(!gpuArtwork||record.detailView){
    if(!card.hasAttribute("data-project-art-gpu-ready"))card.setAttribute("data-project-art-gpu-ready","");
   }else card.removeAttribute("data-project-art-gpu-ready");
-  return {layer,photo,source,detailView:record.detailView,detailSize:record.detailSize};
+  return {layer,photo,source,detailView:record.detailView,detailSize:record.detailSize,detailUploadMode:record.detailUploadMode};
  }
  function trimDetails(used){
   const released=[];

@@ -2524,6 +2524,7 @@ async function initialize(){
     const studioSidebarDismissed=drawStudioSidebar(encoder,panes);
     device.queue.submit([encoder.finish()]);
     if(studioSidebarDismissed)window.dispatchEvent(new Event("dofinances:studio-sidebar-dismissed"));
+    audit.storageUploads=storageWriter.stats();
     audit.frameCount++;
     audit.focusedTile=interaction.focusedTile;
     audit.pressed=interaction.isPressed;
