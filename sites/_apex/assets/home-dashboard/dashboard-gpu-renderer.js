@@ -2648,7 +2648,8 @@ async function initialize(){
     return true;
   }
   function renderAuthOnly(){
-    if(!authContext||!instanceCount||stopped||!optics.ensure())return false;
+    if(!authContext||!instanceCount||stopped)return false;
+    if(!optics.ensure())return false;
     const now=performance.now();
     const dt=Math.max(0,(now-lastAuthFrameTime)/1000);
     lastAuthFrameTime=now;
@@ -3075,10 +3076,10 @@ async function initialize(){
   const homeScene=root.closest(".dashboard-home");
   if(homeScene)resizeObserver.observe(homeScene);
   window.addEventListener("pagehide",event=>{
-    if(event.persisted)return;
+    if(event.persisted||stopped)return;
     stopped=true;if(raf)cancelAnimationFrame(raf);raf=0;
     try{dispose();}finally{device.destroy();}
-  },{once:true});
+  });
   device.lost.then(reason=>{
     authObserver?.disconnect();authSizeObserver?.disconnect();materialObserver.disconnect();
     resizeObserver.disconnect();pixelResizeObserver.disconnect();window.visualViewport?.removeEventListener("resize",visualViewportResize);resolutionQuery?.removeEventListener("change",resolutionChanged);
