@@ -224,6 +224,47 @@ try{
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
     await until('parseFloat(document.body.style.getPropertyValue("--canvas-stage-height"))<'+mobileClosed.height,"Mobile inspector reserves vertical space");
     const mobileOpen=await evalJS(perimeter);assert.ok(mobileOpen.inside&&!mobileOpen.overflow&&mobileOpen.width===mobileClosed.width&&mobileOpen.height<mobileClosed.height,JSON.stringify(mobileOpen));
+    const canvasLayout='(()=>{const nodes=["mosaic-canvas-study","canvas-tool-rail","studio-mosaic-drawer","canvas-text-panel"];return nodes.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10)}).concat([["x","y","width","height"].map(k=>Math.round(document.querySelector("[data-canvas-specimen]").getBoundingClientRect()[k]*10)/10)])})()';
+    await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+    await pause(180);
+    for(const width of [320,390,430]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:true});
+      await until("innerWidth==="+width,"Mobile viewport "+width);await pause(200);
+      const base=await evalJS(canvasLayout);
+      for(const value of ["photo","color","gradient","bands","checker","spectrum"]){
+        await evalJS('(()=>{const s=document.querySelector("#mosaic-canvas-study select");s.value='+JSON.stringify(value)+';s.dispatchEvent(new Event("change"))})()');
+        await until('document.body.dataset.canvasBackdrop==='+JSON.stringify(value),"Backdrop selection "+value);
+        await pause(100);assert.deepEqual(await evalJS(canvasLayout),base,"Scene changes must never reposition controls or specimen at "+width+"px");
+      }
+      const p=await evalJS(perimeter);assert.ok(p.inside&&!p.overflow,JSON.stringify(p));
+      assert.ok(await evalJS('(()=>{const t=document.getElementById("canvas-text-panel");return t.scrollWidth<=t.clientWidth+1&&t.getBoundingClientRect().height<60})()'),"Single-row quick toolbar");
+    }
+    await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(150);
+    const fixedInspector=await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height');
+    // Touch gestures are real CDP events, not assignments to .value.
+    async function dragCanvasRange(selector,assertion){
+      const rect=await evalJS('(()=>{const n=document.querySelector('+JSON.stringify(selector)+');n.scrollIntoView({block:"center",inline:"nearest"});const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,before:Number(n.value),hit:document.elementFromPoint(r.x+r.width*.24,r.y+r.height/2)===n}})()');
+      assert.ok(rect.hit&&rect.h>=36,JSON.stringify(rect));
+      const y=rect.y+rect.h/2;
+      await touch("touchStart",rect.x+rect.w*.24,y);
+      await touch("touchMove",rect.x+rect.w*.82,y);
+      await touch("touchEnd",0,0);
+      await until(assertion,"Real mobile drag "+selector);
+      const after=await evalJS('Number(document.querySelector('+JSON.stringify(selector)+').value)');
+      assert.ok(after>rect.before||after>0,JSON.stringify({selector,rect,after}));
+    }
+    await dragCanvasRange('#canvas-theme-panel input[aria-label="A slider"]','document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]>.65&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]<.98');
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=edge]").click()');await pause(80);
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height'),fixedInspector,"Switching tools retains mobile inspector height");
+    await dragCanvasRange('.mosaic-simple-page[data-section=edge] input[aria-label=Intensity]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.intensity>1.4');
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=optics]").click()');await pause(80);
+    await dragCanvasRange('.mosaic-simple-page[data-section=optics] input[aria-label=Refraction]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.refractionStrength>2');
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');await pause(80);
+    await dragCanvasRange('#canvas-scale-panel input[aria-label=Scale]','Number(document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value)>2');
+    assert.ok(await evalJS('!!document.querySelector(".canvas-mobile-details [data-grid=8]")'),"Mobile grid remains accessible in typography");
+    await evalJS('document.querySelector(".mosaic-reset-all").click()');
+    await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
+    console.log("PASS: real touch slider drags, mobile single-row layout and all six backdrop choices preserve geometry at three widths");
     await evalJS('document.getElementById("studio-mosaic-toggle").click()');
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
     console.log("PASS: Canvas perimeter controls, review mode, responsive specimen space and closed-inspector recovery");

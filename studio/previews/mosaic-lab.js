@@ -2,7 +2,7 @@
 // specimen, never a landing-page target, timing state or shared preference.
 import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
-import {mountCanvasControls,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
+import {mountCanvasControls,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
@@ -144,7 +144,7 @@ function mount(){
   const bodyStyle=getComputedStyle(document.body);
   const stageWidth=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-width"))||innerWidth;
   const stageHeight=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-height"))||innerHeight;
-  const fit=grid===1?1:Math.min(1,stageWidth/Math.max(1,specimen.offsetWidth),stageHeight/Math.max(1,specimen.offsetHeight));
+  const fit=Math.min(1,stageWidth/Math.max(1,specimen.offsetWidth),stageHeight/Math.max(1,specimen.offsetHeight));
   specimen.style.setProperty("transform","scale("+v.fields.scale*fit+")","important");
   specimen.dataset.mosaicState="rest";specimen.__studioMosaic=paint;
   if(paint.rgba[3]>0)specimen.dataset.clockTint=paint.rgba.join(" ");else delete specimen.dataset.clockTint;
@@ -157,7 +157,7 @@ function mount(){
  function setOpen(value){
   const open=popped||value;toggle.hidden=popped;
   if(!open&&drawer.contains(document.activeElement))toggle.focus({preventScroll:true});
-  drawer.dataset.open=String(open);drawer.inert=!open;toggle.setAttribute("aria-expanded",String(open));
+  drawer.dataset.open=String(open);drawer.inert=!open;toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-pressed",String(open));
   if(!popped)try{sessionStorage.setItem(openKey,String(open));}catch{}
   window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
@@ -239,7 +239,7 @@ function mount(){
   rail.append(el("div",{className:"canvas-rail-spacer"}),resetRail);
   window.addEventListener("dofinances:canvas-layout",apply);
  }
- sync();setOpen(initiallyOpen);activate("text",false);apply();
+ bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
  if(!popped)mountCanvasStudy({toggle,reviewButton,backdropHost});
  window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY){model=readSpecimen();sync();apply();}});

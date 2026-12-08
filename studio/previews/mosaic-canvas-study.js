@@ -54,7 +54,7 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost}={}){
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null;
  function sync(){
-  backdrop.value=inspectorSelect.value=cfg.backdrop;color.value=inspectorColor.value=cfg.color;color.hidden=inspectorColorLabel.hidden=cfg.backdrop!=="color";
+  backdrop.value=inspectorSelect.value=cfg.backdrop;color.value=inspectorColor.value=cfg.color;color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color";
   document.body.dataset.canvasBackdrop=cfg.backdrop;
   const next=backdropSVG(cfg.backdrop,cfg.color);
   if(next!==sourceKey){sourceKey=next;const token=++revision;
@@ -73,7 +73,6 @@ export function mountCanvasStudy({toggle,reviewButton,backdropHost}={}){
  function positionSpecimen(){
   const headerRect=root.getBoundingClientRect();
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
-  const top=headerRect.bottom+10;
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
   const toolbarRect=toolbar.getBoundingClientRect();
   document.body.style.setProperty("--canvas-footer-height",Math.max(0,innerHeight-toolbarRect.top)+"px");

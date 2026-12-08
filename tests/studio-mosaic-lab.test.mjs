@@ -240,3 +240,11 @@ test("Canvas perimeter bounds reclaim space when the inspector closes",async()=>
  const mc=canvasStageBounds(mobile),mo=canvasStageBounds({...mobile,inspector:{left:64,top:410}});
  assert.equal(mc.width,mo.width);assert.ok(mc.height>mo.height&&mc.y>mo.y);
 });
+
+test("Canvas captured touch range uses endpoint insets and exact quantized steps",async()=>{
+ const {rangeValueAt}=await import("../studio/previews/canvas-controls.js");
+ for(const [x,min,max,step,expected] of [[0,0,2,.01,0],[100,0,2,.01,1],[200,0,2,.01,2],[100,-8,8,.1,0],[100,.25,3,.01,1.63],[100,0,255,1,128],[100,0,9,1,5]])assert.equal(rangeValueAt(x,0,200,min,max,step),expected);
+ const css=readFileSync(new URL("../studio/previews/canvas-controls.css",import.meta.url),"utf8");
+ assert.match(css,/touch-action:none;min-width:0;min-height:36px/);
+ assert.match(css,/height:48px;min-height:48px;flex-wrap:nowrap/);
+});

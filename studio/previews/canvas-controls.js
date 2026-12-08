@@ -10,6 +10,39 @@ const parseHex=value=>{let h=String(value).trim().replace(/^#/,"");if(/^[a-f0-9]
 const hex=rgb=>"#"+rgb.map(n=>Math.round(clamp(n,0,255)).toString(16).padStart(2,"0")).join("");
 export function rgbToHSV(rgb){const [r,g,b]=rgb.map(n=>n/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;return [d?(max===r?(g-b)/d+(g<b?6:0):max===g?(b-r)/d+2:(r-g)/d+4)*60:0,max?d/max:0,max];}
 export function hsvToRGB(h,s,v){h=((h%360)+360)%360/60;const i=Math.floor(h),f=h-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s);return [[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i].map(x=>Math.round(255*x));}
+// Native range semantics are retained for keyboard, assistive technology and
+// mouse. Touch/pen gestures use an explicit captured horizontal drag, so
+// scrolling a mobile inspector cannot steal the slider's active pointer.
+export function rangeValueAt(clientX,left,width,min,max,step){
+ const inset=Math.min(9,width/2),fraction=clamp((clientX-left-inset)/Math.max(1,width-2*inset),0,1);
+ const raw=min+(max-min)*fraction;
+ return clamp(Number((min+Math.round((raw-min)/step)*step).toFixed(8)),min,max);
+}
+export function bindCanvasRanges(root){
+ for(const range of root.querySelectorAll('input[type="range"]')){
+  let pointer=null,changed=false;
+  const update=e=>{
+   const r=range.getBoundingClientRect(),next=rangeValueAt(e.clientX,r.left,r.width,Number(range.min),Number(range.max),Number(range.step)||1);
+   if(Number(range.value)===next)return;
+   range.value=String(next);changed=true;range.dispatchEvent(new Event("input",{bubbles:true}));
+  };
+  range.addEventListener("pointerdown",e=>{
+   if(e.pointerType==="mouse"||!e.isPrimary||e.button!==0||range.disabled||pointer!==null)return;
+   e.preventDefault();pointer=e.pointerId;changed=false;
+   range.setPointerCapture(pointer);update(e);
+  });
+  range.addEventListener("pointermove",e=>{if(e.pointerId===pointer){e.preventDefault();update(e);}});
+  const finish=e=>{
+   if(e.pointerId!==pointer)return;
+   const id=pointer;pointer=null;
+   if(e.type==="pointerup")update(e);
+   if(range.hasPointerCapture(id))range.releasePointerCapture(id);
+   if(changed)range.dispatchEvent(new Event("change",{bubbles:true}));
+   changed=false;
+  };
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])range.addEventListener(type,finish);
+ }
+}
 export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}){
  const panel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel",ariaLabel:"Theme color control"});
  const tintEnabled=el("button",{type:"button",ariaLabel:"Enable tint"});
@@ -59,7 +92,16 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.prepend(swatch);toolbar.append(styles);
  tintHost.prepend(panel);textHost.append(vertical);
- document.body.append(toolbar);
+ const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"})),gridField=el("div",{className:"canvas-inspector-field"},el("span",{textContent:"Grid"}));
+ mobileDetails.append(sizeField,gridField);textHost.prepend(mobileDetails);
+ const narrow=matchMedia("(max-width:720px)");
+ function placeQuickControls(){
+  if(narrow.matches){sizeField.append(size);gridField.append(grid);mobileDetails.hidden=false;}
+  else{toolbar.insertBefore(size,text);toolbar.insertBefore(grid,styles);mobileDetails.hidden=true;}
+  window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
+ }
+ narrow.addEventListener("change",placeQuickControls);
+ document.body.append(toolbar);placeQuickControls();
  let h=0,s=0,v=1,previous="";
  function sync(){
   const m=read(),f=m.fields,t=m.tint,rgb=parseHex(t.hex)||[255,255,255];
