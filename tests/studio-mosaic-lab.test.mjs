@@ -248,3 +248,9 @@ test("Canvas captured touch range uses endpoint insets and exact quantized steps
  assert.match(css,/touch-action:none;min-width:0;min-height:36px/);
  assert.match(css,/height:48px;min-height:48px;flex-wrap:nowrap/);
 });
+
+test("Canvas shared control styles do not override selected or specialized controls",()=>{
+ const css=readFileSync(new URL("../studio/previews/canvas-controls.css",import.meta.url),"utf8");
+ assert.ok(css.includes(":is(.canvas-control-panel,#mosaic-canvas-study,#studio-mosaic-lab,#canvas-tool-rail) :where(button,select,input:not([type=range]):not([type=color]):not([type=checkbox]))"));
+ assert.ok(!css.includes(":is(.canvas-control-panel,#mosaic-canvas-study,#studio-mosaic-lab,#canvas-tool-rail) :is(button,select,input:not([type=range]):not([type=color]):not([type=checkbox]))"));
+});
