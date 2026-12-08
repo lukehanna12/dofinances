@@ -453,6 +453,7 @@ try{
       const r=links.getBoundingClientRect();
       return {visible:read(links),overflow:read(panel),width:r.width,menu:getComputedStyle(document.getElementById("public-menu-toggle")).display,
       fits:[...links.querySelectorAll("button")].every(e=>{const q=e.getBoundingClientRect();return q.left>=r.left-.5&&q.right<=r.right+.5})};})()`;
+    await until('!!document.querySelector(".cta6-tile")&&!!document.querySelector("#studio-custom-github svg")',"Landing mosaic and topbar mounted after reload");
     const counts=[];let priorCentered=null;
     for(const width of [1280,960,800,761,760,759,640,500,390,320]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:width<749});
@@ -1182,6 +1183,8 @@ try{
   await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"#features"});
   await until('location.pathname==="/project-template"&&document.querySelector("[data-project-detail=project-template]")&&location.hash==="#features"',"Direct Studio template URL");
   await waitGPU("Direct template GPU attachment");
+  await evalJS('document.getElementById("public-route-content").scrollTop=0');
+  await until('document.getElementById("public-route-content").scrollTop<1',"Template hero visible after deep-link check");
   await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true',"Template source ready");
   assert.deepEqual(await evalJS('window.__dashboardWebGPU.themesLP26.activeSurfaces.slice().sort()'),["back","clock","hero-and-icon"]);
   await evalJS('document.getElementById("studio-preview-collapse").click()');
