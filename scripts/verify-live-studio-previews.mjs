@@ -1060,7 +1060,11 @@ try{
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Close Themes sidebar");
   assert.deepEqual(await evalJS(readSharedTemplate),sharedTemplate,"Themes is the same shared project template presentation");
   assert.equal(await evalJS('!!document.querySelector(".theme-workbench,[data-theme-selection],link[href*=studio-themes]")'),false);
-  console.log("PASS: Themes restored to the shared Project Template presentation");
+  await until('(()=>{const b=document.body,fg=[...document.querySelectorAll("[data-lp26-painted-pixels]")];return !!b.dataset.lp26Rendered&&!b.dataset.lp26Error&&!b.dataset.lp26VectorError&&fg.length===2&&fg.every(e=>Number(e.dataset.lp26PaintedPixels)>0)&&document.querySelectorAll(".lp26-upper,.lp26-band,.lp26-chip,.lp26-vector").length===5})()', "Themes direct LP26 visual attachments");
+  assert.equal(await evalJS('document.querySelector(".project-showcase-title").classList.contains("lp26-vector-active")'),true);
+  assert.equal(await evalJS('!!window.__dashboardWebGPU'),false);
+  assert.equal(await evalJS('document.documentElement.scrollWidth>innerWidth'),false);
+  console.log("PASS: Themes restored to the shared Project Template presentation with nonempty LP26 optical foregrounds");
   await evalJS('document.querySelector(".project-detail-nav-button:nth-of-type(2)").click()');
   await until('location.pathname==="/themes"&&location.hash==="#features"',"Themes section navigation");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');

@@ -26,3 +26,22 @@ Browser/device-specific cold-start timing must be measured separately.
 
 The Cloudflare Pages production binding and apex Worker binding must point to
 the dedicated namespace. No LP26 source/workflow changes are required.
+
+
+## Visual parity repair
+
+Use the original viewport-covered wallpaper and 12% authored veil, the original
+hero rectangle as the geometry of both upper Clear and lower inactive Clear
+regions, the pre-glass raw backdrop fade and the lower join to the body color.
+The source artwork remains unrevealed at rest, matching the independently
+observed pre-migration Themes route whose artwork attachment was absent.
+
+LP26 vector path coordinates are relative to the center of the effect rectangle,
+not absolute viewport coordinates. Require nonempty foreground pixels before
+replacing visible DOM glyphs. Complex title/icon GPU path samples may still
+trigger LP26's precision guard. The bounded host projection then uses the
+library's directly rendered optical carrier and browser glyph alpha; the title
+also uses the library's native settled clock-gradient vibrancy operation.
+This is not a claim of full native clock-material or silhouette equivalence.
+The old optical shader is not loaded. The original design is the visual
+reference, not exact pixel equivalence. The release update remains manual.

@@ -14,3 +14,18 @@ body[data-studio-themes] .project-showcase-content{z-index:2}
 body[data-studio-themes] .lp26-vector{position:absolute;z-index:3;pointer-events:none}
 body[data-studio-themes] .project-showcase-title.lp26-vector-active{color:transparent!important}
 body[data-studio-themes] .project-showcase-lucide.lp26-vector-active{opacity:0!important}
+
+/* Preserve the original fixed wallpaper and the optical-to-page join.
+   Do not draw the registered photograph as a second visible DOM layer. */
+body[data-studio-themes] .project-detail-hero .project-showcase-artwork{visibility:hidden!important}
+body[data-studio-themes] .project-detail-hero{background:var(--project-bg,#262521)!important;border:0!important;box-shadow:none!important}
+body[data-studio-themes] .lp26-wallpaper{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+body[data-studio-themes] .lp26-band{mask-image:linear-gradient(to bottom,#000 0%,#000 30%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 30%,transparent 100%)}
+body[data-studio-themes] .project-detail-hero.lp26-active::after{content:"";position:absolute;inset:auto 0 0;height:var(--project-regular-height);background:linear-gradient(to bottom,transparent,var(--project-bg,#262521));pointer-events:none;z-index:0}
+body[data-studio-themes] .lp26-chip{inset:0;width:100%;height:100%;border-radius:inherit}
+body[data-studio-themes] .lp26-active.public-projects-back{border-color:transparent!important;box-shadow:none!important}
+body[data-studio-themes] .project-showcase-title.lp26-vector-active{-webkit-text-fill-color:transparent!important;text-shadow:none!important}
+
+body[data-studio-themes] .lp26-upper{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:1}
+body[data-studio-themes] .lp26-wallpaper{background-image:linear-gradient(rgba(19,20,21,.12),rgba(19,20,21,.12)),url("/assets/home-dashboard/dashboard-cloud-veiled-colorful-fields.avif");background-repeat:no-repeat;background-size:cover;background-color:#262521}
+body[data-studio-themes] .lp26-active.public-projects-back{border-width:0!important}
