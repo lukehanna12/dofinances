@@ -67,10 +67,8 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  panel.append(header,body);
  const toolbar=el("section",{id:"canvas-text-panel",className:"canvas-control-panel",ariaLabel:"Canvas text controls"});
  const size=el("input",{type:"number",min:"8",max:"240",step:"1",ariaLabel:"Font size (px)"});size.dataset.materialKey="size";
- const text=el("input",{type:"text",ariaLabel:"Text",placeholder:"Enter text",maxLength:160});
  const grid=el("div",{className:"canvas-grid-segments",role:"group",ariaLabel:"Specimen grid"});
  const gridButtons=GRID_COUNTS.map(n=>{const b=el("button",{type:"button",textContent:n===1?"1":n+"×"+n});b.dataset.grid=String(n);b.onclick=()=>{write("fields","grid",n);sync();};grid.append(b);return b;});
- toolbar.append(text);
  const styles=el("section",{id:"canvas-format-panel",className:"canvas-control-panel",ariaLabel:"Text formatting"});
  const formatButtons=["bold","italic","underline"].map(k=>{const b=iconButton(k,k[0].toUpperCase()+k.slice(1));b.onclick=()=>{write("fields",k,!read().fields[k]);sync();};styles.append(b);return b;});
  const vertical=el("section",{id:"canvas-scale-panel",className:"canvas-control-panel",ariaLabel:"Scale and weight"});
@@ -83,7 +81,10 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  const scale=precisionSlider("Scale",.25,3,.01,scaleNumber),weight=precisionSlider("Weight",0,FONT_WEIGHTS.length-1,1,weightSelect);
  const swatch=el("label",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),tintPicker);
  const quick=el("div",{id:"canvas-inspector-quick",className:"canvas-control-panel",ariaLabel:"Inspector quick controls"},swatch);
- document.body.append(quick);
+ const bottomPicker=el("input",{type:"color",ariaLabel:"Choose canvas tint color"});
+ const bottomSwatch=el("label",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),bottomPicker);
+ const bottomQuick=el("div",{id:"canvas-bottom-tint",className:"canvas-control-panel"},bottomSwatch);
+ document.body.append(quick,bottomQuick);
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.append(styles);
  tintHost.prepend(panel);textHost.append(vertical);
@@ -96,11 +97,11 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   if(t.hex!==previous){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];previous=t.hex;}
   map.style.backgroundColor="hsl("+h+" 100% 50%)";map.querySelector(".canvas-color-marker").style.cssText="left:"+(100*s)+"%;top:"+(100*(1-v))+"%";
   hue.value=h;const values=[...rgb,t.alpha];
-  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";swatch.firstElementChild.style.background=t.hex;swatch.setAttribute("aria-pressed",String(t.enabled));
+  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";swatch.firstElementChild.style.background=t.hex;swatch.setAttribute("aria-pressed",String(t.enabled));bottomSwatch.firstElementChild.style.background=t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
   channels.forEach(({number,slider},i)=>{if(document.activeElement!==number)number.value=values[i];slider.value=values[i];});
   if(document.activeElement!==hexField)hexField.value=hex(rgb);tintPicker.value=hex(rgb);
   family.value=f.font;
-  if(document.activeElement!==size)size.value=f.size;if(document.activeElement!==text)text.value=f.text;
+  if(document.activeElement!==size)size.value=f.size;
   gridButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(GRID_COUNTS[i]===Number(f.grid))));
   formatButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(Boolean(f[["bold","italic","underline"][i]]))));
   scale.input.value=f.scale;if(document.activeElement!==scale.editor)scale.editor.value=Number(f.scale).toFixed(2);
@@ -115,7 +116,7 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   const change=x=>{if(x===""||!Number.isFinite(Number(x)))return;if(i===3){const a=clamp(x,0,1);write("tint","enabled",true);write("tint","alpha",a);sync();}else{const rgb=parseHex(read().tint.hex)||[255,255,255];rgb[i]=Math.round(clamp(x,0,255));rgbColor(rgb);}};
   slider.oninput=()=>change(slider.value);number.oninput=()=>change(number.value);number.onblur=()=>{number.value=i===3?read().tint.alpha:(parseHex(read().tint.hex)||[255,255,255])[i];sync();};
  });
- tintPicker.oninput=()=>{const rgb=parseHex(tintPicker.value);if(rgb)rgbColor(rgb);};
+ for(const picker of [tintPicker,bottomPicker])picker.oninput=()=>{const rgb=parseHex(picker.value);if(rgb)rgbColor(rgb);};
  hexField.oninput=()=>{const rgb=/^#?[a-f0-9]{6}$/i.test(hexField.value)?parseHex(hexField.value):null;if(rgb)rgbColor(rgb);};
  hexField.onblur=()=>{const rgb=parseHex(hexField.value);if(rgb)rgbColor(rgb);hexField.value=read().tint.hex;};
  hexField.onkeydown=e=>{if(e.key==="Enter")hexField.blur();};
@@ -125,7 +126,6 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  reset.onclick=()=>{write("tint","hex","#ffffff");write("tint","alpha",1);write("tint","enabled",false);sync();status.textContent="Tint reset";};
  family.onchange=()=>{write("fields","font",family.value);sync();};
  size.oninput=size.onchange=()=>{if(size.value!==""&&Number.isFinite(size.valueAsNumber))write("fields","size",clamp(size.valueAsNumber,8,240));};size.onblur=()=>{size.value=read().fields.size;};
- text.oninput=()=>write("fields","text",text.value);
  scale.input.oninput=()=>{write("fields","scale",Number(scale.input.value));sync();};
  scale.editor.onchange=()=>{if(scale.editor.value!==""&&Number.isFinite(scale.editor.valueAsNumber))write("fields","scale",clamp(scale.editor.valueAsNumber,.25,3));scale.editor.value=Number(read().fields.scale).toFixed(2);sync();};
  weight.input.oninput=()=>{write("fields","weight",String(FONT_WEIGHTS[Number(weight.input.value)]));sync();};

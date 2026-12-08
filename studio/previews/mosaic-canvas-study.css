@@ -25,3 +25,5 @@ body.public-home[data-studio-canvas=true] .dashboard-home .cta6-bottom-action>[d
 body.public-home[data-studio-canvas=true][data-gpu-scene=ready] [data-canvas-specimen][data-glass-text-ready]{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}
 body[data-mosaic-popout=true] #mosaic-canvas-study{display:none}
 @media(pointer:coarse){#mosaic-canvas-study :is(select,input){height:34px}}
+
+body[data-canvas-backdrop=photo] #mosaic-canvas-backdrop{object-fit:cover}

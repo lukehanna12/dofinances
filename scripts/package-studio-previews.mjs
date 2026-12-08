@@ -26,8 +26,8 @@ function once(value,from,to){
 }
 function decorate(html){
   const projectCss=createHash("sha256").update(readFileSync(join(apex,"assets/public-projects.css"))).digest("hex").slice(0,16);
-  const head='<link rel="stylesheet" href="/assets/public-projects.css?v='+projectCss+'">\n<link rel="stylesheet" href="/assets/studio-preview.css?v='+version("studio-preview.css")+'">\n<meta name="robots" content="noindex, nofollow">\n';
-  const body=overlay()+'\n<script type="module" src="/assets/studio-preview.js?v='+version("studio-preview.js")+'"></script>\n';
+  const head='<link rel="stylesheet" href="/assets/studio-tooltips.css?v='+version("studio-tooltips.css")+'">\n'+'<link rel="stylesheet" href="/assets/public-projects.css?v='+projectCss+'">\n<link rel="stylesheet" href="/assets/studio-preview.css?v='+version("studio-preview.css")+'">\n<meta name="robots" content="noindex, nofollow">\n';
+  const body=overlay()+'\n<script type="module" src="/assets/studio-tooltips.js?v='+version("studio-tooltips.js")+'"></script>'+'\n<script type="module" src="/assets/studio-preview.js?v='+version("studio-preview.js")+'"></script>\n';
   return once(once(html,"</head>",head+"</head>"),"</body>",body+"</body>");
 }
 export function packageStudio(output,{utilityRestColor=true}={}){
@@ -41,7 +41,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   copy("assets/project-art/bootscript-holsoe-still-life.v1.webp");copy("assets/project-icons");
   for(const [file,edit] of [["public-home-glow-surface.js",studioGlowSurface],["public-home-icon-glow.js",studioIconGlow]]){const path=join(assets,file);writeFileSync(path,edit(readFileSync(path,"utf8")));}
   const optics=prepareLandingOptics(assets);
-  for(const file of ["studio-preview.css","studio-preview.js","studio-route-navigation.js","studio-route-surfaces.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css","canvas-controls.js","canvas-controls.css"])cpSync(join(src,file),join(assets,file));
+  for(const file of ["studio-preview.css","studio-preview.js","studio-route-navigation.js","studio-route-surfaces.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css","canvas-controls.js","canvas-controls.css","canvas-object-geometry.js","canvas-wallpapers.js","studio-tooltips.js","studio-tooltips.css"])cpSync(join(src,file),join(assets,file));
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");

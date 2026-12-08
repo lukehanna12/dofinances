@@ -617,6 +617,8 @@ jobs:
     steps:
       - name: Checkout Studio browser validation
         uses: actions/checkout@v6
+      - name: Verify Canvas editing controls and selected original wallpaper sources
+        run: DOFINANCES_SMOKE_GPU_MODE=offscreen DOFINANCES_SMOKE_TARGET=canvas-controls DOFINANCES_SMOKE_REQUIRE_GPU=1 node scripts/verify-live-studio-previews.mjs
       - name: Verify selectable desktop and mobile top bars and isolation
         shell: bash
         run: |

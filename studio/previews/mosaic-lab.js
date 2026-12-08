@@ -213,8 +213,14 @@ export function mountCanvasLab(){
  toggle.replaceChildren(...iconButton("panel","Toggle inspector").childNodes);toggle.title="Toggle inspector";toggle.setAttribute("aria-label","Toggle inspector");
  toggle.onclick=()=>{setOpen(drawer.dataset.open!=="true");syncNav();};
  pop.onclick=()=>{persist();const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=no");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
- reset.onclick=()=>{model=freshSpecimen();sync();commit();};
- const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},...(popped?[reset,close]:[pop])));
+ reset.onclick=()=>{model=freshSpecimen();sync();commit();window.dispatchEvent(new Event("dofinances:canvas-reset-view"));};
+ pop.classList.add("canvas-inspector-popout");
+ const advanced=el("input",{type:"checkbox",ariaLabel:"Show advanced"});
+ const advancedLabel=el("label",{className:"canvas-advanced-toggle"},advanced,el("span",{textContent:"Show advanced"}));
+ try{advanced.checked=sessionStorage.getItem("dofinances.studio.canvas.advanced")==="true";}catch{}
+ function syncAdvanced(){panel.dataset.showAdvanced=String(advanced.checked);try{sessionStorage.setItem("dofinances.studio.canvas.advanced",String(advanced.checked));}catch{}}
+ advanced.onchange=syncAdvanced;syncAdvanced();
+ const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},advancedLabel,...(popped?[reset,close]:[pop])));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
  const content=el("div",{className:"mosaic-simple-content"}),groups=[],painters=[];
  const previous=el("button",{type:"button",textContent:"‹",ariaLabel:"Previous control page"}),next=el("button",{type:"button",textContent:"›",ariaLabel:"Next control page"}),pageLabel=el("output",{ariaLive:"polite"}),pager=el("nav",{className:"canvas-control-pages",ariaLabel:"Control pages",hidden:true},previous,pageLabel,next);
@@ -318,7 +324,7 @@ export function mountCanvasLab(){
  // material controls retain a local typography tab for editing the same model.
  const text=group("text",popped?"Text":"Typography");
  if(popped){
-  textField(text,"Text","text","text");slider(text,"Font size (px)","size",8,240,1,"Logical glyph size.","fields");
+  slider(text,"Font size (px)","size",8,240,1,"Logical glyph size.","fields");
   textField(text,"Font family","font","select",FONT_FAMILIES);
   textField(text,"Font weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
   textField(text,"Grid","grid","select",GRID_COUNTS.map(String));
@@ -343,12 +349,13 @@ export function mountCanvasLab(){
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text,tintHost:tint}));
   rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
+  [...rail.querySelectorAll("button")].slice(0,9).forEach((button,i)=>button.setAttribute("aria-keyshortcuts","Control+Shift+"+(i+1)));
   window.addEventListener("dofinances:canvas-layout",()=>apply(true),{signal});
   document.fonts?.addEventListener("loadingdone",()=>apply(true),{signal});
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,resetScale:()=>{model.fields.scale=1;sync();commit();}}):null;
+ const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,showBackdrop:()=>activate("backdrop"),readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},resetScale:()=>{model.fields.scale=1;sync();commit();}}):null;
  const paginationObserver=new ResizeObserver(schedulePagination);paginationObserver.observe(drawer);
  window.addEventListener("resize",schedulePagination,{passive:true,signal});
  window.addEventListener("dofinances:canvas-panel-moved",schedulePagination,{signal});

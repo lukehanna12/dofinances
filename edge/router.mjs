@@ -1,3 +1,4 @@
+import {CANVAS_WALLPAPERS} from "../studio/previews/canvas-wallpapers.js";
 import {WORKSPACE_WALLPAPERS} from "../sites/_apex/app/assets/workspace-wallpapers.js";
 import {projectApi} from "./project-api.mjs";
 import {serveProjectArtwork} from "./project-artwork.mjs";
@@ -15,10 +16,10 @@ const ROOT="dofinances.com";
 const RESERVED=new Set(["stu","pay","zb30895346","_domainconnect","_dmarc","zmail","gd-origin"]);
 const LABEL=/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const NO_STORE={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin"};
-// A deliberately small public allowlist: the website only exposes the eight
-// wallpaper images selected from private Colosseum library-iii (0001b9).
+// Explicit public allowlist: selected workspace images and Canvas picker
+// originals from private Colosseum library-iii (0001b9).
 // All other private library objects remain inaccessible through DoFinances.
-const WALLPAPER_ALLOWLIST=new Map(Object.values(WORKSPACE_WALLPAPERS).map(w=>[
+const WALLPAPER_ALLOWLIST=new Map([...Object.values(WORKSPACE_WALLPAPERS),...CANVAS_WALLPAPERS].map(w=>[
   w.sha+"."+w.ext,w
 ]));
 const WALLPAPER_MIME={jpg:"image/jpeg",png:"image/png",webp:"image/webp",avif:"image/avif"};
