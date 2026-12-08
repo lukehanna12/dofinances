@@ -31,7 +31,7 @@ function decorate(html){
   const body=overlay()+'\n<script type="module" src="/assets/studio-preview.js?v='+version("studio-preview.js")+'"></script>\n';
   return once(once(html,"</head>",head+"</head>"),"</body>",body+"</body>");
 }
-export function packageStudio(output){
+export function packageStudio(output,{utilityRestColor=true}={}){
   const dest=resolve(output);
   if(dest!==join(repo,"dist")&&!dest.startsWith("/tmp/")&&!dest.startsWith("/private/var/")&&!dest.startsWith("/var/folders/"))throw Error("Invalid Studio output directory");
   rmSync(dest,{recursive:true,force:true});mkdirSync(join(dest,"assets"),{recursive:true});
@@ -55,7 +55,14 @@ export function packageStudio(output){
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
   const shader=join(dash,"dashboard-gpu-glass.wgsl");
-  writeFileSync(join(dash,"studio-mosaic-glass.wgsl"),prepareMosaicShader(readFileSync(shader,"utf8")));
+  let mosaicShader=prepareMosaicShader(readFileSync(shader,"utf8"));
+  // The three centered landing controls share a single GPU pigment/optics
+  // fragment on touch devices. Only change its resting color, not coverage,
+  // refraction, tint transition, or the clock-text material.
+  if(utilityRestColor)mosaicShader=once(mosaicShader,
+    "color=mix(vec3<f32>(0.0),color,clamp(region.optics.w,0.0,1.0));",
+    "color=mix(vec3<f32>(25.0,27.0,33.0)/255.0,color,clamp(region.optics.w,0.0,1.0));");
+  writeFileSync(join(dash,"studio-mosaic-glass.wgsl"),mosaicShader);
   const renderer=join(dash,"dashboard-gpu-renderer.js");
   let gpu=readFileSync(renderer,"utf8");
   gpu='import {makeStudioScreenClock,routeScreenLanes} from "../mosaic-screen-clock.js";\nimport {applyMosaicEdits,readMosaicEdits,applyMosaicMaterial,readMosaicMaterial,prepareRouteScreenShader} from "../mosaic-shader-tools.js";\n'+gpu;
@@ -189,6 +196,11 @@ export function packageStudio(output){
       decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar-editor.css?v='+version("studio-topbar-editor.css")+'">\n</head>');
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar-editor.js?v='+version("studio-topbar-editor.js")+'"></script>\n</body>');
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/mosaic-interaction.js?v='+version("mosaic-interaction.js")+'"></script>\n</body>');
+    }
+    if(utilityRestColor){
+      const name="studio-utility-rest.css";
+      cpSync(join(src,name),join(assets,name));
+      decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/'+name+'?v='+version(name)+'">\n</head>');
     }
     // This stylesheet is not part of the production promotion allowlist.
     const templateCss="studio-project-template.css";

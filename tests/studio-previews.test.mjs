@@ -44,6 +44,13 @@ test("Studio deploy contains only the requested previews and public assets",()=>
       assert.equal((html.match(/<a href="\/project-template">Project Template<\/a>/g)||[]).length,1);
       assert.equal((html.match(/<a href="\/themes">Themes<\/a>/g)||[]).length,1);
     }
+    const utilityCss=readFileSync(join(dir,"assets/studio-utility-rest.css"),"utf8");
+    assert.match(utilityCss,/background-color:#191b21/);
+    assert.match(utilityCss,/rgb\(25 27 33 \/ calc\(1 - var\(--home-cta-tint\)\)\)/);
+    assert.match(utilityCss,/not\(\[data-home-cta-paint="gpu"\]\)/);
+    assert.match(readFileSync(join(dir,"landing-page.html"),"utf8"),/studio-utility-rest\.css\?v=[a-f0-9]{16}/);
+    assert.doesNotMatch(readFileSync(join(dir,"canvas.html"),"utf8"),/studio-utility-rest\.css/);
+    assert.match(readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),/color=mix\(vec3<f32>\(25\.0,27\.0,33\.0\)\/255\.0,color,clamp\(region\.optics\.w,0\.0,1\.0\)\);/);
     const template=readFileSync(join(dir,"project-template.html"),"utf8");
     assert.equal(template,readFileSync(join(dir,"landing-page.html"),"utf8").replace("<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
     assert.equal(readFileSync(join(dir,"themes.html"),"utf8"),template.replace("<title>Project Template | DoFinances</title>","<title>Themes | DoFinances</title>"));

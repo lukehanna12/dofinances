@@ -21,7 +21,7 @@ export function promoteLanding(root){
  const target=resolve(root),assets=join(target,"assets"),temp=mkdtempSync(join(tmpdir(),"production-landing-"));
  try{
   const preview=join(temp,"studio");
-  packageStudio(preview);
+  packageStudio(preview,{utilityRestColor:false});
   const generated=join(preview,"assets");
   const read=p=>readFileSync(join(generated,p),"utf8");
   const write=(p,s)=>{const dest=join(assets,p);mkdirSync(dirname(dest),{recursive:true});writeFileSync(dest,s);};

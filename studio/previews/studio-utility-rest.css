@@ -1,0 +1,16 @@
+/* Studio landing only: resting pigment, not a second optical surface.
+   The GPU touch path remains the sole owner of its rounded coverage. */
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])
+ .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):not(:hover,:active,:focus-visible){
+  background-color:#191b21;
+}
+body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-gpu-scene="ready"]:not([data-home-cta-paint="gpu"])
+ .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]){
+  background:rgb(25 27 33 / calc(1 - var(--home-cta-tint)))!important;
+}
+@media(hover:none) and (pointer:coarse){
+ body.public-home[data-studio-preview="landing-page"]:not([data-studio-canvas]):not([data-gpu-scene="ready"])
+  .dashboard-home .cta6-bottom-action > :is(.studio-utility-square,a[href="/login"]):hover:not(:active):not(:focus-visible){
+   background-color:#191b21;
+ }
+}

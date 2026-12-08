@@ -23,6 +23,9 @@ test("Production promotes Studio visuals without its preview routing or editor s
   assert.doesNotMatch(read("assets/studio-topbar.js"),/studio-custom-mountain|public-desert-button/);
   assert.doesNotMatch(html,/data-studio-preview=|id="studio-preview-sidebar"|id="studio-mosaic-drawer"|mosaic-lab|studio-project-template/);
   assert.equal(existsSync(join(root,"assets/studio-project-template.css")),false);
+  assert.equal(existsSync(join(root,"assets/studio-utility-rest.css")),false);
+  assert.doesNotMatch(html,/studio-utility-rest\.css/);
+  assert.match(read("assets/home-dashboard/studio-mosaic-glass.wgsl"),/color=mix\(vec3<f32>\(0\.0\),color,clamp\(region\.optics\.w,0\.0,1\.0\)\);/);
   for(const file of ["studio-themes.js","studio-themes.css","studio-themes-space-grotesk.ttf","studio-themes-space-grotesk-OFL.txt"])assert.equal(existsSync(join(root,"assets",file)),false);
   assert.doesNotMatch(read("assets/public-landing-design.css"),/data-project-detail="project-template"/);
   for(const file of ["studio-preview.js","mosaic-lab.js","mosaic-lab.css","project-example/live-project-catalog.js","studio-topbar-editor.js","studio-topbar-editor.css"])assert.equal(existsSync(join(root,"assets",file)),false);
