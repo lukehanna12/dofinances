@@ -33,7 +33,6 @@
     "CLOUDFLARE_CONNECTION_ACCESS_AUD": "92e47cfd0af16da882598d859617f518ce66276fde45e33fdd6be69a42aad593"
   },
   "keep_vars": true,
-  "kv_namespaces": [{"binding":"THEMES_LP26","id":"ac2aee102698435e9390267f2efb93f5"}],
   "services": [
     {
       "binding": "LIBRARY_III",

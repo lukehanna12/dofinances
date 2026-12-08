@@ -1,5 +1,3 @@
-import {updateThemesLibrary} from "./themes-library-release.mjs";
-import {openGithubToken} from "./project-readme.mjs";
 import {WORKSPACE_WALLPAPERS} from "../sites/_apex/app/assets/workspace-wallpapers.js";
 import {projectApi} from "./project-api.mjs";
 import {serveProjectArtwork} from "./project-artwork.mjs";
@@ -553,29 +551,6 @@ export async function handleRequest(request,env={}) {
   if(folder==="_apex"&&url.pathname==="/api/public/project-preview"){
     if(request.method!=="GET"&&request.method!=="HEAD")return new Response("Method not allowed",{status:405,headers:{...NO_STORE,Allow:"GET, HEAD"}});
     return new Response(request.method==="HEAD"?null:JSON.stringify(publicProjectPreviewCatalog()),{headers:{...NO_STORE,"Content-Type":"application/json; charset=utf-8","Access-Control-Allow-Origin":"https://stu.dofinances.com"}});
-  }
-  // Explicit owner-initiated Themes update only; no startup or polling API.
-  if(folder==="_apex"&&url.pathname==="/api/studio/themes-library/update"){
-    const origin=request.headers.get("Origin");
-    if(origin!=="https://stu.dofinances.com")return json({error:"Forbidden origin."},403);
-    const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Credentials":"true","Vary":"Origin"};
-    if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{...NO_STORE,...cors,"Access-Control-Allow-Methods":"POST","Access-Control-Allow-Headers":"Content-Type"}});
-    if(request.method!=="POST")return json({error:"Method not allowed."},405,cors);
-    try{
-      const user=await getUser(request,env);
-      if(!user)return json({error:"Sign in to DoFinances before updating."},401,cors);
-      const connection=await store(env).githubProjectConnection({userId:user.id,includeCredential:true});
-      if(!connection.connected||connection.login.toLowerCase()!=="lukehanna12")return json({error:"Connect the owner's GitHub account in DoFinances."},403,cors);
-      const secret=env.MFA_ENCRYPTION_KEY||env.GITHUB_PROJECT_TOKEN_ENCRYPTION_KEY;
-      if(!secret||!env.THEMES_LP26)return json({error:"Release update storage is unavailable."},503,cors);
-      const token=await openGithubToken(connection.ciphertext,secret,user.id);
-      return json(await updateThemesLibrary(token,env.THEMES_LP26),200,cors);
-    }catch(error){
-      // Only controlled diagnostic categories; never include credentials or signed URLs.
-      const m=String(error.message||"");
-      const safe=/^(GitHub connection needs|No retained qualified|Release identity mismatch|Release qualification mismatch|Missing qualification gate|Browser artifact integrity mismatch|Incomplete browser distribution)/.test(m)?m:"Qualified release retrieval or verification failed.";
-      return json({error:safe},502,cors);
-    }
   }
   // The retired Studio editor no longer accepts or issues owner grants.
   if(folder==="_apex" && url.pathname.startsWith("/api/studio/")) {

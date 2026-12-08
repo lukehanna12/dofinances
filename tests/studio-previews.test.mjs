@@ -63,12 +63,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.match(readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),/color=mix\(vec3<f32>\(25\.0,27\.0,33\.0\)\/255\.0,color,clamp\(region\.optics\.w,0\.0,1\.0\)\);/);
     const template=readFileSync(join(dir,"project-template.html"),"utf8");
     assert.equal(template,readFileSync(join(dir,"landing-page.html"),"utf8").replace("<title>DoFinances</title>","<title>Project Template | DoFinances</title>"));
-    const themes=readFileSync(join(dir,"themes.html"),"utf8");
-    assert.match(themes,/data-studio-themes="true"/);
-    assert.match(themes,/src="\/assets\/themes-lp26.js"/);
-    assert.doesNotMatch(themes,/dashboard-home-loader\.js|public-home-transition\.js|__dofGlassStartupSources/);
-    assert.doesNotMatch(template,/themes-lp26\.js|data-studio-themes/);
-    assert.match(readFileSync(join(dir,"assets/themes-detail-entry.js"),"utf8"),/export function mountStudioThemes/);
+    assert.equal(readFileSync(join(dir,"themes.html"),"utf8"),template.replace("<title>Project Template | DoFinances</title>","<title>Themes | DoFinances</title>"));
     assert.match(router,/\["\/themes",\{module:"\/assets\/public-projects-entry.js"/);
     const detail=readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8");
     assert.match(detail,/export function mountStudioThemes/);
@@ -85,7 +80,7 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.ok(!existsSync(join(dir,"project-example.html")));
     assert.ok(!existsSync(join(dir,"assets/project-example")));
     assert.ok(!readFileSync(join(dir,"landing-page.html"),"utf8").includes('href="/project-example"'));
-    assert.deepEqual(JSON.parse(readFileSync(join(dir,"_routes.json"),"utf8")).include,["/login","/login/","/themes-library/*"]);
+    assert.deepEqual(JSON.parse(readFileSync(join(dir,"_routes.json"),"utf8")).include,["/login","/login/"]);
     assert.ok(!existsSync(join(dir,"svg-editor")));
     assert.ok(!readFileSync(join(dir,"404.html"),"utf8").includes('href="/svg-editor/'));
     assert.ok(!existsSync(join(dir,"app")));
