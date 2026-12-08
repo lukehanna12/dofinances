@@ -1,0 +1,29 @@
+name: Verify DoFinances GitHub npm access
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'studio/lp26/**'
+      - 'scripts/verify-lp26-dependency.mjs'
+      - '.github/workflows/lp26-consumer.yml'
+permissions:
+  contents: read
+  packages: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@lukehanna12'
+      - name: Consume exact qualified LP26 through ordinary npm install
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          npm install --prefix studio/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
+          node scripts/verify-lp26-dependency.mjs

@@ -1,0 +1,9 @@
+{
+  "name": "dofinances-lp26-consumer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@lukehanna12/liquid-plexiglass-26": "0.1.0-rc.6.q.328.g2e1e1fc45052.r2"
+  }
+}
