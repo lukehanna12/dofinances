@@ -59,7 +59,8 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
   body.append(el("div",{className:"canvas-color-row"},el("span",{textContent:c}),number,slider));return {number,slider};
  });
  const dropper=iconButton("pipette","Sample color"),copy=iconButton("copy","Copy hex color"),hexField=el("input",{type:"text",ariaLabel:"Hexadecimal color",maxLength:7,spellcheck:false,autocomplete:"off"});
- body.append(el("div",{className:"canvas-hex-row"},dropper,hexField,copy));
+ const tintPicker=el("input",{type:"color",ariaLabel:"Choose tint color"});
+ body.append(el("div",{className:"canvas-hex-row"},el("span",{textContent:"Hex"}),tintPicker,hexField,dropper,copy));
  const saveButton=el("button",{type:"button",textContent:"Save"}),reset=iconButton("reset","Reset tint");
  body.append(el("div",{className:"canvas-color-actions"},saveButton,reset));
  const status=el("span",{role:"status",className:"canvas-color-status"});body.append(status);
@@ -110,7 +111,7 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
   hue.value=h;const values=[...rgb,t.alpha];
   tintEnabled.textContent=t.enabled?"On":"Off";tintEnabled.setAttribute("aria-label",t.enabled?"Disable tint":"Enable tint");tintEnabled.setAttribute("aria-pressed",String(t.enabled));swatch.firstElementChild.style.background=t.hex;swatch.setAttribute("aria-pressed",String(t.enabled));
   channels.forEach(({number,slider},i)=>{if(document.activeElement!==number)number.value=values[i];slider.value=values[i];});
-  if(document.activeElement!==hexField)hexField.value=hex(rgb);
+  if(document.activeElement!==hexField)hexField.value=hex(rgb);tintPicker.value=hex(rgb);
   family.value=f.font;fontOptions.forEach((b,i)=>b.setAttribute("aria-pressed",String(FONT_FAMILIES[i]===f.font)));
   fontButton.title="Font family: "+f.font;
   if(document.activeElement!==size)size.value=f.size;if(document.activeElement!==text)text.value=f.text;
@@ -128,6 +129,7 @@ export function mountCanvasControls({read,write,save,textHost,tintHost,openTint}
   const change=x=>{if(x===""||!Number.isFinite(Number(x)))return;if(i===3){const a=clamp(x,0,1);write("tint","enabled",true);write("tint","alpha",a);sync();}else{const rgb=parseHex(read().tint.hex)||[255,255,255];rgb[i]=Math.round(clamp(x,0,255));rgbColor(rgb);}};
   slider.oninput=()=>change(slider.value);number.oninput=()=>change(number.value);number.onblur=()=>{number.value=i===3?read().tint.alpha:(parseHex(read().tint.hex)||[255,255,255])[i];sync();};
  });
+ tintPicker.oninput=()=>{const rgb=parseHex(tintPicker.value);if(rgb)rgbColor(rgb);};
  hexField.oninput=()=>{const rgb=/^#?[a-f0-9]{6}$/i.test(hexField.value)?parseHex(hexField.value):null;if(rgb)rgbColor(rgb);};
  hexField.onblur=()=>{const rgb=parseHex(hexField.value);if(rgb)rgbColor(rgb);hexField.value=read().tint.hex;};
  hexField.onkeydown=e=>{if(e.key==="Enter")hexField.blur();};

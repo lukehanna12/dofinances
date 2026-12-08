@@ -115,6 +115,11 @@ try{
     assert.ok(await evalJS("(()=>{const p=document.getElementById(\"canvas-theme-panel\"),f=p.querySelector('input[aria-label=\"Hexadecimal color\"]');f.focus();f.value=\"123abc\";f.dispatchEvent(new Event(\"input\"));f.blur();const a=p.querySelector('input[aria-label=\"A slider\"]');a.value=\".5\";a.dispatchEvent(new Event(\"input\"));const family=document.querySelector(\".canvas-inspector-field select\");family.value=\"Georgia\";family.dispatchEvent(new Event(\"change\"));p.querySelector(\".canvas-color-actions button\").click();return true;})()"));
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic?.rgba[3]===.5&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Georgia"',"Tint, opacity and font family reach specimen");
     assert.deepEqual(await evalJS('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba.slice(0,3)'),[18/255,58/255,188/255]);
+    await evalJS('(()=>{const n=document.querySelector("#canvas-theme-panel input[type=color]");n.value="#abcdef";n.dispatchEvent(new Event("input"))})()');
+    await until('document.querySelector("#canvas-theme-panel input[type=text]")?.value==="#abcdef"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===171/255',"Compact tint swatch and material synchronize");
+    await evalJS('(()=>{const n=document.querySelector("#canvas-theme-panel input[type=color]");n.value="#123abc";n.dispatchEvent(new Event("input"))})()');
+    await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===18/255',"Restore original test tint");
+
     await cmd("Page.reload",{ignoreCache:true});
     await until('document.querySelector("[data-canvas-specimen]")?.__studioMosaic?.rgba[3]===.5&&document.querySelector(".canvas-inspector-field select")?.value==="Georgia"',"Canvas persisted tint and font");
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
@@ -277,7 +282,10 @@ try{
     const closedBounds=await evalJS(perimeter);
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=optics]").click()');
     await until('parseFloat(document.body.style.getPropertyValue("--canvas-stage-width"))<'+closedBounds.width,"Open inspector reserves only side space");
-    const openBounds=await evalJS(perimeter);assert.ok(openBounds.inside&&!openBounds.overflow&&openBounds.height===closedBounds.height&&openBounds.width<closedBounds.width&&openBounds.radius==="10px",JSON.stringify(openBounds));
+    const compactPDFCN=await evalJS('(()=>{const drawer=document.getElementById("studio-mosaic-drawer"),row=document.querySelector("[data-section=optics] .mosaic-simple-control"),style=getComputedStyle(drawer),r=getComputedStyle(row);return {width:drawer.getBoundingClientRect().width,background:style.backgroundColor,border:style.borderTopColor,radius:style.borderRadius,rowBackground:r.backgroundColor,rowBorder:r.borderTopWidth,columns:r.gridTemplateColumns,description:row.querySelector("input").getAttribute("aria-description")}})()');
+    assert.deepEqual([compactPDFCN.width,compactPDFCN.background,compactPDFCN.border,compactPDFCN.radius,compactPDFCN.rowBackground,compactPDFCN.rowBorder],[320,"rgb(9, 9, 11)","rgb(39, 39, 42)","8px","rgba(0, 0, 0, 0)","0px"],JSON.stringify(compactPDFCN));
+    assert.ok(compactPDFCN.columns.split(" ").length===2&&compactPDFCN.description);
+    const openBounds=await evalJS(perimeter);assert.ok(openBounds.inside&&!openBounds.overflow&&openBounds.height===closedBounds.height&&openBounds.width<closedBounds.width&&openBounds.radius==="5px",JSON.stringify(openBounds));
     await evalJS('document.getElementById("canvas-review-all").click()');
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),6);
     await evalJS('document.getElementById("canvas-review-all").click();document.querySelector("#canvas-tool-rail [data-section=backdrop]").click()');

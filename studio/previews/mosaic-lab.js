@@ -210,7 +210,7 @@ function mount(){
   if(!popped)page.append(el("h3",{className:"canvas-review-heading",textContent:title}));
   const grid=el("div",{className:"mosaic-simple-grid"});page.append(grid);groups.push({key,title,page,button});return grid;
  }
- function row(grid,label,description,control){const wrap=el("label",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),control);if(description)wrap.append(el("small",{textContent:description}));grid.append(wrap);return wrap;}
+ function row(grid,label,description,control){const wrap=el("label",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),control);if(description){wrap.title=description;wrap.append(el("small",{textContent:description}));control.setAttribute("aria-description",description);}grid.append(wrap);return wrap;}
  function textField(grid,label,key,type,options){const input=type==="select"?el("select"):el("input",{type});input.setAttribute("aria-label",label);if(type==="select")for(const s of options)input.append(el("option",{value:s,textContent:s}));row(grid,label,"",input);painters.push(()=>{if(type==="checkbox")input.checked=Boolean(model.fields[key]);else input.value=model.fields[key];});input.addEventListener(type==="text"?"input":"change",()=>{model.fields[key]=type==="checkbox"?input.checked:input.value;commit();});}
  function slider(grid,label,key,min,max,step,description,bucket="material"){
   const range=el("input",{type:"range",min:String(min),max:String(max),step:String(step)}),number=el("input",{type:"number",min:String(min),max:String(max),step:String(step)});
@@ -218,7 +218,7 @@ function mount(){
   const get=()=>model[bucket][key];
   const set=n=>{if(!Number.isFinite(n))return;n=Math.min(max,Math.max(min,n));model[bucket][key]=n;range.value=number.value=String(n);commit();};
   const box=el("div",{className:"mosaic-slider-pair"},range,number);
-  const wrap=el("div",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),box);if(description)wrap.append(el("small",{textContent:description}));grid.append(wrap);
+  const wrap=el("div",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),box);if(description){wrap.title=description;wrap.append(el("small",{textContent:description}));for(const input of [range,number])input.setAttribute("aria-description",description);}grid.append(wrap);
   range.oninput=()=>set(Number(range.value));number.onchange=()=>{if(number.value.trim()===""){number.value=get();return;}set(Number(number.value));};painters.push(()=>{range.value=number.value=String(get());});
  }
  // Typography and pigment live in the dedicated compact panels. Detached
