@@ -1,23 +1,19 @@
-// Draw LP26 control frames off the UI thread using its qualified reference
-// backend. Labels, focus semantics and the sample backdrop belong to the host.
+// Host transport only: reconstruct the actual selected Canvas source in
+// logical coordinates, then invoke the package's unmodified control renderer.
 import {ContinuousScene,nativeControlOptics,renderNativeControlFrame,presentationRGBA8,decodeSRGB} from "./studio-control-library.mjs";
-const scenes=new Map();
-function source(W,H,scheme){
- const key=[W,H,scheme].join(",");if(scenes.has(key))return scenes.get(key);
- const w=24,h=16,data=new Float64Array(w*h*4),step=[W/w,H/h];
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const t=x/(w-1),s=y/(h-1),base=scheme==="dark"?[.12,.14,.19]:[.78,.81,.86],other=scheme==="dark"?[.24,.32,.43]:[.53,.68,.83],f=Math.max(0,Math.min(1,.8*t+.2*s));
-  data.set(base.map((v,i)=>decodeSRGB(v+(other[i]-v)*f)).concat(1),(y*w+x)*4);
- }
- const scene=new ContinuousScene(w,h,data,{origin:step.map(x=>x/2),step});
- scenes.set(key,scene);if(scenes.size>16)scenes.delete(scenes.keys().next().value);return scene;
+let source=null,cache=null;
+function sceneFor(zoom){
+ if(cache?.zoom===zoom)return cache.scene;
+ const {width,height,screenWidth,screenHeight,bytes}=source,raw=new Uint8ClampedArray(bytes),data=new Float64Array(raw.length);
+ for(let i=0;i<raw.length;i+=4){data[i]=decodeSRGB(raw[i]/255);data[i+1]=decodeSRGB(raw[i+1]/255);data[i+2]=decodeSRGB(raw[i+2]/255);data[i+3]=raw[i+3]/255;}
+ const step=[screenWidth/width/zoom,screenHeight/height/zoom],scene=new ContinuousScene(width,height,data,{origin:step.map(v=>v/2),step});
+ cache={zoom,scene};return scene;
 }
 function layoutWithoutGlass(layout,cfg){
  const toggle=layout.kind==="toggle"||layout.kind==="glass-toggle",retainThumb=toggle?cfg.glassLift:cfg.glass;
  const remove=l=>l.profile==="slider-thumb"?!retainThumb:!cfg.glass;
- if(cfg.glass&&retainThumb)return layout;
- // Explicit host opt-out; unwrapped native toggles retain their own lift
- // unless the separate glass-lift switch is disabled.
+ if(cfg.glass&&retainThumb||!layout.backdrop&&!layout.glass.some(remove))return layout;
+ // Explicit user opt-out; a plain host solid is not a native glass producer.
  const solid=layout.solid.slice();
  for(const l of layout.glass.filter(remove)){
   const thumb=l.profile==="slider-thumb";
@@ -25,24 +21,28 @@ function layoutWithoutGlass(layout,cfg){
  }
  return {...layout,solid,glass:layout.glass.filter(l=>!remove(l)),backdrop:cfg.glass?layout.backdrop:null,appearance:cfg.glass?layout.appearance:null};
 }
-function bindings(layout,cfg,W,H){
+function bindings(layout,cfg,scene,zoom){
+ const o=cfg.optics;
+ // No overrides at default settings: library chooses every native operand.
+ if(cfg.sourceScale===0&&cfg.edr===1&&cfg.captured&&Object.values(o).every(v=>v===1))return {};
  const result={};
  for(const layer of [...layout.glass,...(layout.backdrop?[layout.backdrop]:[])]){
-  const opts={sourceRect:[0,0,W,H],size:layer.rect.slice(2),pressed:layer.pressed,edr:cfg.edr,captured:cfg.captured};
+  const opts={sourceRect:[0,0,source.screenWidth/zoom,source.screenHeight/zoom],size:layer.rect.slice(2),pressed:layer.pressed,edr:cfg.edr,captured:cfg.captured};
   if(cfg.sourceScale>0)opts.selectedSurfaceScale=cfg.sourceScale;
-  const b=nativeControlOptics(layer.profile,layout.scheme,opts),o=cfg.optics,u=b.uniforms;
+  const b=nativeControlOptics(layer.profile,layout.scheme,opts),u=b.uniforms;
   result[layer.id]={...b,uniforms:{...u,innerAmount:u.innerAmount*o.refraction,innerHeight:u.innerHeight*o.depth,outerAmount:u.outerAmount*o.outer,outerHeight:u.outerHeight*o.outerDepth,blurWord:u.blurWord*o.blur,faceOpacity:u.faceOpacity*o.face,shadowOpacity:u.shadowOpacity*o.shadow},bleed:b.bleed?{...b.bleed,opacity:b.bleed.opacity*o.bleed}:null};
  }
  return result;
 }
 self.onmessage=async({data:m})=>{
+ if(m.type==="source"){source=m;cache=null;return;}
  try{
-  const W=m.width,H=m.height,ratio=m.ratio,width=Math.round(W*ratio),height=Math.round(H*ratio),density=width/W;
-  const scene=source(W,H,m.layout.scheme),layout=layoutWithoutGlass(m.layout,m.cfg);
-  const rgba=await renderNativeControlFrame(layout,scene,{width,height,density,samples:1},{backend:"cpu",bindings:bindings(layout,m.cfg,W,H)});
-  // Composite the same authored source behind the actual rendered layers.
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=4*(y*width+x),bg=scene.box((x+.5)/density,(y+.5)/density,0,0),a=Math.max(0,Math.min(1,rgba[i+3]));for(let k=0;k<3;k++)rgba[i+k]+=bg[k]*(1-a);rgba[i+3]=1;}
+  if(!source||source.key!==m.sourceKey)throw Error("Canvas source generation mismatch");
+  const {zoom,origin}=m.view,ratio=m.ratio,width=Math.round(m.width*ratio),height=Math.round(m.height*ratio),density=ratio*zoom;
+  const scene=sceneFor(zoom),layout=layoutWithoutGlass(m.layout,m.cfg);
+  const rgba=await renderNativeControlFrame(layout,scene,{width,height,origin,density,samples:2},{backend:"cpu",bindings:bindings(layout,m.cfg,scene,zoom)});
+  // Transparent RGBA only; the actual Canvas remains visible underneath.
   const bytes=presentationRGBA8(rgba,width,height);
-  self.postMessage({id:m.id,card:m.card,revision:m.revision,width,height,bytes:bytes.buffer},[bytes.buffer]);
- }catch(e){self.postMessage({id:m.id,card:m.card,revision:m.revision,error:String(e.message||e)});}
+  self.postMessage({id:m.id,card:m.card,revision:m.revision,sourceKey:m.sourceKey,width,height,bytes:bytes.buffer},[bytes.buffer]);
+ }catch(e){self.postMessage({id:m.id,card:m.card,revision:m.revision,sourceKey:m.sourceKey,error:String(e.message||e)});}
 };
