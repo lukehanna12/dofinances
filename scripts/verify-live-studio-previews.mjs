@@ -234,6 +234,28 @@ try{
     await verifyBackdropHeader();
     await evalJS('(()=>{const c=document.querySelector("#canvas-bottom-tint input");c.value="#4b95d2";c.dispatchEvent(new Event("input"))})()');
     await until('document.querySelector("#canvas-theme-panel input[type=text]").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the tint inspector");
+    // Use the actual shared dropdown and real GPU state transport.
+    await evalJS('document.querySelector("#canvas-bottom-tint .canvas-picker-trigger").click()');
+    await until('!!document.querySelector(".canvas-color-popover:not([hidden])")',"Custom tint dropdown opened");
+    const activePicker='document.querySelector(".canvas-color-popover:not([hidden])")';
+    await evalJS('Array.from('+activePicker+'.querySelectorAll("button")).find(n=>n.textContent==="Dual").click()');
+    await evalJS('Array.from('+activePicker+'.querySelectorAll("button")).find(n=>n.textContent==="Color 2").click()');
+    await evalJS('(()=>{const p='+activePicker+',n=p.querySelector("input[type=text]");n.value="#ff4000";n.dispatchEvent(new Event("input"));const a=p.querySelector(".picker-compass");a.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",shiftKey:true,bubbles:true}));})()');
+    await until('window.__dashboardWebGPU?.studioProjectsClock?.tintGradient?.enabled===true&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.tintGradient.axis[0]-Math.PI/12)<.0001&&window.__dashboardWebGPU.studioProjectsClock.tintGradient.second[0]===1',"Dual tint reaches actual shader region lanes",240);
+    await evalJS('(()=>{const p='+activePicker+',n=p.querySelector(\'input[aria-label="Boundary depth slider"]\');n.value=".25";n.dispatchEvent(new Event("input"));})()');
+    await until('Math.abs(window.__dashboardWebGPU?.studioProjectsClock?.tintGradient?.axis[2]-.25)<.0001',"Tint boundary depth reaches shader");
+    if(await evalJS('typeof window.__dashboardGpuControls?.clockDisplayProof==="function"')){
+      const rect=await evalJS('(()=>{const r=document.querySelector("[data-canvas-specimen]").getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()');
+      const frame=()=>evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(rect)+')');
+      const before=await frame();
+      await evalJS('(()=>{const p='+activePicker+',a=p.querySelector(".picker-compass");for(let i=0;i<12;i++)a.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",shiftKey:true,bubbles:true}));})()');
+      await until('Math.abs(window.__dashboardWebGPU?.studioProjectsClock?.tintGradient?.axis[0]-195*Math.PI/180)<.0001',"Reversed tint axis reaches shader");
+      await pause(350);
+      const after=await frame();assert.notEqual(after.digest,before.digest,"Different tint axes must change rendered GPU bytes");
+    }
+    await evalJS('Array.from('+activePicker+'.querySelectorAll("button")).find(n=>n.textContent==="Single").click();'+activePicker+'.querySelector(\'button[aria-label="Close color selector"]\').click()');
+    await until('window.__dashboardWebGPU?.studioProjectsClock?.tintGradient?.enabled===false',"Single tint restores original material path");
+
     const railPaint=await evalJS('(()=>{const rail=document.getElementById("canvas-tool-rail"),style=getComputedStyle(rail);return {background:style.backgroundColor,border:style.borderTopColor,borderWidth:style.borderTopWidth,groups:[...rail.querySelectorAll(".mosaic-simple-tabs,.canvas-secondary-tools")].map(n=>getComputedStyle(n).backgroundColor)}})()');
     assert.deepEqual(railPaint,{background:"rgba(0, 0, 0, 0)",border:"rgb(39, 39, 42)",borderWidth:"1px",groups:["rgb(39, 39, 42)","rgb(39, 39, 42)"]});
     const rail=await evalJS('Array.from(document.querySelectorAll("#canvas-tool-rail button"),n=>n.getAttribute("aria-keyshortcuts"))');

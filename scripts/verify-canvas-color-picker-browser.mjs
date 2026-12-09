@@ -19,8 +19,8 @@ let binary;for(const n of ["google-chrome-stable","google-chrome","chromium","ch
 const delay=ms=>new Promise(r=>setTimeout(r,ms)),profile=mkdtempSync(join(tmpdir(),"dof-color-"));let chrome,socket;
 try{
  assert.ok(binary,"Chromium required");
- chrome=spawn(binary,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
- let port;for(let i=0;i<120;i++){const file=join(profile,"DevToolsActivePort");if(existsSync(file)){port=Number(readFileSync(file,"utf8").split("\n")[0]);break;}await delay(100);}assert.ok(port);
+ chrome=spawn(binary,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--no-first-run","--no-default-browser-check","--window-size=1400,900","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+ let port;for(let i=0;i<120;i++){const file=join(profile,"DevToolsActivePort");if(existsSync(file)){port=Number(readFileSync(file,"utf8").split("\n")[0]);break;}if(chrome.exitCode!==null)throw Error("Chromium exited before starting");await delay(100);}assert.ok(port,"Chromium failed to expose DevTools");
  const tab=await fetch("http://127.0.0.1:"+port+"/json/new?about:blank",{method:"PUT"}).then(r=>r.json());socket=new WebSocket(tab.webSocketDebuggerUrl);
  await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});let id=0;const pending=new Map();
  socket.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);}};
@@ -33,7 +33,7 @@ try{
  for(const [width,height] of [[1280,844],[768,900],[390,844],[320,568],[844,390]]){
   await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});await ev('document.getElementById("trigger").click()');
   for(const kind of ["flat","gradient","steps","checker","tint"]){
-   await ev('Object.assign(model,{kind:'+JSON.stringify(kind)+',dual:false,rainbow:false});controller.refresh()');
+   await ev('Object.assign(model,{kind:'+JSON.stringify(kind)+',dual:false,rainbow:false,angle:0});controller.refresh()');
    const x=await read();assert.ok(x.hex&&x.drop&&x.copy,JSON.stringify(x));assert.equal(x.alpha,kind==="tint");assert.equal(x.axis,false);
    assert.ok(x.bounds[0]>=7&&x.bounds[1]>=7&&x.bounds[2]<=width-7&&x.bounds[3]<=height-7,JSON.stringify(x));
    if(kind==="flat")assert.deepEqual(x.buttons,[]);
@@ -48,7 +48,7 @@ try{
     await ev(`(()=>{const n=${p}.querySelector(".picker-compass");n.scrollIntoView({block:"center"});n.focus();})()`);
     const q=await ev(`(()=>{const r=${p}.querySelector(".picker-compass").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
     await send("Input.dispatchMouseEvent",{type:"mousePressed",x:q.x,y:q.y,button:"left",buttons:1,clickCount:1});await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:q.x,y:q.y-15,button:"left",buttons:1});await send("Input.dispatchMouseEvent",{type:"mouseReleased",x:q.x,y:q.y-15,button:"left",buttons:0,clickCount:1});
-    assert.ok(await ev("model.angle!==0"),"Real pointer drag rotates compass");
+    assert.equal(await ev("model.angle"),30,"Real pointer drag rotates compass by 2 degrees per pixel");
    }
   }
   await ev('document.querySelector(".canvas-color-popover [aria-label=\\\"Close color selector\\\"]")?.click()');assert.equal(await ev(p+".hidden"),true);
