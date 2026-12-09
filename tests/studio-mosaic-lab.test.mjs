@@ -281,7 +281,7 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
  const controls=read("canvas-controls.js"),lab=read("mosaic-lab.js"),study=read("mosaic-canvas-study.js");
  assert.match(controls,/canvas-bottom-tint/);assert.match(study,/canvas-backdrop-color/);assert.match(study,/label.prepend\(colorGroup\)/);assert.doesNotMatch(controls,/saveButton/);
- assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?\[reset,close\]:\[pop\]/);
+ assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?\[reset,close\]:\[collapse,pop\]/);
  assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=tools\.getBoundingClientRect\(\)\.top/);assert.match(controls,/canvas-color-channels/);
  });
 
@@ -313,4 +313,15 @@ test("Canvas swatches use a single two-pixel border on the visible chip",()=>{
  assert.ok(css.includes("--canvas-swatch-radius:5.5px;"));
  assert.ok(css.includes("width:100%;height:100%;place-items:end"));
  assert.ok(!css.includes(".canvas-tint-swatch:focus-within{outline:2px solid"));
+});
+
+test("Docked inspector collapse preserves width and separates rail selection",()=>{
+ const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8"),lab=read("mosaic-lab.js"),css=read("canvas-controls.css");
+ assert.match(lab,/panel.hidden=panel.inert=!open/);
+ assert.match(lab,/drawer.inert=false/);
+ assert.match(lab,/railSelected=false;syncNav\(\)/);
+ assert.match(lab,/drawer.animate\(\[\{height:from\+"px"\},\{height:to\+"px"\}\],\{duration:240,easing:"cubic-bezier\(\.22,\.75,\.25,1\)"\}\)/);
+ assert.doesNotMatch(lab,/heading.textContent=groups/);
+ assert.match(css,/--canvas-inspector-collapsed-height:39px/);
+ assert.match(css,/translateX\(-50%\);width:58px/);
 });

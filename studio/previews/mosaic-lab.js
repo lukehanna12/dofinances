@@ -192,14 +192,36 @@ export function mountCanvasLab(){
   window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
  }
  function commit(){deferPersistence();if(!pending)pending=requestAnimationFrame(()=>{pending=0;apply();});}
- const panel=el("section",{id:"studio-mosaic-lab"}),heading=el("h2",{textContent:"Material"}),status=el("p",{role:"status",hidden:true});
+ const panel=el("section",{id:"studio-mosaic-lab",ariaLabel:"Material settings"}),status=el("p",{role:"status",hidden:true});
  const openKey="dofinances.studio.canvas.inspector.v1";
- let pageIndex=0, pages=[], anchor=null, reflowFrame=0;
+ let pageIndex=0, pages=[], anchor=null, reflowFrame=0, inspectorMotion=null, initialized=false;
+ const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
+ function finishInspectorMotion(){
+  if(inspectorMotion){inspectorMotion.cancel();inspectorMotion=null;}
+  delete drawer.dataset.inspectorAnimating;
+  schedulePagination();
+  window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
+ }
  function setOpen(value){
-  const open=popped||value;toggle.hidden=true;
-  if(!open&&drawer.contains(document.activeElement))document.querySelector("#canvas-tool-rail [data-section="+current+"]")?.focus({preventScroll:true});
-  drawer.dataset.open=String(open);drawer.inert=!open;toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-pressed",String(open));
+  const open=popped||value,changed=drawer.dataset.open!==String(open),animate=initialized&&changed&&!popped&&!reduceMotion.matches;
+  const from=animate?drawer.getBoundingClientRect().height:0,hadFocus=panel.contains(document.activeElement);
+  if(changed&&inspectorMotion)finishInspectorMotion();
+  toggle.hidden=true;drawer.inert=false;
+  drawer.dataset.open=String(open);panel.hidden=panel.inert=!open;
+  expand.hidden=popped||open;expand.setAttribute("aria-expanded",String(open));collapse.setAttribute("aria-expanded",String(open));
+  toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-pressed",String(open));
+  if(!open&&hadFocus)expand.focus({preventScroll:true});
   if(!popped)try{sessionStorage.setItem(openKey,String(open));}catch{}
+  if(animate){
+   const to=drawer.getBoundingClientRect().height;
+   if(Math.abs(from-to)>.5){
+    drawer.dataset.inspectorAnimating="";
+    // Each direction starts a fresh forward ease, including interrupted toggles.
+    const motion=drawer.animate([{height:from+"px"},{height:to+"px"}],{duration:240,easing:"cubic-bezier(.22,.75,.25,1)"});
+    inspectorMotion=motion;motion.onfinish=()=>{if(inspectorMotion===motion)finishInspectorMotion();};
+   }
+  }
+  initialized=true;
   window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
  let initiallyOpen=false;try{initiallyOpen=sessionStorage.getItem(openKey)==="true";}catch{}
@@ -215,33 +237,39 @@ export function mountCanvasLab(){
  pop.onclick=()=>{persist();const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=no");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
  reset.onclick=()=>{model=freshSpecimen();sync();commit();window.dispatchEvent(new Event("dofinances:canvas-reset-view"));};
  pop.classList.add("canvas-inspector-popout");
+ const collapse=iconButton("collapseInspector","Collapse inspector"),expand=iconButton("expandInspector","Expand collapsed inspector");
+ collapse.classList.add("canvas-inspector-collapse");expand.classList.add("canvas-inspector-expand");
+ collapse.setAttribute("aria-controls",panel.id);expand.setAttribute("aria-controls",panel.id);
+ collapse.onclick=()=>{setOpen(false);syncNav();};
+ expand.onclick=()=>{setOpen(true);syncNav();collapse.focus({preventScroll:true});};
+ reduceMotion.addEventListener("change",()=>{if(reduceMotion.matches)finishInspectorMotion();},{signal});
  const advanced=el("input",{type:"checkbox",ariaLabel:"Show advanced"});
  const advancedLabel=el("label",{className:"canvas-advanced-toggle"},el("span",{textContent:"Show advanced"}),advanced);
  try{advanced.checked=sessionStorage.getItem("dofinances.studio.canvas.advanced")==="true";}catch{}
  function syncAdvanced(){panel.dataset.showAdvanced=String(advanced.checked);try{sessionStorage.setItem("dofinances.studio.canvas.advanced",String(advanced.checked));}catch{}}
  advanced.onchange=syncAdvanced;syncAdvanced();
- const toolbar=el("header",{className:"mosaic-toolbar"},heading,el("div",{className:"mosaic-actions"},...(popped?[reset,close]:[pop])));
+ const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-actions"},...(popped?[reset,close]:[collapse,pop])));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
  const content=el("div",{className:"mosaic-simple-content"}),groups=[],painters=[];
  const previous=el("button",{type:"button",textContent:"‹",ariaLabel:"Previous control page"}),next=el("button",{type:"button",textContent:"›",ariaLabel:"Next control page"}),pageLabel=el("output",{ariaLive:"polite"}),pager=el("nav",{className:"canvas-control-pages",ariaLabel:"Control pages",hidden:true},previous,pageLabel,next);
  const footer=el("footer",{className:"canvas-inspector-footer"},pager,advancedLabel);
- panel.append(toolbar,...(popped?[tabs]:[]),content,status,footer);drawer.replaceChildren(panel);
+ panel.append(toolbar,...(popped?[tabs]:[]),content,status,footer);drawer.replaceChildren(panel,...(popped?[]:[expand]));
  const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
  if(!popped){rail.append(tabs);document.body.append(rail);}
  const palette=iconButton("spectrum","Color boundaries"),cube=iconButton("cube","Optics"),lamp=iconButton("lamp","Lighting and edges");
  palette.dataset.backdrop="spectrum";cube.dataset.shortcut="optics";lamp.dataset.shortcut="edge";
  const secondary=el("div",{className:"canvas-secondary-tools",role:"group",ariaLabel:"Scene shortcuts"},palette,cube,lamp);
  cube.onclick=()=>activate("optics");lamp.onclick=()=>activate("edge");
- let current="text";
- function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&drawer.dataset.open==="true"));}
+ let current="text",railSelected=true;
+ function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&railSelected));}
  function showPages(){
   drawer.dataset.section=current;
   advancedLabel.hidden=current==="backdrop";
-  heading.textContent=groups.find(g=>g.key===current)?.title||"Material";
+  panel.setAttribute("aria-label",groups.find(g=>g.key===current)?.title||"Material settings");
   for(const g of groups)g.page.hidden=g.key!==current;
   paginate();syncNav();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
- function activate(key,open=true){current=key;pageIndex=0;anchor=null;if(open)setOpen(true);showPages();}
+ function activate(key,open=true){if(current!==key){current=key;pageIndex=0;anchor=null;}railSelected=true;if(open)setOpen(true);showPages();}
  // Pages hold existing DOM controls, not cloned inputs. An atomic row is
  // never split, and resizing preserves the current row whenever possible.
  function pageItems(grid){
@@ -269,7 +297,7 @@ export function mountCanvasLab(){
  }
  function paginate(){
   const group=groups.find(g=>g.key===current);
-  if(!group||!drawer.clientHeight||drawer.inert)return;
+  if(!group||!drawer.clientHeight||panel.hidden||drawer.hasAttribute("data-inspector-animating"))return;
   const focus=document.activeElement;
   const preferred=pages.flat().find(n=>n.contains(focus))||anchor;
   delete panel.dataset.paginated;
@@ -306,7 +334,7 @@ export function mountCanvasLab(){
  function group(key,title){
   const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"font",tint:"drop",edge:"sun",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
-  button.onclick=()=>{if(!popped&&current===key&&drawer.dataset.open==="true"){setOpen(false);syncNav();}else activate(key);};
+  button.onclick=()=>{if(!popped&&current===key&&railSelected&&drawer.dataset.open==="true"){railSelected=false;syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
 
   const grid=el("div",{className:"mosaic-simple-grid"});page.append(grid);groups.push({key,title,page,button});return grid;
@@ -359,7 +387,7 @@ export function mountCanvasLab(){
  panel.dataset.mounted="true";
  const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,showBackdrop:()=>activate("backdrop"),readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},resetScale:()=>{model.fields.scale=1;sync();commit();}}):null;
  const paginationObserver=new ResizeObserver(schedulePagination);paginationObserver.observe(drawer);
- window.addEventListener("resize",schedulePagination,{passive:true,signal});
+ window.addEventListener("resize",()=>{if(inspectorMotion)finishInspectorMotion();else schedulePagination();},{passive:true,signal});
  window.addEventListener("dofinances:canvas-panel-moved",schedulePagination,{signal});
  document.addEventListener("change",e=>{if(e.target.matches("#mosaic-canvas-study select,[data-section=backdrop] select"))schedulePagination();},{signal});
  const statusObserver=new MutationObserver(schedulePagination);
@@ -367,7 +395,7 @@ export function mountCanvasLab(){
  paginate();
  window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY&&!dirty){model=readSpecimen();sync();apply();}},{signal});
  disposeLab=()=>{
-  persist();lifetime.abort();paginationObserver.disconnect();statusObserver.disconnect();
+  persist();lifetime.abort();inspectorMotion?.cancel();paginationObserver.disconnect();statusObserver.disconnect();
   for(const paint of painters)paint.dispose?.();
   if(pending)cancelAnimationFrame(pending);if(reflowFrame)cancelAnimationFrame(reflowFrame);
   disposeStudy?.();rail.remove();drawer.remove();toggle.remove();

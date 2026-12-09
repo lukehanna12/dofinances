@@ -236,7 +236,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
   const mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;
-  const inspector=drawer?.dataset.open==="true"?drawer.getBoundingClientRect():null,railRect=rail.getBoundingClientRect();
+  const inspector=drawer?.getBoundingClientRect(),expanded=drawer?.dataset.open==="true",railRect=rail.getBoundingClientRect();
   const bottom=mobile&&inspector?inspector.top-8:railRect.bottom;
   tools.style.left=(railRect.right+8)+"px";tools.style.bottom=(innerHeight-bottom)+"px";
   if(bottomTint){
@@ -245,9 +245,9 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
    bottomTint.style.bottom=(innerHeight-tintBottom)+"px";
    bottomTint.style.right=(innerWidth-tintRight)+"px";
   }
-  const footerTop=tools.getBoundingClientRect().top;
+  const footerTop=Math.min(tools.getBoundingClientRect().top,!mobile&&!expanded&&inspector?inspector.top:Infinity);
   document.body.style.setProperty("--canvas-footer-height","0px");
-  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:railRect.right,inspector,mobile});
+  const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:railRect.right,inspector:mobile||expanded?inspector:null,mobile});
   stage=outer;
   const values=[stage.width,stage.height,stage.y,stage.x];
   const next=values.join(",");if(last===next)return;last=next;

@@ -779,11 +779,13 @@ body[data-studio-canvas=true] #canvas-tool-rail button[aria-pressed=true]{
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-toolbar{align-items:flex-start}
 body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions{align-items:flex-start;gap:7px;margin-left:auto}
-body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions .canvas-inspector-popout{
- width:23px;height:23px;min-height:23px;border:1px solid var(--canvas-line);background:var(--canvas-control);color:#898993;border-radius:5px
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse),
+body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand{
+ box-sizing:border-box;display:grid;place-items:center;padding:0;width:23px;height:23px;min-height:23px;border:1px solid var(--canvas-line);background:var(--canvas-control);color:#898993;border-radius:5px
 }
-body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions .canvas-inspector-popout svg{width:13px;height:13px}
-body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions .canvas-inspector-popout:hover{background:var(--canvas-tab);color:#d4d4d8}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse) svg{width:13px;height:13px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse):hover,
+body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand:hover{background:var(--canvas-tab);color:#d4d4d8}
 /* Reserve a real footer in the pagination measurement, not an overlay
    that could cover the last row. Unused height belongs above the footer. */
 body[data-studio-canvas=true] #studio-mosaic-lab{
@@ -885,3 +887,30 @@ body[data-studio-canvas=true] #mosaic-canvas-study #canvas-backdrop-color:not([h
  gap:1px;padding:2px 0 2px 2px;background:var(--canvas-tab);border:1px solid var(--canvas-line);
  border-right:0;border-radius:6px 0 0 6px;
 }
+
+/* The docked inspector never disappears. Both sizes share the same width
+   and bottom anchor; only height is animated by the state controller. */
+body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer,
+body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-open=true]{
+ --canvas-inspector-collapsed-height:39px;
+ --canvas-inspector-expanded-height:calc(100dvh - var(--canvas-console-top) - 8px - env(safe-area-inset-bottom,0px));
+ top:auto;height:var(--canvas-inspector-expanded-height);visibility:visible;opacity:1;pointer-events:auto;transition:none;
+}
+@media(max-width:840px) and (min-height:451px),(max-width:599px){
+ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer,
+ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-open=true]{
+  --canvas-inspector-expanded-height:min(max(360px,43dvh),calc(100dvh - var(--canvas-header-bottom) - 68px));
+ }
+}
+body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-open=false]{
+ height:var(--canvas-inspector-collapsed-height);
+}
+body[data-studio-canvas=true] #studio-mosaic-drawer>[hidden]{display:none!important}
+body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-lab .mosaic-toolbar>.mosaic-actions{
+ width:100%;margin:0;justify-content:space-between;
+}
+body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand{
+ position:absolute;left:50%;bottom:7px;transform:translateX(-50%);width:58px;cursor:pointer;
+}
+body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand svg{width:24px;height:16px;display:block;stroke-width:1.75}
+body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand:focus-visible{outline:2px solid #a1a1aa;outline-offset:1px}
