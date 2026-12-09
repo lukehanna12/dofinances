@@ -19,6 +19,18 @@ function spring(value,velocity,target,dt,rate){
 }
 export function createInteractionController(){
   let bounds=[],state=[],inert=new Uint8Array(0),focus=-1,pressed=false,px=-1,py=-1,hasPointer=false;
+  // Leaving a tile ends its light input, not just its target. A positive
+  // spring velocity can otherwise increase illumination after exit, and
+  // moving the fading hotspot back to center produces a second light wave.
+  function setFocus(next){
+    if(next===focus)return;
+    const outgoing=state[focus];
+    if(outgoing){
+      outgoing.hoverVelocity=Math.min(0,outgoing.hoverVelocity);
+      outgoing.vx=0;outgoing.vy=0;
+    }
+    focus=next;pressed=false;
+  }
   function hit(x,y){
     for(let i=bounds.length-1;i>=0;i--){
       if(inert[i])continue;
@@ -40,8 +52,7 @@ export function createInteractionController(){
       if(!previous[i]){v.x=b[2]*.5;v.y=b[3]*.5;}
       return v;
     });
-    focus=hasPointer?hit(px,py):-1;
-    if(focus<0)pressed=false;
+    setFocus(hasPointer?hit(px,py):-1);
   }
   // Update moving GPU hit regions without rebuilding the hover springs.
   function retargetRects(data,cornerInert=null){
@@ -56,15 +67,12 @@ export function createInteractionController(){
       const p=i*TILE_FLOATS,b=bounds[i];
       b[0]=data[p];b[1]=data[p+1];b[2]=data[p+2];b[3]=data[p+3];
     }
-    const target=hasPointer?hit(px,py):-1;
-    if(target!==focus)pressed=false;
-    focus=target;
+    setFocus(hasPointer?hit(px,py):-1);
   }
   function move(x,y){
     if(!Number.isFinite(x)||!Number.isFinite(y)){clear();return -1;}
     const previous=focus, oldX=px, oldY=py;
-    px=x;py=y;hasPointer=true;focus=hit(px,py);
-    if(focus!==previous)pressed=false;
+    px=x;py=y;hasPointer=true;setFocus(hit(px,py));
     if(focus>=0){
       const b=bounds[focus],s=state[focus];
       if(previous===focus && Number.isFinite(oldX) && Number.isFinite(oldY)){
@@ -75,7 +83,7 @@ export function createInteractionController(){
     return focus;
   }
   function setPressed(value){pressed=!!value && focus>=0;}
-  function clear(){hasPointer=false;focus=-1;pressed=false;px=-1;py=-1;}
+  function clear(){hasPointer=false;setFocus(-1);pressed=false;px=-1;py=-1;}
   function advance(seconds,reducedMotion=false){
     const dt=clamp(finite(seconds),0,0.05);
     let changing=false;
@@ -92,9 +100,19 @@ export function createInteractionController(){
         s.press=clamp(s.press,-0.01,1.01);
         const decay=Math.exp(-14*dt);s.vx*=decay;s.vy*=decay;
       }
-      const targetX=i===focus?clamp(px-b[0],0,b[2]):b[2]*.5;
-      const targetY=i===focus?clamp(py-b[1],0,b[3]):b[3]*.5;
-      const follow=reducedMotion?1:1-Math.exp(-25*dt);
+      // Keep the light field spatially fixed while it decays. Recenter
+      // only once both contributions are dark, so a later genuine entry
+      // retains the original centered starting position.
+      if(!hoverTarget&&s.hover<=.0007&&Math.abs(s.hoverVelocity)<=.001){
+        s.hover=0;s.hoverVelocity=0;
+      }
+      if(!pressTarget&&Math.abs(s.press)<=.0007&&Math.abs(s.pressVelocity)<=.001){
+        s.press=0;s.pressVelocity=0;
+      }
+      const dark=!hoverTarget&&s.hover===0&&s.press===0;
+      const targetX=hoverTarget?clamp(px-b[0],0,b[2]):dark?b[2]*.5:s.x;
+      const targetY=hoverTarget?clamp(py-b[1],0,b[3]):dark?b[3]*.5:s.y;
+      const follow=reducedMotion||dark?1:1-Math.exp(-25*dt);
       s.x+=(targetX-s.x)*follow;s.y+=(targetY-s.y)*follow;
       if(Math.abs(s.hover-hoverTarget)>0.0007 ||
          Math.abs(s.press-pressTarget)>0.0007 ||
