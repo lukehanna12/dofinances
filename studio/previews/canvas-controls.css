@@ -914,3 +914,33 @@ body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand{
 }
 body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand svg{width:24px;height:16px;display:block;stroke-width:1.75}
 body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand:focus-visible{outline:2px solid #a1a1aa;outline-offset:1px}
+
+/* Shared color menu surface follows Canvas zinc controls. */
+body[data-studio-canvas=true] .canvas-color-popover{position:fixed;z-index:2147483647;width:280px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--canvas-panel);border:1px solid var(--canvas-line);border-radius:8px;color:var(--canvas-ink);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px #0005}
+.canvas-color-popover[hidden],.canvas-color-popover [hidden]{display:none!important}
+.canvas-color-popover :is(.picker-heading,.picker-options,.picker-hex,.picker-axis){display:flex;align-items:center;gap:5px}
+.picker-heading{justify-content:space-between}.picker-heading strong{font-size:12px;font-weight:500}
+.canvas-color-popover button{cursor:pointer;display:grid;place-items:center;min-height:26px;padding:3px 7px}
+.canvas-color-popover button[aria-pressed=true]{background:#515158!important;color:#fff}
+.canvas-color-popover button svg{width:16px;height:16px;display:block}
+.picker-options>button{flex:1}.canvas-color-popover .picker-options button{display:flex;justify-content:center;gap:5px}
+.picker-options button span{width:14px;height:14px;border:1px solid #71717a;border-radius:3px}
+.picker-editor,.picker-rows{display:grid;gap:6px}.picker-map{height:82px;position:relative;overflow:hidden;border-radius:6px;touch-action:none;cursor:crosshair}
+.picker-row{display:grid;grid-template-columns:minmax(16px,auto) minmax(0,1fr) 46px;align-items:center;gap:6px;font-size:11px}
+.canvas-color-popover input[type=number]{width:100%;height:26px;min-height:26px;padding:2px;text-align:center;font-variant-numeric:tabular-nums}
+.canvas-color-popover input[type=range]{width:100%;min-width:0;height:28px;appearance:none;background:none;border:0;padding:0;touch-action:none}
+.canvas-color-popover input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:#3f3f46}
+.canvas-color-popover input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#f5f5f5;border:1px solid #a3a3a3}
+.canvas-color-popover input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:#3f3f46}
+.canvas-color-popover input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#f5f5f5;border:1px solid #a3a3a3}
+.canvas-color-popover input.picker-hue::-webkit-slider-runnable-track{height:10px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.canvas-color-popover input.picker-hue::-webkit-slider-thumb{margin-top:-4px}
+.canvas-color-popover input.picker-hue::-moz-range-track{height:10px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.picker-hex input{flex:1;min-width:0;width:0;height:28px;min-height:28px;padding:3px 6px;font-family:ui-monospace,monospace;text-transform:uppercase}
+.picker-hex button,.picker-heading button{width:28px;height:28px;min-height:28px;padding:0;flex:none}
+.picker-axis{justify-content:space-between}.picker-axis output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+.canvas-color-popover button.picker-compass{width:58px;height:58px;padding:4px;border-radius:50%;touch-action:none;cursor:ns-resize}
+.picker-compass svg{width:48px!important;height:48px!important;fill:none;stroke:currentColor;stroke-width:1.7}
+.picker-status:empty{display:none}.picker-status{font-size:11px;color:var(--canvas-muted)}
+body[data-studio-canvas=true] .canvas-tint-swatch:has(input[aria-expanded=true])>span{border-color:#fff}
+@media(pointer:coarse){.canvas-color-popover input[type=range]{height:36px}.canvas-color-popover input:is([type=text],[type=number]){font-size:16px}}

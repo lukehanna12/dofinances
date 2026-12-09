@@ -2,12 +2,12 @@
 // specimen, never a landing-page target, timing state or shared preference.
 import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
-import {mountCanvasControls,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
+import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
-export const freshSpecimen=()=>({fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
+export const freshSpecimen=()=>({fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
 export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
  const numeric=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null&&n!==""?Math.max(min,Math.min(max,Number(n))):fallback;
  m.fields.text=typeof m.fields.text==="string"?m.fields.text.slice(0,160):d.fields.text;
@@ -16,7 +16,7 @@ export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse
  m.fields.weight=["100","200","300","400","500","600","700","800","900","950"].includes(String(m.fields.weight))?String(m.fields.weight):d.fields.weight;
  m.fields.grid=GRID_COUNTS.includes(Number(m.fields.grid))?Number(m.fields.grid):[5,8].includes(Number(m.fields.grid))?3:1;
  for(const k of ["bold","italic","underline"])m.fields[k]=m.fields[k]===true;
- m.tint.enabled=m.tint.enabled===true;m.tint.hex=/^#[0-9a-f]{6}$/i.test(m.tint.hex)?m.tint.hex:d.tint.hex;m.tint.alpha=numeric(m.tint.alpha,0,1,1);
+ m.tint.enabled=m.tint.enabled===true;m.tint.hex=/^#[0-9a-f]{6}$/i.test(m.tint.hex)?m.tint.hex:d.tint.hex;m.tint.alpha=numeric(m.tint.alpha,0,1,1);m.tint.dual=m.tint.dual===true;m.tint.second=/^#[0-9a-f]{6}$/i.test(m.tint.second)?m.tint.second:d.tint.second;m.tint.angle=Math.round(numeric(m.tint.angle,0,359,0));m.tint.strength=numeric(m.tint.strength,0,1,1);m.tint.depth=numeric(m.tint.depth,0,1,.5);
  const ranges={intensity:[0,2],thickness:[.05,4],falloff:[.1,4],tintStrength:[0,2],colorPreservation:[0,2],refractionStrength:[0,3],refractionDepth:[.05,4],blur:[-8,8],exposure:[0,4]};
  for(const [k,[min,max]] of Object.entries(ranges))m.material[k]=numeric(m.material[k],min,max,d.material[k]);
  m.material.tintStrength=d.material.tintStrength;
@@ -364,7 +364,8 @@ export function mountCanvasLab(){
  const tint=group("tint","Tint");
  if(popped){
   const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color"});row(tint,"Enable tint","",tintOn);row(tint,"Tint color","",color);
-  tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};painters.push(()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;});
+  tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};const picker=mountColorPopover({trigger:color,label:"Tint and color",signal,read:()=>({kind:"tint",first:model.tint.hex,second:model.tint.second,dual:model.tint.dual,alpha:model.tint.alpha,angle:model.tint.angle,strength:model.tint.strength,depth:model.tint.depth}),write:patch=>{for(const [k,v] of Object.entries(patch))model.tint[k==="first"?"hex":k]=v;model.tint.enabled=true;sync();commit();}});
+   const paint=()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;picker.refresh();};paint.dispose=()=>picker.dispose();painters.push(paint);
   slider(tint,"Tint opacity","alpha",0,1,.01,"0 is clear; 1 is full tint.","tint");
  }
  slider(tint,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");

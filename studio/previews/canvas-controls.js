@@ -43,7 +43,79 @@ export function bindCanvasRanges(root){
   for(const type of ["pointerup","pointercancel","lostpointercapture"])range.addEventListener(type,finish);
  }
 }
+
+/* Shared Canvas color dropdown: custom DOM controls, no native color dialog. */
+export function mountColorPopover({trigger,read,write,label="Color",signal}){
+ const pop=el("section",{className:"canvas-color-popover canvas-control-panel",hidden:true,ariaLabel:label,tabIndex:-1});
+ pop.setAttribute("role","dialog");
+ const closeBtn=iconButton("x","Close color selector"),options=el("div",{className:"picker-options"}),ends=el("div",{className:"picker-options"});
+ const map=el("div",{className:"picker-map"},el("div",{className:"canvas-color-white"}),el("div",{className:"canvas-color-black"}),el("span",{className:"canvas-color-marker"}));
+ const hue=el("input",{type:"range",min:"0",max:"360",step:"1",className:"picker-hue",ariaLabel:"Hue"});
+ const hexField=el("input",{type:"text",maxLength:7,spellcheck:false,autocomplete:"off",ariaLabel:"Hexadecimal color"});
+ const drop=iconButton("pipette","Sample color"),copy=iconButton("copy","Copy hex color"),status=el("span",{className:"picker-status",role:"status"});
+ const editor=el("div",{className:"picker-editor"},map,hue),rows=el("div",{className:"picker-rows"});
+ let index=0,h=0,s=0,v=1,last="",kind="",opened=false,drag=null;
+ const active=()=>index===1?read().second:read().first;
+ const setColor=value=>{write(index===1?{second:value}:{first:value});refresh();};
+ const field=(name,min,max,step,change)=>{
+  const p={min:String(min),max:String(max),step:String(step)},range=el("input",{...p,type:"range",ariaLabel:name+" slider"}),number=el("input",{...p,type:"number",ariaLabel:name+" value"});
+  const row=el("label",{className:"picker-row"},el("span",{textContent:name}),range,number);
+  const set=value=>{if(value!==""&&Number.isFinite(Number(value))){change(clamp(Number(value),min,max));refresh();}};
+  range.oninput=()=>set(range.value);number.oninput=()=>set(number.value);number.onblur=()=>{number.value=range.value;};
+  return {row,range,number,paint(value){range.value=value;if(document.activeElement!==number)number.value=value;}};
+ };
+ const rgbFields=["R","G","B"].map((name,i)=>field(name,0,255,1,value=>{const a=parseHex(active())||[255,255,255];a[i]=value;setColor(hex(a));}));
+ rows.append(...rgbFields.map(x=>x.row));editor.append(rows,el("div",{className:"picker-hex"},el("span",{textContent:"Hex"}),hexField,drop,copy));
+ const alpha=field("Alpha",0,1,.01,value=>write({alpha:value})),strength=field("Blend strength",0,1,.01,value=>write({strength:value})),depth=field("Boundary depth",0,1,.01,value=>write({depth:value}));
+ const compass=el("button",{type:"button",className:"picker-compass",ariaLabel:"Tint axis angle"}),axisValue=el("output");
+ compass.setAttribute("role","slider");compass.setAttribute("aria-valuemin","0");compass.setAttribute("aria-valuemax","359");
+ compass.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><path d="M32 32H58"/><circle cx="32" cy="32" r="2" fill="currentColor"/></svg>';
+ const axis=el("div",{className:"picker-axis"},el("span",{textContent:"Axis"}),compass,axisValue);
+ pop.append(el("div",{className:"picker-heading"},el("strong",{textContent:label}),closeBtn),options,ends,editor,alpha.row,axis,depth.row,strength.row,status);document.body.append(pop);
+ const angle=value=>{write({angle:((Math.round(value)%360)+360)%360});refresh();};
+ compass.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();compass.focus();compass.setPointerCapture(e.pointerId);drag={y:e.clientY,a:read().angle};};
+ compass.onpointermove=e=>{if(drag&&compass.hasPointerCapture(e.pointerId))angle(drag.a+(drag.y-e.clientY)*2);};
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])compass.addEventListener(type,()=>drag=null);
+ compass.onkeydown=e=>{const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();angle(read().angle+d*(e.shiftKey?15:1));}};
+ function move(e){const r=map.getBoundingClientRect();s=clamp((e.clientX-r.left)/r.width,0,1);v=1-clamp((e.clientY-r.top)/r.height,0,1);setColor(hex(hsvToRGB(h,s,v)));}
+ map.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();map.setPointerCapture(e.pointerId);move(e);};
+ map.onpointermove=e=>{if(map.hasPointerCapture(e.pointerId))move(e);};
+ hue.oninput=()=>{h=Number(hue.value);if(read().kind==="steps"||s===0){s=1;v=1;}setColor(hex(hsvToRGB(h,s,v)));};
+ hexField.oninput=()=>{if(/^#?[a-f0-9]{6}$/i.test(hexField.value))setColor(hex(parseHex(hexField.value)));};
+ hexField.onblur=()=>{const rgb=parseHex(hexField.value);if(rgb&&hex(rgb)!==active())setColor(hex(rgb));hexField.value=active();};hexField.onkeydown=e=>{if(e.key==="Enter")hexField.blur();};
+ drop.disabled=!("EyeDropper" in window);drop.onclick=async()=>{try{const {sRGBHex}=await new EyeDropper().open();setColor(sRGBHex);}catch(e){if(e.name!=="AbortError")status.textContent="Color sampling unavailable";}};
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(active());status.textContent="Copied";}catch{hexField.select();status.textContent="Select and copy the hex value";}};
+ function position(){if(!opened)return;const r=trigger.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+"px";pop.style.top=Math.max(8,Math.min(innerHeight-h-8,r.top>h+8?r.top-h-6:r.bottom+6))+"px";}
+ function refresh(){
+  const d=read(),dual=d.kind==="checker"||d.kind==="gradient"&&!d.rainbow||d.kind==="tint"&&d.dual;
+  if(kind!==d.kind){index=0;kind=d.kind;last="";}if(!dual)index=0;
+  const rgb=parseHex(active())||[255,255,255],key=hex(rgb);
+  if(key!==last){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];last=key;}
+  map.style.backgroundColor="hsl("+h+" 100% 50%)";map.lastElementChild.style.cssText="left:"+s*100+"%;top:"+(1-v)*100+"%";hue.value=h;rgbFields.forEach((x,i)=>x.paint(rgb[i]));if(document.activeElement!==hexField)hexField.value=key;
+  const specs=[],endpointSpecs=[];
+  if(kind==="tint"){specs.push(["Single",!d.dual,()=>write({dual:false})],["Dual",d.dual,()=>write({dual:true})]);}
+  if(kind==="gradient"||kind==="steps"){specs.push([kind==="gradient"?"Two colors":"Color steps",!d.rainbow,()=>write({rainbow:false})],["Rainbow",d.rainbow,()=>write({rainbow:true})]);}
+  if(dual)for(let i=0;i<2;i++)endpointSpecs.push(["Color "+(i+1),index===i,()=>{index=i;last="";},i?d.second:d.first]);
+  function buttons(root,list){while(root.children.length>list.length)root.lastElementChild.remove();list.forEach(([name,pressed,fn,color],i)=>{let b=root.children[i];if(!b){b=el("button",{type:"button"});root.append(b);}if(b.dataset.label!==name){b.textContent=name;b.dataset.label=name;}b.setAttribute("aria-pressed",String(pressed));if(color){let chip=b.querySelector("span");if(!chip){chip=el("span");b.prepend(chip);}chip.style.background=color;}b.onclick=()=>{fn();refresh();};});root.hidden=!list.length;}
+  buttons(options,specs);buttons(ends,endpointSpecs);editor.hidden=!!d.rainbow&&(kind==="gradient"||kind==="steps");
+  alpha.row.hidden=kind!=="tint";axis.hidden=strength.row.hidden=depth.row.hidden=kind!=="tint"||!d.dual;
+  if(!alpha.row.hidden)alpha.paint(d.alpha);
+  if(!axis.hidden){strength.paint(d.strength);depth.paint(d.depth);compass.querySelector("path").setAttribute("transform","rotate("+d.angle+" 32 32)");compass.setAttribute("aria-valuenow",String(d.angle));axisValue.value=d.angle+"°";}
+  position();
+ }
+ function close(restore=false){if(!opened)return;opened=false;pop.hidden=true;trigger.setAttribute("aria-expanded","false");if(restore)trigger.focus({preventScroll:true});}
+ function show(){if(opened){close(true);return;}document.dispatchEvent(new CustomEvent("dofinances:color-picker-open",{detail:pop}));opened=true;pop.hidden=false;trigger.setAttribute("aria-expanded","true");refresh();pop.focus({preventScroll:true});}
+ trigger.setAttribute("aria-haspopup","dialog");trigger.setAttribute("aria-expanded","false");
+ trigger.addEventListener("click",e=>{e.preventDefault();show();},{signal});trigger.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show();}},{signal});
+ closeBtn.onclick=()=>close(true);document.addEventListener("pointerdown",e=>{if(opened&&!pop.contains(e.target)&&!trigger.parentElement.contains(e.target))close();},{signal});
+ document.addEventListener("dofinances:color-picker-open",e=>{if(e.detail!==pop)close();},{signal});
+ document.addEventListener("keydown",e=>{if(opened&&e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true);}},{capture:true,signal});
+ window.addEventListener("resize",position,{signal});window.addEventListener("dofinances:canvas-panel-moved",()=>{if(opened){if(!trigger.getClientRects().length||trigger.disabled)close();else position();}},{signal});
+ bindCanvasRanges(pop);refresh();return {refresh,dispose(){close();pop.remove();}};
+}
+
 export function mountCanvasControls({read,write,textHost,tintHost}){
+ const lifetime=new AbortController();
  const panel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel",ariaLabel:"Theme color control"});
  const tintEnabled=el("button",{type:"button",ariaLabel:"Tint",className:"canvas-tint-toggle"},el("span",{className:"canvas-toggle-thumb"}));tintEnabled.setAttribute("role","switch");tintEnabled.setAttribute("aria-checked","false");
  const header=el("div",{className:"canvas-theme-header"},el("strong",{textContent:"Tint color"}),tintEnabled);
@@ -82,6 +154,7 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  const bottomSwatch=el("label",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),bottomPicker);
  const bottomQuick=el("div",{id:"canvas-bottom-tint",className:"canvas-control-panel"},bottomSwatch);
  document.body.append(bottomQuick);
+ const tintPopover=mountColorPopover({trigger:bottomPicker,label:"Tint and color",signal:lifetime.signal,read:()=>{const t=read().tint;return {kind:"tint",first:t.hex,second:t.second,dual:t.dual,alpha:t.alpha,angle:t.angle,strength:t.strength,depth:t.depth};},write:patch=>{for(const [k,v] of Object.entries(patch))write("tint",k==="first"?"hex":k,v);write("tint","enabled",true);sync();}});
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.append(styles);
  tintHost.prepend(panel);textHost.append(vertical);
@@ -94,7 +167,7 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   if(t.hex!==previous){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];previous=t.hex;}
   map.style.backgroundColor="hsl("+h+" 100% 50%)";map.querySelector(".canvas-color-marker").style.cssText="left:"+(100*s)+"%;top:"+(100*(1-v))+"%";
   hue.value=h;const values=[...rgb,t.alpha];
-  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";bottomSwatch.firstElementChild.style.background=t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
+  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";bottomSwatch.firstElementChild.style.background=t.dual?"linear-gradient(90deg,"+t.hex+","+t.second+")":t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
   channels.forEach(({number,slider},i)=>{if(document.activeElement!==number)number.value=values[i];slider.value=values[i];});
   if(document.activeElement!==hexField)hexField.value=hex(rgb);
   family.value=f.font;
@@ -102,7 +175,7 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   gridButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(GRID_COUNTS[i]===Number(f.grid))));
   formatButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(Boolean(f[["bold","italic","underline"][i]]))));
   scale.input.value=f.scale;if(document.activeElement!==scale.editor)scale.editor.value=Number(f.scale).toFixed(2);
-  const wi=FONT_WEIGHTS.indexOf(Number(f.weight));weight.input.value=wi<0?6:wi;weight.editor.value=String(f.weight);
+  const wi=FONT_WEIGHTS.indexOf(Number(f.weight));weight.input.value=wi<0?6:wi;weight.editor.value=String(f.weight);tintPopover.refresh();
  }
  function color(rgb){previous=hex(rgb);write("tint","hex",previous);if(!read().tint.enabled){write("tint","enabled",true);if(read().tint.alpha===0)write("tint","alpha",1);}sync();}
  function rgbColor(rgb){const next=rgbToHSV(rgb);if(next[1]>0)h=next[0];s=next[1];v=next[2];color(rgb);}
@@ -120,14 +193,14 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  dropper.disabled=!("EyeDropper" in window);dropper.onclick=async()=>{try{const {sRGBHex}=await new EyeDropper().open();const rgb=parseHex(sRGBHex);if(rgb)rgbColor(rgb);}catch(e){if(e.name!=="AbortError")status.textContent="Color sampling unavailable";}};
  copy.onclick=async()=>{const t=read().tint;try{await navigator.clipboard.writeText(t.hex+(t.enabled&&t.alpha<1?Math.round(t.alpha*255).toString(16).padStart(2,"0"):""));status.textContent="Copied";}catch{hexField.select();status.textContent="Select and copy the hex value";}};
 
- reset.onclick=()=>{write("tint","hex","#ffffff");write("tint","alpha",1);write("tint","enabled",false);sync();status.textContent="Tint reset";};
+ reset.onclick=()=>{write("tint","hex","#ffffff");write("tint","alpha",1);write("tint","enabled",false);write("tint","dual",false);write("tint","second","#61758c");write("tint","angle",0);write("tint","strength",1);write("tint","depth",.5);sync();status.textContent="Tint reset";};
  family.onchange=()=>{write("fields","font",family.value);sync();};
  size.oninput=size.onchange=()=>{if(size.value!==""&&Number.isFinite(size.valueAsNumber))write("fields","size",clamp(size.valueAsNumber,8,240));};size.onblur=()=>{size.value=read().fields.size;};
  scale.input.oninput=()=>{write("fields","scale",Number(scale.input.value));sync();};
  scale.editor.onchange=()=>{if(scale.editor.value!==""&&Number.isFinite(scale.editor.valueAsNumber))write("fields","scale",clamp(scale.editor.valueAsNumber,.25,3));scale.editor.value=Number(read().fields.scale).toFixed(2);sync();};
  weight.input.oninput=()=>{write("fields","weight",String(FONT_WEIGHTS[Number(weight.input.value)]));sync();};
  weight.editor.onchange=()=>{if(FONT_WEIGHTS.includes(Number(weight.editor.value)))write("fields","weight",weight.editor.value);sync();};
- sync();return sync;
+ sync();sync.dispose=()=>{lifetime.abort();tintPopover.dispose();};return sync;
 }
 
 // Device class, not window width: a narrow desktop still has a popup window.
