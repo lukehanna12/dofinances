@@ -197,7 +197,7 @@ export function mountCanvasLab(){
  let pageIndex=0, pages=[], anchor=null, reflowFrame=0, inspectorMotion=null, initialized=false;
  const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
  function finishInspectorMotion(){
-  if(inspectorMotion){inspectorMotion.cancel();inspectorMotion=null;}
+  if(inspectorMotion){const motion=inspectorMotion;inspectorMotion=null;motion.onfinish=null;motion.cancel();}
   delete drawer.dataset.inspectorAnimating;
   schedulePagination();
   window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));

@@ -694,7 +694,7 @@ body[data-studio-canvas=true] #mosaic-canvas-study #canvas-header-reset svg{
  body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-review=true]{
   top:var(--canvas-console-top);right:var(--canvas-edge);width:var(--canvas-inspector-width);
  }
- body[data-studio-canvas=true]:has(#studio-mosaic-drawer[data-open=true]) #mosaic-canvas-study{
+ body[data-studio-canvas=true]:has(#studio-mosaic-drawer:is([data-open=true],[data-inspector-animating])) #mosaic-canvas-study{
   right:calc(var(--canvas-edge) + var(--canvas-inspector-width) + var(--studio-nav-left));
  }
 }

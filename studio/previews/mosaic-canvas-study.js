@@ -236,7 +236,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
   const mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;
-  const inspector=drawer?.getBoundingClientRect(),expanded=drawer?.dataset.open==="true",railRect=rail.getBoundingClientRect();
+  const inspector=drawer?.getBoundingClientRect(),expanded=drawer?.dataset.open==="true"||drawer?.hasAttribute("data-inspector-animating"),railRect=rail.getBoundingClientRect();
   const bottom=mobile&&inspector?inspector.top-8:railRect.bottom;
   tools.style.left=(railRect.right+8)+"px";tools.style.bottom=(innerHeight-bottom)+"px";
   if(bottomTint){
@@ -255,7 +255,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   renderView();
  }
  const observer=new ResizeObserver(positionSpecimen);for(const n of [root,drawer,rail,tools])if(n)observer.observe(n);
- const attributes=new MutationObserver(positionSpecimen);if(drawer)attributes.observe(drawer,{attributes:true,attributeFilter:["data-open","data-review"]});
+ const attributes=new MutationObserver(positionSpecimen);if(drawer)attributes.observe(drawer,{attributes:true,attributeFilter:["data-open","data-review","data-inspector-animating"]});
  window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen,{signal});
  window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true,signal});positionSpecimen();
  return ()=>{
