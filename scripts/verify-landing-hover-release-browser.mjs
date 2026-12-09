@@ -81,6 +81,10 @@ for(const name of ["google-chrome-stable","google-chrome","chromium","chromium-b
   try{binary=execFileSync("which",[name],{encoding:"utf8"}).trim();break;}catch{}
 }
 if(!binary&&existsSync("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))binary="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+// A previous software-WebGPU page can retain queued GPU work during
+// navigation. Each surface must start in a fresh browser process/profile,
+// with no outstanding work from the other renderer.
+async function verifySurface(path){
 const profile=mkdtempSync(join(tmpdir(),"dof-hover-release-"));
 let chrome,socket;
 try{
@@ -101,9 +105,10 @@ try{
   const move=(x,y)=>cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x,y,buttons:0});
   await cmd("Page.enable");await cmd("Runtime.enable");
   await cmd("Emulation.setDeviceMetricsOverride",{width:1100,height:800,deviceScaleFactor:1,mobile:false});
-  for(const path of ["/app/","/"]){
-    await cmd("Page.navigate",{url:origin+path+"?webgpu-offscreen-ci=1&glass-source-proof=1"});
-    await until('window.__dashboardWebGPU?.status==="ready"&&window.__squareProbe?.data.length>0',path+" actual WebGPU startup");
+    const navigation=await cmd("Page.navigate",{url:origin+path+"?webgpu-offscreen-ci=1&glass-source-proof=1"});
+    assert.ok(!navigation.errorText,JSON.stringify(navigation));
+    await until('location.pathname==='+JSON.stringify(path)+'&&document.readyState!=="loading"',path+" document navigation",60000);
+    await until('window.__dashboardWebGPU?.status==="ready"&&window.__squareProbe?.data.length>0',path+" actual WebGPU startup",90000);
     assert.equal(await evalJS("window.__dashboardWebGPU.offscreenPixelProof[3]"),255,path+" real GPU attachment readback");
     const idx=await until('(()=>{const a=window.__squareProbe?.data,c=document.getElementById("dashboard-webgpu-scene");if(!a||!c)return false;const top=c.getBoundingClientRect().top;for(let i=0;i<Math.min(a.length/20,window.__dashboardWebGPU.tiles);i++){const p=i*20,[x,y,w,h]=a.slice(p,p+4);if(w>25&&h>25&&x>220&&x+w<innerWidth-150&&y+top>260&&y+top+h<innerHeight-200&&a[p+18]>.8)return i+1;}return false})()',path+" visible moving tile")-1;
     const position=()=>evalJS('(()=>{const p='+idx+'*20,a=window.__squareProbe.data,c=document.getElementById("dashboard-webgpu-scene");return [a[p],a[p+1]+c.getBoundingClientRect().top,a[p+2],a[p+3]]})()');
@@ -160,8 +165,19 @@ try{
     assert.equal(darkPixels.hover,0);assert.equal(darkPixels.press,0);
     assert.equal(darkPixels.changed,0,path+" post-release actual GPU pixels must exactly match neutral input");
     console.log("PASS "+path+" real WebGPU renderer, "+(frames.length-exit)+" release frames, "+samples+" non-increasing shader light comparisons; paired shader pixels: "+lit.changed+" changed channels during hover, "+darkPixels.changed+" after release");
-  }
 }finally{
-  socket?.close();chrome?.kill();if(chrome&&chrome.exitCode===null)await Promise.race([new Promise(ok=>chrome.once("exit",ok)),sleep(2000)]);
-  rmSync(profile,{recursive:true,force:true,maxRetries:3});await new Promise(ok=>server.close(ok));
+  socket?.close();
+  if(chrome&&chrome.exitCode===null){
+    // Don't let Chrome's graceful shutdown drain the authenticated
+    // renderer's software-GPU submission backlog before starting Home.
+    const exited=new Promise(ok=>chrome.once("exit",ok));
+    chrome.kill();
+    await Promise.race([exited,sleep(1500)]);
+    if(chrome.exitCode===null&&chrome.signalCode===null){chrome.kill("SIGKILL");await exited;}
+  }
+  rmSync(profile,{recursive:true,force:true,maxRetries:3});
 }
+}
+try{
+  for(const path of ["/app/","/"])await verifySurface(path);
+}finally{await new Promise(ok=>server.close(ok));}
