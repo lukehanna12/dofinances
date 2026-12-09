@@ -2611,10 +2611,10 @@ async function initialize(){
     drawStudioSidebar(encoder,panes);
     if(rendererProfile.templateTopbarActive?.(document.body)){
       templateTopbarActive=true;
-      if(!templateTopbar)templateTopbar=rendererProfile.createTemplateTopbar({device,format,continuous:!!continuous,offscreen:OFFSCREEN_CI,copyPipeline:compositeBackdropPipeline,mipPipeline,wake:requestRender});
-      if(templateTopbarEntries)templateTopbar?.draw(encoder,{pipeline:glassPipeline,entries:templateTopbarEntries,dpr,sourceDpr,audit});
+      if(!templateTopbar)templateTopbar=rendererProfile.createTemplateTopbar({device,format,continuous:!!continuous,offscreen:OFFSCREEN_CI,copyPipeline:compositeBackdropPipeline,displayCopyPipeline:copyPipeline,mipPipeline,wake:requestRender});
+      if(templateTopbarEntries)templateTopbar?.draw(encoder,{pipeline:glassPipeline,compositePipeline:compositeGlassPipeline,entries:templateTopbarEntries,dpr,sourceDpr,audit});
     }else if(templateTopbarActive){
-      templateTopbar?.hide();templateTopbarActive=false;delete audit.projectTemplateTopbar;
+      templateTopbar?.hide();templateTopbarActive=false;delete audit.projectTemplateTopbar;delete audit.projectTemplateSearch;
     }
     device.queue.submit([encoder.finish()]);
     audit.storageUploads=storageWriter.stats();

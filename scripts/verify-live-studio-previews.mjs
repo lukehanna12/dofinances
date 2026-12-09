@@ -1453,6 +1453,7 @@ try{
   assert.ok(templateTitleLayout.lefts.every(x=>Math.abs(x-templateTitleLayout.lefts[0])<.5),"Title and badges share a left edge");
   assert.ok(templateTitleLayout.vertical&&templateTitleLayout.inside,"Stacked title fits before badges");
   await until('!!document.querySelector("#global-menu [data-studio-template-search]")',"Template reuses project search");
+  await until('window.__dashboardWebGPU?.projectTemplateSearch?.pipeline==="shared-webgpu-glassPipeline"&&window.__dashboardWebGPU?.projectTemplateSearch?.instances===1',"Template search uses actual Projects glass");
   await evalJS('document.querySelector("[data-studio-template-search]").click()');
   assert.ok(await evalJS('document.querySelector(".studio-template-search").classList.contains("is-expanded")&&document.activeElement.matches("#studio-template-search-field input")'));
   await evalJS('(()=>{const i=document.querySelector("#studio-template-search-field input");i.value="Performance";i.dispatchEvent(new Event("input",{bubbles:true}));})()');

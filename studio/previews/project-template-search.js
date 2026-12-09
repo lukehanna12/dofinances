@@ -11,7 +11,8 @@ export function mountTemplateSearch(host){
  if(!original)return {dispose(){}};
  const abort=new AbortController(),signal=abort.signal;
  let matches=[],selected=-1,disposed=false;
- const search=createProjectSearchControl({label:"Search",cancelLabel:"Cancel search",fieldId:"studio-template-search-field",glass:false,onQuery:render,beforeExpand(){
+ const wake=()=>window.dispatchEvent(new Event("dofinances:glass-dropdown-change"));
+ const search=createProjectSearchControl({label:"Search",cancelLabel:"Cancel search",fieldId:"studio-template-search-field",animateGlass:wake,onQuery:render,beforeExpand(){
   const toggle=document.getElementById("public-menu-toggle");if(toggle?.getAttribute("aria-expanded")==="true")toggle.click();
   measure();
  }});
@@ -23,7 +24,9 @@ export function mountTemplateSearch(host){
  input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-controls",results.id);input.setAttribute("aria-expanded","false");
  searchWrap.append(results);original.replaceWith(searchWrap);
  function measure(){const r=searchWrap.getBoundingClientRect();searchWrap.style.setProperty("--studio-template-search-width",Math.max(0,r.left-18)+"px");}
- const resize=new ResizeObserver(measure);resize.observe(bar);measure();
+ const resize=new ResizeObserver(()=>{measure();wake();});resize.observe(bar);measure();
+ for(const event of ["pointerover","pointerout","pointerdown","pointerup","focusin","focusout","transitionrun","transitionend"])searchWrap.addEventListener(event,wake,{signal});
+ wake();
  function entries(){
   return [...host.querySelectorAll(".project-detail-section")].map(section=>({id:section.id,label:section.querySelector(".project-detail-section-title")?.textContent||"",text:section.querySelector("[data-framecn-section]")?.innerText||section.innerText}));
  }
@@ -52,5 +55,5 @@ export function mountTemplateSearch(host){
  },{signal});
  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&search.state!=="closed"){search.collapseSearch();event.preventDefault();}},{signal});
  document.addEventListener("pointerdown",event=>{if(search.state!=="closed"&&!searchWrap.contains(event.target))search.collapseSearch({restoreFocus:false});},{capture:true,signal});
- return {dispose(){if(disposed)return;disposed=true;resize.disconnect();abort.abort();search.dispose();if(searchWrap.isConnected)searchWrap.replaceWith(original);}};
+ return {dispose(){if(disposed)return;disposed=true;resize.disconnect();abort.abort();search.dispose();if(searchWrap.isConnected)searchWrap.replaceWith(original);wake();}};
 }

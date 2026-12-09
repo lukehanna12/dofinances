@@ -267,6 +267,9 @@ body[data-studio-detail-route="project-template"] #global-menu .studio-template-
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search.is-expanded .public-projects-search-button{border-radius:15px}
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-morph{width:19px;height:19px}
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-field{height:30px}
+body[data-studio-detail-route="project-template"] #global-menu[data-studio-topbar-search-ready] .studio-template-search :is(.public-projects-search-button,.public-projects-search-field){
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+}
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search.is-expanded .public-projects-search-field{
   width:min(390px,var(--studio-template-search-width,calc(100vw - 110px)));right:calc(100% + 6px);
 }

@@ -1,3 +1,4 @@
+import {makeLayoutData} from "./home-dashboard/dashboard-renderer-layout.js";
 // One isolated draw through the SAME existing device, linked glassPipeline,
 // active Regular window endpoint and window tint function as Canvas.
 // No pre-rendered glass, no CSS backdrop-filter, no extra device or loop.
@@ -6,7 +7,7 @@ export function templateTopbarSourceGeometry(width,heroHeight,headerHeight,iw,ih
  const scale=Math.max(width/iw,heroHeight/ih),w=iw*scale,h=ih*scale;
  return {x:(width-w)/2,y:headerHeight+(heroHeight-h)/2,w,h,extent:[width,heroHeight+headerHeight]};
 }
-export function createProjectTemplateTopbar({device,format,continuous,offscreen,copyPipeline,mipPipeline,wake}){
+export function createProjectTemplateTopbar({device,format,continuous,offscreen,copyPipeline,displayCopyPipeline,mipPipeline,wake}){
  const bar=document.getElementById("global-menu"),canvas=document.createElement("canvas");
  canvas.id="studio-template-topbar-glass";canvas.hidden=true;canvas.setAttribute("aria-hidden","true");
  bar.prepend(canvas);
@@ -19,14 +20,31 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
  device.queue.writeBuffer(material,0,new Float32Array(16));
  device.queue.writeBuffer(region,0,new Float32Array(24));
  device.queue.writeBuffer(icons,0,new Float32Array(60));
+ // Two original Projects Clear control instances, using the actual CSS
+ // dimensions and live morph geometry. Their source is the completed header,
+ // not the original painting nor an approximation of the header pigment.
+ const searchGlobals=buffer(continuous?112:96,true),searchTiles=buffer(160),searchTints=buffer(32),searchMaterial=buffer(128),searchRegions=buffer(192),searchIcons=buffer(480);
+ device.queue.writeBuffer(searchTints,0,new Float32Array(8));
+ device.queue.writeBuffer(searchMaterial,0,new Float32Array(32));
+ const sr=new Float32Array(48);sr[19]=sr[43]=1;device.queue.writeBuffer(searchRegions,0,sr);
+ device.queue.writeBuffer(searchIcons,0,new Float32Array(120));
+ let headerSource=null,headerView=null,headerCopy=null,searchGroup=null,headerKey="";
+ function releaseHeader(){headerSource?.destroy();headerSource=null;headerView=null;headerCopy=null;searchGroup=null;headerKey="";}
+ function buildMips(encoder,texture){
+  for(let level=1;level<texture.mipLevelCount;level++){
+   const g=device.createBindGroup({layout:mipPipeline.getBindGroupLayout(0),entries:[{binding:0,resource:texture.createView({baseMipLevel:level-1,mipLevelCount:1})},{binding:1,resource:texture.createView({baseMipLevel:level,mipLevelCount:1})}]});
+   const m=encoder.beginComputePass({label:"Completed glass header mip "+level});m.setPipeline(mipPipeline);m.setBindGroup(0,g);
+   m.dispatchWorkgroups(Math.ceil(Math.max(1,texture.width>>level)/8),Math.ceil(Math.max(1,texture.height>>level)/8));m.end();
+  }
+ }
  const sourceCanvas=document.createElement("canvas");
  const image=new Image();image.decoding="async";image.addEventListener("load",wake);image.src="/assets/project-art/bootscript-holsoe-still-life.v1.webp";
  let source=null,upload=null,sourceView=null,sourceKey="",frameKey="",group=null,attachment=null;
  function releaseSource(){
-  source?.destroy();upload?.destroy();source=null;upload=null;sourceView=null;sourceKey="";group=null;sourceCanvas.width=sourceCanvas.height=0;
+  releaseHeader();source?.destroy();upload?.destroy();source=null;upload=null;sourceView=null;sourceKey="";group=null;sourceCanvas.width=sourceCanvas.height=0;
  }
- function hide(){canvas.hidden=true;delete bar.dataset.studioTopbarGlassReady;frameKey="";releaseSource();attachment?.destroy();attachment=null;}
- function draw(encoder,{pipeline,entries,dpr,sourceDpr,audit}){
+ function hide(){canvas.hidden=true;delete bar.dataset.studioTopbarGlassReady;delete bar.dataset.studioTopbarSearchReady;frameKey="";releaseSource();attachment?.destroy();attachment=null;}
+ function draw(encoder,{pipeline,compositePipeline,entries,dpr,sourceDpr,audit}){
   const hero=document.querySelector('[data-project-detail="project-template"] [data-project-detail-hero]');
   if(!hero||!image.complete||!image.naturalWidth)return;
   const width=bar.clientWidth,height=bar.clientHeight,heroHeight=hero.offsetHeight;
@@ -61,9 +79,25 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   }
   if(!group){
    const replacements=new Map([[1,tile],[3,tint],[5,material],[6,region],[11,icons]]);
-   group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:entries(globals,sourceView).map(e=>replacements.has(e.binding)?{binding:e.binding,resource:{buffer:replacements.get(e.binding)}}:e)});
+   group=device.createBindGroup({layout:compositePipeline.getBindGroupLayout(0),entries:entries(globals,sourceView).map(e=>replacements.has(e.binding)?{binding:e.binding,resource:{buffer:replacements.get(e.binding)}}:e)});
   }
-  const next=JSON.stringify([key,w,h,dpr]);
+  const wrap=bar.querySelector(".studio-template-search"),controls=[wrap?.querySelector(".public-projects-search-field"),wrap?.querySelector(".public-projects-search-button")];
+  const searchData=new Float32Array(40),barRect=bar.getBoundingClientRect();
+  let count=0;
+  controls.forEach((node,i)=>{
+   if(!node)return;
+   const style=getComputedStyle(node),rect=node.getBoundingClientRect(),opacity=Number(style.opacity);
+   if(rect.width<.5||rect.height<.5||opacity<=.001)return;
+   const p=i*20,lanes=makeLayoutData(node,dpr,barRect.top,{style,rect});
+   searchData.set(lanes,p);searchData[p]-=barRect.left*dpr;searchData[p+5]=-2;
+   searchData[p+12]=node.matches(":hover")?1:0;searchData[p+13]=node.matches(":active")?1:0;
+   searchData[p+18]=opacity;count++;
+  });
+  // Do not spin a second renderer loop. Wake the existing frame scheduler
+  // only while the original CSS field/radius/glyph transitions are running.
+  if(wrap?.getAnimations({subtree:true}).some(a=>a.playState==="running"))wake();
+  const geometryKey=JSON.stringify([key,w,h,dpr]);
+  const next=JSON.stringify([geometryKey,...searchData]);
   if(next===frameKey&&!canvas.hidden)return;
   frameKey=next;
   if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
@@ -74,10 +108,32 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   const u=new Float32Array(continuous?28:24);u.set([w,h,1,dpr]);u[7]=extent*dpr;u[17]=1;
   if(continuous){u[20]=w;u[21]=h;}
   device.queue.writeBuffer(globals,0,u);
-  const draw=encoder.beginRenderPass({label:"Project Template: Canvas Regular active black tint straight strip",colorAttachments:[{view:(offscreen?attachment:context.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
-  draw.setPipeline(pipeline);draw.setBindGroup(0,group);draw.draw(6);draw.end();
+  if(!headerSource||headerSource.width!==w||headerSource.height!==h){
+   releaseHeader();
+   headerSource=device.createTexture({size:[w,h],mipLevelCount:Math.floor(Math.log2(Math.max(w,h)))+1,format:"rgba16float",
+    usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.STORAGE_BINDING});
+   headerView=headerSource.createView();
+   headerCopy=device.createBindGroup({layout:displayCopyPipeline.getBindGroupLayout(0),entries:[{binding:0,resource:headerSource.createView({baseMipLevel:0,mipLevelCount:1})}]});
+  }
+  if(headerKey!==geometryKey){
+   const pass=encoder.beginRenderPass({label:"Project Template: Canvas Regular active black tint straight strip",colorAttachments:[{view:headerSource.createView({baseMipLevel:0,mipLevelCount:1}),loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
+   pass.setPipeline(compositePipeline);pass.setBindGroup(0,group);pass.draw(6);pass.end();
+   buildMips(encoder,headerSource);headerKey=geometryKey;
+  }
+  if(!searchGroup){
+   const replacements=new Map([[1,searchTiles],[3,searchTints],[5,searchMaterial],[6,searchRegions],[11,searchIcons]]);
+   searchGroup=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:entries(searchGlobals,headerView).map(e=>replacements.has(e.binding)?{binding:e.binding,resource:{buffer:replacements.get(e.binding)}}:e)});
+  }
+  const su=new Float32Array(continuous?28:24);su.set([w,h,1,dpr]);su[17]=1;if(continuous){su[20]=w;su[21]=h;}
+  device.queue.writeBuffer(searchGlobals,0,su);device.queue.writeBuffer(searchTiles,0,searchData);
+  const draw=encoder.beginRenderPass({label:"Project Template header and original Projects search glass",colorAttachments:[{view:(offscreen?attachment:context.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
+  draw.setPipeline(displayCopyPipeline);draw.setBindGroup(0,headerCopy);draw.draw(3);
+  if(count){draw.setPipeline(pipeline);draw.setBindGroup(0,searchGroup);draw.draw(6,2);}
+  draw.end();
   canvas.hidden=false;bar.dataset.studioTopbarGlassReady="canvas-window";
+  if(count)bar.dataset.studioTopbarSearchReady="shared-projects-glass";else delete bar.dataset.studioTopbarSearchReady;
+  audit.projectTemplateSearch=count?{pipeline:"shared-webgpu-glassPipeline",material:"public-projects-clear",source:"completed header mip chain",instances:count}:null;
   audit.projectTemplateTopbar={...TEMPLATE_TOPBAR_WINDOW,shape:"infinite-horizontal-strip",source:"original project artwork, fixed cover extension",sourceSize:[sw,sh],size:[width,height],dpr,pipeline:"shared-webgpu-glassPipeline",tintStage:"Canvas window tint",frames:(audit.projectTemplateTopbar?.frames||0)+1};
  }
- return {draw,hide,invalidate(){group=null;frameKey="";},dispose(){hide();for(const b of [globals,tile,tint,material,region,icons])b.destroy();canvas.remove();}};
+ return {draw,hide,invalidate(){group=null;searchGroup=null;headerKey="";frameKey="";},dispose(){hide();for(const b of [globals,tile,tint,material,region,icons,searchGlobals,searchTiles,searchTints,searchMaterial,searchRegions,searchIcons])b.destroy();canvas.remove();}};
 }
