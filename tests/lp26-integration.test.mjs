@@ -30,6 +30,19 @@ test("qualified package serves both origins; all Studio routes use the qualified
   const kernels=readFileSync(join(studio,"assets/home-dashboard/studio-lp26-kernels.js"),"utf8");
   assert.equal(existsSync(join(studio,"assets/home-dashboard/themes-lp26-renderer.js")),false);
   const lib=await import(pathToFileURL(join(source,"web/index.mjs")));
+  const topbar=readFileSync(join(studio,"assets/project-template-topbar.svg"),"utf8");
+  assert.match(topbar,/viewBox="0 0 1 224"/);
+  assert.equal((topbar.match(/<rect /g)||[]).length,224);
+  assert.equal(existsSync(join(apex,"assets/project-template-topbar.svg")),false);
+  const css=readFileSync(join(studio,"assets/studio-project-template.css"),"utf8");
+  assert.match(css,/data-studio-detail-route="project-template"[^\n]+#global-menu::after\{[\s\S]*?top:calc\(100% \+ 2px\);height:2px/);
+  assert.match(css,/project-template-topbar\.svg/);
+  const strip=lib.glassEffect({rect:[-2048,0,4096,44],shape:"rectangle",radii:[0,0,0,0],glass:lib.Glass.regular.appearance("dark").tint([0,0,0,1]),windowActive:true});
+  for(const y of [1,43])for(const x of [-1024,0,1024]){
+   const f=lib.field(strip,x,y),n=f.opticalNormal??f.gradient;
+   assert.ok(Math.abs(n[0])<1e-6,"no horizontal corner refraction");
+   assert.ok(Math.abs(Math.abs(n[1])-1)<1e-6,"vertical strip optical normal");
+  }
   if(typeof lib.linkPortableFragmentKernels==="function"){
    assert.match(kernels,/prelinked=true/);
    const data=readFileSync(join(studio,"assets/home-dashboard/studio-lp26-data.js"),"utf8");
