@@ -70,5 +70,5 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   canvas.hidden=false;bar.dataset.studioTopbarSearchReady="shared-projects-glass";
   audit.projectTemplateSearch={pipeline:"shared-webgpu-glassPipeline",material:"public-projects-clear",source:"solid black CSS substrate",instances:count,framePath,frames:(audit.projectTemplateSearch?.frames||0)+1};
  }
- return {draw,hide,invalidate(){searchGroup=null;},dispose(){hide();for(const b of [searchGlobals,searchTiles,searchTints,searchMaterial,searchRegions,searchIcons])b.destroy();canvas.remove();}};
+ return {draw,hide,invalidate(){searchGroup=null;frameKey="";},dispose(){hide();for(const b of [searchGlobals,searchTiles,searchTints,searchMaterial,searchRegions,searchIcons])b.destroy();canvas.remove();}};
 }

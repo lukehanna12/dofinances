@@ -112,7 +112,7 @@ const examples=[
 ];
 function Examples(){return <Panel title="Examples" description="Existing Studio surfaces.">
   <Frame><FrameContent className="divide-y overflow-hidden">
-    {examples.map(([name,description,href])=><a key={href} href={href} target="_blank" rel="noopener noreferrer" className="hover:bg-accent/50 flex min-w-0 items-center gap-4 px-3 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+    {examples.map(([name,description,href])=><a key={href} href={href} target="_blank" rel="noopener noreferrer" className="hover:bg-accent/50 flex min-w-0 items-center gap-4 px-3 py-3 transition-colors -outline-offset-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">
       <div className="min-w-0 flex-1"><h3 className="text-sm font-medium">{name}</h3><p className="text-muted-foreground mt-0.5 text-xs leading-5">{description}</p></div>
       <ArrowUpRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0"/>
     </a>)}

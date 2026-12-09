@@ -135,9 +135,14 @@ try{
     await evalJS('document.getElementById("public-route-content").scrollTop=0');
     if(!cpu){
       await evalJS('document.querySelector("[data-studio-template-search]").click()');
-      await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===2',"Shared expanded input");
-      await evalJS('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
-      await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===1',"Shared collapsed input");
+      const searchState='(()=>{const b=document.querySelector("[data-studio-template-search]"),f=document.querySelector(".studio-template-search .public-projects-search-field");return {expanded:b?.getAttribute("aria-expanded"),width:f?.getBoundingClientRect().width,opacity:Number(getComputedStyle(f).opacity),audit:window.__dashboardWebGPU?.projectTemplateSearch,gpu:window.__dashboardWebGPU?.status,errors:window.__dashboardWebGPU?.errors,inFlight:window.__dashboardWebGPU?.studioRouteGpuFramesInFlight};})()';
+      try{
+        await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===2&&document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="true"',"Shared expanded input");
+        await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+        await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+        await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="false"',"Search closes on Escape");
+        await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===1&&document.querySelector(".studio-template-search .public-projects-search-field").getBoundingClientRect().width===0',"Shared collapsed input");
+      }catch(error){console.error("Search transition diagnostic",await evalJS(searchState));throw error;}
     }
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="390"',"Compact title measured",360);
