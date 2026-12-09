@@ -363,9 +363,9 @@ export function mountCanvasLab(){
  }
  const tint=group("tint","Tint");
  if(popped){
-  const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color"});row(tint,"Enable tint","",tintOn);row(tint,"Tint color","",color);
-  tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};const picker=mountColorPopover({trigger:color,label:"Tint and color",signal,read:()=>({kind:"tint",first:model.tint.hex,second:model.tint.second,dual:model.tint.dual,alpha:model.tint.alpha,angle:model.tint.angle,strength:model.tint.strength,depth:model.tint.depth}),write:patch=>{for(const [k,v] of Object.entries(patch))model.tint[k==="first"?"hex":k]=v;model.tint.enabled=true;sync();commit();}});
-   const paint=()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;picker.refresh();};paint.dispose=()=>picker.dispose();painters.push(paint);
+  const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color",hidden:true,tabIndex:-1}),colorTrigger=el("button",{type:"button",className:"canvas-picker-field-trigger",ariaLabel:"Choose tint color"});color.setAttribute("aria-hidden","true");row(tint,"Enable tint","",tintOn);const colorRow=row(tint,"Tint color","",colorTrigger);colorRow.append(color);
+  tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};const picker=mountColorPopover({trigger:colorTrigger,label:"Tint and color",signal,read:()=>({kind:"tint",first:model.tint.hex,second:model.tint.second,dual:model.tint.dual,alpha:model.tint.alpha,angle:model.tint.angle,strength:model.tint.strength,depth:model.tint.depth}),write:patch=>{for(const [k,v] of Object.entries(patch))model.tint[k==="first"?"hex":k]=v;model.tint.enabled=true;sync();commit();}});
+   const paint=()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;colorTrigger.style.setProperty("--picker-chip",model.tint.dual?"linear-gradient(90deg,"+model.tint.hex+","+model.tint.second+")":model.tint.hex);colorTrigger.textContent=model.tint.dual?"Two colors":model.tint.hex.toUpperCase();picker.refresh();};paint.dispose=()=>picker.dispose();painters.push(paint);
   slider(tint,"Tint opacity","alpha",0,1,.01,"0 is clear; 1 is full tint.","tint");
  }
  slider(tint,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");

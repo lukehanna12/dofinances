@@ -1003,6 +1003,7 @@ async function initialize(){
           audit.studioProjectsClock.glow=gain;
           audit.studioProjectsClock.tint=Array.from(tintData.subarray(clockSlot*4,clockSlot*4+4));
           audit.studioProjectsClock.tintFontSize=regionData[clockSlot*REGION_FLOATS+12];
+          if(node.hasAttribute("data-canvas-specimen"))audit.studioProjectsClock.tintGradient={enabled:regionData[clockSlot*REGION_FLOATS+11]===1,second:Array.from(regionData.subarray(clockSlot*REGION_FLOATS+8,clockSlot*REGION_FLOATS+11)),axis:Array.from(regionData.subarray(clockSlot*REGION_FLOATS+13,clockSlot*REGION_FLOATS+16))};
         }
         if(extraClocks.has(node)){const receipt=extraClocks.get(node).receipt;receipt.glow=gain;receipt.tint=Array.from(tintData.subarray(clockSlot*4,clockSlot*4+4));if(audit.studioCornerClocks?.[node.dataset.studioExtraClock])Object.assign(audit.studioCornerClocks[node.dataset.studioExtraClock],receipt);}
         continue;

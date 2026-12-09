@@ -83,7 +83,7 @@ export function mountColorPopover({trigger,read,write,label="Color",signal}){
  hue.oninput=()=>{h=Number(hue.value);if(read().kind==="steps"||s===0){s=1;v=1;}setColor(hex(hsvToRGB(h,s,v)));};
  hexField.oninput=()=>{if(/^#?[a-f0-9]{6}$/i.test(hexField.value))setColor(hex(parseHex(hexField.value)));};
  hexField.onblur=()=>{const rgb=parseHex(hexField.value);if(rgb&&hex(rgb)!==active())setColor(hex(rgb));hexField.value=active();};hexField.onkeydown=e=>{if(e.key==="Enter")hexField.blur();};
- drop.disabled=!("EyeDropper" in window);drop.onclick=async()=>{try{const {sRGBHex}=await new EyeDropper().open();setColor(sRGBHex);}catch(e){if(e.name!=="AbortError")status.textContent="Color sampling unavailable";}};
+ drop.disabled=!("EyeDropper" in window);if(drop.disabled)drop.title="Screen color sampling is unavailable in this browser";drop.onclick=async()=>{try{const {sRGBHex}=await new EyeDropper().open();setColor(sRGBHex);}catch(e){if(e.name!=="AbortError")status.textContent="Color sampling unavailable";}};
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(active());status.textContent="Copied";}catch{hexField.select();status.textContent="Select and copy the hex value";}};
  function position(){if(!opened)return;const r=trigger.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+"px";pop.style.top=Math.max(8,Math.min(innerHeight-h-8,r.top>h+8?r.top-h-6:r.bottom+6))+"px";}
  function refresh(){
@@ -150,11 +150,12 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  const scaleNumber=el("input",{type:"number",min:".25",max:"3",step:".01",ariaLabel:"Scale value"});
  const weightSelect=el("select",{ariaLabel:"Font weight"});for(const value of FONT_WEIGHTS)weightSelect.append(el("option",{value:String(value),textContent:String(value)}));
  const scale=precisionSlider("Scale",.25,3,.01,scaleNumber),weight=precisionSlider("Weight",0,FONT_WEIGHTS.length-1,1,weightSelect);
- const bottomPicker=el("input",{type:"color",ariaLabel:"Choose canvas tint color"});
- const bottomSwatch=el("label",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),bottomPicker);
+ const bottomPicker=el("input",{type:"color",hidden:true,tabIndex:-1});bottomPicker.setAttribute("aria-hidden","true");
+ const bottomTrigger=el("button",{type:"button",className:"canvas-picker-trigger",ariaLabel:"Choose canvas tint color",title:"Tint and color"});
+ const bottomSwatch=el("div",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),bottomPicker,bottomTrigger);
  const bottomQuick=el("div",{id:"canvas-bottom-tint",className:"canvas-control-panel"},bottomSwatch);
  document.body.append(bottomQuick);
- const tintPopover=mountColorPopover({trigger:bottomPicker,label:"Tint and color",signal:lifetime.signal,read:()=>{const t=read().tint;return {kind:"tint",first:t.hex,second:t.second,dual:t.dual,alpha:t.alpha,angle:t.angle,strength:t.strength,depth:t.depth};},write:patch=>{for(const [k,v] of Object.entries(patch))write("tint",k==="first"?"hex":k,v);write("tint","enabled",true);sync();}});
+ const tintPopover=mountColorPopover({trigger:bottomTrigger,label:"Tint and color",signal:lifetime.signal,read:()=>{const t=read().tint;return {kind:"tint",first:t.hex,second:t.second,dual:t.dual,alpha:t.alpha,angle:t.angle,strength:t.strength,depth:t.depth};},write:patch=>{for(const [k,v] of Object.entries(patch))write("tint",k==="first"?"hex":k,v);write("tint","enabled",true);sync();}});
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.append(styles);
  tintHost.prepend(panel);textHost.append(vertical);
@@ -167,7 +168,7 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   if(t.hex!==previous){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];previous=t.hex;}
   map.style.backgroundColor="hsl("+h+" 100% 50%)";map.querySelector(".canvas-color-marker").style.cssText="left:"+(100*s)+"%;top:"+(100*(1-v))+"%";
   hue.value=h;const values=[...rgb,t.alpha];
-  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";bottomSwatch.firstElementChild.style.background=t.dual?"linear-gradient(90deg,"+t.hex+","+t.second+")":t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
+  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";bottomSwatch.firstElementChild.style.background=t.dual?"linear-gradient("+((t.angle+90)%360)+"deg,"+t.hex+","+t.second+")":t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
   channels.forEach(({number,slider},i)=>{if(document.activeElement!==number)number.value=values[i];slider.value=values[i];});
   if(document.activeElement!==hexField)hexField.value=hex(rgb);
   family.value=f.font;

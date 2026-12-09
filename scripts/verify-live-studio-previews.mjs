@@ -183,7 +183,7 @@ try{
     const dock=await evalJS('(()=>{const z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {delta:Math.abs(z.bottom-t.bottom),right:t.left>z.right}})()');
     assert.ok(dock.delta<1&&dock.right,JSON.stringify(dock));
     const verifySwatchOutline=async(id,radius)=>{
-      const result=await evalJS('(()=>{const n=document.querySelector("#'+id+' .canvas-tint-swatch"),i=n.querySelector("input");const read=()=>{const c=n.querySelector("span"),s=getComputedStyle(c),w=getComputedStyle(n),r=c.getBoundingClientRect();return {width:s.borderTopWidth,color:s.borderTopColor,radius:s.borderRadius,outline:w.outlineStyle,rect:[r.x,r.y,r.width,r.height],outer:w.borderTopWidth,background:w.backgroundColor}};i.blur();const rest=read();i.focus({preventScroll:true});const focused=read();i.blur();return {rest,focused,restored:read()}})()');
+      const result=await evalJS('(()=>{const n=document.querySelector("#'+id+' .canvas-tint-swatch"),i=n.querySelector(".canvas-picker-trigger");const read=()=>{const c=n.querySelector("span"),s=getComputedStyle(c),w=getComputedStyle(n),r=c.getBoundingClientRect();return {width:s.borderTopWidth,color:s.borderTopColor,radius:s.borderRadius,outline:w.outlineStyle,rect:[r.x,r.y,r.width,r.height],outer:w.borderTopWidth,background:w.backgroundColor}};i.blur();const rest=read();i.focus({preventScroll:true});const focused=read();i.blur();return {rest,focused,restored:read()}})()');
       assert.equal(result.rest.width,"2px");assert.equal(result.rest.color,"rgb(39, 39, 42)");assert.equal(result.rest.radius,radius);assert.equal(result.rest.outer,"0px");assert.equal(result.rest.background,"rgba(0, 0, 0, 0)");
       assert.deepEqual(result.focused,{...result.rest,color:"rgb(255, 255, 255)"},"White focus border occupies the same geometry");assert.equal(result.focused.outline,"none");
       assert.deepEqual(result.restored,result.rest,"Blur restores the grey border");
@@ -460,7 +460,8 @@ try{
     await until('document.getElementById("studio-mosaic-drawer").dataset.open==="false"&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Explicit collapse settles");
     await evalJS('document.querySelector(".canvas-inspector-expand").click()');
     await until('document.getElementById("studio-mosaic-drawer").dataset.open==="true"&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Explicit expansion settles");
-    await evalJS('document.querySelector(".canvas-inspector-collapse").click()');await pause(280);
+    await evalJS('document.querySelector(".canvas-inspector-collapse").click()');
+    await until('!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")&&Math.abs(document.getElementById("canvas-viewport").getBoundingClientRect().right-innerWidth+12)<1',"Collapsed wide canvas geometry settled");
     // Camera controls are separate from the authored specimen model. Verify
     // true pointer capture, wheel anchoring, pinch, GPU geometry and reset.
     const camera='(()=>{const s=document.getElementById("canvas-viewport"),r=s.getBoundingClientRect(),n=document.querySelector("[data-canvas-specimen]"),b=n.getBoundingClientRect();return {zoom:Number(s.dataset.zoom),panX:Number(s.dataset.panX),panY:Number(s.dataset.panY),x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,sx:b.x+b.width/2,sy:b.y+b.height/2,sw:b.width,sh:b.height,grab:getComputedStyle(s).cursor,scale:new DOMMatrix(getComputedStyle(n).transform).a,gpu:window.__dashboardWebGPU?.studioProjectsClock?.scale}})()';
@@ -492,12 +493,10 @@ try{
       await mouse("mouseMoved",2,2);
       const inspectorRead='(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("studio-mosaic-lab"),c=document.querySelector(".canvas-inspector-collapse"),o=document.querySelector(".canvas-inspector-popout"),e=document.querySelector(".canvas-inspector-expand"),r=d.getBoundingClientRect(),a=c.getBoundingClientRect(),b=o.getBoundingClientRect(),q=e.getBoundingClientRect(),cs=getComputedStyle(c),os=getComputedStyle(o);return {width:r.width,height:r.height,bottom:r.bottom,section:d.dataset.section,open:d.dataset.open,hidden:p.hidden,inert:p.inert,titles:p.querySelectorAll(".mosaic-toolbar h2").length,mirror:Math.abs(a.left-r.left-(r.right-b.right)),sameStyle:["width","height","borderRadius","backgroundColor","color","borderTopWidth","borderTopColor"].every(k=>cs[k]===os[k]),expandWidth:q.width,expandCenter:Math.abs(q.x+q.width/2-r.x-r.width/2),visibleButtons:[...d.querySelectorAll("button")].filter(n=>n.getClientRects().length).map(n=>n.className)}})()';
       const before=await evalJS(inspectorRead);assert.ok(before.open==="true"&&!before.hidden&&!before.inert&&before.titles===0&&before.mirror<.5&&before.sameStyle,JSON.stringify(before));
-      await evalJS('document.querySelector(".canvas-inspector-collapse").click()');
-      const collapseTiming=await evalJS('document.getElementById("studio-mosaic-drawer").getAnimations()[0]?.effect.getTiming()');
+      const collapseTiming=await evalJS('(()=>{document.querySelector(".canvas-inspector-collapse").click();return document.getElementById("studio-mosaic-drawer").getAnimations()[0]?.effect.getTiming()})()');
       await until('!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Collapse finished");
       const collapsed=await evalJS(inspectorRead);assert.ok(collapsed.width===before.width&&collapsed.height===39&&collapsed.bottom===before.bottom&&collapsed.hidden&&collapsed.inert&&collapsed.expandWidth===58&&collapsed.expandCenter<.5&&collapsed.visibleButtons.length===1,JSON.stringify(collapsed));
-      await evalJS('document.querySelector(".canvas-inspector-expand").click()');
-      const expandTiming=await evalJS('document.getElementById("studio-mosaic-drawer").getAnimations()[0]?.effect.getTiming()');
+      const expandTiming=await evalJS('(()=>{document.querySelector(".canvas-inspector-expand").click();return document.getElementById("studio-mosaic-drawer").getAnimations()[0]?.effect.getTiming()})()');
       assert.equal(collapseTiming?.duration,240);assert.equal(expandTiming?.duration,240);assert.equal(collapseTiming?.easing,expandTiming?.easing);
       await until('!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Expansion finished");
       const restored=await evalJS(inspectorRead);assert.ok(restored.width===before.width&&restored.height===before.height&&restored.section===before.section&&!restored.inert,JSON.stringify(restored));

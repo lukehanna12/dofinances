@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFileSync,mkdtempSync,existsSync,rmSync} from "node:fs";
+import {spawn,execFileSync} from "node:child_process";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+const root=new URL("../studio/previews/",import.meta.url);
+const html=`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/canvas-controls.css"><body data-studio-canvas="true" style="background:#242424"><button id="trigger" style="position:fixed;right:12px;bottom:12px">Color</button><script type="module">
+import {mountColorPopover} from "/canvas-controls.js";
+import {backdropSVG} from "/mosaic-canvas-study.js";
+window.model={kind:"tint",first:"#abcdef",second:"#123456",dual:false,alpha:.5,angle:0,strength:1,depth:.5,rainbow:false};
+window.controller=mountColorPopover({trigger:document.getElementById("trigger"),read:()=>window.model,write:patch=>Object.assign(window.model,patch),label:"Color",signal:new AbortController().signal});window.backdropSVG=backdropSVG;
+</script>`;
+const server=createServer((req,res)=>{try{const path=req.url.slice(1);if(!path){res.writeHead(200,{"Content-Type":"text/html"});return res.end(html);}
+ if(!/^[a-z0-9-]+\.(?:js|css)$/.test(path)){res.writeHead(404);return res.end();}
+ res.writeHead(200,{"Content-Type":path.endsWith(".css")?"text/css":"text/javascript"});res.end(readFileSync(new URL(path,root)));}catch{res.writeHead(404);res.end();}});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));
+let binary;for(const n of ["google-chrome-stable","google-chrome","chromium","chromium-browser"]){try{binary=execFileSync("which",[n],{encoding:"utf8"}).trim();break;}catch{}}
+const delay=ms=>new Promise(r=>setTimeout(r,ms)),profile=mkdtempSync(join(tmpdir(),"dof-color-"));let chrome,socket;
+try{
+ assert.ok(binary,"Chromium required");
+ chrome=spawn(binary,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+ let port;for(let i=0;i<120;i++){const file=join(profile,"DevToolsActivePort");if(existsSync(file)){port=Number(readFileSync(file,"utf8").split("\n")[0]);break;}await delay(100);}assert.ok(port);
+ const tab=await fetch("http://127.0.0.1:"+port+"/json/new?about:blank",{method:"PUT"}).then(r=>r.json());socket=new WebSocket(tab.webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});let id=0;const pending=new Map();
+ socket.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);}};
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params}));});
+ const ev=async expression=>{const r=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
+ await send("Page.enable");await send("Runtime.enable");await send("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/"});
+ for(let i=0;i<100&&!await ev("!!window.controller");i++)await delay(50);assert.ok(await ev("!!window.controller"));
+ const p='document.querySelector(".canvas-color-popover")',vis='n=>n&&n.getClientRects().length>0';
+ const read=()=>ev(`(()=>{const p=${p},r=p.getBoundingClientRect(),visible=${vis};return {bounds:[r.left,r.top,r.right,r.bottom],buttons:[...p.querySelectorAll(".picker-options button")].filter(visible).map(b=>b.textContent),alpha:visible(p.querySelector('[aria-label="Alpha slider"]')),axis:visible(p.querySelector(".picker-axis")),hex:visible(p.querySelector('[aria-label="Hexadecimal color"]')),drop:visible(p.querySelector('[aria-label="Sample color"]')),copy:visible(p.querySelector('[aria-label="Copy hex color"]'))}})()`);
+ for(const [width,height] of [[1280,844],[768,900],[390,844],[320,568],[844,390]]){
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});await ev('document.getElementById("trigger").click()');
+  for(const kind of ["flat","gradient","steps","checker","tint"]){
+   await ev('Object.assign(model,{kind:'+JSON.stringify(kind)+',dual:false,rainbow:false});controller.refresh()');
+   const x=await read();assert.ok(x.hex&&x.drop&&x.copy,JSON.stringify(x));assert.equal(x.alpha,kind==="tint");assert.equal(x.axis,false);
+   assert.ok(x.bounds[0]>=7&&x.bounds[1]>=7&&x.bounds[2]<=width-7&&x.bounds[3]<=height-7,JSON.stringify(x));
+   if(kind==="flat")assert.deepEqual(x.buttons,[]);
+   if(kind==="checker")assert.deepEqual(x.buttons,["Color 1","Color 2"]);
+   if(kind==="gradient"||kind==="steps"){
+    assert.ok(x.buttons.includes("Rainbow"));await ev(`[...${p}.querySelectorAll("button")].find(b=>b.textContent==="Rainbow").click()`);assert.equal(await ev("model.rainbow"),true);assert.equal((await read()).axis,false);
+   }
+   if(kind==="tint"){
+    await ev(`[...${p}.querySelectorAll("button")].find(b=>b.textContent==="Dual").click()`);assert.ok((await read()).axis);
+    await ev(`[...${p}.querySelectorAll("button")].find(b=>b.textContent==="Color 2").click();(()=>{const n=${p}.querySelector('[aria-label="Hexadecimal color"]');n.value="#00ff00";n.dispatchEvent(new Event("input"))})()`);assert.equal(await ev("model.second"),"#00ff00");
+    await ev(`(()=>{const n=${p}.querySelector('[aria-label="Boundary depth slider"]');n.value=".25";n.dispatchEvent(new Event("input"))})()`);assert.equal(await ev("model.depth"),.25);
+    await ev(`(()=>{const n=${p}.querySelector(".picker-compass");n.scrollIntoView({block:"center"});n.focus();})()`);
+    const q=await ev(`(()=>{const r=${p}.querySelector(".picker-compass").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    await send("Input.dispatchMouseEvent",{type:"mousePressed",x:q.x,y:q.y,button:"left",buttons:1,clickCount:1});await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:q.x,y:q.y-15,button:"left",buttons:1});await send("Input.dispatchMouseEvent",{type:"mouseReleased",x:q.x,y:q.y-15,button:"left",buttons:0,clickCount:1});
+    assert.ok(await ev("model.angle!==0"),"Real pointer drag rotates compass");
+   }
+  }
+  await ev('document.querySelector(".canvas-color-popover [aria-label=\\\"Close color selector\\\"]")?.click()');assert.equal(await ev(p+".hidden"),true);
+  console.log("PASS: production picker mode/hex/alpha/compass controls "+width+"x"+height);
+ }
+}finally{try{socket?.close();}catch{}if(chrome&&chrome.exitCode===null){chrome.kill("SIGTERM");await delay(200);}server.close();try{rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});}catch{}}

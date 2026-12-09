@@ -63,8 +63,8 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const label=make("div",{className:"canvas-backdrop-segments"});label.setAttribute("role","group");label.setAttribute("aria-label","Backdrop");
  const segments=BACKDROPS.map((k,i)=>{const b=k==="spectrum"?palette:iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();if(k==="photo")showBackdrop?.();};if(k!=="spectrum")label.append(b);return b;});
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
- const colorSwatch=make("label",{className:"canvas-tint-swatch",title:"Custom backdrop color"}),colorChip=make("span");
- colorSwatch.append(colorChip,color);
+ const colorSwatch=make("div",{className:"canvas-tint-swatch",title:"Backdrop fill color"}),colorChip=make("span"),colorTrigger=make("button",{type:"button",className:"canvas-picker-trigger",ariaLabel:"Backdrop fill color",title:"Backdrop fill color"});
+ color.hidden=true;color.tabIndex=-1;color.setAttribute("aria-hidden","true");colorSwatch.append(colorChip,color,colorTrigger);
  const colorGroup=make("div",{id:"canvas-backdrop-color"});
  const divider=make("hr",{className:"canvas-backdrop-divider",ariaHidden:"true"});
  colorGroup.append(colorSwatch,divider);label.prepend(colorGroup);
@@ -72,15 +72,15 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  root.append(label,actions);
  // Both selectors operate on the same authored backdrop state and actual
  // GPU scene source. The inspector is not a separate preview.
- const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true);
+ const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true),inspectorTrigger=make("button",{type:"button",className:"canvas-picker-field-trigger",ariaLabel:"Choose backdrop colors"},);
  const lifetime=new AbortController(),signal=lifetime.signal;
  const compact=matchMedia("(max-width:720px)");
  const shortLabels={photo:"Image",color:"Flat",gradient:"Luminance",bands:"Steps",checker:"Checker",spectrum:"Spectrum"};
  function syncHeaderLabels(){for(const option of backdrop.options)option.textContent=compact.matches?shortLabels[option.value]:Array.from(inspectorSelect.options).find(o=>o.value===option.value).textContent;}
  compact.addEventListener("change",syncHeaderLabels,{signal});syncHeaderLabels();
- const inspectorLabel=make("label",{className:"canvas-inspector-field"}),inspectorColorLabel=make("label",{className:"canvas-inspector-field"});
+ const inspectorLabel=make("label",{className:"canvas-inspector-field"}),inspectorColorLabel=make("div",{className:"canvas-inspector-field"});
  inspectorLabel.append(make("span",{textContent:"Backdrop"}),inspectorSelect);
- inspectorColorLabel.append(make("span",{textContent:"Backdrop colors"}),inspectorColor);
+ inspectorColorLabel.append(make("span",{textContent:"Backdrop colors"}),inspectorColor,inspectorTrigger);
  const reset=make("button",{type:"button",textContent:"Reset backdrop",ariaLabel:"Reset backdrop"});
  const gallery=make("div",{className:"canvas-wallpaper-gallery"});gallery.setAttribute("role","group");gallery.setAttribute("aria-label","Wallpaper images");
  const wallpaperButtons=CANVAS_WALLPAPERS.map(w=>{const b=make("button",{type:"button",title:w.name,ariaLabel:w.name,className:"canvas-wallpaper-card"});const thumbnail=make("img",{src:w.url,alt:"",loading:"lazy",decoding:"async",draggable:false});b.append(thumbnail);b.onclick=()=>{cfg.backdrop="photo";cfg.wallpaper=w.url;sync();};gallery.append(b);return b;});
@@ -98,9 +98,9 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  let revision=0,sourceKey=null;
  const readColors=()=>cfg.backdrop==="gradient"?{kind:"gradient",first:cfg.gradientFirst,second:cfg.gradientSecond,rainbow:cfg.gradientRainbow}:cfg.backdrop==="bands"?{kind:"steps",first:cfg.stepsColor,rainbow:cfg.stepsRainbow}:cfg.backdrop==="checker"?{kind:"checker",first:cfg.checkerFirst,second:cfg.checkerSecond}:{kind:"flat",first:cfg.color};
  const writeColors=patch=>{const keys=cfg.backdrop==="gradient"?{first:"gradientFirst",second:"gradientSecond",rainbow:"gradientRainbow"}:cfg.backdrop==="bands"?{first:"stepsColor",rainbow:"stepsRainbow"}:cfg.backdrop==="checker"?{first:"checkerFirst",second:"checkerSecond"}:{first:"color"};for(const [k,v] of Object.entries(patch))if(keys[k])cfg[keys[k]]=v;sync();};
- const pickers=[color,inspectorColor].map(trigger=>mountColorPopover({trigger,read:readColors,write:writeColors,label:"Backdrop colors",signal}));
+ const pickers=[colorTrigger,inspectorTrigger].map(trigger=>mountColorPopover({trigger,read:readColors,write:writeColors,label:"Backdrop colors",signal}));
  function sync(){
-  backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));const paletteState=readColors();color.value=inspectorColor.value=paletteState.first;colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=!["color","gradient","bands","checker"].includes(cfg.backdrop);inspectorColor.disabled=color.disabled;colorChip.style.background=paletteState.rainbow?"linear-gradient(90deg,"+RAINBOW.join(",")+")":paletteState.second?"linear-gradient(90deg,"+paletteState.first+","+paletteState.second+")":paletteState.first;for(const p of pickers)p.refresh();
+  backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));const paletteState=readColors();color.value=inspectorColor.value=paletteState.first;colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=!["color","gradient","bands","checker"].includes(cfg.backdrop);inspectorTrigger.disabled=colorTrigger.disabled=inspectorColor.disabled=color.disabled;colorChip.style.background=paletteState.rainbow?"linear-gradient(90deg,"+RAINBOW.join(",")+")":paletteState.second?"linear-gradient(90deg,"+paletteState.first+","+paletteState.second+")":paletteState.first;inspectorTrigger.style.setProperty("--picker-chip",colorChip.style.background);inspectorTrigger.textContent=paletteState.rainbow?"Rainbow":paletteState.second?"Two colors":paletteState.first.toUpperCase();for(const p of pickers)p.refresh();
   document.body.dataset.canvasBackdrop=cfg.backdrop;
   gallery.hidden=cfg.backdrop!=="photo";inspectorLabel.hidden=cfg.backdrop==="photo";reset.hidden=cfg.backdrop==="photo";
   wallpaperButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(CANVAS_WALLPAPERS[i].url===cfg.wallpaper)));
