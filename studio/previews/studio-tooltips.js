@@ -28,7 +28,7 @@ function show(node){
  tip.style.top=Math.max(8,Math.min(innerHeight-h-8,side?r.top:below?r.bottom+5:r.top-h-5))+"px";
  described=node;const ids=new Set((node.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean));ids.add(tip.id);node.setAttribute("aria-describedby",[...ids].join(" "));tip.setAttribute("data-visible","");
 }
-function open(node,delay){if(!node)return;suppressNative(node);if(anchor===node)return;hide();anchor=node;if(delay)timer=setTimeout(()=>show(node),delay);else show(node);}
+function open(node,delay){if(!node)return;if(node.closest("[data-studio-tooltip-disabled]")){hide();node.removeAttribute("title");return;}suppressNative(node);if(anchor===node)return;hide();anchor=node;if(delay)timer=setTimeout(()=>show(node),delay);else show(node);}
 document.addEventListener("pointerover",e=>{if(e.pointerType==="touch")return;const n=target(e);if(n&&!n.contains(e.relatedTarget))open(n,150);});
 document.addEventListener("pointerout",e=>{if(anchor&&anchor.contains(e.target)&&!anchor.contains(e.relatedTarget))hide();});
 document.addEventListener("focusin",e=>{const n=target(e);if(n&&e.target.matches(":focus-visible"))open(n,0);});

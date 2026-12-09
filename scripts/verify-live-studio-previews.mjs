@@ -277,6 +277,12 @@ try{
     await until('document.getElementById("studio-mosaic-drawer").dataset.section==="text"',"Cmd Shift 1");
     assert.ok(await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),before=d.dataset.section;const event=new KeyboardEvent("keydown",{key:"@",code:"Digit2",ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true});window.dispatchEvent(event);return !event.defaultPrevented&&d.dataset.section===before})()'),"Former Control shortcut is inactive");
 
+    // Grid values are self-labeling; no delegated hover/focus tooltip.
+    for(const n of [1,2,3]){
+      const selector='.canvas-grid-segments button[data-grid="'+n+'"]';
+      const q=await point(selector);await mouse("mouseMoved",q.x,q.y);await pause(220);
+      assert.ok(await evalJS('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');return !document.getElementById("studio-tooltip").hasAttribute("data-visible")&&!b.hasAttribute("title")&&!b.hasAttribute("aria-describedby")})()'),"Grid "+n+" has no hover tooltip");
+    }
     await pause(200);
     const activeRail=await evalJS('(()=>{const b=document.querySelector("#canvas-tool-rail button[aria-pressed=true]"),s=getComputedStyle(b);return {background:s.backgroundColor,border:s.borderTopColor,width:s.borderTopWidth}})()');
     assert.deepEqual(activeRail,{background:"rgb(81, 81, 88)",border:"rgba(0, 0, 0, 0.1)",width:"1px"});
@@ -1407,9 +1413,28 @@ try{
   await mouse("mouseMoved",70,150,"left",1);
   await mouse("mouseReleased",70,150,"left",0);
   assert.deepEqual(await evalJS(fixedRect),initial);
-  await evalJS('document.getElementById("studio-preview-toggle").click()');
-  assert.equal(await evalJS('document.body.dataset.studioNavPhase'),"dismissing");
-  assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").dataset.open'),"false","Sidebar cannot cover an unfinished disappearance");
+  // Compare the actual animated button's applied pose with the pinned
+  // library at its reported frame progress; no separately fitted curve.
+  const notificationTrace=await evalJS(`(async()=>{
+    const lp=await import("/assets/studio-notification.mjs"),b=document.getElementById("studio-preview-toggle"),sidebar=document.getElementById("studio-preview-sidebar"),r=b.getBoundingClientRect(),s=lp.advanceNotification(lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive"),"close");
+    const samples=[];let ordered=true;const started=performance.now();
+    const trace=new MutationObserver(()=>{
+      if(b.dataset.lp26NotificationClose!=="active")return;
+      const t=Number(b.dataset.lp26NotificationProgress),expected=lp.notificationPose(s,t,r.width,r.height),actual=getComputedStyle(b),m=new DOMMatrix(actual.transform);
+      ordered&&=sidebar.dataset.open==="false";
+      samples.push({t,expected:[expected.opacity,...expected.translation,...expected.scale],actual:[Number(actual.opacity),m.e,m.f,m.a,m.d]});
+    });
+    trace.observe(b,{attributes:true,attributeFilter:["data-lp26-notification-progress"]});b.click();
+    const initialPhase=document.body.dataset.studioNavPhase;
+    while(sidebar.dataset.open!=="true"&&performance.now()-started<5000)await new Promise(requestAnimationFrame);
+    trace.disconnect();
+    return {samples,ordered,initialPhase,finished:b.dataset.lp26NotificationClose,duration:Number(b.dataset.lp26NotificationDuration),expectedDuration:lp.notificationDuration("close")};
+  })()`);
+  assert.equal(notificationTrace.initialPhase,"dismissing");
+  assert.equal(notificationTrace.finished,"dismissed");
+  assert.equal(notificationTrace.duration,notificationTrace.expectedDuration);
+  assert.ok(notificationTrace.ordered&&notificationTrace.samples.length>0,"Sidebar waits for LP26 close and presents library samples");
+  for(const sample of notificationTrace.samples)assert.ok(sample.actual.every((v,i)=>Math.abs(v-sample.expected[i])<.0001),JSON.stringify(sample));
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Ordered sidebar opening");
   await evalJS('window.__studioCanvasShell=document.getElementById("studio-preview-sidebar");window.__studioCanvasMosaic=document.getElementById("cta6-mosaic");document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
   await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas preview",360);
@@ -1422,6 +1447,7 @@ try{
   await until('(()=>{const a=document.getElementById("studio-preview-toggle").getBoundingClientRect(),b=document.getElementById("mosaic-canvas-study").getBoundingClientRect();return a.left===12&&a.left===b.left&&Math.abs(a.top+a.height/2-b.top-b.height/2)<1})()',"Canvas fixed opener aligned with top panel");
   await evalJS('document.getElementById("studio-preview-toggle").click()');
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Mobile Canvas opens");
+  assert.equal(await evalJS('document.getElementById("studio-preview-toggle").dataset.lp26NotificationClose'),"dismissed","Canvas opener uses the LP26 notification state machine");
   await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[0].click()');
   await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="home"&&window.__dashboardWebGPU?.tiles>0',"return to landing preview",360);
   assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&!document.getElementById("studio-mosaic-drawer")&&!document.getElementById("canvas-backdrop-color")'),"Canvas releases its editor and restores Home in the same document");

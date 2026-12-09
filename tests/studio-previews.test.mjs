@@ -52,7 +52,14 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.match(utilityCss,/transform:scale\(1\.08\)/);
     assert.match(utilityCss,/transform:scale\(1\.0476\)/);
     assert.match(utilityCss,/\[data-studio-utility-held\]/);
-    assert.match(readFileSync(join(dir,"assets/studio-preview.js"),"utf8"),/node\.dataset\.studioUtilityHeld=""/);
+    const studioPreview=readFileSync(join(dir,"assets/studio-preview.js"),"utf8");
+    assert.match(studioPreview,/node\.dataset\.studioUtilityHeld=""/);
+    assert.match(studioPreview,/function openSidebar\(\)\{void dismissNotification\(button\);\}/);
+    assert.match(studioPreview,/lp\.notificationDuration\(state.reason\)/);
+    assert.match(studioPreview,/lp\.notificationPose\(state,progress,rect.width,rect.height\)/);
+    assert.doesNotMatch(studioPreview,/studioNavDismissAt|studio-sidebar-dismissed|DISMISS_MS/);
+    assert.doesNotMatch(readFileSync(join(dir,"assets/studio-preview.css"),"utf8"),/data-studio-nav-dismiss-at/);
+    assert.match(readFileSync(join(dir,"assets/canvas-controls.js"),"utf8"),/b\.dataset\.studioTooltipDisabled=""/);
     assert.match(readFileSync(join(dir,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8"),/panes\.some\(node=>node\.hasAttribute\("data-home-cta-glass"\)&&node\.getAnimations\(\)/);
     assert.match(utilityCss,/not\(\[data-home-layout="corner"\]\)/);
     assert.match(readFileSync(join(dir,"landing-page.html"),"utf8"),/<polyline points="7 10 12 15 17 10"/);

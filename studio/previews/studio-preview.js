@@ -1,15 +1,18 @@
-import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
-
 (()=>{
   "use strict";
   const button=document.getElementById("studio-preview-toggle"),sidebar=document.getElementById("studio-preview-sidebar"),collapse=document.getElementById("studio-preview-collapse");
   if(!button||!sidebar||!collapse)return;
   const key="dofinances.studio.navigation.v1",reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let saved={};try{saved=JSON.parse(sessionStorage.getItem(key)||"{}")||{}}catch{}
-  let phase="closed",timer=0,detailAnimation=0;
+  let phase="closed",timer=0,notificationAnimation=0;
   const notificationModule=()=>import("./studio-notification.mjs");
   const detailBack=()=>document.querySelector(".public-project-detail [data-project-detail-back]");
-  function resetDetailBack(){const b=detailBack();if(!b)return;b.inert=false;b.style.removeProperty("opacity");b.style.removeProperty("transform");delete b.dataset.lp26NotificationClose;}
+  function clearNotificationPose(b,clearState=true){
+    if(!b)return;
+    b.style.removeProperty("opacity");b.style.removeProperty("transform");
+    if(clearState){delete b.dataset.lp26NotificationClose;delete b.dataset.lp26NotificationProgress;delete b.dataset.lp26NotificationDuration;}
+  }
+  function resetDetailBack(){const b=detailBack();if(!b)return;b.inert=false;clearNotificationPose(b);}
   function syncDetailBack(){const b=detailBack();if(b){b.inert=phase!=="closed";b.hidden=phase==="open"||phase==="closing";}}
   function restoreSidebar(open){
     document.body.dataset.studioNavRestoring="";
@@ -54,7 +57,7 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
     }
   }
   function showButton(focus=false){
-    delete button.dataset.studioNavDismissAt;resetGlyph();
+    clearNotificationPose(button);resetGlyph();
     button.hidden=false;button.inert=false;button.setAttribute("aria-expanded","false");
     setPhase("closed");resetDetailBack();syncDetailBack();wake();if(focus)(detailBack()||button).focus({preventScroll:true});
   }
@@ -66,23 +69,14 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   function showSidebar(focus=false){
     clearTimeout(timer);timer=0;
     // Never let the moving drawer occlude a still-visible optical chip.
-    hideButton();delete button.dataset.studioNavDismissAt;resetGlyph();
+    hideButton();clearNotificationPose(button,false);resetGlyph();
     setPhase("open");sidebar.dataset.open="true";sidebar.inert=false;
     button.setAttribute("aria-expanded","true");persist(true);syncDetailBack();
     if(focus)collapse.focus({preventScroll:true});
   }
-  function openSidebar(){
-    if(phase!=="closed")return;
-    if(reduced.matches){showSidebar(true);return;}
-    setPhase("dismissing");button.dataset.studioNavDismissAt=String(performance.now());button.inert=true;
-    wake();
-    // The renderer acknowledges its actual shared 440ms dismissal. On the
-    // CSS-only path use the same duration; a bounded fail-safe prevents a
-    // lost device from leaving navigation permanently inaccessible.
-    timer=setTimeout(()=>{if(phase==="dismissing")showSidebar(true);},button.hasAttribute("data-studio-glass-ready")?DISMISS_MS+500:DISMISS_MS);
-  }
+  function openSidebar(){void dismissNotification(button);}
   function closeSidebar(){
-    if(phase==="dismissing"){detailAnimation++;clearTimeout(timer);timer=0;showButton(true);persist(false);return;}
+    if(phase==="dismissing"){notificationAnimation++;clearTimeout(timer);timer=0;showButton(true);persist(false);return;}
     if(phase!=="open")return;
     setPhase("closing");sidebar.inert=true;sidebar.dataset.open="false";button.setAttribute("aria-expanded","false");persist(false);
     const finish=()=>{if(phase!=="closing")return;clearTimeout(timer);timer=0;showButton(true);};
@@ -92,40 +86,51 @@ import {DISMISS_MS} from "./home-dashboard/dashboard-public-dismiss.js";
   sidebar.addEventListener("transitionend",e=>{
     if(e.target===sidebar&&e.propertyName==="transform"&&phase==="closing"){clearTimeout(timer);timer=0;showButton(true);}
   });
-  async function openDetailSidebar(event){
-    const b=event.detail?.button;
-    if(phase!=="closed"||!b||b!==detailBack())return;
+  // Both the standalone Studio opener and its detail counterpart use the
+  // pinned LP26 notification close state, timing and pose. Host presentation
+  // only transports that pose to the DOM and the shared GPU geometry reader.
+  async function dismissNotification(b){
+    if(phase!=="closed"||!b||b.hidden||!b.isConnected)return;
     setPhase("dismissing");b.inert=true;
     if(reduced.matches){showSidebar(true);return;}
-    const token=++detailAnimation;
+    const token=++notificationAnimation;
+    const current=()=>token===notificationAnimation&&phase==="dismissing"&&b.isConnected&&(b===button||b===detailBack());
     try{
       const lp=await notificationModule();
-      if(token!==detailAnimation||phase!=="dismissing"||b!==detailBack())return;
+      if(!current()){if(token===notificationAnimation&&phase==="dismissing")showSidebar(true);return;}
       let state=lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive");
       state=lp.advanceNotification(state,"close");
-      const duration=lp.notificationDuration("close"),rect=b.getBoundingClientRect();
+      const duration=lp.notificationDuration(state.reason),rect=b.getBoundingClientRect();
+      if(!(rect.width>0&&rect.height>0)){showSidebar(true);return;}
       const start=performance.now();
+      b.dataset.lp26NotificationDuration=String(duration);
       b.dataset.lp26NotificationClose="active";
       function step(now){
-        if(token!==detailAnimation||phase!=="dismissing"||b!==detailBack())return;
+        if(!current()){if(token===notificationAnimation&&phase==="dismissing")showSidebar(true);return;}
         const progress=Math.min(1,Math.max(0,(now-start)/duration)),pose=lp.notificationPose(state,progress,rect.width,rect.height);
         b.style.opacity=String(pose.opacity);
         b.style.transform="translate("+pose.translation[0]+"px,"+pose.translation[1]+"px) scale("+pose.scale.join(",")+")";
+        b.dataset.lp26NotificationProgress=String(progress);
         wake();
         if(progress<1)requestAnimationFrame(step);
         else{state=lp.advanceNotification(state,"finish");b.dataset.lp26NotificationClose=state.phase;showSidebar(true);}
       }
-      requestAnimationFrame(step);
-    }catch(error){console.error("LP26 notification animation unavailable",error);if(token===detailAnimation&&phase==="dismissing")showSidebar(true);}
+      step(start);
+    }catch(error){console.error("LP26 notification animation unavailable",error);if(token===notificationAnimation&&phase==="dismissing")showSidebar(true);}
+  }
+  function openDetailSidebar(event){
+    const b=event.detail?.button;
+    if(b&&b===detailBack())void dismissNotification(b);
   }
   window.addEventListener("dofinances:studio-detail-back",openDetailSidebar);
-  window.addEventListener("dofinances:public-route-mounted",()=>{syncDetailBack();if(detailBack())void notificationModule().catch(()=>{});});
+  window.addEventListener("dofinances:public-route-mounted",syncDetailBack);
+  // Preload the exact same package module for every Studio route.
+  void notificationModule().catch(()=>{});
   button.addEventListener("click",openSidebar);
   collapse.addEventListener("click",closeSidebar);
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(phase==="open"||phase==="dismissing")){e.preventDefault();closeSidebar();}});
-  window.addEventListener("dofinances:studio-sidebar-dismissed",()=>{if(phase==="dismissing")showSidebar(true);});
   window.addEventListener("pageshow",e=>{
-    if(!e.persisted)return;clearTimeout(timer);timer=0;
+    if(!e.persisted)return;notificationAnimation++;clearTimeout(timer);timer=0;
     let open=false;try{open=JSON.parse(sessionStorage.getItem(key)||"{}").open===true}catch{}
     restoreSidebar(open);
   });

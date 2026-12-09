@@ -1772,14 +1772,15 @@ async function initialize(){
         tileData[p+19]=progress;
       }
       const projectRole=node.dataset.publicProjectGlass;
-      const studioNavDismissAt=Number.parseFloat(node.dataset.studioNavDismissAt);
-      const paneDismissElapsed=studioNavPane&&Number.isFinite(studioNavDismissAt)?Math.max(0,performance.now()-studioNavDismissAt):projectDismissElapsed;
-      if((projects||studioNavPane)&&paneDismissElapsed>=0&&
+      const paneDismissElapsed=projectDismissElapsed;
+      // Studio notification poses already own the DOM rect and opacity.
+      // Only actual project header exits use the old Mosaic dissipation.
+      if(projects&&!studioNavPane&&!node.hasAttribute("data-lp26-notification-close")&&paneDismissElapsed>=0&&
          PROJECT_HEADER_DISMISS_ROLES.has(projectRole)){
         // Reuse the HOMEPAGE SQUARES' exact finite optical dissipation
         // progress, local drift, expansion, icon fade and blur. The shader
         // consumes motion.w and its existing SDF/noise/fringe math unchanged.
-        const col=studioNavPane?2:i%11;
+        const col=i%11;
         const progress=reducedMotion.matches?1:
           tileDismissProgress(paneDismissElapsed,0,col);
         const drift=tileDismissDrift(progress,0,col,
@@ -2380,7 +2381,8 @@ async function initialize(){
     pass.end();
     if(studioNavCanvas)studioNavCanvas.hidden=false;studioNavButton.dataset.studioGlassReady="";
     audit.studioSidebarButton={materialTag:tileData[p+5],width:tileData[p+2]/dpr,height:tileData[p+3]/dpr,radius:tileData[p+4]/dpr,hover:tileData[p+12],press:tileData[p+13],dismiss:tileData[p+19],source:isCanvas?"authored scene":"authored top-bar color",target:OFFSCREEN_CI?"offscreen-attachment":"visible-canvas",pipeline:"shared-webgpu-glassPipeline"};
-    return studioNavButton.hasAttribute("data-studio-nav-dismiss-at")&&tileData[p+19]>=1;
+    // The LP26 state machine, not a Mosaic shader-progress threshold,
+    // acknowledges completion to the Studio sidebar controller.
   }
   function drawExtraClocks(pass,composite){
     for(const [owner,clock] of extraClocks){const slot=tileCount+clock.receipt.slot,group=extraGroups.get(owner)?.[composite?"composite":"base"];
@@ -2588,9 +2590,8 @@ async function initialize(){
       authPass.end();
       if(OFFSCREEN_CI)audit.offscreenRouteFrames=(audit.offscreenRouteFrames||0)+1;
     }
-    const studioSidebarDismissed=drawStudioSidebar(encoder,panes);
+    drawStudioSidebar(encoder,panes);
     device.queue.submit([encoder.finish()]);
-    if(studioSidebarDismissed)window.dispatchEvent(new Event("dofinances:studio-sidebar-dismissed"));
     audit.storageUploads=storageWriter.stats();
     audit.frameCount++;
     audit.focusedTile=interaction.focusedTile;
