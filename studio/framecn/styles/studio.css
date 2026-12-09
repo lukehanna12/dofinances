@@ -309,3 +309,36 @@
 .framecn-studio ::selection { background:var(--selection); color:var(--selection-foreground); }
 .framecn-studio a:active,.framecn-studio button:active {opacity:.6}
 @media(width >= 48rem){.framecn-studio a:active,.framecn-studio button:active{opacity:1}}
+
+/* Host adaptation: exact FrameCN component geometry with the authenticated
+ * DoFinances neutral-black surfaces and its existing one-pixel highlights. */
+.framecn-studio.dofinances-neutral {
+  --background:#0a0a0a;--foreground:#fafafa;
+  --card:#171717;--card-foreground:#fafafa;
+  --popover:#171717;--popover-foreground:#fafafa;
+  --primary:#fafafa;--primary-foreground:#171717;
+  --secondary:#212121;--secondary-foreground:#fafafa;
+  --muted:#212121;--muted-foreground:#a3a3a3;
+  --accent:#262626;--accent-foreground:#fafafa;
+  --border:#303030;--input:#373737;--ring:#8e8e8e;
+  --surface:#171717;--surface-foreground:#a3a3a3;
+  --code-highlight:#262626;--code-number:#737373;
+  --brand:#fafafa;--brand-foreground:#171717;
+  --brand-gradient-from:#343434;--brand-gradient-to:#212121;--brand-edge:#454545;
+  --selection:#fafafa;--selection-foreground:#171717;
+}
+/* Collections composer: 1px blurred white inset. */
+.dofinances-neutral .framecn-panel,
+.dofinances-neutral [data-slot="frame"] {
+  box-shadow:inset 0 0 1px rgba(255,255,255,.2);
+}
+/* Authenticated sidebar: 1px directional top-edge highlight. */
+.dofinances-neutral [data-slot="frame-content"],
+.dofinances-neutral [data-slot="tabs-trigger"][data-active],
+.dofinances-neutral [data-slot="button"][data-variant="outline"],
+.dofinances-neutral [data-slot="button"][data-variant="secondary"] {
+  box-shadow:inset 0 1px rgba(255,255,255,.10);
+}
+.dofinances-neutral .primary-gradient {
+  text-shadow:0 0.5px 0 rgb(0 0 0 / 0.32);
+}

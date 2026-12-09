@@ -80,5 +80,11 @@
       "sha256": "a45c086e5f8bab22b52142286f259ec2b27406d487ee20e2ad58c1a62580f37b"
     }
   ],
-  "notes": "Original React component markup/classes preserved; host data, Next navigation, server-only highlighting and analytics adapted. Original upstream globals retained; applicable rules compiled in an isolated shadow root."
+  "notes": "Project detail interface. Original Frame, Button, Badge, Tabs and copy controls; upstream detail fact rows and command tab classes; neutral-black and white inset highlights intentionally adapted from authenticated DoFinances.",
+  "additional_source_paths": [
+    "components/component-detail.tsx",
+    "components/code-block-command.tsx",
+    "components/app-sidebar.tsx",
+    "components/ui/tabs.tsx"
+  ]
 }

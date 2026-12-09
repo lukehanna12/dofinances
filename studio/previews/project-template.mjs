@@ -203,10 +203,12 @@ body[data-studio-nav-phase="closing"] .public-project-detail [data-project-detai
 /* Only the body adopts FrameCN. The existing hero/title palette and GPU
  * ownership stay untouched. Keep the proven section rail and scrollport. */
 .public-projects-root.public-project-detail[data-project-detail="project-template"] .project-detail-body[data-framecn-project]{
-  background:#171612;color:#f5f4ef;
+  background:#0a0a0a;color:#fafafa;
 }
 .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav{
-  color:#f5f4ef;
+  color:#fafafa;
+  --section-row-height:36px;
+  font-family:"Geist Variable",Arial,sans-serif;
 }
 .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-section-title[hidden]{display:none}
 .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-section{
@@ -218,8 +220,35 @@ body[data-studio-nav-phase="closing"] .public-project-detail [data-project-detai
 .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-section:last-child{
   min-height:max(260px,calc(100svh - 44px - 76px));
 }
+/* FrameCN sidebar row treatment, using Studio's existing section controller. */
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-button{
+  border-radius:8px;padding:0 10px;gap:8px;color:#a3a3a3;
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-button:hover{
+  background:rgb(250 250 250 / .05);color:#fafafa;
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-button[aria-current="location"]{
+  background:rgb(250 250 250 / .08);color:#fafafa;
+  box-shadow:inset 0 0 1px rgba(255,255,255,.2);
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-label{
+  opacity:1;font-weight:500;font-size:14px;text-shadow:none;
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-marker{width:8px}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-marker::before{
+  width:2px;height:16px;border-radius:999px;opacity:0;scale:1;box-shadow:none;
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-marker::after{display:none}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-button[aria-current="location"] .project-detail-nav-marker::before{opacity:1}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-track,
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-fill{display:none}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-sections{max-width:none}
 @media(max-width:600px){
-  .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav{background:#171612}
+  .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav{background:#0a0a0a;--section-row-height:64px}
+  .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-button{padding:0 2px;gap:5px}
+  .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-label{font-size:clamp(10px,2.1vw,13px)}
+  .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-marker{width:20px;height:20px}
+  .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-marker::before{width:16px;height:2px}
 }
 `);
 }
