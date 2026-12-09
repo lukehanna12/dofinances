@@ -61,7 +61,7 @@ test("qualified package serves both origins; all Studio routes use the qualified
   const shader=await rendererProfile.link(readFileSync(join(studio,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),{device:{},continuous:false,audit});
   const fragment=shader.slice(shader.indexOf("fn fsGlass("),shader.indexOf("var<private> lpSourceRaw"));
   assert.match(fragment,/base=lpThemeClockBase\(/);
-  assert.match(fragment,/base=lpWindowSurface\(/);
+  assert.match(shader,/if\(windowTag>2\.5\)\{q=lpWindowQuery\(/);
   assert.match(fragment,/color=lpThemeClockVibrancy\(/);
   assert.match(fragment,/color=lpThemeSurface\(/);
   assert.doesNotMatch(fragment.slice(0,fragment.indexOf("fn studioDensity(")),/\b(?:clockTextBase|clockTextVibrancy|regularFace|clearFace)\s*\(/);

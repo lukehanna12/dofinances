@@ -37,7 +37,7 @@ export function windowProfileWGSL(windows){
  if(data.some(v=>v.length!==4||!v.every(Number.isFinite)))throw Error("Invalid LP26 window operands");
  return `
 const lpWindowBindings=array<vec4<f32>,${data.length}>(${data.map(vec).join(",")});
-fn lpWindowSurface(tag:f32,signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32)->vec3<f32>{
+fn lpWindowQuery(tag:f32,signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32)->lpAir_Query{
  let i=(u32(clamp(tag,3.0,10.0))-3u)*20u;
  var q:lpAir_Query;
  q.point=vec4<f32>(uv,normal);q.shape=vec4<f32>(signed/scale,signed/scale,1.0,1.0);
@@ -54,7 +54,7 @@ fn lpWindowSurface(tag:f32,signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<
  q.bleedParameters=lpWindowBindings[i+18u];q.bleedEdge=lpWindowBindings[i+19u];
  q.bleedParameters.x*=studioValue(5u,1.0);q.bleedParameters.y*=max(.05,studioValue(6u,1.0));
  lpSourceCanvas=true;lpSourceRaw=false;lpSourceBias=0.0;
- return lpAir_evaluate(q).rgba.rgb;
+ return q;
 }
 `;
 }
@@ -126,7 +126,7 @@ fn lpThemeSurface(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scal
  const n=k=>Number(c[k]).toFixed(12);
  const text=`
 ${clockMatrices(clock)}
-fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,profile:MaterialProfile,canvas:bool,rawArtwork:bool)->vec3<f32>{
+fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,profile:MaterialProfile,canvas:bool,rawArtwork:bool,windowTag:f32)->vec3<f32>{
  let d=clamp(signed/scale,${n("element.contentsOneValueDistance")},${n("element.contentsZeroValueDistance")});
  var q=lpAirQuery(d*scale,normal,uv,extent,scale,${n("background.inputInnerRefractionAmount")}*scale,${n("background.inputInnerRefractionHeight")}*scale,1.2,48.0*scale,false);
  if(canvas){q.lens.x*=studioValue(5u,1.0);q.lens.y*=max(.05,studioValue(6u,1.0));}
@@ -141,6 +141,8 @@ fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,sc
  // and Canvas sample the live scene/mosaic source, not that capture.
  lpSourceCanvas=canvas;lpSourceRaw=rawArtwork&&!canvas;
  lpSourceBias=select(profile.optics.w,profile.optics.w${continuous?"":"-1.0"},lpSourceRaw);
+ // Keep one expensive package evaluator call for both the clock and window material routes.
+ if(windowTag>2.5){q=lpWindowQuery(windowTag,signed,normal,uv,extent,scale);}
  return lpAir_evaluate(q).rgba.rgb;
 }
 fn lpClockVibrant(rgb:vec3<f32>,alpha:f32,which:u32,limit:f32)->vec3<f32>{
@@ -169,7 +171,7 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
  // qualified package, including the lower mosaic and Home glyphs. Keep
  // host geometry, compositing, custom pigment and motion outside it.
  host=once(host,"let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);",
- "var base:vec3<f32>;if(region.face2.w>2.5){base=lpWindowSurface(region.face2.w,signed,field.yz,baseUV,backdropExtent,pointScale);}else{base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5);}");
+ "let base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5,region.face2.w);");
  const vibrancy=/color=clockTextVibrancy\(base,signed,field.yz,pointScale,(\w+)\);/;
  const match=host.match(vibrancy);if(!match)throw Error("Missing clock composition");
  host=once(host,match[0],"if(region.face2.w>2.5){color=base;}else{color=lpThemeClockVibrancy(base,signed,field.yz,pointScale,"+match[1]+",region.face2.w>1.5);}");

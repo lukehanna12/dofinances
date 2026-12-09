@@ -48,7 +48,7 @@ export function bindCanvasRanges(root){
 export function mountColorPopover({trigger,read,write,label="Color",signal}){
  const pop=el("section",{className:"canvas-color-popover canvas-control-panel",hidden:true,ariaLabel:label,tabIndex:-1});
  pop.setAttribute("role","dialog");
- const tintSwitch=el("button",{type:"button",className:"canvas-tint-toggle",ariaLabel:"Tint",role:"switch"}),tintReset=iconButton("reset","Reset tint");
+ const tintSwitch=el("button",{type:"button",className:"canvas-tint-toggle",ariaLabel:"Tint"}),tintReset=iconButton("reset","Reset tint");tintSwitch.setAttribute("role","switch");
  const closeBtn=iconButton("x","Close color selector"),options=el("div",{className:"picker-options"}),ends=el("div",{className:"picker-options"});
  const map=el("div",{className:"picker-map"},el("div",{className:"canvas-color-white"}),el("div",{className:"canvas-color-black"}),el("span",{className:"canvas-color-marker"}));
  const hue=el("input",{type:"range",min:"0",max:"360",step:"1",className:"picker-hue",ariaLabel:"Hue"});
