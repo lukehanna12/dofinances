@@ -37,12 +37,14 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.match(css,/background:#000;border:0;color:#fff/);
   assert.match(css,/studio-template-search-glass/);
   assert.match(css,/\.studio-template-search \.public-projects-search-button\{[^}]*animation:none;transform:none;opacity:1;/);
-  assert.match(css,/font-size:1\.75em/);
+  assert.match(css,/font-size:1\.3125em/);
   assert.match(css,/font-size:2em/);
+  assert.match(css,/studio-template-watermark/);
+  assert.match(renderer,/drawTemplateSearch\(encoder,"route-only"\)/);
   assert.match(css,/translate:0 var\(--studio-template-badge-offset,9px\)/);
   assert.doesNotMatch(css,/--studio-template-line-scales|scaleX\(/);
   const sizing=readFileSync(join(studio,"assets/public-projects-title.js"),"utf8");
-  assert.match(sizing,/Math\.max\(widths\[0\]\*1\.75,widths\[1\]\*2\)/);
+  assert.match(sizing,/Math\.max\(widths\[0\]\*1\.3125,widths\[1\]\*2\)/);
   const screen=readFileSync(join(studio,"assets/mosaic-screen-clock.js"),"utf8");
   assert.match(screen,/mixedClockLines/);assert.doesNotMatch(screen,/ctx\.scale\(sx,1\)/);
   for(const asset of ["project-template-topbar-worker.mjs","project-template-topbar-fallback.js","studio-topbar-window-api.mjs"])assert.equal(existsSync(join(studio,"assets",asset)),false);

@@ -17,7 +17,7 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
  let source=null,searchGroup=null,attachment=null,frameKey="",lastPipeline=null,readbackKey="";
  function releaseSource(){source?.destroy();source=null;searchGroup=null;}
  function hide(){canvas.hidden=true;delete bar.dataset.studioTopbarSearchReady;frameKey="";readbackKey="";releaseSource();attachment?.destroy();attachment=null;}
- function draw(encoder,{pipeline,entries,dpr,audit}){
+ function draw(encoder,{pipeline,entries,dpr,audit,framePath}){
   const width=bar.clientWidth,height=bar.clientHeight;
   if(!(width>0&&height>0))return;
   const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr));
@@ -40,6 +40,7 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   if(next===frameKey&&!canvas.hidden)return;
   frameKey=next;
   if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+  canvas.hidden=false;
   if(offscreen&&(!attachment||attachment.width!==w||attachment.height!==h)){
    attachment?.destroy();attachment=device.createTexture({size:[w,h],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   }
@@ -67,7 +68,7 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
    },error=>{sample.destroy();audit.projectTemplateHeaderReadbackError=String(error);}));
   }
   canvas.hidden=false;bar.dataset.studioTopbarSearchReady="shared-projects-glass";
-  audit.projectTemplateSearch={pipeline:"shared-webgpu-glassPipeline",material:"public-projects-clear",source:"solid black CSS substrate",instances:count};
+  audit.projectTemplateSearch={pipeline:"shared-webgpu-glassPipeline",material:"public-projects-clear",source:"solid black CSS substrate",instances:count,framePath,frames:(audit.projectTemplateSearch?.frames||0)+1};
  }
  return {draw,hide,invalidate(){searchGroup=null;},dispose(){hide();for(const b of [searchGlobals,searchTiles,searchTints,searchMaterial,searchRegions,searchIcons])b.destroy();canvas.remove();}};
 }

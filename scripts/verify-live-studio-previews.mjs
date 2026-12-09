@@ -88,10 +88,10 @@ try{
     const cpu=process.env.DOFINANCES_SMOKE_NO_GPU==="1";
     await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
     await until('!!document.querySelector("[data-project-detail=project-template].is-settled")',"Template route mounted",360);
-    const layout='(()=>{const t=document.querySelector("[data-project-detail-clock]"),lines=[...t.querySelectorAll(".project-showcase-title-line")],b=document.querySelector(".project-detail-badges"),br=b.getBoundingClientRect(),r=lines.map(n=>n.getBoundingClientRect()),size=parseFloat(getComputedStyle(t).fontSize);return {base:size,ratios:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)/size),transforms:lines.map(n=>getComputedStyle(n).transform),aligned:r.every(x=>Math.abs(x.left-br.left)<.5),stacked:r[0].bottom<=r[1].top+.5&&r[1].bottom<=br.top+.5,fit:r[1].right<=innerWidth+.5};})()';
+    const layout='(()=>{const t=document.querySelector("[data-project-detail-clock]"),lines=[...t.querySelectorAll(".project-showcase-title-line")],b=document.querySelector(".project-detail-badges"),br=b.getBoundingClientRect(),r=lines.map(n=>n.getBoundingClientRect()),size=parseFloat(getComputedStyle(t).fontSize);return {base:size,ratios:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)/size),transforms:lines.map(n=>getComputedStyle(n).transform),aligned:r.every(x=>Math.abs(x.left-br.left)<.5),stacked:r[0].top<r[1].top&&r[1].bottom<=br.top+.5,fit:r[1].right<=innerWidth+.5};})()';
     function verifyTitle(q){
       assert.deepEqual(q.transforms,["none","none"]);assert.ok(q.aligned&&q.stacked&&q.fit,JSON.stringify(q));
-      assert.ok(Math.abs(q.ratios[0]-1.75)<.0001&&Math.abs(q.ratios[1]-2)<.0001,JSON.stringify(q));
+      assert.ok(Math.abs(q.ratios[0]-1.3125)<.0001&&Math.abs(q.ratios[1]-2)<.0001,JSON.stringify(q));
     }
     await until('!!document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredFont',"Actual font measured");
     verifyTitle(await evalJS(layout));
@@ -110,12 +110,17 @@ try{
     const gap=await evalJS('(()=>{const t=document.querySelector("[data-project-detail-clock]"),l=t.lastElementChild,b=document.querySelector(".project-detail-badges"),s=getComputedStyle(l),r=l.getBoundingClientRect(),c=document.createElement("canvas").getContext("2d");c.font=s.fontStyle+" "+s.fontWeight+" "+s.fontSize+" "+s.fontFamily;c.letterSpacing=s.letterSpacing;const m=c.measureText(l.textContent),baseline=(r.height-m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2+m.fontBoundingBoxAscent,below=r.height-baseline-m.actualBoundingBoxDescent,original=parseFloat(getComputedStyle(t.parentElement).marginBottom)+below;return {actual:b.getBoundingClientRect().top-r.top-baseline-m.actualBoundingBoxDescent,expected:2*original};})()');
     assert.ok(Math.abs(gap.actual-gap.expected)<.1,JSON.stringify(gap));
     const header='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {x:r.x,y:r.y,w:r.width,h:r.height,line:l.top,lineHeight:l.height,position:getComputedStyle(b).position};})()';
+    const water=await evalJS('(()=>{const r=document.querySelector("#public-route-content"),f=document.querySelector(".studio-template-watermark");return {top:f.getBoundingClientRect().top,viewport:r.getBoundingClientRect().bottom,inside:!!f.closest("[data-project-detail=project-template]"),position:getComputedStyle(f).position};})()');
+    assert.ok(water.inside&&water.position!=="fixed"&&water.top>water.viewport,"Watermark belongs to page end");
     const initial=await evalJS(header);assert.equal(initial.y,0);assert.equal(initial.h,44);assert.equal(initial.line,"46px");assert.equal(initial.lineHeight,"2px");assert.equal(initial.position,"fixed");
     for(const y of [120,240,0]){
       await evalJS('document.getElementById("public-route-content").scrollTop='+y);
       await until('Math.abs(document.getElementById("public-route-content").scrollTop-'+y+')<2',"Template scroll "+y);
       assert.deepEqual(await evalJS(header),initial);
     }
+    await evalJS('document.getElementById("public-route-content").scrollTop=document.getElementById("public-route-content").scrollHeight');
+    await until('document.querySelector(".studio-template-watermark").getBoundingClientRect().bottom<=innerHeight+1',"Watermark scrolls into view at page end");
+    await evalJS('document.getElementById("public-route-content").scrollTop=0');
     if(!cpu){
       await evalJS('document.querySelector("[data-studio-template-search]").click()');
       await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===2',"Shared expanded input");
@@ -1491,9 +1496,9 @@ try{
   await evalJS('window.__studioTemplateShell=document.getElementById("cta6-mosaic");window.__studioTemplateDismiss=null;window.addEventListener("dofinances:home-dismiss",e=>{window.__studioTemplateDismiss=e.detail.durationMs},{once:true});document.querySelector("[data-studio-projects-clock]").click()');
   assert.equal(await evalJS("window.__studioTemplateDismiss"),440);
   await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Studio project template enters");
-  const templateTitleLayout=await evalJS(`(()=>{const t=document.querySelector('[data-project-detail="project-template"] .project-showcase-title'),ls=[...t.querySelectorAll(".project-showcase-title-line")],b=t.closest(".project-showcase-upper").querySelector(".project-detail-badges"),rs=ls.map(n=>n.getBoundingClientRect()),br=b.getBoundingClientRect(),base=parseFloat(getComputedStyle(t).fontSize);return {words:ls.map(n=>n.textContent),transforms:ls.map(n=>getComputedStyle(n).transform),ratios:ls.map(n=>parseFloat(getComputedStyle(n).fontSize)/base),lefts:[rs[0].left,rs[1].left,br.left],vertical:rs[0].bottom<=rs[1].top+.5&&rs[1].bottom<=br.top+.5,inside:rs[1].right<=t.closest(".project-detail-hero").getBoundingClientRect().right+.5};})()`);
+  const templateTitleLayout=await evalJS(`(()=>{const t=document.querySelector('[data-project-detail="project-template"] .project-showcase-title'),ls=[...t.querySelectorAll(".project-showcase-title-line")],b=t.closest(".project-showcase-upper").querySelector(".project-detail-badges"),rs=ls.map(n=>n.getBoundingClientRect()),br=b.getBoundingClientRect(),base=parseFloat(getComputedStyle(t).fontSize);return {words:ls.map(n=>n.textContent),transforms:ls.map(n=>getComputedStyle(n).transform),ratios:ls.map(n=>parseFloat(getComputedStyle(n).fontSize)/base),lefts:[rs[0].left,rs[1].left,br.left],vertical:rs[0].top<rs[1].top&&rs[1].bottom<=br.top+.5,inside:rs[1].right<=t.closest(".project-detail-hero").getBoundingClientRect().right+.5};})()`);
   assert.deepEqual(templateTitleLayout.words,["Project","Template"]);assert.deepEqual(templateTitleLayout.transforms,["none","none"]);
-  assert.ok(Math.abs(templateTitleLayout.ratios[0]-1.75)<.0001&&Math.abs(templateTitleLayout.ratios[1]-2)<.0001,"Actual font sizes");
+  assert.ok(Math.abs(templateTitleLayout.ratios[0]-1.3125)<.0001&&Math.abs(templateTitleLayout.ratios[1]-2)<.0001,"Actual font sizes");
   assert.ok(templateTitleLayout.lefts.every(x=>Math.abs(x-templateTitleLayout.lefts[0])<.5),"Title and badges share a left edge");
   assert.ok(templateTitleLayout.vertical&&templateTitleLayout.inside,"Stacked title fits before badges");
   await until('!!document.querySelector("#global-menu [data-studio-template-search]")',"Template reuses project search");

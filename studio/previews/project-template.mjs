@@ -186,7 +186,7 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
 `;
  writeFileSync(entry,detail);
  // Measure unmodified glyph advances at 100px, then compute a responsive
- // base size for real 1.75em and 2em font sizes. No horizontal transforms.
+ // base size for real 1.3125em and 2em font sizes. No horizontal transforms.
  const titlePath=join(assets,"public-projects-title.js");
  let titleSource=readFileSync(titlePath,"utf8");
  titleSource=once(titleSource,'   title.style.fontSize="100px";',`   const template=root.dataset.projectDetail==="project-template"&&lines.length===2;
@@ -196,7 +196,7 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
    if(template)delete title.dataset.studioTemplateMeasuring;`);
  titleSource=once(titleSource,'     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));',`     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));
      if(template){
-      const width=Math.max(widths[0]*1.75,widths[1]*2);
+      const width=Math.max(widths[0]*1.3125,widths[1]*2);
       card.style.setProperty("--studio-template-title-fit",String(100/(width+cap)));
      }`);
  titleSource=once(titleSource,'   const value=projectDetailInkLineHeight(size,lines.map(line=>ctx.measureText(line.textContent)))+"px";',`   if(hero.dataset.projectSlug==="project-template"){
@@ -205,6 +205,10 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
      ctx.font=s.fontStyle+" "+s.fontWeight+" "+s.fontSize+" "+s.fontFamily;
      if("letterSpacing" in ctx)ctx.letterSpacing=s.letterSpacing==="normal"?"0px":s.letterSpacing;
      const metrics=ctx.measureText(line.textContent);
+     if(line===lines[0]){
+      const y=ctx.measureText("P").actualBoundingBoxAscent*.2+"px";
+      if(line.style.getPropertyValue("--studio-project-drop")!==y)line.style.setProperty("--studio-project-drop",y);
+     }
      const height=projectDetailInkLineHeight(fontSize,[metrics]);
      const h=height+"px";
      if(line===lines.at(-1)){
@@ -223,6 +227,7 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
  // The real detail back chip owns the route while mounted. The standalone
  // Studio opener is not a route pane, so hide its dormant DOM and canvas.
  writeFileSync(join(assets,"studio-project-template.css"),`
+@import url("/assets/project-template-layout-editor.css");
 body:has(.public-project-detail:is([data-project-detail="project-template"],[data-project-detail="themes"])) :is(#studio-preview-toggle,#studio-sidebar-glass){display:none!important}
 body[data-studio-detail-route]:not(:has(.public-project-detail)) > #public-route-content[hidden]{display:block!important;background:#262521;pointer-events:none}
 body[data-studio-detail-route] .public-project-detail:not(.is-exiting) .project-detail-hero,
@@ -339,13 +344,20 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
 .public-project-detail[data-project-detail="project-template"] .project-showcase-title-line{
   transform:none;letter-spacing:-.035em;line-height:var(--studio-template-ink-height,1.15em);
 }
-.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(1){font-size:1.75em}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(1){font-size:1.3125em;translate:0 var(--studio-project-drop,0px)}
 .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(2){font-size:2em}
 .public-project-detail[data-project-detail="project-template"] .project-detail-badges{
   margin-inline-start:var(--studio-template-heading-x);
   translate:0 var(--studio-template-badge-offset,9px);
   max-width:calc(100% - var(--studio-template-heading-x));
 }
+/* Route-owned copyright: the last item in the actual scrolling page. */
+.public-project-detail[data-project-detail="project-template"] > .studio-template-watermark{
+  display:block;position:relative;box-sizing:border-box;width:100%;padding:16px 24px 17px;
+  text-align:right;background:#050505;color:rgba(255,255,255,.24);
+  font:400 12px/1.4 "Geist Variable",Arial,sans-serif;pointer-events:none;
+}
+body[data-studio-detail-route="project-template"] > .workspace-footer{display:none!important}
 /* Neutralize the non-glass metadata chips only; preserve the glass hero artwork. */
 .public-projects-root.public-project-detail[data-project-detail="project-template"] .project-detail-badge{
   --detail-badge-bg:#202020;--detail-badge-color:#f5f5f5;

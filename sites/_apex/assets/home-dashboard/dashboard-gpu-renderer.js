@@ -2609,13 +2609,7 @@ async function initialize(){
       if(OFFSCREEN_CI)audit.offscreenRouteFrames=(audit.offscreenRouteFrames||0)+1;
     }
     drawStudioSidebar(encoder,panes);
-    if(rendererProfile.templateTopbarActive?.(document.body)){
-      templateTopbarActive=true;
-      if(!templateTopbar)templateTopbar=rendererProfile.createTemplateTopbar({device,format,continuous:!!continuous,offscreen:OFFSCREEN_CI,mipPipeline,wake:requestRender});
-      if(templateTopbarEntries)templateTopbar?.draw(encoder,{pipeline:glassPipeline,entries:templateTopbarEntries,dpr,audit});
-    }else if(templateTopbarActive){
-      templateTopbar?.hide();templateTopbarActive=false;delete audit.projectTemplateSearch;delete audit.projectTemplateHeaderReadback;
-    }
+    drawTemplateSearch(encoder,"full");
     device.queue.submit([encoder.finish()]);
     audit.storageUploads=storageWriter.stats();
     audit.frameCount++;
@@ -2735,6 +2729,15 @@ async function initialize(){
     audit.projectRetained={...retainedStats};
     return true;
   }
+  function drawTemplateSearch(encoder,framePath){
+    if(rendererProfile.templateTopbarActive?.(document.body)){
+      templateTopbarActive=true;
+      if(!templateTopbar)templateTopbar=rendererProfile.createTemplateTopbar({device,format,continuous:!!continuous,offscreen:OFFSCREEN_CI,mipPipeline,wake:requestRender});
+      if(templateTopbarEntries)templateTopbar?.draw(encoder,{pipeline:glassPipeline,entries:templateTopbarEntries,dpr,audit,framePath});
+    }else if(templateTopbarActive){
+      templateTopbar?.hide();templateTopbarActive=false;delete audit.projectTemplateSearch;delete audit.projectTemplateHeaderReadback;
+    }
+  }
   function renderAuthOnly(){
     if(!authContext||!instanceCount||stopped)return false;
     if(!optics.ensure())return false;
@@ -2769,6 +2772,7 @@ async function initialize(){
       else pass.draw(6,activeRoutePaneCount,0,tileCount);
       pass.end();
     }
+    drawTemplateSearch(encoder,"route-only");
     device.queue.submit([encoder.finish()]);
     audit.storageUploads=storageWriter.stats();
     audit.frameCount++;
