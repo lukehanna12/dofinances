@@ -153,8 +153,9 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
 `+host.slice(iconEnd);
  // Ensure the linked fragment cannot silently recover its historical
  // optical evaluator if a future host shader changes.
- const fragment=host.slice(host.indexOf("fn fsGlass("));
- if(/\\b(?:clockTextBase|clockTextVibrancy|regularFace|clearFace)\\s*\\(/.test(fragment))throw Error("Studio fragment still calls legacy optics");
+ const [fragmentStart,,fragmentEnd]=functionRange(host,"fsGlass");
+ const fragment=host.slice(fragmentStart,fragmentEnd);
+ if(/\b(?:clockTextBase|clockTextVibrancy|regularFace|clearFace)\s*\(/.test(fragment))throw Error("Studio fragment still calls legacy optics");
  // Only lpAirQuery constructs these full-coverage calls. External coverage
  // remains in the host compositor exactly as before.
  if(opaque&&!prelinked)throw Error("Opaque linkage requires the qualified library linker");
