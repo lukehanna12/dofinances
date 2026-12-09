@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {paddedObjectBounds,containsPoint,cornerResize,measureObjectInk,projectObjectInk,unionObjectInk} from "../studio/previews/canvas-object-geometry.js";
+import {paddedObjectBounds,objectDragBounds,containsPoint,cornerResize,measureObjectInk,projectObjectInk,unionObjectInk} from "../studio/previews/canvas-object-geometry.js";
 import {CANVAS_WALLPAPERS} from "../studio/previews/canvas-wallpapers.js";
 
 test("selection uses constant equal eight pixel screen-space clearance",()=>{
@@ -10,6 +10,15 @@ test("selection uses constant equal eight pixel screen-space clearance",()=>{
  assert.equal(containsPoint(b,{x:92,y:42}),true);
  assert.equal(containsPoint(b,{x:91.99,y:42}),false);
  assert.equal(containsPoint(b,{x:228,y:98.01}),false);
+});
+
+test("drag hit target extends seven screen pixels beyond the unchanged selection on every side",()=>{
+ const b=paddedObjectBounds({left:100,top:50,right:220,bottom:90,width:120,height:40});
+ const d=objectDragBounds(b);
+ assert.deepEqual(b,{left:92,top:42,right:228,bottom:98,width:136,height:56});
+ assert.deepEqual(d,{left:85,top:35,right:235,bottom:105,width:150,height:70});
+ for(const [x,y] of [[85,70],[235,70],[160,35],[160,105],[85,35],[235,105]])assert.equal(containsPoint(d,{x,y}),true);
+ for(const [x,y] of [[84.99,70],[235.01,70],[160,34.99],[160,105.01]])assert.equal(containsPoint(d,{x,y}),false);
 });
 
 test("corner resize preserves the opposing corner and clamps authored scale",()=>{

@@ -1,6 +1,9 @@
 // Constant screen-space clearance on the standard 8px design grid. Keep
 // the handle target independent of text size, DPR and the current zoom.
 export const OBJECT_PADDING=8;
+// Extra drag-only screen-space clearance beyond the visible selection box.
+export const OBJECT_DRAG_MARGIN=7;
+export function objectDragBounds(selection){return paddedObjectBounds(selection,OBJECT_DRAG_MARGIN);}
 export function paddedObjectBounds(r,p=OBJECT_PADDING){return {left:r.left-p,top:r.top-p,right:r.right+p,bottom:r.bottom+p,width:r.width+2*p,height:r.height+2*p};}
 export function containsPoint(r,{x,y}){return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;}
 export function cornerResize(r,origin,corner,start,end,scale){

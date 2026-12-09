@@ -162,6 +162,16 @@ try{
     await evalJS('document.activeElement.select()');await cmd("Input.insertText",{text:"Canvas edit"});
     await until('document.querySelector("[data-canvas-specimen]").textContent==="Canvas edit"',"Native typing updates specimen");
     await evalJS('document.activeElement.blur()');
+    // The invisible 7px drag band follows the visible box at the current zoom.
+    const boxPoints=await evalJS('(()=>{const r=document.querySelector(".canvas-object-box").getBoundingClientRect(),x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;return {inside:[{x:r.left-5,y},{x:r.right+5,y},{x,y:r.top-5},{x,y:r.bottom+5}],outside:{x:r.left-9,y}}})()');
+    for(const q of boxPoints.inside){await mouse("mouseMoved",q.x,q.y);await until('document.getElementById("canvas-viewport").dataset.objectCursor==="grab"',"Open grab cursor in extended margin");}
+    await mouse("mouseMoved",boxPoints.outside.x,boxPoints.outside.y);
+    await until('document.getElementById("canvas-viewport").dataset.objectCursor==="default"',"Outside drag margin remains default");
+    const beforeDrag=await camera(),margin=boxPoints.inside[0];
+    await mouse("mouseMoved",margin.x,margin.y);await mouse("mousePressed",margin.x,margin.y,"left",1);await mouse("mouseMoved",margin.x+20,margin.y+12,"left",1);
+    await until('getComputedStyle(document.getElementById("canvas-viewport")).cursor==="grabbing"',"Extended margin initiates drag");
+    await mouse("mouseReleased",margin.x+20,margin.y+12,"left",0);
+    await until('Math.abs(+document.getElementById("canvas-viewport").dataset.panX-'+(beforeDrag.x+20)+')<1&&Math.abs(+document.getElementById("canvas-viewport").dataset.panY-'+(beforeDrag.y+12)+')<1',"Extended margin pans object");
     p=await point(".canvas-corner-thumb[data-corner=se]");
     await mouse("mouseMoved",p.x,p.y);await mouse("mousePressed",p.x,p.y,"left",1);await mouse("mouseMoved",p.x+60,p.y+45,"left",1);await mouse("mouseReleased",p.x+60,p.y+45,"left",0);
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.fields.scale>1.05',"Corner resize");

@@ -36,7 +36,8 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     }
     const router=readFileSync(join(dir,"assets/public-home-transition.js"),"utf8");
     assert.match(router,/\["\/project-template",\{module:"\/assets\/public-projects-entry.js"/);
-    assert.match(router,/void openRoute\("\/project-template",\{push:true\}\)/);
+    assert.match(router,/requestStudioNavigation\(new URL\("\/project-template"\+location.search,location.origin\)\)/);
+    assert.match(router,/installStudioNavigation\(document.getElementById\("studio-preview-sidebar"\),requestStudioNavigation\)/);
     assert.doesNotMatch(router,/\["\/(?:login|projects)",\{/);
     assert.match(router,/history.replaceState\(\{dofinancesPublic:true\},"","\/landing-page"\)/);
     for(const page of ["landing-page","canvas","project-template","themes"]){

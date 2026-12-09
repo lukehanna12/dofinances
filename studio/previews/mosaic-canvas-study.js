@@ -1,6 +1,6 @@
 import {iconButton,mountColorPopover,hsvToRGB} from "./canvas-controls.js";
 import {CANVAS_WALLPAPERS} from "./canvas-wallpapers.js";
-import {paddedObjectBounds,containsPoint,cornerResize,measureObjectInk,projectObjectInk,unionObjectInk} from "./canvas-object-geometry.js";
+import {paddedObjectBounds,objectDragBounds,containsPoint,cornerResize,measureObjectInk,projectObjectInk,unionObjectInk} from "./canvas-object-geometry.js";
 // Canvas-only visual qualification. The source image is registered in the
 // actual WebGPU scene, never painted over a finished glass result.
 const KEY="dofinances.studio.canvas.backdrop.v2";
@@ -166,6 +166,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  }
  function objectRect(){return unionObjectInk(inkRects());}
  function bounds(){return paddedObjectBounds(objectRect());}
+ function dragBounds(){return objectDragBounds(bounds());}
  function textAt(q){return inkRects().findIndex(r=>containsPoint(r,q));}
  function editorRect(){return specimen.children[editCell]?.getBoundingClientRect()||layoutRect();}
 
@@ -178,7 +179,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   if(lastPointer)cursorAt(lastPointer);
  }
  function select(value){selected=value;box.hidden=!value;surface.dataset.selected=String(value);if(!value){editor.blur();editor.hidden=true;}updateBox();}
- function cursorAt(e){const q={x:e.clientX,y:e.clientY};surface.dataset.objectCursor=!containsPoint(bounds(),q)?"default":textAt(q)>=0?(selected?"text":"pointer"):"grab";}
+ function cursorAt(e){const q={x:e.clientX,y:e.clientY};surface.dataset.objectCursor=!containsPoint(dragBounds(),q)?"default":textAt(q)>=0?(selected?"text":"pointer"):"grab";}
  function openEditor(e){
   editor.value=String(readText?.()??"");editCell=e?Math.max(0,textAt({x:e.clientX,y:e.clientY})):0;editor.hidden=false;updateBox();editor.focus({preventScroll:true});
   let index=editor.value.length;
@@ -219,7 +220,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  surface.addEventListener("pointerdown",e=>{
   if(e.button!==0||pointers.size>=2||e.target===editor)return;
   const q={x:e.clientX,y:e.clientY},corner=e.target.dataset.corner;
-  if(!corner&&!containsPoint(bounds(),q)){select(false);return;}
+  if(!corner&&!containsPoint(dragBounds(),q)){select(false);return;}
   select(true);e.preventDefault();surface.dataset.pointerFocus="true";surface.focus({preventScroll:true});
   pointers.set(e.pointerId,q);surface.setPointerCapture(e.pointerId);
   if(pointers.size===1){const r=layoutRect();drag={start:q,corner,rect:objectRect(),origin:{x:r.left+r.width/2,y:r.top+r.height/2},view:{...view},scale:Number(readScale?.()??1),edit:!corner&&textAt(q)>=0,moved:false};}else if(drag)drag.pinch=true;
