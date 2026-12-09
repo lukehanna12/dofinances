@@ -4,6 +4,7 @@ import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
 import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
+import {mountLP26Controls} from "./canvas-lp26-controls.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
@@ -194,7 +195,7 @@ export function mountCanvasLab(){
  function commit(){deferPersistence();if(!pending)pending=requestAnimationFrame(()=>{pending=0;apply();});}
  const panel=el("section",{id:"studio-mosaic-lab",ariaLabel:"Material settings"}),status=el("p",{role:"status",hidden:true});
  const openKey="dofinances.studio.canvas.inspector.v1";
- let pageIndex=0, pages=[], anchor=null, reflowFrame=0, inspectorMotion=null, initialized=false;
+ let pageIndex=0, pages=[], anchor=null, reflowFrame=0, inspectorMotion=null, initialized=false,libraryControls=null;
  const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
  function finishInspectorMotion(){
   if(inspectorMotion){const motion=inspectorMotion;inspectorMotion=null;motion.onfinish=null;motion.cancel();}
@@ -207,7 +208,7 @@ export function mountCanvasLab(){
   const from=animate?drawer.getBoundingClientRect().height:0,hadFocus=panel.contains(document.activeElement);
   if(changed&&inspectorMotion)finishInspectorMotion();
   toggle.hidden=true;drawer.inert=false;
-  drawer.dataset.open=String(open);panel.hidden=panel.inert=!open;
+  drawer.dataset.open=String(open);panel.hidden=panel.inert=!open;libraryControls?.setActive(open&&current==="tint");
   expand.hidden=popped||open;expand.setAttribute("aria-expanded",String(open));collapse.setAttribute("aria-expanded",String(open));
   toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-pressed",String(open));
   if(!open&&hadFocus)expand.focus({preventScroll:true});
@@ -246,7 +247,7 @@ export function mountCanvasLab(){
  const advanced=el("input",{type:"checkbox",ariaLabel:"Show advanced"});
  const advancedLabel=el("label",{className:"canvas-advanced-toggle"},el("span",{textContent:"Show advanced"}),advanced);
  try{advanced.checked=sessionStorage.getItem("dofinances.studio.canvas.advanced")==="true";}catch{}
- function syncAdvanced(){panel.dataset.showAdvanced=String(advanced.checked);try{sessionStorage.setItem("dofinances.studio.canvas.advanced",String(advanced.checked));}catch{}}
+ function syncAdvanced(){panel.dataset.showAdvanced=String(advanced.checked);libraryControls?.setAdvanced(advanced.checked);try{sessionStorage.setItem("dofinances.studio.canvas.advanced",String(advanced.checked));}catch{}}
  advanced.onchange=syncAdvanced;syncAdvanced();
  const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-actions"},...(popped?[reset,close]:[collapse,pop])));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
@@ -267,6 +268,7 @@ export function mountCanvasLab(){
   advancedLabel.hidden=current==="backdrop";
   panel.setAttribute("aria-label",groups.find(g=>g.key===current)?.title||"Material settings");
   for(const g of groups)g.page.hidden=g.key!==current;
+  libraryControls?.setActive(current==="tint"&&drawer.dataset.open==="true");
   paginate();syncNav();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
  function activate(key,open=true){if(current!==key){current=key;pageIndex=0;anchor=null;}railSelected=true;if(open)setOpen(true);showPages();}
@@ -302,6 +304,7 @@ export function mountCanvasLab(){
   const preferred=pages.flat().find(n=>n.contains(focus))||anchor;
   delete panel.dataset.paginated;
   for(const n of panel.querySelectorAll("[data-canvas-page-item]")){delete n.dataset.canvasPageItem;n.removeAttribute("data-canvas-page-hidden");}
+  if(current==="tint"){pages=[[]];showControlPage(0);return;}
   const rows=pageItems(group.page.querySelector(".mosaic-simple-grid"));
   for(const n of rows)n.dataset.canvasPageItem="";
   panel.dataset.paginated="true";
@@ -361,15 +364,16 @@ export function mountCanvasLab(){
   textField(text,"Bold","bold","checkbox");textField(text,"Italic","italic","checkbox");textField(text,"Underline","underline","checkbox");
   slider(text,"Scale","scale",.25,3,.01,"Geometry scale multiplier.","fields");
  }
- const tint=group("tint","Tint");
- if(popped){
-  const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color",hidden:true,tabIndex:-1}),colorTrigger=el("button",{type:"button",className:"canvas-picker-field-trigger",ariaLabel:"Choose tint color"});color.setAttribute("aria-hidden","true");row(tint,"Enable tint","",tintOn);const colorRow=row(tint,"Tint color","",colorTrigger);colorRow.append(color);
-  tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};const picker=mountColorPopover({trigger:colorTrigger,label:"Tint and color",signal,read:()=>({kind:"tint",first:model.tint.hex,second:model.tint.second,dual:model.tint.dual,alpha:model.tint.alpha,angle:model.tint.angle,strength:model.tint.strength,depth:model.tint.depth}),write:patch=>{for(const [k,v] of Object.entries(patch))model.tint[k==="first"?"hex":k]=v;model.tint.enabled=true;sync();commit();}});
-   const paint=()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;colorTrigger.style.setProperty("--picker-chip",model.tint.dual?"linear-gradient(90deg,"+model.tint.hex+","+model.tint.second+")":model.tint.hex);colorTrigger.textContent=model.tint.dual?"Two colors":model.tint.hex.toUpperCase();picker.refresh();};paint.dispose=()=>picker.dispose();painters.push(paint);
-  slider(tint,"Tint opacity","alpha",0,1,.01,"0 is clear; 1 is full tint.","tint");
- }
- slider(tint,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
+ const tint=group("tint","Controls");
+ libraryControls=mountLP26Controls(tint,{signal});libraryControls.setAdvanced(advanced.checked);
  const edge=group("edge","Edges");
+ if(popped){
+  const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color",hidden:true,tabIndex:-1}),colorTrigger=el("button",{type:"button",className:"canvas-picker-field-trigger",ariaLabel:"Choose tint color"});color.setAttribute("aria-hidden","true");row(edge,"Enable tint","",tintOn);const colorRow=row(edge,"Tint color","",colorTrigger);colorRow.append(color);
+  tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};const picker=mountColorPopover({trigger:colorTrigger,label:"Tint and color",signal,read:()=>({kind:"tint",enabled:model.tint.enabled,first:model.tint.hex,second:model.tint.second,dual:model.tint.dual,alpha:model.tint.alpha,angle:model.tint.angle,strength:model.tint.strength,depth:model.tint.depth}),write:patch=>{for(const [k,v] of Object.entries(patch))model.tint[k==="first"?"hex":k]=v;if(!Object.hasOwn(patch,"enabled"))model.tint.enabled=true;sync();commit();}});
+   const paint=()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;colorTrigger.style.setProperty("--picker-chip",model.tint.dual?"linear-gradient(90deg,"+model.tint.hex+","+model.tint.second+")":model.tint.hex);colorTrigger.textContent=model.tint.dual?"Two colors":model.tint.hex.toUpperCase();picker.refresh();};paint.dispose=()=>picker.dispose();painters.push(paint);
+  slider(edge,"Tint opacity","alpha",0,1,.01,"0 is clear; 1 is full tint.","tint");
+ }
+ slider(edge,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
  slider(edge,"Intensity","intensity",0,2,.01,"Brightness of the highlight.");slider(edge,"Thickness","thickness",.05,4,.01,"Width of the highlight band.");slider(edge,"Falloff","falloff",.1,4,.01,"How sharply the highlight fades.");slider(edge,"Light gain","gain",0,1.8,.01,"Fixed illumination strength.","fields");
  const optics=group("optics","Optics");
  slider(optics,"Refraction","refractionStrength",0,3,.01,"Displacement of the backdrop.");slider(optics,"Depth","refractionDepth",.05,4,.01,"Depth of the refractive envelope.");slider(optics,"Blur offset","blur",-8,8,.1,"Changes the source mip level.");slider(optics,"Exposure","exposure",0,4,.01,"Brightness of sampled background.");
@@ -378,7 +382,7 @@ export function mountCanvasLab(){
  let backdropHost=null;if(!popped){tabs.append(el("hr"));backdropHost=group("backdrop","Backdrop");}
  function sync(){for(const paint of painters)paint();}
  if(!popped){
-  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text,tintHost:tint}));
+  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text}));
   rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
   [...rail.querySelectorAll("button")].slice(0,9).forEach((button,i)=>button.setAttribute("aria-keyshortcuts","Meta+Shift+"+(i+1)));
   window.addEventListener("dofinances:canvas-layout",()=>apply(true),{signal});

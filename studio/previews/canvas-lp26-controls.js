@@ -116,7 +116,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
   if(!api||!c.state||!active||!c.stage.getClientRects().length)return;
   try{const {layout,W,H}=layoutFor(c);c.layout=layout;c.stage.style.height=H+"px";paintLabels(c,layout);
    const key=JSON.stringify([W,H,layout,c.cfg.optics,c.cfg.glass,c.cfg.sourceScale,c.cfg.edr,c.cfg.captured]);
-   if(key!==c.last){c.last=key;queue(c,layout,W,H);}
+   if(key!==c.last&&isVisible(c)){c.last=key;queue(c,layout,W,H);}
   }catch(e){c.error.hidden=false;c.error.textContent=String(e.message||e);}
  }
  function motion(c){const s=c.state;return s&&(s.motion!=="none"||s.phase==="closing"||s.tracking||stamp()-s.thumbStart<.6);}
@@ -147,7 +147,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
   for(const x of cards.values()){if(x!==c&&x.state?.phase==="open")dispatch(x,"dismiss");x.card.dataset.expanded=String(x.entry.id===selected);x.head.setAttribute("aria-expanded",String(x.entry.id===selected));x.settings.hidden=x.entry.id!==selected;}
   refreshVisible();
  }
- function refreshVisible(){if(!active)return;requestAnimationFrame(()=>{if(!active||disposed)return;for(const c of cards.values())if(isVisible(c)){c.last="";paint(c);}pump();});}
+ function refreshVisible(){if(!active)return;requestAnimationFrame(()=>{if(!active||disposed)return;for(const c of cards.values())if(isVisible(c))paint(c);pump();});}
  function field(c,parent,name,key,type,opts={},isAdvanced=false){
   const label=el("span",{className:"lp26-field-title",textContent:name}),row=el("label",{className:"lp26-field"+(isAdvanced?" lp26-advanced-field":"")},label);
   let input;
@@ -236,5 +236,5 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
  reduced.addEventListener("change",()=>{for(const c of cards.values())rebuild(c);},{signal:ownSignal});
  const dispose=()=>{if(disposed)return;disposed=true;active=false;lifetime.abort();observer.disconnect();if(raf)cancelAnimationFrame(raf);worker?.terminate();pending.clear();for(const c of cards.values())c.picker?.dispose();root.remove();};
  signal?.addEventListener("abort",dispose,{once:true});
- return {setActive(value){active=!!value;if(active){ensure();refreshVisible();animate();}else{pending.clear();if(raf){cancelAnimationFrame(raf);raf=0;}for(const c of cards.values())if(c.state?.tracking||c.state?.phase==="open")dispatch(c,"cancel");}},setAdvanced(value){advanced=!!value;root.dataset.advanced=String(advanced);for(const c of cards.values())c.advanced.hidden=!advanced;refreshVisible();},dispose};
+ return {setActive(value){active=!!value;if(active){ensure();for(const c of cards.values())c.last="";refreshVisible();animate();}else{pending.clear();if(raf){cancelAnimationFrame(raf);raf=0;}for(const c of cards.values())if(c.state?.tracking||c.state?.phase==="open")dispatch(c,"cancel");}},setAdvanced(value){advanced=!!value;root.dataset.advanced=String(advanced);for(const c of cards.values())c.advanced.hidden=!advanced;refreshVisible();},dispose};
 }
