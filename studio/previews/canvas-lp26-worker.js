@@ -40,9 +40,10 @@ self.onmessage=async({data:m})=>{
   if(!source||source.key!==m.sourceKey)throw Error("Canvas source generation mismatch");
   const {zoom,origin}=m.view,ratio=m.ratio,width=Math.round(m.width*ratio),height=Math.round(m.height*ratio),density=ratio*zoom;
   const scene=sceneFor(zoom),layout=layoutWithoutGlass(m.layout,m.cfg);
-  const rgba=await renderNativeControlFrame(layout,scene,{width,height,origin,density,samples:2},{backend:"cpu",bindings:bindings(layout,m.cfg,scene,zoom)});
+  const viewport={width,height,origin,density,samples:2},overrides=bindings(layout,m.cfg,scene,zoom);
+  const rgba=await renderNativeControlFrame(layout,scene,viewport,{backend:"cpu",bindings:overrides});
   // Transparent RGBA only; the actual Canvas remains visible underneath.
   const bytes=presentationRGBA8(rgba,width,height);
-  self.postMessage({id:m.id,card:m.card,revision:m.revision,sourceKey:m.sourceKey,width,height,bytes:bytes.buffer},[bytes.buffer]);
+  self.postMessage({id:m.id,card:m.card,revision:m.revision,sourceKey:m.sourceKey,width,height,bytes:bytes.buffer,receipt:{layout,viewport,source:{width:source.width,height:source.height,screenWidth:source.screenWidth,screenHeight:source.screenHeight},defaultBindings:Object.keys(overrides).length===0}},[bytes.buffer]);
  }catch(e){self.postMessage({id:m.id,card:m.card,revision:m.revision,sourceKey:m.sourceKey,error:String(e.message||e)});}
 };

@@ -95,7 +95,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,gallery,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
- let revision=0,sourceKey=null;
+ let revision=0,sourceKey=undefined;
  const publishSource=(url,fit)=>window.dispatchEvent(new CustomEvent("dofinances:canvas-source",{detail:{url,fit}}));
  const readColors=()=>cfg.backdrop==="gradient"?{kind:"gradient",first:cfg.gradientFirst,second:cfg.gradientSecond,rainbow:cfg.gradientRainbow}:cfg.backdrop==="bands"?{kind:"steps",first:cfg.stepsColor,rainbow:cfg.stepsRainbow}:cfg.backdrop==="checker"?{kind:"checker",first:cfg.checkerFirst,second:cfg.checkerSecond}:{kind:"flat",first:cfg.color};
  const writeColors=patch=>{const keys=cfg.backdrop==="gradient"?{first:"gradientFirst",second:"gradientSecond",rainbow:"gradientRainbow"}:cfg.backdrop==="bands"?{first:"stepsColor",rainbow:"stepsRainbow"}:cfg.backdrop==="checker"?{first:"checkerFirst",second:"checkerSecond"}:{first:"color"};for(const [k,v] of Object.entries(patch))if(keys[k])cfg[keys[k]]=v;sync();};

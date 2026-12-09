@@ -371,13 +371,15 @@ try{
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
     console.log("PASS: compact theme control, tint RGB/alpha, synchronized font family and reload persistence");
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
-    await until('document.querySelector(".lp26-control-library").dataset.libraryReady==="true"&&document.querySelector(\'.lp26-control-card[data-control=button] .lp26-preview\').dataset.rendered==="true"',"LP26 control library rendered",360);
     await evalJS('document.querySelector(\'.lp26-control-card[data-control=button] .lp26-card-heading\').click()');
+    await until('document.querySelector(".lp26-control-library").dataset.libraryReady==="true"&&document.querySelector("#lp26-canvas-object .lp26-preview:not([hidden])")?.dataset.rendered==="true"',"LP26 control rendered on Canvas",360);
+    assert.ok(await evalJS('document.body.dataset.canvasObject==="button"&&!document.querySelector(".lp26-control-library canvas")&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).visibility==="hidden"'),"Control replaces text on the canvas, never in inspector");
     await evalJS('(()=>{const n=document.querySelector(".canvas-advanced-toggle input");if(!n.checked)n.click()})()');
     await until('(()=>{const c=document.querySelector(".lp26-control-card[data-expanded=true]"),g=document.querySelector(".lp26-card-grid");return c&&Math.abs(c.getBoundingClientRect().width-g.getBoundingClientRect().width)<1&&!!c.querySelector(".lp26-advanced-fields:not([hidden])")})()',"Advanced card occupies complete inspector width");
     await evalJS('(()=>{const n=document.querySelector(".canvas-advanced-toggle input");if(n.checked)n.click()})()');
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
-    console.log("PASS: live native control gallery, native-rendered preview, advanced full-width card");
+    await until('document.body.dataset.canvasObject==="mosaic"&&document.getElementById("lp26-canvas-object").hidden',"Typography restores the original Canvas specimen");
+    console.log("PASS: live LP26 Canvas object, inspector icon selection, full-width settings and restored specimen");
 
 
     // Do not bypass the real canonical URL or reuse the older saved style.
@@ -544,7 +546,7 @@ try{
         const pages=await evalJS('Number(document.querySelector("#studio-mosaic-drawer").dataset.controlPages)');
         if(key==="tint"){
           const gallery=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.querySelector(".lp26-control-library"),r=p.getBoundingClientRect(),cards=[...p.querySelectorAll(".lp26-control-card")];return {pages:Number(d.dataset.controlPages),count:cards.length,overflowX:p.scrollWidth>p.clientWidth+1,scrollY:getComputedStyle(p).overflowY,inside:r.bottom<=d.getBoundingClientRect().bottom,pager:document.querySelector(".canvas-control-pages").hidden}})()');
-          assert.ok(gallery.pages===1&&gallery.count===6&&!gallery.overflowX&&gallery.scrollY==="auto"&&gallery.inside&&gallery.pager,JSON.stringify({width,height,gallery}));
+          assert.ok(gallery.pages===1&&gallery.count===7&&!gallery.overflowX&&gallery.scrollY==="auto"&&gallery.inside&&gallery.pager,JSON.stringify({width,height,gallery}));
         }
         const reached=new Set();
         const total=await evalJS('document.querySelectorAll("#studio-mosaic-lab [data-canvas-page-item]").length');

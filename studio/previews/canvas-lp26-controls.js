@@ -102,7 +102,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
    const c=cards.get(data.card);
    if(c&&data.revision===c.revision&&data.card===object&&data.sourceKey===scene?.key){
     if(data.error){c.stage.dataset.error="true";c.error.hidden=false;c.error.textContent=data.error;c.stage.dataset.rendered="false";}
-    else{const ctx=c.canvas.getContext("2d");c.canvas.width=data.width;c.canvas.height=data.height;ctx.putImageData(new ImageData(new Uint8ClampedArray(data.bytes),data.width,data.height),0,0);c.error.hidden=true;delete c.stage.dataset.error;c.stage.dataset.rendered="true";c.stage.dataset.frame=String(data.id);}
+    else{const ctx=c.canvas.getContext("2d");c.canvas.width=data.width;c.canvas.height=data.height;ctx.putImageData(new ImageData(new Uint8ClampedArray(data.bytes),data.width,data.height),0,0);c.error.hidden=true;delete c.stage.dataset.error;c.stage.dataset.rendered="true";c.stage.dataset.frame=String(data.id);c.stage.dataset.sourceGeneration=data.sourceKey;c.stage.__lp26Receipt=data.receipt;}
    }
    pump();
   };
@@ -188,7 +188,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
   object=id;selected=expand&&id!=="mosaic"?id:null;pending.clear();
   if(save)try{localStorage.setItem(OBJECT_KEY,id);}catch{}
   for(const c of cards.values()){
-   const open=c.entry.id===selected;c.card.dataset.expanded=String(open);c.card.dataset.selected=String(c.entry.id===object);c.head.setAttribute("aria-expanded",String(open));c.head.setAttribute("aria-pressed",String(c.entry.id===object));c.disclosure.inert=!open;c.disclosure.setAttribute("aria-hidden",String(!open));c.stage.hidden=c.entry.id!==object;c.last="";
+   const open=c.entry.id===selected;c.card.dataset.expanded=String(open);c.card.dataset.selected=String(c.entry.id===object);c.head.setAttribute("aria-expanded",String(open));c.head.setAttribute("aria-pressed",String(c.entry.id===object));c.disclosure.inert=!open;c.disclosure.setAttribute("aria-hidden",String(!open));c.stage.hidden=c.entry.id!==object;c.last="";if(c.entry.id===object){c.stage.dataset.rendered="false";c.canvas.getContext("2d").clearRect(0,0,c.canvas.width,c.canvas.height);}
   }
   mosaicHead.setAttribute("aria-pressed",String(id==="mosaic"));
   if(!popped){

@@ -987,7 +987,7 @@ body[data-studio-canvas=true] #studio-mosaic-lab .lp26-card-heading[aria-pressed
 .lp26-disclosure{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .45s cubic-bezier(.4,0,.2,1),opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s ease}
 .lp26-control-card[data-expanded=true] .lp26-disclosure{grid-template-rows:1fr;opacity:1;visibility:visible;transition-timing-function:cubic-bezier(.22,1,.36,1),cubic-bezier(.22,1,.36,1),ease}
 .lp26-disclosure-clip{min-height:0;overflow:hidden}
-#lp26-canvas-object{position:fixed;inset:0;z-index:2147483641;pointer-events:none}
+#lp26-canvas-object{position:fixed;inset:0;z-index:2147483642;pointer-events:none}
 #lp26-canvas-object[hidden],#lp26-canvas-object [hidden]{display:none!important}
 #lp26-canvas-object .lp26-preview{position:fixed;min-width:0;overflow:hidden;isolation:isolate;touch-action:none;user-select:none;cursor:pointer;pointer-events:auto;outline-offset:-2px;background:transparent;border:0;border-radius:0}
 #lp26-canvas-object .lp26-preview[data-kind=slider],#lp26-canvas-object .lp26-preview[data-kind=toggle],#lp26-canvas-object .lp26-preview[data-kind=glass-toggle]{cursor:ew-resize}

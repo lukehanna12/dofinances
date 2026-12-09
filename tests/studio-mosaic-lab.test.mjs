@@ -346,6 +346,12 @@ test("Canvas controls gallery models every pinned LP26 native render kind and va
  }
  assert.equal(OPTICAL_FIELDS.length,8);
  const lab=readFileSync(new URL("../studio/previews/mosaic-lab.js",import.meta.url),"utf8");
- assert.match(lab,/group\("tint","Controls"\)/);assert.match(lab,/libraryControls=mountLP26Controls\(tint,\{signal\}\)/);assert.match(lab,/if\(current==="tint"\)\{pages=\[\[\]\]/);
- const css=readFileSync(new URL("../studio/previews/canvas-controls.css",import.meta.url),"utf8");assert.match(css,/\.lp26-control-library\{[^}]*overflow-y:auto/);assert.match(css,/\.lp26-control-card\[data-expanded=true\]\{grid-column:1\/-1\}/);
+ assert.match(lab,/group\("tint","Controls"\)/);assert.match(lab,/libraryControls=mountLP26Controls\(tint,\{signal,popped\}\)/);assert.match(lab,/if\(current==="tint"\)\{pages=\[\[\]\]/);
+ const css=readFileSync(new URL("../studio/previews/canvas-controls.css",import.meta.url),"utf8");assert.match(css,/\.lp26-control-library\{[^}]*overflow-y:auto/);assert.match(css,/\.lp26-control-card\[data-expanded=true\] \.lp26-disclosure\{grid-template-rows:1fr/);
+ const controls=readFileSync(new URL("../studio/previews/canvas-lp26-controls.js",import.meta.url),"utf8"),worker=readFileSync(new URL("../studio/previews/canvas-lp26-worker.js",import.meta.url),"utf8");
+ assert.match(controls,/c.card.append\(c.head,c.disclosure\);grid.append\(c.card\);objectRoot.append\(c.stage\)/);
+ assert.match(controls,/dofinances:canvas-source/);assert.match(worker,/if\(cfg.sourceScale===0&&cfg.edr===1&&cfg.captured&&Object.values\(o\).every\(v=>v===1\)\)return \{\}/);
+ assert.match(worker,/renderNativeControlFrame\(layout,scene,viewport/);
+ assert.deepEqual(CONTROL_CATALOG.map(e=>[e.width,e.height]),[[68.5,24],[169.5,24],[184.5,36],[240,16],[94,24],[54,24]]);
+
 });
