@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync,existsSync} from "node:fs";
-import {suites,localSuites,httpSuites,liveSuites,liveLanes,schedule,tasksFor,root} from "../scripts/ci/suites.mjs";
+import {suites,localSuites,httpSuites,liveSuites,liveLanes,localLanes,schedule,tasksFor,root} from "../scripts/ci/suites.mjs";
 import {detailCases} from "../scripts/ci/detail-cases.mjs";
 import {runTasks,shouldRetry} from "../scripts/ci/runner.mjs";
 
@@ -45,6 +45,17 @@ test("balanced scheduling is deterministic, exhaustive, disjoint and matched to 
  assert.throws(()=>tasksFor("live",liveLanes));
  assert.throws(()=>tasksFor("typo"));
 });
+test("every sharded scenario remains mandatory; local fixtures are independently exhaustive",()=>{
+ const required={"studio-logo":["backdrop","layout","tint","ink","utilities"],studio:["optics","routes"],home:["desktop","mobile"]};
+ for(const [target,parts] of Object.entries(required)){
+  const actual=liveSuites.filter(t=>t.env.DOFINANCES_SMOKE_TARGET===target).map(t=>t.env.DOFINANCES_SMOKE_PART).sort();
+  assert.deepEqual(actual,[...parts].sort());
+  for(const part of parts)assert.ok(script.includes('covers("'+part+'")'),target+"/"+part);
+ }
+ const local=localSuites.filter(t=>t.stage==="local");
+ assert.deepEqual(Array.from({length:localLanes},(_,i)=>tasksFor("local",i)).flat().map(t=>t.id).sort(),local.map(t=>t.id).sort());
+ for(const t of liveSuites)assert.ok(["chrome-startup","gpu-startup"].includes(t.retry),"Functional failures must not retry: "+t.id);
+});
 test("failures remain failures, later tests run, retries never repeat successful tests",async()=>{
  const tasks=[{id:"pass",attempts:3},{id:"transient",attempts:3},{id:"fail",attempts:2},{id:"after",attempts:1}],calls=[];
  const counts={};
@@ -71,8 +82,9 @@ test("failures remain failures, later tests run, retries never repeat successful
  assert.ok(shouldRetry(detail,{status:1,stderr:"Error: Timeout verifying Detail artwork GPU /projects/bootscript\n"}));
  for(const stderr of ["AssertionError: incorrect optics","Error: Timeout verifying Detail artwork GPU source /projects/bootscript","Error: Timeout verifying Fixed artwork GPU coordinate map /projects/bootscript"])assert.equal(shouldRetry(detail,{status:1,stderr}),false);
 });
-test("both production deployments require both pre-deploy lanes and all live checks require both deployments",()=>{
- assert.equal((workflow.match(/needs: \[build, local-browser\]/g)||[]).length,2);
+test("both production deployments require all pre-deploy gates and all live checks require both deployments",()=>{
+ assert.equal((workflow.match(/needs: \[build, local-browser, built-browser\]/g)||[]).length,2);
+ assert.match(workflow,/built-browser:[\s\S]*?needs: build[\s\S]*?surface: \[login, template\]/);
  assert.equal((workflow.match(/needs: \[deploy, deploy-host-router\]/g)||[]).length,2);
  assert.equal((workflow.match(/vars\.DEPLOY_ENABLED == 'true'/g)||[]).length,4);
  assert.doesNotMatch(workflow,/continue-on-error:\s*true/);

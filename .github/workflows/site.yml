@@ -51,8 +51,6 @@ jobs:
         run: node scripts/package-lp26-browser.mjs dist
       - name: Package lazy-loaded login module manifest
         run: node scripts/package-public-login-route.mjs
-      - name: Verify persistent shell and reversible login route in Chromium
-        run: node scripts/ci/run.mjs built
       - name: Verify distribution
         run: bash scripts/ci/steps/verify-login-dist.sh
 
@@ -66,9 +64,6 @@ jobs:
 
       - name: Package public Studio previews and Canvas
         run: bash scripts/ci/steps/package-studio.sh
-
-      - name: Qualify actual Studio header and font rendering before deployment
-        run: bash scripts/ci/steps/verify-template-header.sh
 
       - name: Save exact Studio Pages distribution
         shell: bash
@@ -86,20 +81,62 @@ jobs:
           compression-level: 3
 
   local-browser:
-    name: Pre-deployment browser fixtures
+    name: Pre-deployment browser fixtures (lane ${{ matrix.lane }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [0, 1, 2]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Run automatically discovered standalone browser fixtures
-        run: node scripts/ci/run.mjs local
+        run: node scripts/ci/run.mjs local "${{ matrix.lane }}"
+
+  built-browser:
+    name: Pre-deployment exact-artifact qualification (${{ matrix.surface }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        surface: [login, template]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        if: matrix.surface == 'login'
+        with:
+          name: dofinances-dist
+          path: dist
+      - uses: actions/download-artifact@v4
+        if: matrix.surface == 'template'
+        with:
+          name: dofinances-studio-pages
+          path: ${{ runner.temp }}/studio-pages
+      - name: Verify and unpack exact Studio build
+        if: matrix.surface == 'template'
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/studio-pages" && sha256sum -c dist.tar.sha256)
+          mkdir -p dist
+          tar -xf "$RUNNER_TEMP/studio-pages/dist.tar" -C dist
+      - name: Verify persistent shell and reversible login route in Chromium
+        if: matrix.surface == 'login'
+        run: node scripts/ci/run.mjs built
+      - name: Qualify actual Studio header and font rendering before deployment
+        if: matrix.surface == 'template'
+        run: bash scripts/ci/steps/verify-template-header.sh
 
   deploy:
     name: Deploy to Cloudflare Pages
-    needs: [build, local-browser]
+    needs: [build, local-browser, built-browser]
     if: >-
       ${{ github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' &&
@@ -137,7 +174,7 @@ jobs:
 
   deploy-host-router:
     name: Deploy Git-managed host/page router
-    needs: [build, local-browser]
+    needs: [build, local-browser, built-browser]
     if: >-
       ${{ github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' &&
@@ -192,7 +229,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [0, 1, 2, 3, 4]
+        lane: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v6
       - name: Run balanced browser lane (independent failure and retry receipts)

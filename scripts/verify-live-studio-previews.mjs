@@ -83,6 +83,10 @@ try{
   };
   const touch=(type,x,y,timestamp)=>cmd("Input.dispatchTouchEvent",{type,...(timestamp===undefined?{}:{timestamp}),touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
+  const smokePart=process.env.DOFINANCES_SMOKE_PART||"all";
+  const partCatalog={"studio-logo":["backdrop","layout","tint","ink","utilities"],studio:["optics","routes"],home:["desktop","mobile"]};
+  assert.ok(smokePart==="all"||partCatalog[process.env.DOFINANCES_SMOKE_TARGET]?.includes(smokePart),"Unknown smoke shard "+smokePart);
+  const covers=name=>smokePart==="all"||smokePart===name;
   if(process.env.DOFINANCES_SMOKE_TARGET==="template-header"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     const cpu=process.env.DOFINANCES_SMOKE_NO_GPU==="1";
@@ -943,6 +947,7 @@ try{
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.studioLogoBackdrop?.icons===15&&window.__dashboardGpuControls?.sourceRegionDigest',"actual GPU logo lower attachment");
     await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true]").length===15',"mounted optical worker");
     if(apex)await until('window.__dashboardWebGPU?.track?.introComplete&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content")?.hidden',"settled interactive apex Home");
+    if(apex||covers("backdrop")){
     const point=await evalJS(`(()=>{
       const brand=document.getElementById("dashboard-title").getBoundingClientRect();
       const candidates=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{
@@ -992,11 +997,20 @@ try{
     const cleared=await read("studio-logo");
     assert.ok(cleared.values.every((v,i)=>Math.abs(v-dark.values[i])<.003),"Logo lower attachment returns to unilluminated mosaic");
     console.log("PASS: real offscreen GPU "+(apex?"apex":"Studio")+" logo backdrop with squares, icons, live screen-blended emission and clean decay "+JSON.stringify({audit,maxGain,point}));
-    if(!apex){
+    }
+    if(!apex&&smokePart!=="backdrop"){
       const probe='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),a=window.__dashboardWebGPU;return {x:r.x+r.width/2,y:r.y+r.height/2,left:r.left,right:r.right,top:r.top,bottom:r.bottom,visibleWidth:r.width,breakpoint:+document.body.dataset.homeLogoBreakpoint,font:parseFloat(s.fontSize),logo:parseFloat(getComputedStyle(document.getElementById("dashboard-title")).fontSize),background:s.backgroundColor,shadow:s.boxShadow,ready:b.hasAttribute("data-glass-text-ready"),...a.studioProjectsClock,frame:a.frameCount,completion:a.homeGpuCompletionMs,inFlight:a.homeGpuFramesInFlight}})()';
       await until('window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"independent clock glyph");
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock resting optical state");
       const rest=await evalJS(probe);assert.ok(rest.ready&&rest.coverage>0);assert.equal(rest.highlightFootprint,"local-normal");assert.equal(rest.edgeCoverage,rest.vector?"analytic-vector":"browser-destination");assert.equal(rest.material,"clock-text");assert.equal(rest.background,"rgba(0, 0, 0, 0)");assert.equal(rest.shadow,"none");assert.ok(Math.abs(rest.font-157.5*.5*.75/1.039)<.01);
+      const settleClock=async(width,height,beforeFrame)=>{
+        const predicate='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),logo=document.getElementById("dashboard-title"),ls=getComputedStyle(logo),a=window.__dashboardWebGPU,c=a?.studioProjectsClock;return innerWidth==='+width+'&&innerHeight==='+height+'&&a?.frameCount>'+beforeFrame+'&&a.resizePending===false&&!a.homeGpuFramesInFlight&&c?.coverage>0&&!c.geometryPending&&Math.abs(c.fontSize-parseFloat(s.fontSize))<.01&&Math.abs(c.layoutWidth-parseFloat(s.width))<.05&&Math.abs(c.layoutHeight-parseFloat(s.height))<.05&&c.maskDpr===devicePixelRatio&&Math.abs(c.scale-1.039)<.001&&c.glow===1&&r.left>=-1&&r.right<=innerWidth+1&&(document.body.dataset.homeLayout==="centered"?Math.abs(parseFloat(ls.width)-innerWidth/2*(1+.10*Math.max(0,Math.min(1,(760-innerWidth)/440))))<2:Math.abs(parseFloat(ls.fontSize)-157.5)<.01)})()';
+        await until(predicate,"settled clock and current-size glyph mask "+width+"x"+height);
+        return evalJS(probe);
+      };
+      let stable=rest,after=rest;
+      const timings=[];
+      if(covers("layout")){
       await mouse("mouseMoved",rest.x,rest.y);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1.4&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.08056)<.001',"clock hover");
       const hover=await evalJS(probe);
@@ -1017,12 +1031,6 @@ try{
       await evalJS('history.back()');
       await until('location.pathname==="/landing-page"&&window.__dofPublicRouter?.state==="home"&&document.getElementById("public-route-content").hidden',"clock returns from template");
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock release");
-      const settleClock=async(width,height,beforeFrame)=>{
-        const predicate='(()=>{const b=document.querySelector("[data-studio-projects-clock]"),s=getComputedStyle(b),r=b.getBoundingClientRect(),logo=document.getElementById("dashboard-title"),ls=getComputedStyle(logo),a=window.__dashboardWebGPU,c=a?.studioProjectsClock;return innerWidth==='+width+'&&innerHeight==='+height+'&&a?.frameCount>'+beforeFrame+'&&a.resizePending===false&&!a.homeGpuFramesInFlight&&c?.coverage>0&&!c.geometryPending&&Math.abs(c.fontSize-parseFloat(s.fontSize))<.01&&Math.abs(c.layoutWidth-parseFloat(s.width))<.05&&Math.abs(c.layoutHeight-parseFloat(s.height))<.05&&c.maskDpr===devicePixelRatio&&Math.abs(c.scale-1.039)<.001&&c.glow===1&&r.left>=-1&&r.right<=innerWidth+1&&(document.body.dataset.homeLayout==="centered"?Math.abs(parseFloat(ls.width)-innerWidth/2*(1+.10*Math.max(0,Math.min(1,(760-innerWidth)/440))))<2:Math.abs(parseFloat(ls.fontSize)-157.5)<.01)})()';
-        await until(predicate,"settled clock and current-size glyph mask "+width+"x"+height);
-        return evalJS(probe);
-      };
-      const timings=[];
       let previousWidth=0;
       for(const width of [320,390,650,950,1100,1280]){
         const before=await evalJS(probe);
@@ -1036,14 +1044,17 @@ try{
         assert.ok(q.ready);
         timings.push({width,prepMs:q.prepMs,completionMs:q.completion,uploads:q.maskUploads,geometryBuilds:q.geometryBuilds});
       }
-      const stable=await evalJS(probe);
+      stable=await evalJS(probe);
       for(let i=0;i<8;i++){await mouse("mouseMoved",stable.x,stable.y);await mouse("mouseMoved",5,5);}
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"rapid pointer exit");
-      const after=await settleClock(1280,940,stable.frame);assert.ok(after.maskUploads>=stable.maskUploads);assert.equal(after.geometryBuilds,stable.geometryBuilds);assert.equal(after.coverageMode,"destination-pixel");assert.ok(Math.abs(after.sampleDensity-after.maskDpr*after.scale)<.0001);assert.ok((after.inFlight||0)<=1);
+      after=await settleClock(1280,940,stable.frame);assert.ok(after.maskUploads>=stable.maskUploads);assert.equal(after.geometryBuilds,stable.geometryBuilds);assert.equal(after.coverageMode,"destination-pixel");assert.ok(Math.abs(after.sampleDensity-after.maskDpr*after.scale)<.0001);assert.ok((after.inFlight||0)<=1);
+      console.log("PASS: clock resting/hover/press, physical route activation, responsive widths and rapid pointer reuse "+JSON.stringify({timings,stable,after}));
+      }
       // Prove actual color output, not just a DOM attribute or shader compilation.
+      if(covers("tint")||covers("ink")){
       const clockBox=await evalJS('(()=>{const r=document.querySelector("[data-studio-projects-clock]").getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()');
       const display=()=>evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(clockBox)+')');
-      const setTint=async(hex,alpha=1)=>{
+      const setTint=async(hex,alpha=1,readback=true)=>{
         const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
         const effective=alpha*(hex.length===9?parseInt(hex.slice(7),16)/255:1);
         const tint=[...rgb,effective].join(" ");
@@ -1053,8 +1064,9 @@ try{
         const q=await evalJS(probe);assert.equal(q.maskUploads,prev.maskUploads);assert.equal(q.geometryBuilds,prev.geometryBuilds);
         assert.ok(Math.abs(q.tint[3]-effective)<.00001);
         if(q.tint[3]>0)assert.ok(Math.abs(q.tintFontSize-q.font)<.01);
-        return display();
+        if(readback)return display();
       };
+      if(covers("tint")){
       const reference=await display();
       const blackTint=await setTint("#000000",1),halfTint=await setTint("#000000",.5),clearTint=await setTint("#000000",0);
       assert.ok(blackTint.mean<halfTint.mean&&halfTint.mean<reference.mean,"Black density and alpha affect real fragment output");
@@ -1068,6 +1080,8 @@ try{
       await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;return true})()');
       await until('window.__dashboardWebGPU.studioProjectsClock?.tint?.[3]===0',"neutral clock reset");
       console.log("PASS: adaptive clock GPU pixel proof "+JSON.stringify({reference,blackTint,halfTint,clearTint,blueTint,rgba,alphaZero,whiteTint}));
+      }
+      if(covers("ink")){
       // The CSS rectangle alone cannot prove glyph scaling: the shader
       // formerly capped its scale at 1.05 while CSS reached 1.08056.
       // Differential black-tint readback isolates actual ink from the
@@ -1076,9 +1090,9 @@ try{
         Math.ceil(stable.visibleWidth)+32,Math.ceil(stable.bottom-stable.top)+24];
       const pixels=()=>evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(inkBox)+',"pixels")');
       const inkBounds=async()=>{
-        await setTint("#000000",0);const a=await pixels();
-        await setTint("#000000",1);const b=await pixels();
-        await setTint("#000000",0);
+        await setTint("#000000",0,false);const a=await pixels();
+        await setTint("#000000",1,false);const b=await pixels();
+        await setTint("#000000",0,false);
         let left=a.width,top=a.height,right=-1,bottom=-1;
         for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++){
           const i=(y*a.width+x)*4;
@@ -1102,6 +1116,9 @@ try{
       await mouse("mouseMoved",5,5);
       await until('window.__dashboardWebGPU.studioProjectsClock?.glow===1&&Math.abs(window.__dashboardWebGPU.studioProjectsClock.scale-1.039)<.001',"clock restored after ink proof");
       await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");delete b.dataset.clockTint;return true})()');
+      }
+      }
+      if(covers("utilities")){
       const utilitySelector=".cta6-bottom-action > [data-studio-utility],.cta6-bottom-action > a[data-home-cta-glass]";
       const utilityState=i=>'(()=>{const n=document.querySelectorAll('+JSON.stringify(utilitySelector)+')['+i+'],r=n.getBoundingClientRect(),c=window.__dashboardWebGPU?.homeCtaGlass?.capsules['+i+'];return {held:n.hasAttribute("data-studio-utility-held"),x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,scale:r.height/n.offsetHeight,tint:parseFloat(getComputedStyle(n).getPropertyValue("--home-cta-tint")),gpu:c?.height,radius:c?.radius}})()';
       const utilitySettled=(i,scale,held)=>'(()=>{const v='+utilityState(i)+';return v.held==='+held+'&&Math.abs(v.scale-'+scale+')<.003&&Math.abs(v.gpu-v.h)<.18&&Math.abs(v.radius-12*'+scale+')<.18&&Math.abs(v.tint-'+(scale===1?0:1)+')<.01})()';
@@ -1155,17 +1172,23 @@ try{
       console.log("PASS: Studio independent clock text, continuous capped width, former-hover rest, no capsule, hover/press scales, rapid hover and touch drag reuse and responsive glyph coverage "+JSON.stringify({timings,stable,after,touchRest,touchAfter}));
       await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
       await cmd("Emulation.setDeviceMetricsOverride",{width:640,height:470,deviceScaleFactor:3,mobile:false});
+      await until("devicePixelRatio===3&&innerWidth===640&&innerHeight===470","3x browser viewport");
       await evalJS('window.dispatchEvent(new Event("resize"))');
-      await until('window.__dashboardWebGPU?.studioProjectsClock?.maskDpr===3&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"3x destination density");
+      try{
+        // A complete 1920x1278+ software-GPU submission can exceed the
+        // ordinary 18-second DOM wait; require actual completed output.
+        await until('window.__dashboardWebGPU?.studioProjectsClock?.maskDpr===3&&window.__dashboardWebGPU.outputLattice?.dpr===3&&window.__dashboardWebGPU.outputLattice?.width===1920&&!window.__dashboardWebGPU.resizePending&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"3x destination density",360);
+      }catch(error){console.error("Clock density diagnostic",await evalJS('(()=>{const a=window.__dashboardWebGPU;return {dpr:devicePixelRatio,width:innerWidth,height:innerHeight,clock:a?.studioProjectsClock,output:a?.outputLattice,inFlight:a?.homeGpuFramesInFlight,completion:a?.homeGpuCompletionMs,resizePending:a?.resizePending,resizeSubmissions:a?.resizeSubmissions,resizeCompletions:a?.resizeCompletions,errors:a?.errors}})()'));throw error;}
       const dense=await evalJS(probe);
       assert.equal(dense.coverageMode,"destination-pixel");
       assert.ok(Math.abs(dense.sampleDensity-dense.maskDpr*dense.scale)<.0001);
       await evalJS('(()=>{const b=document.querySelector("[data-studio-projects-clock]");b.style.setProperty("font-size","800px","important");window.dispatchEvent(new Event("dofinances:studio-mosaic-change"));})()');
-      await until('window.__dashboardWebGPU?.studioProjectsClock?.fontSize===800&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"oversized glyph destination");
+      await until('window.__dashboardWebGPU?.studioProjectsClock?.fontSize===800&&window.__dashboardWebGPU.studioProjectsClock.maskDpr===3&&!window.__dashboardWebGPU.homeGpuFramesInFlight',"oversized glyph destination",360);
       const large=await evalJS(probe);
       assert.ok(large.coverage>0&&large.width<=640*3+2*(26*3+3)&&large.height<=470*3+2*(26*3+3),"Only visible glyph region and optical halo are allocated");
       assert.equal(large.coverageMode,"destination-pixel");assert.equal(large.highlightFootprint,"local-normal");
       console.log("PASS: destination resolution and clipped large glyph "+JSON.stringify({dense,large}));
+      }
 
     }
   }else if(["optics","apex-optics"].includes(process.env.DOFINANCES_SMOKE_TARGET)){
@@ -1258,6 +1281,7 @@ try{
   await until('document.querySelectorAll(".cta6-tile--icon img").length===15&&[...document.querySelectorAll(".cta6-tile--icon img")].every(img=>img.complete&&img.naturalWidth>0)',"all 15 home mosaic icons");
   await until('document.querySelectorAll(".studio-icon-glow").length===15',"Shared glow accents");
   assert.equal(await evalJS('document.querySelectorAll("[data-home-project-link]").length'),0,"Studio remains a non-routing preview");
+  if(covers("optics")){
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color"))).size'),15);
   assert.equal(await evalJS('new Set([...document.querySelectorAll(".cta6-tile--icon")].map(t=>t.style.getPropertyValue("--studio-icon-color")+"|"+t.style.getPropertyValue("--studio-icon-color-secondary"))).size'),15);
   assert.equal(await evalJS('[...document.querySelectorAll(".studio-icon-glow")].filter(g=>g.querySelector(".studio-icon-glow-spill")&&g.querySelector(".studio-icon-glow-rim")&&g.querySelector(".studio-icon-glow-shape")&&g.querySelector(".studio-icon-glow-specular")).length'),15);
@@ -1510,6 +1534,13 @@ try{
   // CDP density-only overrides may omit the native resize event.
   await evalJS('window.dispatchEvent(new Event("resize"))');
   try{await until('window.__dashboardWebGPU?.status==="ready"&&!window.__dashboardWebGPU?.resizePending&&window.__dashboardWebGPU?.outputLattice?.width===Math.floor(innerWidth*devicePixelRatio)&&window.__dashboardWebGPU?.outputLattice?.dpr===1',"Full GPU presentation restored at DPR 1",360);}catch(error){console.error("DPR restore diagnostic",await evalJS('(()=>({width:innerWidth,dpr:devicePixelRatio,audit:window.__dashboardWebGPU}))()'));throw error;}
+  }
+  if(covers("routes")){
+  if(smokePart!=="all"){
+    await cmd("Emulation.setEmulatedMedia",{features:[]});
+    await until('!matchMedia("(prefers-reduced-motion: reduce)").matches',"Normal-motion Studio navigation");
+    await pause(350);
+  }
   const fixedRect='(()=>{const b=document.getElementById("studio-preview-toggle"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return {x:r.x,y:r.y,width:r.width,height:r.height,radius:s.borderTopLeftRadius,position:s.position,open:b.getAttribute("aria-expanded"),hidden:b.hidden,links:[...document.querySelectorAll("#studio-preview-sidebar a")].map(a=>a.textContent)}})()';
   const initial=await evalJS(fixedRect);
   assert.equal(initial.width,36);assert.equal(initial.height,36);assert.equal(initial.radius,"10px");assert.equal(initial.position,"fixed");
@@ -1698,6 +1729,7 @@ try{
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"Direct template back opens sidebar");
 
+  }
   }else{
   // The same optical assets are now public on the real homepage. Confirm
   // all canonical destinations, actual rounded hit geometry, and origin-aware
@@ -1740,6 +1772,8 @@ try{
     }
     return null;
   })()`);
+  const detailFor=slug=>'document.querySelector(".public-project-detail")?.dataset.projectDetail==='+JSON.stringify(slug);
+  if(covers("desktop")){
   const selected=await chooseLink();
   assert.ok(selected,"Visible native home link");
   const clickAt=async(x,y)=>{
@@ -1752,7 +1786,6 @@ try{
   await mouse("mouseMoved",selected.cx,selected.coreY);await pause(160);
   assert.ok(await evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+selected.slug+'"]')+').style.getPropertyValue("--studio-icon-glow"))')>.83,"Glow remains active over the live clickable core");
   await clickAt(selected.cx,selected.coreY);
-  const detailFor=slug=>'document.querySelector(".public-project-detail")?.dataset.projectDetail==='+JSON.stringify(slug);
   await until(detailFor(selected.slug),"Direct desktop Home-to-project detail");
   assert.equal(await evalJS("location.pathname+location.hash"),selected.href);
   assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
@@ -1793,6 +1826,9 @@ try{
   assert.equal(await evalJS('document.querySelector("[data-project-detail-back]").getAttribute("aria-label")'),"Back to homepage");
   await evalJS("history.back()");
   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"',"Browser Back restores Home");
+  console.log("PASS: Apex desktop hit testing, three real density readbacks, sections, and reversible history");
+  }
+  if(covers("mobile")){
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:3,mobile:true});
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
   await until('matchMedia("(hover: none) and (pointer: coarse)").matches&&[...document.querySelectorAll("[data-home-project-link]")].every(l=>!l.hasAttribute("href")&&l.getAttribute("role")==="link"&&l.dataset.projectHref.startsWith("/projects/"))',"Touch-first media and semantic links");
@@ -1843,6 +1879,7 @@ try{
   await until('window.__dashboardWebGPU?.studioCornerClocks?.signin?.coverage>0',"wide production sign-in glyph");
   await evalJS('document.querySelector("[data-studio-extra-clock=signin]").click()');
   await until('location.pathname==="/login"&&window.__dofPublicRouter?.state==="login"&&!!document.querySelector(".auth3-root")',"wide Mosaic sign-in routes to actual login");
+  }
   }
 }finally{
   try{socket?.close();}catch{}
