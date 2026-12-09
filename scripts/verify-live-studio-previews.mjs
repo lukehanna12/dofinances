@@ -138,14 +138,23 @@ try{
     await until('document.querySelector(".studio-template-watermark").getBoundingClientRect().bottom<=innerHeight+1',"Watermark scrolls into view at page end");
     await evalJS('document.getElementById("public-route-content").scrollTop=0');
     if(!cpu){
+      const expandedFrom=await evalJS("window.__dashboardWebGPU.projectTemplateSearch.frames");
       await evalJS('document.querySelector("[data-studio-template-search]").click()');
       const searchState='(()=>{const b=document.querySelector("[data-studio-template-search]"),f=document.querySelector(".studio-template-search .public-projects-search-field");return {expanded:b?.getAttribute("aria-expanded"),width:f?.getBoundingClientRect().width,opacity:Number(getComputedStyle(f).opacity),audit:window.__dashboardWebGPU?.projectTemplateSearch,gpu:window.__dashboardWebGPU?.status,errors:window.__dashboardWebGPU?.errors,inFlight:window.__dashboardWebGPU?.studioRouteGpuFramesInFlight};})()';
       try{
-        await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===2&&document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="true"',"Shared expanded input");
+        // The approved 1037px layout runs at DPR 2. A full software-GPU
+        // scene can hold the shared submission fence for much longer than
+        // a DOM transition. Require a fresh, completed search draw rather
+        // than assuming the default 18s polling budget is enough.
+        const searchDrawn=async(count,before,label)=>await until('(()=>{const a=window.__dashboardWebGPU,s=a?.projectTemplateSearch;return a?.status==="ready"&&s?.instances==='+count+'&&s.frames>'+before+'&&a.studioRouteGpuFramesInFlight!==1&&a.resizePending!==true})()',label,600);
+        await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="true"',"Search expanded in DOM");
+        await searchDrawn(2,expandedFrom,"Shared expanded input");
+        const collapsedFrom=await evalJS("window.__dashboardWebGPU.projectTemplateSearch.frames");
         await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
         await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
         await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="false"',"Search closes on Escape");
-        await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===1&&document.querySelector(".studio-template-search .public-projects-search-field").getBoundingClientRect().width===0',"Shared collapsed input");
+        await until('document.querySelector(".studio-template-search .public-projects-search-field").getBoundingClientRect().width===0',"Collapsed input geometry");
+        await searchDrawn(1,collapsedFrom,"Shared collapsed input");
       }catch(error){console.error("Search transition diagnostic",await evalJS(searchState));throw error;}
     }
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
