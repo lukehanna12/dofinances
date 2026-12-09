@@ -31,8 +31,10 @@ export function mountTemplateTopbarFallback(host){
     if(m.error){console.error("LP26 header CPU fallback",m.error);return;}
     target.width=m.width;target.height=m.height;
     target.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(m.pixels),m.width,m.height),0,0);
+    const receipt={...TEMPLATE_TOPBAR_WINDOW,sourceSize:[sw,sh],size:[w,h],backend:"cpu",range:m.range};
+    bar.dataset.studioTopbarCpuReceipt=JSON.stringify(receipt);
     target.hidden=false;bar.dataset.studioTopbarCpuReady="";
-    if(audit())audit().projectTemplateTopbarCPU={...TEMPLATE_TOPBAR_WINDOW,sourceSize:[sw,sh],size:[w,h],backend:"cpu",range:m.range};
+    if(audit())audit().projectTemplateTopbarCPU=receipt;
     worker?.terminate();worker=null;
    };
    worker.onerror=e=>console.error("LP26 header CPU worker",e.message);
@@ -43,5 +45,5 @@ export function mountTemplateTopbarFallback(host){
  const resize=new ResizeObserver(schedule);resize.observe(bar);resize.observe(hero);
  const stateObserver=new MutationObserver(schedule);stateObserver.observe(bar,{attributes:true,attributeFilter:["data-studio-topbar-glass-ready"]});
  image?.addEventListener("load",schedule);window.addEventListener("dofinances:glass-startup",schedule);schedule();
- return {dispose(){disposed=true;clearTimeout(timer);resize.disconnect();stateObserver.disconnect();image?.removeEventListener("load",schedule);window.removeEventListener("dofinances:glass-startup",schedule);worker?.terminate();target.remove();delete bar.dataset.studioTopbarCpuReady;if(audit())delete audit().projectTemplateTopbarCPU;}};
+ return {dispose(){disposed=true;clearTimeout(timer);resize.disconnect();stateObserver.disconnect();image?.removeEventListener("load",schedule);window.removeEventListener("dofinances:glass-startup",schedule);worker?.terminate();target.remove();delete bar.dataset.studioTopbarCpuReady;delete bar.dataset.studioTopbarCpuReceipt;if(audit())delete audit().projectTemplateTopbarCPU;}};
 }

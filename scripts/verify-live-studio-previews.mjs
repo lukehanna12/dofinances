@@ -97,8 +97,10 @@ try{
     verifyTitle(await evalJS(layout));
     if(cpu){
       await until('!!document.getElementById("global-menu").hasAttribute("data-studio-topbar-cpu-ready")',"Real LP26 CPU header",360);
-      const receipt=await evalJS("window.__dashboardWebGPU.projectTemplateTopbarCPU");
+      const receipt=await evalJS('JSON.parse(document.getElementById("global-menu").dataset.studioTopbarCpuReceipt)');
       assert.equal(receipt.tag,10);assert.deepEqual(receipt.tint,[0,0,0,1]);assert.ok(receipt.range[1]>50,"CPU output is not black");
+      const pixels=await evalJS('(()=>{const c=document.getElementById("studio-template-topbar-fallback"),d=c.getContext("2d").getImageData(Math.floor(c.width/2),0,1,c.height).data;return [...d]})()');
+      assert.ok(pixels.filter((_,i)=>i%4===3).every(a=>a===255)&&Math.max(...pixels.filter((_,i)=>i%4!==3))>50,"Visible CPU canvas pixels are opaque and not black");
     }else{
       await waitGPU("Studio linked GPU shader compiled",360);
       await until('!!window.__dashboardWebGPU?.projectTemplateHeaderReadback?.rows?.length',"Actual header GPU pixels",360);
