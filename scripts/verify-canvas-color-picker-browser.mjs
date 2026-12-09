@@ -58,4 +58,32 @@ try{
  const popped=await read();assert.ok(popped.hex&&popped.drop&&popped.copy&&popped.alpha&&popped.axis,"Popped inspector must expose the same color dialog");
  await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');assert.equal(await ev(p+".hidden"),true);
  console.log("PASS: popped inspector color dialog and Escape dismissal");
+ // Decode the actual production SVG through Chromium, then read the source
+ // pixels that the renderer samples. No substitute CSS gradient is tested.
+ const pixels=await ev(`(async()=>{
+  async function read(name,options,points,flat="#61758c"){
+   const svg=backdropSVG(name,flat,390,844,options),img=new Image();
+   img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);await img.decode();
+   const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;
+   const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+   return points.map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));
+  }
+  return {
+   flat:await read("color",{},[[0,0],[1599,899]],"#123456"),
+   gradient:await read("gradient",{gradientFirst:"#123456",gradientSecond:"#abcdef"},[[0,450],[800,450],[1599,450]]),
+   rainbow:await read("gradient",{gradientRainbow:true},[[0,450],[533,450],[1066,450]]),
+   steps:await read("bands",{stepsColor:"#ff0000"},Array.from({length:8},(_,i)=>[i*200+100,450])),
+   rainbowSteps:await read("bands",{stepsRainbow:true},Array.from({length:8},(_,i)=>[i*200+100,450])),
+   checker:await read("checker",{checkerFirst:"#123456",checkerSecond:"#abcdef"},[[25,25],[75,25],[25,75],[75,75]])
+  };
+ })()`);
+ const near=(a,b)=>assert.ok(a.every((v,i)=>Math.abs(v-b[i])<=1),JSON.stringify({a,b}));
+ assert.deepEqual(pixels.flat,[[18,52,86,255],[18,52,86,255]]);
+ near(pixels.gradient[0],[18,52,86,255]);near(pixels.gradient[1],[95,129,163,255]);near(pixels.gradient[2],[171,205,239,255]);
+ near(pixels.rainbow[0],[255,0,0,255]);near(pixels.rainbow[1],[0,255,0,255]);near(pixels.rainbow[2],[0,0,255,255]);
+ pixels.steps.forEach((p,i)=>near(p,[Math.round(i*255/7),0,0,255]));
+ assert.equal(new Set(pixels.rainbowSteps.map(p=>p.join(","))).size,8);
+ assert.deepEqual(pixels.checker,[[171,205,239,255],[18,52,86,255],[18,52,86,255],[171,205,239,255]]);
+ console.log("PASS: decoded production backdrop pixels for all six palette variants");
+
 }finally{try{socket?.close();}catch{}if(chrome&&chrome.exitCode===null){chrome.kill("SIGTERM");await delay(200);}server.close();try{rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});}catch{}}
