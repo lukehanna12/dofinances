@@ -1547,6 +1547,8 @@ try{
   assert.equal(typography.accentCount,1);assert.equal(typography.accent,"rgb(214, 191, 105)");assert.equal(typography.accentWidth,"5px");
   assert.match(typography.commandFont,/mono/i,"Machine command remains monospace");
   assert.equal(typography.panel,"rgb(16, 16, 16)");assert.equal(typography.primary,"rgb(16, 16, 16)");
+  const exampleClip=await evalJS('(()=>{const r=document.querySelectorAll("[data-framecn-section]")[5].shadowRoot,frame=r.querySelector("[data-slot=frame-content]"),links=[...frame.querySelectorAll("a")],s=getComputedStyle(frame);links[0].focus({preventScroll:true});const f=getComputedStyle(links[0]);const result={overflowX:s.overflowX,overflowY:s.overflowY,radius:s.borderTopLeftRadius,linkCount:links.length,focusOffset:f.outlineOffset};links[0].blur();return result})()');
+  assert.deepEqual(exampleClip,{overflowX:"hidden",overflowY:"hidden",radius:"11px",linkCount:3,focusOffset:"-2px"},"Example reference hover and focus paint remains within rounded frame");
   console.log("PASS: FrameCN detail panels, black/gray surfaces, white highlights, minimal yellow, and typography constraints");
   await until('document.body.dataset.studioNavPhase==="closed"',"project-template sidebar closed before back");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
