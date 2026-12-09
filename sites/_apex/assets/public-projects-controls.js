@@ -72,6 +72,85 @@ const namedButton=(className,label,role)=>{
   node.dataset.publicProjectGlass=role;
   return node;
 };
+// Shared by the public project catalog and the Studio detail header.
+// Only query handling, labels, and host paint ownership differ.
+export function createProjectSearchControl({label="Search projects",cancelLabel="Cancel project search",fieldId="public-projects-search-field",animateGlass=()=>{},beforeExpand=()=>{},onQuery=()=>{},glass=true}={}){
+  const searchWrap=el("div","public-projects-search-wrap");
+  const searchButton=namedButton("public-projects-tool-button public-projects-search-button",
+    label,"search");
+  searchButton.innerHTML=SEARCH_MORPH_ICON;
+  searchButton.setAttribute("aria-expanded","false");
+
+  const searchField=el("div","public-projects-search-field");
+  searchField.dataset.publicProjectGlass="search-field";
+  const input=el("input","public-projects-search-input");
+  input.type="search";input.placeholder=label;
+  input.setAttribute("aria-label",label);
+  input.setAttribute("autocomplete","off");
+  input.setAttribute("spellcheck","false");
+  input.disabled=true;
+  searchField.append(input);
+
+  searchField.id=fieldId;
+  searchButton.setAttribute("aria-controls",searchField.id);
+  // The original button owns both its native SVG and its shared glass pane.
+  // Never introduce a second face or swap the button during the transition.
+  searchWrap.append(searchField,searchButton);
+
+
+  if(!glass){delete searchButton.dataset.publicProjectGlass;delete searchField.dataset.publicProjectGlass;}
+  let searchState="closed",disposed=false,searchTimer=null;
+  const abort=new AbortController();
+  const reducedMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const focusInput=()=>{
+    if(disposed||searchState!=="opening")return;
+    searchState="open";
+    searchWrap.classList.add("is-ready");
+    // Only the settled state is deferred; geometry, morph, and focus
+    // start together at the actual expansion event.
+    animateGlass(30);
+  };
+  function expandSearch(){
+    if(disposed||searchState==="opening"||searchState==="open")return;
+    beforeExpand();
+    clearTimeout(searchTimer);
+    searchState="opening";
+    input.disabled=false;
+    searchButton.setAttribute("aria-expanded","true");
+    searchButton.setAttribute("aria-label",cancelLabel);
+    searchButton.classList.add("public-projects-search-cancel");
+    searchWrap.classList.add("is-expanded");
+    input.focus({preventScroll:true});
+    animateGlass(SEARCH_EXPAND_MS+90);
+    searchTimer=setTimeout(focusInput,reducedMotion()?0:SEARCH_EXPAND_MS);
+  }
+  function collapseSearch({restoreFocus=true}={}){
+    if(disposed||searchState==="closed"||searchState==="closing")return;
+    clearTimeout(searchTimer);
+    searchState="closing";
+    input.blur();input.disabled=true;input.value="";
+    onQuery("");
+    searchWrap.classList.remove("is-ready","is-expanded");
+    searchButton.setAttribute("aria-expanded","false");
+    searchButton.setAttribute("aria-label",label);
+    searchButton.classList.remove("public-projects-search-cancel");
+    if(restoreFocus)searchButton.focus({preventScroll:true});
+    animateGlass(SEARCH_EXPAND_MS+70);
+    searchTimer=setTimeout(()=>{
+      if(disposed)return;
+      searchState="closed";
+    },reducedMotion()?0:SEARCH_EXPAND_MS);
+  }
+
+  searchButton.addEventListener("click",()=>{if(searchState==="open"||searchState==="opening")collapseSearch();else expandSearch();},{signal:abort.signal});
+  input.addEventListener("input",()=>onQuery(input.value),{signal:abort.signal});
+  function reset(){
+    clearTimeout(searchTimer);searchState="closed";input.blur();input.disabled=true;input.value="";
+    searchWrap.classList.remove("is-ready","is-expanded");searchButton.classList.remove("public-projects-search-cancel");
+    searchButton.setAttribute("aria-expanded","false");searchButton.setAttribute("aria-label",label);
+  }
+  return {searchWrap,searchButton,searchField,input,expandSearch,collapseSearch,reset,get state(){return searchState;},dispose(){disposed=true;clearTimeout(searchTimer);abort.abort();}};
+}
 export function mountProjectControls({root,headingRow,grid,projects,animateGlass}){
   const cards=[...grid.querySelectorAll(".project-showcase-card")];
   if(cards.length!==projects.length)
@@ -80,27 +159,8 @@ export function mountProjectControls({root,headingRow,grid,projects,animateGlass
   toolbar.setAttribute("role","group");
   toolbar.setAttribute("aria-label","Project tools");
 
-  const searchWrap=el("div","public-projects-search-wrap");
-  const searchButton=namedButton("public-projects-tool-button public-projects-search-button",
-    "Search projects","search");
-  searchButton.innerHTML=SEARCH_MORPH_ICON;
-  searchButton.setAttribute("aria-expanded","false");
-
-  const searchField=el("div","public-projects-search-field");
-  searchField.dataset.publicProjectGlass="search-field";
-  const input=el("input","public-projects-search-input");
-  input.type="search";input.placeholder="Search projects";
-  input.setAttribute("aria-label","Search projects");
-  input.setAttribute("autocomplete","off");
-  input.setAttribute("spellcheck","false");
-  input.disabled=true;
-  searchField.append(input);
-
-  searchField.id="public-projects-search-field";
-  searchButton.setAttribute("aria-controls",searchField.id);
-  // The original button owns both its native SVG and its shared glass pane.
-  // Never introduce a second face or swap the button during the transition.
-  searchWrap.append(searchField,searchButton);
+  const search=createProjectSearchControl({animateGlass,beforeExpand:()=>{if(filterOpen)closeFilters();},onQuery:value=>{query=value;applyFilters();}});
+  const {searchWrap}=search;
 
   const filterWrap=el("div","public-projects-filter-wrap");
   const filterButton=namedButton("public-projects-tool-button public-projects-filter-button",
@@ -156,8 +216,7 @@ export function mountProjectControls({root,headingRow,grid,projects,animateGlass
   empty.hidden=true;
   grid.after(empty);
 
-  let query="",searchState="closed",filterOpen=false,disposed=false;
-  let searchTimer=null;
+  let query="",filterOpen=false,disposed=false;
   const abort=new AbortController();
   function applyFilters(){
     // A filter changes the visible packing; clear any full-row overlay first.
@@ -175,45 +234,6 @@ export function mountProjectControls({root,headingRow,grid,projects,animateGlass
     // The renderer observes classes, not [hidden]. Wake the same real GPU
     // pane pass as card geometry collapses/reflows, with no glass fallback.
     if(changed)animateGlass(170);
-  }
-  const focusInput=()=>{
-    if(disposed||searchState!=="opening")return;
-    searchState="open";
-    searchWrap.classList.add("is-ready");
-    // Only the settled state is deferred; geometry, morph, and focus
-    // start together at the actual expansion event.
-    animateGlass(30);
-  };
-  function expandSearch(){
-    if(disposed||searchState==="opening"||searchState==="open")return;
-    if(filterOpen)closeFilters();
-    clearTimeout(searchTimer);
-    searchState="opening";
-    input.disabled=false;
-    searchButton.setAttribute("aria-expanded","true");
-    searchButton.setAttribute("aria-label","Cancel project search");
-    searchButton.classList.add("public-projects-search-cancel");
-    searchWrap.classList.add("is-expanded");
-    input.focus({preventScroll:true});
-    animateGlass(SEARCH_EXPAND_MS+90);
-    searchTimer=setTimeout(focusInput,reducedMotion()?0:SEARCH_EXPAND_MS);
-  }
-  function collapseSearch({restoreFocus=true}={}){
-    if(disposed||searchState==="closed"||searchState==="closing")return;
-    clearTimeout(searchTimer);
-    searchState="closing";
-    input.blur();input.disabled=true;input.value="";
-    query="";applyFilters();
-    searchWrap.classList.remove("is-ready","is-expanded");
-    searchButton.setAttribute("aria-expanded","false");
-    searchButton.setAttribute("aria-label","Search projects");
-    searchButton.classList.remove("public-projects-search-cancel");
-    if(restoreFocus)searchButton.focus({preventScroll:true});
-    animateGlass(SEARCH_EXPAND_MS+70);
-    searchTimer=setTimeout(()=>{
-      if(disposed)return;
-      searchState="closed";
-    },reducedMotion()?0:SEARCH_EXPAND_MS);
   }
   function openFilters(){
     if(disposed||filterOpen)return;
@@ -235,17 +255,6 @@ export function mountProjectControls({root,headingRow,grid,projects,animateGlass
     filterPanel.inert=true;
     animateGlass(FILTER_DROP_MS+70);
   }
-  function reducedMotion(){
-    return matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }
-  searchButton.addEventListener("click",()=>{
-    if(searchState==="open"||searchState==="opening")collapseSearch();
-    else expandSearch();
-  },{signal:abort.signal});
-  input.addEventListener("input",()=>{
-    query=input.value;
-    applyFilters();
-  },{signal:abort.signal});
   filterButton.addEventListener("click",()=>{
     if(filterOpen)closeFilters();else openFilters();
   },{signal:abort.signal});
@@ -267,8 +276,8 @@ export function mountProjectControls({root,headingRow,grid,projects,animateGlass
     if(filterOpen){
       closeFilters();filterButton.focus({preventScroll:true});
       event.preventDefault();
-    }else if(searchState!=="closed"){
-      collapseSearch();event.preventDefault();
+    }else if(search.state!=="closed"){
+      search.collapseSearch();event.preventDefault();
     }
   },{signal:abort.signal});
   applyFilters();
@@ -276,23 +285,18 @@ export function mountProjectControls({root,headingRow,grid,projects,animateGlass
     closeForExit(){
       // Only the Projects route can request exit; the homepage does not own
       // or inspect search/filter state.
-      clearTimeout(searchTimer);
       filterWrap.classList.remove("is-open");
       filterOpen=false;
       if(matchMedia("(hover:none) and (pointer:coarse)").matches){
         filterButton.innerHTML=FILTER_EXIT_ICON;
       }
       filterPanel.inert=true;
-      searchWrap.classList.remove("is-ready","is-expanded");
-      searchState="closed";input.blur();input.disabled=true;
-      searchButton.classList.remove("public-projects-search-cancel");
-      searchButton.setAttribute("aria-expanded","false");
-      searchButton.setAttribute("aria-label","Search projects");
+      search.reset();
     },
     unmount(){
       if(disposed)return;
       disposed=true;
-      clearTimeout(searchTimer);
+      search.dispose();
       abort.abort();disposeDropdown();
       empty.remove();toolbar.remove();github.remove();
     }

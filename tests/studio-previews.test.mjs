@@ -935,3 +935,12 @@ test("Icon optical dissipation reverses the same spatial white/chromatic respons
   renderSurfaceLight(fall,0,0,null,5000);
   assert.equal(fall.maximum,0);
 });
+
+ test("Template search uses the catalog morph and matches the mounted section content",async()=>{
+  const source=readFileSync(new URL("../studio/previews/project-template-search.js",import.meta.url),"utf8");
+  assert.match(source,/createProjectSearchControl/);
+  const {templateSearchMatches}=await import("data:text/javascript,"+encodeURIComponent(source.replace('import {createProjectSearchControl} from "./public-projects-controls.js";','')));
+  const entries=[{label:"Overview",text:"About the project"},{label:"Performance",text:"Fast rendering"}];
+  assert.deepEqual(templateSearchMatches(entries,"fast render"),[entries[1]]);
+  assert.deepEqual(templateSearchMatches(entries,"not found"),[]);
+ });

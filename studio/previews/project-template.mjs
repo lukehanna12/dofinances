@@ -255,15 +255,40 @@ body.public-home[data-studio-detail-route="project-template"][data-studio-topbar
 body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu .global-menu-icon{
   color:#fff;
 }
-body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu [aria-label="Search"]{
-  width:auto;min-width:32px;height:30px;gap:6px;padding:0 8px;
-  border:1px solid #fff;border-radius:7px;color:#fff;
+/* Original Projects search geometry and morph, scaled to the existing
+ * header control. Overlay the labels only while typing; no shell reflow. */
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search{
+  flex:0 0 32px;width:32px;height:30px;z-index:3;
 }
-@media(min-width:749px){
-  body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu [aria-label="Search"]::after{
-    content:"Search";font:500 14px/1.3 "Geist Variable",Arial,sans-serif;
-  }
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-button{
+  display:grid;place-items:center;width:32px;min-width:32px;height:30px;min-height:30px;
+  border-radius:9px;color:#fff;padding:0;
 }
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search.is-expanded .public-projects-search-button{border-radius:15px}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-morph{width:19px;height:19px}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-field{height:30px}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search.is-expanded .public-projects-search-field{
+  width:min(390px,var(--studio-template-search-width,calc(100vw - 110px)));right:calc(100% + 6px);
+}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-input{
+  font:400 14px/1.4 "Geist Variable",Arial,sans-serif;padding-inline:12px;
+}
+body[data-studio-detail-route="project-template"] #global-menu:has(.studio-template-search.is-expanded) .global-menu-links{
+  visibility:hidden;pointer-events:none;
+}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search-results{
+  position:absolute;right:0;top:calc(100% + 12px);
+  width:min(428px,calc(var(--studio-template-search-width,calc(100vw - 110px)) + 38px));
+  background:#111;border:1px solid #444;border-radius:9px;padding:5px;
+  box-shadow:0 8px 24px #0008;color:white;font:400 13px/1.4 "Geist Variable",Arial,sans-serif;
+}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search-results[hidden]{display:none}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search-results button{
+  display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:5px;
+  background:transparent;color:#fff;font:inherit;cursor:pointer;
+}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search-results button:is(:hover,:focus-visible,[aria-selected="true"]){background:#292929}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-search-empty{padding:8px 10px;color:#aaa}
 body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #public-menu-panel:not([hidden]){
   background:#111;border:1px solid #555;box-shadow:inset 0 0 1px rgb(255 255 255 / .2),0 10px 30px rgb(0 0 0 / .3);
 }

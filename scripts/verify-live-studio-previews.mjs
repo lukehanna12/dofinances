@@ -1452,6 +1452,14 @@ try{
   assert.deepEqual(templateTitleLayout.words,["Project","Template"]);assert.deepEqual(templateTitleLayout.scales,[.75,2]);
   assert.ok(templateTitleLayout.lefts.every(x=>Math.abs(x-templateTitleLayout.lefts[0])<.5),"Title and badges share a left edge");
   assert.ok(templateTitleLayout.vertical&&templateTitleLayout.inside,"Stacked title fits before badges");
+  await until('!!document.querySelector("#global-menu [data-studio-template-search]")',"Template reuses project search");
+  await evalJS('document.querySelector("[data-studio-template-search]").click()');
+  assert.ok(await evalJS('document.querySelector(".studio-template-search").classList.contains("is-expanded")&&document.activeElement.matches("#studio-template-search-field input")'));
+  await evalJS('(()=>{const i=document.querySelector("#studio-template-search-field input");i.value="Performance";i.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  assert.ok(await evalJS('[...document.querySelectorAll("#studio-template-search-results [role=option]")].some(n=>n.textContent==="Performance")'));
+  await evalJS('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+  assert.ok(await evalJS('!document.querySelector(".studio-template-search").classList.contains("is-expanded")&&document.querySelector("#studio-template-search-field input").value===""&&document.querySelector("#studio-template-search-results").hidden'));
+
   assert.ok(await evalJS('window.__studioTemplateShell===document.getElementById("cta6-mosaic")&&document.querySelector("[data-project-detail-clock]").textContent.trim()==="Project Template"&&document.querySelector(".project-detail-hero").dataset.publicProjectGlass==="card"'));
   assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(e=>e.textContent)'),["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
   try{await until('document.querySelector(".project-detail-hero img.project-showcase-photo")?.naturalWidth>0&&window.__dashboardWebGPU?.projectGlass?.count>=3',"Template artwork and shared GPU panes",360);}catch(error){console.error("Template startup diagnostic",await evalJS('(()=>({state:window.__dofPublicRouter,audit:window.__dashboardWebGPU,gpuStatus:document.getElementById("cta6-mosaic")?.dataset,hero:document.querySelector(".project-detail-hero")?.getBoundingClientRect().toJSON()}))()'));throw error;}
