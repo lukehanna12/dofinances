@@ -298,7 +298,7 @@ test("Canvas header uses a shared chip geometry and a stable midpoint with an ou
  assert.match(css,/transition:transform 160ms var\(--ease-out,cubic-bezier\(\.23,1,\.32,1\)\)/);
  assert.match(study,/e\.detail===0\|\|reducedMotion\.matches/);
  assert.match(study,/turn-=360/);
- assert.match(read("canvas-controls.js"),/refresh:'<path d="M4 12a8 8 0 1 0 8-8 8\.66666667 8\.66666667 0 0 0-5\.99111111 2\.43555556L4 8\.44444444"\/><path d="M4 4v4\.44444444h4\.44444444"\/>/);
+ assert.match(read("canvas-controls.js"),/refresh:'<path d="M4\.39154787 14\.47213595A8 8 0 1 0 12 4a8\.66666667 8\.66666667 0 0 0-5\.99111111 2\.43555556L4 8\.44444444"\/><path d="M4 4v4\.44444444h4\.44444444"\/>/);
  assert.match(read("mosaic-lab.js"),/iconButton\(popped\?"reset":"refresh","Reset specimen settings"\)/);
  assert.doesNotMatch(study,/setAttribute\("d",/);
  assert.match(study,/reducedMotion\.addEventListener\("change"/);
