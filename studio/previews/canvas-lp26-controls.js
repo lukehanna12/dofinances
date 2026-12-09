@@ -60,16 +60,18 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
  const root=el("div",{className:"lp26-control-library",ariaLabel:"Liquid Plexiglass interactive controls"}),notice=el("p",{className:"lp26-library-status",role:"status",textContent:"Loading Liquid Plexiglass…",hidden:true}),grid=el("div",{className:"lp26-card-grid"});
  root.append(notice,grid);host.append(root);
  const lifetime=new AbortController(),ownSignal=lifetime.signal;
- let active=false,advanced=false,selected=null,object="mosaic",api=null,loading=null,worker=null,raf=0,running=false,serial=0,disposed=false,scene=null,sceneVersion=0,sourceToken=0,sourceKey="",sentScene="",backdrop=null;
+ let active=false,advanced=false,selected=null,object="mosaic",api=null,loading=null,worker=null,raf=0,running=false,serial=0,disposed=false,scene=null,sceneVersion=0,sourceToken=0,sourceKey="",sentScene="",backdrop=null,epoch=0,persistTimer=0;
  const objectRoot=el("div",{id:"lp26-canvas-object",hidden:true});if(!popped)document.body.append(objectRoot);
  try{const v=localStorage.getItem(OBJECT_KEY);if(CONTROL_CATALOG.some(e=>e.id===v))object=v;}catch{}
  let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch{}
  const cards=new Map(),pending=new Map();
  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
- function persist(){try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries([...cards].map(([id,c])=>[id,c.cfg]))));}catch{}}
+ function flushPersist(){clearTimeout(persistTimer);persistTimer=0;try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries([...cards].map(([id,c])=>[id,c.cfg]))));}catch{}}
+ function persist(){clearTimeout(persistTimer);persistTimer=setTimeout(flushPersist,140);}
+ window.addEventListener("pagehide",flushPersist,{signal:ownSignal});
  function isVisible(c){return !popped&&object===c.entry.id&&!objectRoot.hidden&&!!scene&&!!document.getElementById("canvas-viewport")&&c.stage.getClientRects().length>0;}
  async function captureBackdrop(){
-  if(popped||disposed||object==="mosaic"||!backdrop)return;
+  if(popped||disposed||(!active&&object==="mosaic")||!backdrop)return;
   const {url,fit,veil=0}=backdrop,W=Math.max(1,innerWidth),H=Math.max(1,innerHeight),key=[url,fit,veil,W,H].join("|");
   if(key===sourceKey)return;sourceKey=key;pending.clear();const token=++sourceToken;
   try{
@@ -89,10 +91,10 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
   pending.delete(item.card.entry.id);running=true;
   const m=item.message;if(sentScene!==scene.key){worker.postMessage({type:"source",...scene});sentScene=scene.key;}worker.postMessage(m);
  }
- function queue(c,layout,W,H,view){
+ function queue(c,layout,W,H,view,interactive){
   if(!api||!isVisible(c))return;
-  const ratio=Math.max(1,devicePixelRatio||1),id=++serial;
-  const message={id,card:c.entry.id,revision:c.revision,layout,width:W,height:H,ratio,cfg:c.cfg,view,sourceKey:scene.key};
+  const dpr=Math.max(1,devicePixelRatio||1),ratio=interactive?Math.min(dpr,1,Math.sqrt(16000/Math.max(1,W*H))):dpr,id=++serial;
+  const message={id,card:c.entry.id,revision:c.revision,epoch,layout,width:W,height:H,ratio,cfg:c.cfg,view,interactive,sourceKey:scene.key};
   pending.set(c.entry.id,{card:c,message});pump();
  }
  function createWorker(){
@@ -100,9 +102,18 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
   worker.onmessage=({data})=>{
    running=false;if(disposed)return;
    const c=cards.get(data.card);
-   if(c&&data.revision===c.revision&&data.card===object&&data.sourceKey===scene?.key){
+   if(c&&data.epoch===epoch&&data.card===object&&data.sourceKey===scene?.key){
     if(data.error){c.stage.dataset.error="true";c.error.hidden=false;c.error.textContent=data.error;c.stage.dataset.rendered="false";}
-    else{const ctx=c.canvas.getContext("2d");c.canvas.width=data.width;c.canvas.height=data.height;ctx.putImageData(new ImageData(new Uint8ClampedArray(data.bytes),data.width,data.height),0,0);c.error.hidden=true;delete c.stage.dataset.error;c.stage.dataset.rendered="true";c.stage.dataset.frame=String(data.id);c.stage.dataset.sourceGeneration=data.sourceKey;c.stage.__lp26Receipt=data.receipt;}
+    else{
+     // Commit the entire displayed frame together; never stretch an old
+     // bitmap to the newest logical geometry or move labels ahead of it.
+     const ctx=c.canvas.getContext("2d");
+     if(c.canvas.width!==data.width)c.canvas.width=data.width;if(c.canvas.height!==data.height)c.canvas.height=data.height;
+     ctx.putImageData(new ImageData(new Uint8ClampedArray(data.bytes),data.width,data.height),0,0);
+     const {left,top,width,height}=data.view;c.stage.style.cssText="left:"+left+"px;top:"+top+"px;width:"+width+"px;height:"+height+"px";
+     c.presented={layout:data.receipt.layout,view:data.view};paintLabels(c,data.receipt.layout,data.view,data.cfg,data.foreground);
+     c.error.hidden=true;delete c.stage.dataset.error;c.stage.dataset.rendered="true";c.stage.dataset.frame=String(data.id);c.stage.dataset.sourceGeneration=data.sourceKey;c.stage.dataset.quality=data.receipt.interactive?"motion":"settled";c.stage.__lp26Receipt=data.receipt;
+    }
    }
    pump();
   };
@@ -135,17 +146,34 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
   // The stage is clipped to unobstructed canvas space, never the inspector.
   const left=Math.max(Math.floor(viewport.left),loX),top=Math.max(Math.floor(viewport.top),loY),right=Math.min(Math.ceil(viewport.right),hiX),bottom=Math.min(Math.ceil(viewport.bottom),hiY);
   const W=Math.max(1,right-left),H=Math.max(1,bottom-top),view={origin:[left/zoom,top/zoom],zoom,left,top};
-  c.stage.style.cssText="left:"+left+"px;top:"+top+"px;width:"+W+"px;height:"+H+"px";
+  view.width=W;view.height=H;
   c.view=view;return {layout,W,H,view};
  }
- function paintLabels(c,layout){
-  c.labels.replaceChildren();c.labels.style.color=c.cfg.scheme==="dark"?"#f4f4f5":"#17171a";
-  const label=(box,value,extra="",opacity=1)=>{const n=el("span",{className:"lp26-preview-label "+extra,textContent:value});const {origin,zoom}=c.view;n.style.cssText="left:"+((box[0]-origin[0])*zoom)+"px;top:"+((box[1]-origin[1])*zoom)+"px;width:"+(box[2]*zoom)+"px;height:"+(box[3]*zoom)+"px;font-size:"+(13*zoom)+"px;opacity:"+opacity;c.labels.append(n);};
-  const {entry,cfg,state}=c;
-  if(entry.id==="button")label(layout.rect,cfg.label||"Button","",cfg.enabled?1:.5);
-  else if(entry.id==="dropdown"){label(layout.rect,(cfg.labels[state.selected]??"")+"  ⌄");if(layout.regions.popup)layout.regions.items.forEach((box,i)=>label(box,(i===state.selected?"✓  ":"")+cfg.labels[i],"menu",layout.pose.opacity*(cfg.disabledItems.includes(i)?.35:1)));}
-  else if(isItems(entry))layout.regions.items.forEach((box,i)=>label(box,cfg.labels[i],i===state.selected?"selected":"",cfg.disabledItems.includes(i)?.35:cfg.enabled?1:.5));
-  c.stage.dataset.kind=state.kind;c.stage.dataset.value=String(state.value);c.stage.dataset.selected=String(state.selected);c.stage.dataset.phase=state.phase;c.stage.dataset.pressed=String(state.pressed);
+ function paintLabels(c,layout,view,cfg,foreground){
+  const {entry}=c,pose=layout.pose,zoom=view.zoom,selected=pose.selected;
+  c.labels.replaceChildren();c.labels.style.color=cfg.scheme==="dark"?"#f4f4f5":"#17171a";
+  const label=(box,value,extra="",opacity=1)=>{
+   const n=el("span",{className:"lp26-preview-label "+extra,textContent:value});const {origin}=view;
+   n.style.cssText="left:"+((box[0]-origin[0])*zoom)+"px;top:"+((box[1]-origin[1])*zoom)+"px;width:"+(box[2]*zoom)+"px;height:"+(box[3]*zoom)+"px;font-size:"+(13*zoom)+"px;opacity:"+opacity;
+   c.labels.append(n);return n;
+  };
+  const symbol=(path)=>{const n=el("span",{className:"lp26-label-symbol",ariaHidden:"true"});n.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';return n;};
+  if(entry.id==="button"){
+   const n=label(layout.rect,cfg.label||"Button","",foreground?1:cfg.enabled?1:.5);
+   if(foreground)n.style.color="rgba("+foreground.slice(0,3).join(",")+","+foreground[3]/255+")";
+  }else if(entry.id==="dropdown"){
+   const n=label(layout.rect,cfg.labels[selected]??"","trigger",cfg.enabled?1:.5);n.append(symbol("m5 6 3-3 3 3m-6 4 3 3 3-3"));
+   if(layout.regions.popup)layout.regions.items.forEach((box,i)=>{
+    const n=label(box,cfg.labels[i],"menu",pose.opacity*(cfg.disabledItems.includes(i)?.35:1));
+    const mark=symbol("m3 8 3 3 7-7");mark.style.visibility=i===selected?"visible":"hidden";n.prepend(mark);if(i===pose.highlight)n.style.color="#fff";
+   });
+  }else if(isItems(entry))layout.regions.items.forEach((box,i)=>{
+   const n=label(box,cfg.labels[i],i===selected?"selected":"",cfg.disabledItems.includes(i)?.35:cfg.enabled?1:.5);
+   if(i===selected&&entry.id==="segmented")n.style.color="#fff";
+  });
+ }
+ function paintState(c){
+  const {entry,cfg,state}=c;c.stage.dataset.kind=state.kind;c.stage.dataset.value=String(state.value);c.stage.dataset.selected=String(state.selected);c.stage.dataset.phase=state.phase;c.stage.dataset.pressed=String(state.pressed);
   c.stage.setAttribute("aria-disabled",String(!cfg.enabled));
   if(entry.id==="toggle")c.stage.setAttribute("aria-checked",String(Boolean(state.value)));
   if(entry.id==="slider")c.stage.setAttribute("aria-valuenow",String(state.value));
@@ -153,17 +181,18 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
  }
  function paint(c){
   if(!api||!c.state||!isVisible(c))return;
-  try{const {layout,W,H,view}=layoutFor(c);c.layout=layout;paintLabels(c,layout);
-   const key=JSON.stringify([W,H,view,scene.key,layout,c.cfg.optics,c.cfg.glass,c.cfg.glassLift,c.cfg.sourceScale,c.cfg.edr,c.cfg.captured]);
-   if(key!==c.last){c.last=key;queue(c,layout,W,H,view);}
+  try{const {layout,W,H,view}=layoutFor(c);c.layout=layout;paintState(c);
+   const interactive=!!(motion(c)||stamp()<(c.hotUntil||0));c.needsSettled=interactive;
+   const key=JSON.stringify([W,H,view,scene.key,layout,c.cfg.optics,c.cfg.glass,c.cfg.glassLift,c.cfg.sourceScale,c.cfg.edr,c.cfg.captured,c.cfg.labels,c.cfg.label,interactive,devicePixelRatio]);
+   if(key!==c.last){c.last=key;queue(c,layout,W,H,view,interactive);}
   }catch(e){c.error.hidden=false;c.error.textContent=String(e.message||e);}
  }
- function motion(c){const s=c.state;return s&&(s.motion!=="none"||s.phase==="closing"||s.tracking||stamp()-s.thumbStart<.6);}
+ function motion(c){const s=c.state;return !!(s&&(s.motion!=="none"||s.phase==="closing"||s.tracking||(["slider","toggle","glass-toggle"].includes(s.kind)&&(s.thumbMaterialFrom>0||s.thumbCarry!==null||s.thumbFrom.some(v=>v!==0))&&stamp()-s.thumbStart<.6)));}
  function tick(){
   raf=0;if(object==="mosaic"||!api||disposed||popped)return;
   let more=false;
-  for(const c of cards.values())if(motion(c)&&isVisible(c)){
-   c.state=api.advanceNativeControl(c.state,"tick",Math.max(stamp(),c.state.time));consume(c);paint(c);more||=motion(c);
+  for(const c of cards.values())if((motion(c)||c.needsSettled||stamp()<(c.hotUntil||0))&&isVisible(c)){
+   c.state=api.advanceNativeControl(c.state,"tick",Math.max(stamp(),c.state.time));consume(c);paint(c);more||=motion(c)||c.needsSettled;
   }
   if(more)raf=requestAnimationFrame(tick);
  }
@@ -177,18 +206,18 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
   c.state=api.advanceNativeControl(c.state,event,Math.max(stamp(),c.state.time),options);consume(c);paint(c);animate();
  }
  function update(c,patch,{recreate=true}={}){
-  c.cfg=normalizeControl(c.entry,{...c.cfg,...patch});
+  c.cfg=normalizeControl(c.entry,{...c.cfg,...patch});c.hotUntil=stamp()+.10;
   if(recreate)rebuild(c);else{c.revision++;paint(c);}
-  refreshFields(c);persist();
+  refreshFields(c);persist();animate();
  }
  function chooseObject(id,{save=true,expand=true}={}){
   if(id!=="mosaic"&&!cards.has(id))return;
   const previous=cards.get(object);
   if(previous&&previous.entry.id!==id){if(previous.state?.tracking||previous.state?.phase==="open")dispatch(previous,"cancel");previous.revision++;}
-  object=id;selected=expand&&id!=="mosaic"?id:null;pending.clear();
+  if(object!==id)epoch++;object=id;selected=expand&&id!=="mosaic"?id:null;pending.clear();
   if(save)try{localStorage.setItem(OBJECT_KEY,id);}catch{}
   for(const c of cards.values()){
-   const open=c.entry.id===selected;c.card.dataset.expanded=String(open);c.card.dataset.selected=String(c.entry.id===object);c.head.setAttribute("aria-expanded",String(open));c.head.setAttribute("aria-pressed",String(c.entry.id===object));c.disclosure.inert=!open;c.disclosure.setAttribute("aria-hidden",String(!open));c.stage.hidden=c.entry.id!==object;c.last="";if(c.entry.id===object){c.stage.dataset.rendered="false";c.canvas.getContext("2d").clearRect(0,0,c.canvas.width,c.canvas.height);}
+   const open=c.entry.id===selected;c.card.dataset.expanded=String(open);c.card.dataset.selected=String(c.entry.id===object);c.head.setAttribute("aria-expanded",String(open));c.head.setAttribute("aria-pressed",String(c.entry.id===object));c.disclosure.inert=!open;c.disclosure.setAttribute("aria-hidden",String(!open));c.stage.hidden=c.entry.id!==object;c.last="";if(c.entry.id===object&&previous!==c){c.stage.dataset.rendered="false";c.canvas.getContext("2d").clearRect(0,0,c.canvas.width,c.canvas.height);c.labels.replaceChildren();c.presented=null;}
   }
   mosaicHead.setAttribute("aria-pressed",String(id==="mosaic"));
   if(!popped){
@@ -269,10 +298,10 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
   range(c,source,"EDR","edr",0,2,.05);if(entry.id==="button")field(c,source,"Captured binding","captured","checkbox",{},true);
   const reset=el("button",{type:"button",className:"lp26-config-reset",textContent:"Reset control"});reset.onclick=()=>{c.cfg=defaultControl(entry);rebuild(c);refreshFields(c);persist();};adv.append(reset);
   let pointer=null;
-  function hit(e){return api.nativeControlHitTest(c.layout,[e.clientX/c.view.zoom,e.clientY/c.view.zoom]);}
+  function hit(e,displayed=false){const q=displayed&&c.presented?c.presented:c;return api.nativeControlHitTest(q.layout,[e.clientX/q.view.zoom,e.clientY/q.view.zoom]);}
   c.stage.addEventListener("pointerdown",e=>{
    if(!api||!c.state||!c.layout||!c.cfg.enabled||e.button!==0||pointer!==null)return;
-   const q=hit(e);if(!q.inside)return;pointer=e.pointerId;c.stage.focus({preventScroll:true});c.stage.setPointerCapture(pointer);
+   const q=hit(e,true);if(!q.inside)return;pointer=e.pointerId;c.stage.focus({preventScroll:true});c.stage.setPointerCapture(pointer);
    if(entry.id==="dropdown"&&c.state.phase==="open"&&q.index!==null){dispatch(c,"move",q);}
    else if(entry.id==="dropdown"&&c.state.phase==="open")dispatch(c,"dismiss");
    else dispatch(c,"down",q);
@@ -296,7 +325,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
  chooseObject(object,{save:false});
  document.addEventListener("pointerdown",e=>{for(const c of cards.values())if(c.state?.phase==="open"&&!c.stage.contains(e.target))dispatch(c,"dismiss");},{signal:ownSignal});
  reduced.addEventListener("change",()=>{for(const c of cards.values())rebuild(c);},{signal:ownSignal});
- const dispose=()=>{if(disposed)return;disposed=true;active=false;lifetime.abort();observer.disconnect();if(raf)cancelAnimationFrame(raf);if(visibleFrame)cancelAnimationFrame(visibleFrame);sourceToken++;worker?.terminate();pending.clear();for(const c of cards.values())c.picker?.dispose();root.remove();objectRoot.remove();if(!popped)delete document.body.dataset.canvasObject;};
+ const dispose=()=>{if(disposed)return;disposed=true;active=false;flushPersist();lifetime.abort();observer.disconnect();if(raf)cancelAnimationFrame(raf);if(visibleFrame)cancelAnimationFrame(visibleFrame);sourceToken++;worker?.terminate();pending.clear();for(const c of cards.values())c.picker?.dispose();root.remove();objectRoot.remove();if(!popped)delete document.body.dataset.canvasObject;};
  signal?.addEventListener("abort",dispose,{once:true});
- return {setActive(value){active=!!value;if(active&&object!=="mosaic"){ensure();refreshVisible();}},restoreMosaic(){chooseObject("mosaic");},resetObject(){const c=cards.get(object);if(c){c.cfg=defaultControl(c.entry);rebuild(c);refreshFields(c);persist();}},setAdvanced(value){advanced=!!value;root.dataset.advanced=String(advanced);for(const c of cards.values())c.advanced.hidden=!advanced;},dispose};
+ return {setActive(value){active=!!value;if(active){ensure();captureBackdrop();refreshVisible();}},restoreMosaic(){chooseObject("mosaic");},resetObject(){const c=cards.get(object);if(c){c.cfg=defaultControl(c.entry);rebuild(c);refreshFields(c);persist();}},setAdvanced(value){advanced=!!value;root.dataset.advanced=String(advanced);for(const c of cards.values())c.advanced.hidden=!advanced;},dispose};
 }
