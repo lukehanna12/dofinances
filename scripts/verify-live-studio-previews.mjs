@@ -1462,6 +1462,16 @@ try{
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/themes"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"themes library close opens sidebar");
   console.log("PASS: Themes sidebar, shared project detail structure, section and return navigation");
+  // Busy route changes must queue rather than reload or lose the last click.
+  await evalJS(`(()=>{window.__studioRapidShell=document.getElementById("cta6-mosaic");const click=p=>document.querySelector('#studio-preview-sidebar a[href="'+p+'"]').click();click("/canvas");click("/landing-page");click("/project-template");})()`);
+  await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")&&document.body.dataset.studioSurfaceSwitching===undefined',"Rapid queued Studio navigation",360);
+  assert.ok(await evalJS('window.__studioRapidShell===document.getElementById("cta6-mosaic")&&!document.getElementById("studio-mosaic-drawer")&&document.querySelector("#studio-preview-sidebar a[aria-current=page]")?.textContent==="Project Template"'),"Final rapid navigation owns the correct surface without reloading");
+  await evalJS('history.back()');
+  await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined',"Rapid navigation history back",360);
+  await evalJS('history.forward()');
+  await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Rapid navigation history forward",360);
+  assert.ok(await evalJS('window.__studioRapidShell===document.getElementById("cta6-mosaic")&&!document.getElementById("studio-mosaic-drawer")'),"History retains GPU shell and releases Canvas editor");
+  console.log("PASS: queued rapid route changes and reversible history retain one Studio shell");
   await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"#features"});
   await until('location.pathname==="/project-template"&&document.querySelector("[data-project-detail=project-template]")&&location.hash==="#features"',"Direct Studio template URL");
   await waitGPU("Direct template GPU attachment");

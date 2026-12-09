@@ -22,3 +22,10 @@ export function installStudioNavigation(sidebar,go){
   if(target.href!==link.href){event.preventDefault();location.assign(target.href);}
  });
 }
+
+// A pending intent is replaced, not replayed. A history traversal supersedes
+// earlier queued clicks just as a newer click supersedes an older traversal.
+export function createStudioNavigationQueue(){
+ let pending=null;
+ return {put(target,push){pending={target,push};},take(){const next=pending;pending=null;return next;}};
+}

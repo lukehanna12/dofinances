@@ -31,41 +31,43 @@ export function prepareStudioProjectTemplate(assets){
   const trigger=event.target.closest?.('[data-studio-projects-clock][data-public-target="/projects"]');
   if(!trigger||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||busy||current)return;
   event.preventDefault();
-  void openRoute("/projects",{push:true});
+  requestStudioNavigation(new URL("/project-template"+location.search,location.origin));
 });
 `+router.slice(projectTriggerEnd);
- router=once(router,'void openRoute("/projects",{push:true});','void openRoute("/project-template",{push:true});');
  router=once(router,'else history.replaceState({dofinancesPublic:true},"","/");','else history.replaceState({dofinancesPublic:true},"","/landing-page");');
  router=once(router,'if(activeRoute==="/projects"&&routePath()==="/projects"&&state==="projects")','if(registry.has(activeRoute)&&routePath()===activeRoute&&state===activeRoute.slice(1))');
  router=once(router,'document.title=(path==="/login"?"Sign in":"Projects")+" | DoFinances";','document.title=(path==="/themes"?"Themes":"Project Template")+" | DoFinances";');
  // The original Home restoration, navigation history, reduced motion, and
  // 440ms optical dismissal remain the canonical router implementation.
  router=once(router,'  if(cssPromises.has(url))return cssPromises.get(url);','  if(cssPromises.has(url))return cssPromises.get(url);\n  const existing=[...document.querySelectorAll("link[rel=stylesheet]")].find(link=>new URL(link.href).pathname===new URL(url,location.origin).pathname);\n  if(existing?.sheet)return Promise.resolve();');
- router='import {installStudioNavigation,isStudioShellRoute} from "/assets/studio-route-navigation.js";\n'+router;
+ router='import {installStudioNavigation,isStudioShellRoute,createStudioNavigationQueue} from "/assets/studio-route-navigation.js";\n'+router;
  // The route controller owns the current module, not the sidebar. Switching
  // between two detail routes replaces only their stage and keeps GPU/DOM shell.
- router=once(router,'      reopenPath=path;closeRoute();','      if(!busy)void switchStudioDetail(path);');
  router=router.replaceAll('path+detailHash);','path+location.search+detailHash);');
  router=once(router,'  const loaded=loadModule(path);','  const loaded=Promise.all([loadModule(path),window.__dashboardGpuControls?.prepareRouteOptics(path)]).then(([mount])=>mount);');
- router=once(router,'addEventListener("popstate",()=>{\n  const path=routePath();','addEventListener("popstate",()=>{\n  const path=routePath();\n  if(path==="/canvas"||body.dataset.studioCanvas==="true"){void navigateStudioSurface(new URL(location.href),false);return;}');
+ const popStart=router.indexOf('addEventListener("popstate",()=>{'),popEnd=router.indexOf('addEventListener("hashchange",()=>{',popStart);
+ if(popStart<0||popEnd<0)throw Error("Missing public history handler");
+ router=router.slice(0,popStart)+'addEventListener("popstate",()=>requestStudioNavigation(new URL(location.href),false));\n'+router.slice(popEnd);
+ // Canvas owns native touch gestures; the public Home scroll guard is not its input policy.
+ router=once(router,'if(outlet.hidden&&event.touches.length===1&&event.cancelable&&','if(body.dataset.studioCanvas!=="true"&&outlet.hidden&&event.touches.length===1&&event.cancelable&&');
  router=once(router,'  }finally{busy=false;}\n}\nfunction closeRoute','  }finally{busy=false;drainStudioSurface();}\n}\nfunction closeRoute');
  router=once(router,'  }else{\n    reopenPath=null;\n    restoreHome();\n  }\n}\nsignIn','  }else{\n    reopenPath=null;\n    restoreHome();\n  }\n  drainStudioSurface();\n}\nsignIn');
  router=once(router,'if(registry.has(routePath())){','if(routePath()==="/canvas")state="canvas";\nif(registry.has(routePath())){');
  router+=`
-let pendingSurface=null;
+const studioNavigation=createStudioNavigationQueue();
 async function studioRendererSettled(){
  const root=document.getElementById("cta6-mosaic");
  if(!root||window.__dashboardGpuControls||["unavailable","fallback"].includes(root.dataset.glassStartup))return;
  await new Promise(resolve=>window.addEventListener("dofinances:glass-startup",resolve,{once:true}));
 }
 function drainStudioSurface(){
- const queued=pendingSurface;pendingSurface=null;
- if(queued)queueMicrotask(()=>navigateStudioSurface(queued.target,queued.push));
+ const queued=studioNavigation.take();
+ if(queued)queueMicrotask(()=>requestStudioNavigation(queued.target,queued.push));
 }
 async function navigateStudioSurface(target,push=true){
  const path=target.pathname.replace(/\\/+$/,"");
  if(!isStudioShellRoute(path))return;
- if(busy||state==="exiting"){pendingSurface={target,push};return;}
+ if(busy||state==="exiting")throw Error("Concurrent Studio surface transition");
  if(path==="/canvas"&&body.dataset.studioCanvas==="true")return;
  const canvas=path==="/canvas";
  busy=true;
@@ -77,7 +79,6 @@ async function navigateStudioSurface(target,push=true){
   if(current){current.unmount();current=null;activeRoute=null;routeMount.replaceChildren();}
   outlet.hidden=true;outlet.scrollTop=0;
   delete body.dataset.directLogin;delete body.dataset.publicRoute;
-  if(push)history.pushState({dofinancesPublic:true},"",target.pathname+target.search+target.hash);
   state=canvas?"canvas":"home";
   await surfaces.changeStudioSurface(canvas);
   document.title=canvas?"Mosaic Canvas | DoFinances":"DoFinances";
@@ -111,30 +112,35 @@ async function switchStudioDetail(path){
   document.title=(path==="/themes"?"Themes":"Project Template")+" | DoFinances";
   current=mount(routeMount,{onBack:()=>closeRoute({navigate:true}),onExitComplete:finishClose});
   activeRoute=path;state=path.slice(1);
+  current.syncLocation?.();
   dispatchEvent(new Event("dofinances:public-route-mounted"));
  }catch(error){
   console.error("Studio route switch failed",error);
   location.reload();
  }finally{busy=false;drainStudioSurface();}
 }
-installStudioNavigation(document.getElementById("studio-preview-sidebar"),target=>{
+function requestStudioNavigation(target,push=true){
  if(!isStudioShellRoute(target.pathname)||new URLSearchParams(location.search).has("mosaic-popout"))return false;
  const path=target.pathname.replace(/\\/+$/,"");
- if(path==="/canvas"||body.dataset.studioCanvas==="true"){void navigateStudioSurface(target);return true;}
- if(busy||state==="exiting")return false;
- if(path===location.pathname.replace(/\\/+$/,""))return true;
+ if(busy||state==="exiting"){studioNavigation.put(target,push);return true;}
+ if(push&&target.href!==location.href)history.pushState({dofinancesPublic:true},"",target.pathname+target.search+target.hash);
+ if(path==="/canvas"||body.dataset.studioCanvas==="true"){
+  if(path==="/canvas"&&body.dataset.studioCanvas==="true")return true;
+  void navigateStudioSurface(target,false);return true;
+ }
  if(path==="/landing-page"){
-  history.pushState({dofinancesPublic:true},"",target.pathname+target.search+target.hash);
-  if(current)closeRoute();else restoreHome();
+  if(current)closeRoute();
+  else if(state!=="home"){routeMount.replaceChildren();outlet.hidden=true;state="home";restoreHome();}
   return true;
  }
  if(!registry.has(path))return false;
  if(current){
-  history.pushState({dofinancesPublic:true},"",target.pathname+target.search+target.hash);
-  void switchStudioDetail(path);
- }else void openRoute(path,{push:true,detailHash:target.hash});
+  if(activeRoute===path)current.syncLocation?.();
+  else void switchStudioDetail(path);
+ }else void openRoute(path);
  return true;
-});
+}
+installStudioNavigation(document.getElementById("studio-preview-sidebar"),requestStudioNavigation);
 `;
  writeFileSync(route,router);
  const entry=join(assets,"public-projects-entry.js");
