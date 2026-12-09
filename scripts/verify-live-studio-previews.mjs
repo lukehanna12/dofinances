@@ -736,11 +736,22 @@ try{
     await until('getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontWeight==="400"&&document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value==="1.25"',"Precise scale and weight controls");
     await evalJS('document.querySelector(".mosaic-reset-all").click();document.querySelector(".canvas-inspector-collapse").click()');
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
-    await until('innerWidth===390&&document.getElementById("mosaic-canvas-study").getBoundingClientRect().right<=390.5',"mobile header");
-    await pause(200);const mobileClosed=await evalJS(perimeter);
+    // A viewport change can reach the header before ResizeObserver has
+    // published the corresponding stage. Match the real settled mobile
+    // rectangle in both states, not a desktop/transition-era CSS snapshot.
+    const mobileStage=open=>'(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=id=>document.getElementById(id).getBoundingClientRect(),h=r("mosaic-canvas-study"),rail=r("canvas-tool-rail"),tools=r("canvas-view-tools"),sheet=d.getBoundingClientRect(),left=rail.right+12,top=h.bottom+10,right=Math.max(left+40,innerWidth-12),bottom=Math.max(top+40,Math.min(innerHeight,tools.top,sheet.top)-10),s=getComputedStyle(document.body);return innerWidth===390&&innerHeight===844&&matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches&&d.dataset.open==='+JSON.stringify(String(open))+'&&!d.hasAttribute("data-inspector-animating")&&h.right<=390.5&&Math.abs(parseFloat(s.getPropertyValue("--canvas-stage-width"))-(right-left))<.15&&Math.abs(parseFloat(s.getPropertyValue("--canvas-stage-height"))-(bottom-top))<.15&&Math.abs(parseFloat(s.getPropertyValue("--canvas-live-center"))-(top+bottom)/2)<.15})()';
+    const settledMobile=async open=>{
+      await until(mobileStage(open),"Mobile "+(open?"open":"closed")+" inspector and actual stage geometry");
+      // ResizeObserver, pagination and viewport media changes can each
+      // trigger another layout. Require the same geometry across two RAFs.
+      const stable='(async()=>{const read=()=>JSON.stringify('+perimeter+');const before=read();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return before===read()&&('+mobileStage(open)+')})()';
+      await until(stable,"Stable mobile inspector geometry");
+      return evalJS(perimeter);
+    };
+    const mobileClosed=await settledMobile(false);
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
-    await until('parseFloat(document.body.style.getPropertyValue("--canvas-stage-height"))<'+mobileClosed.height+'&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Mobile inspector reserves vertical space");
-    const mobileOpen=await evalJS(perimeter);assert.ok(mobileOpen.inside&&!mobileOpen.overflow&&mobileOpen.width===mobileClosed.width&&mobileOpen.height<mobileClosed.height,JSON.stringify(mobileOpen));
+    const mobileOpen=await settledMobile(true);
+    assert.ok(mobileOpen.inside&&!mobileOpen.overflow&&mobileOpen.width===mobileClosed.width&&mobileOpen.height<mobileClosed.height,JSON.stringify({closed:mobileClosed,open:mobileOpen}));
     const canvasLayout='(()=>{const nodes=["mosaic-canvas-study","canvas-tool-rail","studio-mosaic-drawer","canvas-bottom-tint","canvas-view-tools"];return nodes.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10)}).concat([["x","y","width","height"].map(k=>Math.round(document.querySelector("[data-canvas-specimen]").getBoundingClientRect()[k]*10)/10)])})()';
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
     await pause(180);
