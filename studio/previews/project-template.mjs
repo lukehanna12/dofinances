@@ -220,15 +220,15 @@ body[data-studio-detail-route]:not([data-studio-detail-source-ready]) .public-pr
 body[data-studio-nav-phase="open"] .public-project-detail [data-project-detail-back],
 body[data-studio-nav-phase="closing"] .public-project-detail [data-project-detail-back]{visibility:hidden!important;pointer-events:none}
 /* Project Template only. Preserve the 44px viewport and menu hit targets.
- * The image comes from the pinned LP26 active Regular AIR binding. */
+ * The live Canvas LP26 shader owns the background, not a baked strip. */
 body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu{
   position:fixed;inset:0 0 auto;width:100%;height:44px;box-sizing:border-box;
   background:#000;border:0;color:#fff;isolation:isolate;overflow:visible;
   font:500 14px/1.3 "Geist Variable",Arial,sans-serif;
 }
-body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu::before{
-  content:"";position:absolute;inset:0 0 auto;height:56px;z-index:-1;
-  background:url("/assets/project-template-topbar.svg") repeat-x 0 0 / 1px 56px;
+#studio-template-topbar-glass{display:none}
+body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu > #studio-template-topbar-glass:not([hidden]){
+  display:block;position:absolute;inset:0;width:100%;height:100%;z-index:-1;
   pointer-events:none;
 }
 body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu::after{

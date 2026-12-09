@@ -37,6 +37,8 @@ export function windowProfileWGSL(windows){
  if(data.some(v=>v.length!==4||!v.every(Number.isFinite)))throw Error("Invalid LP26 window operands");
  return `
 const lpWindowBindings=array<vec4<f32>,${data.length}>(${data.map(vec).join(",")});
+// Actual Canvas non-clock window specimen: route tag -2, .60 pigment film.
+fn lpWindowTint(color:vec3<f32>,pigment:vec4<f32>)->vec3<f32>{return clearTint(color,pigment,0.60);}
 fn lpWindowQuery(tag:f32,signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32)->lpAir_Query{
  let i=(u32(clamp(tag,3.0,10.0))-3u)*20u;
  var q:lpAir_Query;
@@ -200,6 +202,23 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
     let t=select(step(center,pos),smoothstep(center-max(width*.5,.00001),center+max(width*.5,.00001),pos),width>.00001);
     localTint=vec4<f32>(mix(localTint.rgb,region.face0.rgb,t),localTint.a);
   }`);
+ // The header uses the same window endpoint and tint stage as Canvas.
+ // Its analytic field has no left/right boundary or corner normal.
+ host=once(host,"fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{",`fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
+  if(tiles[in.tileIndex].properties.y==-10.0){
+   let h=state.viewport.y;
+   let y=in.local.y;
+   let signed=max(-y,y-h);
+   let normal=vec2<f32>(0.0,select(-1.0,1.0,y>h*.5));
+   let extent=vec2<f32>(state.viewport.x,state.fit.w);
+   let uv=in.position.xy/extent;
+   let scale=h/48.0;
+   let q=lpWindowQuery(9.0,signed,normal,uv,extent,scale);
+   let color=lpWindowTint(lpAir_evaluate(q).rgba.rgb,tintTiles[in.tileIndex]);
+   let coverage=nativeHalf1(clamp(0.5-signed,0.0,1.0));
+   return vec4<f32>(color,coverage);
+  }`);
+ host=once(host,"color=clearTint(color,localTint,filmStrength);","if(region.face2.w>2.5){color=lpWindowTint(color,localTint);}else{color=clearTint(color,localTint,filmStrength);}");
  // Replace the legacy icon color evaluation for both artwork icons and
  // landing mosaics. Keep the host's independent vector coverage and haze.
  const iconStart=host.indexOf("  let inner=",host.indexOf("fn composeGlassSilhouette("));

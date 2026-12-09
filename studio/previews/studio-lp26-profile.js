@@ -1,9 +1,12 @@
 // Studio-only host contract. The package remains the source of optical math.
 import {linkThemesLP26} from "./themes-lp26-link.mjs";
+import {createProjectTemplateTopbar} from "../project-template-topbar.mjs";
 import {release,prelinked,loadKernels,windowGeometry} from "./studio-lp26-kernels.js";
 const detailState=state=>state==="themes"||state==="project-template";
 export const rendererProfile=Object.freeze({
  enabled:true,
+ templateTopbarActive:body=>body.dataset.studioDetailRoute==="project-template"&&body.dataset.studioCanvas!=="true",
+ createTemplateTopbar:createProjectTemplateTopbar,
  // This module is installed only in the public Studio package. Never
  // select the historical Home shader, including during route transitions.
  requiresLinkedOptics:()=>true,

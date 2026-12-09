@@ -703,6 +703,8 @@ async function initialize(){
   const studioNavTopbar=studioNavGlobals?device.createTexture({size:[1,1],format:"rgba8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST}):null;
   const studioNavTopbarView=studioNavTopbar?.createView();
   let studioNavGroup=null,studioNavBarGroup=null,studioNavColor="";
+  // Optional Studio-only auxiliary pass; apex profiles do not implement it.
+  let templateTopbar=null,templateTopbarEntries=null,templateTopbarActive=false;
   const authGlobalsBuffer=device.createBuffer({
     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
   });
@@ -1315,6 +1317,7 @@ async function initialize(){
       {binding:14,resource:reference&&referenceBindingView?referenceBindingView:silhouetteAtlas.coverageView},
       ...(continuous?[{binding:15,resource:{buffer:continuous.buffer}},{binding:16,resource:reference&&referenceFieldBinding?referenceFieldBinding:continuous.fieldView}]:[])
     ];
+    if(rendererProfile.createTemplateTopbar){templateTopbarEntries=entries;templateTopbar?.invalidate();}
     if(studioNavGlobals){
       studioNavGroup=device.createBindGroup({layout:glassPipeline.getBindGroupLayout(0),entries:entries(studioNavGlobals,sceneView)});
       studioNavBarGroup=device.createBindGroup({layout:glassPipeline.getBindGroupLayout(0),entries:entries(studioNavGlobals,studioNavTopbarView)});
@@ -2606,6 +2609,13 @@ async function initialize(){
       if(OFFSCREEN_CI)audit.offscreenRouteFrames=(audit.offscreenRouteFrames||0)+1;
     }
     drawStudioSidebar(encoder,panes);
+    if(rendererProfile.templateTopbarActive?.(document.body)){
+      templateTopbarActive=true;
+      if(!templateTopbar)templateTopbar=rendererProfile.createTemplateTopbar({device,format,continuous:!!continuous,offscreen:OFFSCREEN_CI,copyPipeline:compositeBackdropPipeline,mipPipeline,wake:requestRender});
+      if(templateTopbarEntries)templateTopbar?.draw(encoder,{pipeline:glassPipeline,entries:templateTopbarEntries,dpr,sourceDpr,audit});
+    }else if(templateTopbarActive){
+      templateTopbar?.hide();templateTopbarActive=false;delete audit.projectTemplateTopbar;
+    }
     device.queue.submit([encoder.finish()]);
     audit.storageUploads=storageWriter.stats();
     audit.frameCount++;
@@ -2779,6 +2789,7 @@ async function initialize(){
     studioClock?.owner?.removeAttribute("data-glass-text-ready");studioClock?.texture?.destroy();for(const clock of extraClocks.values())clock.texture.destroy();extraClocks.clear();glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
     scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
     offscreenFrame?.destroy();offscreenRouteFrame?.destroy();photo.destroy();studioEmission?.dispose();
+    templateTopbar?.dispose();
     studioNavOffscreen?.destroy();studioNavGlobals?.destroy();studioNavTopbar?.destroy();studioNavCanvas?.remove();studioNavButton?.removeAttribute("data-studio-glass-ready");
     globalsBuffer.destroy();authGlobalsBuffer.destroy();routeCompositeGlobalsBuffer.destroy();if(continuous)homeCompositeGlobalsBuffer.destroy();routeCompositeDetailGroups.clear();
   }

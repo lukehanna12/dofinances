@@ -2,7 +2,6 @@ import {cpSync,mkdirSync,writeFileSync,readFileSync,existsSync} from "node:fs";
 import {join,resolve,dirname} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {verifyInstalledLP26} from "./verify-lp26-dependency.mjs";
-import {projectTemplateTopbar} from "../studio/previews/project-template-topbar.mjs";
 export async function packageLP26(output){
  const {dir,...release}=await verifyInstalledLP26();
  const destination=join(resolve(output),"assets/lp26",release.version);
@@ -16,8 +15,6 @@ export async function packageLP26(output){
   cpSync(join(studio,"themes-lp26-link.mjs"),join(dash,"themes-lp26-link.mjs"));
   cpSync(join(studio,"studio-lp26-profile.js"),join(dash,"dashboard-renderer-profile.js"));
   const packageApi=await import(pathToFileURL(join(dir,"web/index.mjs")));
-  const topbar=await projectTemplateTopbar(packageApi);
-  writeFileSync(join(resolve(output),"assets/project-template-topbar.svg"),topbar.svg);
   // Preserve the package's eight captured native window endpoints verbatim.
   const windowProfiles=api=>["clear","regular"].flatMap(style=>[false,true].flatMap(active=>["dark","light"].map(scheme=>{
    const {uniforms,bleed,size}=api.nativeWindowCapturedBinding({style,active,scheme});
