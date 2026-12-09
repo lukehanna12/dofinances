@@ -26,6 +26,50 @@ const server=createServer((req,res)=>{
       bytes=bytes.toString().replace("export function createInteractionController()","function actualController()")+
         '\nexport function createInteractionController(){const c=actualController(),write=c.writeTo; c.writeTo=data=>{write(data);const copy=Array.from(data.subarray(0,c.count*20));window.__squareProbe={data:copy,focus:c.focusedTile,pressed:c.isPressed,at:performance.now()};if(window.__squareRecording)window.__squareRecording.push(window.__squareProbe);};return c;}';
     }
+    if(path.endsWith("/dashboard-gpu-renderer.js")){
+      // Install a local-only probe in the actual renderer closure. Compare
+      // its real glass pipeline, bind group, sampled backdrop and tile
+      // geometry against the same draw with only input lanes neutralized.
+      // No substitute shader, CPU image or screenshot-based inference.
+      const marker="audit.focusedTile=interaction.focusedTile;";
+      assert.equal(bytes.toString().split(marker).length,2);
+      bytes=bytes.toString().replace(marker,marker+String.raw`
+        if(OFFSCREEN_CI&&!window.__squarePixelProof)window.__squarePixelProof=async slot=>{
+          const p=slot*TILE_FLOATS;
+          const rect=Array.from(tileData.subarray(p,p+4));
+          const current=tileData.slice(p+12,p+18);
+          const w=Math.min(24,Math.floor(rect[2]/3)),h=Math.min(24,Math.floor(rect[3]/3));
+          const x=Math.floor(rect[0]+(rect[2]-w)/2),y=Math.floor(rect[1]+(rect[3]-h)/2);
+          if(w<1||h<1||x<0||y<0||x+w>physicalWidth||y+h>physicalHeight)throw Error("Invalid visible tile proof rectangle");
+          const stride=256,span=stride*h;
+          const texture=device.createTexture({label:"Fixture paired real square draws",size:[physicalWidth,physicalHeight,1],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+          const buffer=device.createBuffer({size:2*span,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+          const offset=(p+12)*4;
+          function draw(destination){
+            const enc=device.createCommandEncoder({label:"Fixture square shader pixel proof"});
+            const pass=enc.beginRenderPass({colorAttachments:[{view:texture.createView(),loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
+            pass.setScissorRect(x,y,w,h);
+            pass.setPipeline(copyPipeline);pass.setBindGroup(0,copyGroup);pass.draw(3);
+            pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);pass.draw(6,1,0,slot);
+            pass.end();
+            enc.copyTextureToBuffer({texture,origin:[x,y,0]},{buffer,offset:destination,bytesPerRow:stride,rowsPerImage:h},[w,h,1]);
+            device.queue.submit([enc.finish()]);
+          }
+          try{
+            draw(0);
+            device.queue.writeBuffer(tileBuffer,offset,new Float32Array([0,0,current[2],current[3],0,0]));
+            try{draw(span);}finally{device.queue.writeBuffer(tileBuffer,offset,current);}
+            await buffer.mapAsync(GPUMapMode.READ);
+            const pixels=new Uint8Array(buffer.getMappedRange());let changed=0,absolute=0;
+            for(let j=0;j<h;j++)for(let i=0;i<w;i++)for(let c=0;c<3;c++){
+              const k=j*stride+i*4+c,d=Math.abs(pixels[k]-pixels[span+k]);
+              if(d)changed++;absolute+=d;
+            }
+            return {hover:current[0],press:current[1],changed,absolute,channels:w*h*3};
+          }finally{buffer.destroy();texture.destroy();}
+        };
+      `);
+    }
     res.writeHead(200,{"Content-Type":mime[extname(file)]||"application/octet-stream","Cache-Control":"no-store"});res.end(bytes);
   }catch{res.writeHead(404);res.end();}
 });
@@ -61,7 +105,7 @@ try{
     await cmd("Page.navigate",{url:origin+path+"?webgpu-offscreen-ci=1&glass-source-proof=1"});
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__squareProbe?.data.length>0',path+" actual WebGPU startup");
     assert.equal(await evalJS("window.__dashboardWebGPU.offscreenPixelProof[3]"),255,path+" real GPU attachment readback");
-    const idx=await until('(()=>{const a=window.__squareProbe?.data,c=document.getElementById("dashboard-webgpu-scene");if(!a||!c)return false;const top=c.getBoundingClientRect().top;for(let i=0;i<Math.min(a.length/20,window.__dashboardWebGPU.tiles);i++){const p=i*20,[x,y,w,h]=a.slice(p,p+4);if(w>25&&h>25&&x>220&&x+w<innerWidth-150&&y+top>170&&y+top+h<innerHeight-150&&a[p+18]>.8)return i+1;}return false})()',path+" visible moving tile")-1;
+    const idx=await until('(()=>{const a=window.__squareProbe?.data,c=document.getElementById("dashboard-webgpu-scene");if(!a||!c)return false;const top=c.getBoundingClientRect().top;for(let i=0;i<Math.min(a.length/20,window.__dashboardWebGPU.tiles);i++){const p=i*20,[x,y,w,h]=a.slice(p,p+4);if(w>25&&h>25&&x>220&&x+w<innerWidth-150&&y+top>260&&y+top+h<innerHeight-200&&a[p+18]>.8)return i+1;}return false})()',path+" visible moving tile")-1;
     const position=()=>evalJS('(()=>{const p='+idx+'*20,a=window.__squareProbe.data,c=document.getElementById("dashboard-webgpu-scene");return [a[p],a[p+1]+c.getBoundingClientRect().top,a[p+2],a[p+3]]})()');
     let rect=await position();
     // Move slowly through the actual moving bounds, with no button held.
@@ -74,21 +118,26 @@ try{
       if(i%4===0)await until("window.__squareProbe.at>"+prior,path+" sweep frame");
     }
     await until('(()=>{const q=window.__squareProbe,p='+idx+'*20;return q.focus==='+idx+'&&q.data[p+12]>.8&&q.data[p+14]>.65*q.data[p+2]})()',path+" original hover peak at exit edge");
+    const lit=await evalJS("window.__squarePixelProof("+idx+")");
+    assert.ok(lit.hover>.8&&lit.press===0&&lit.changed>0&&lit.absolute>0,path+" actual ordinary hover changes real GPU output: "+JSON.stringify(lit));
+    // Readback is asynchronous on the software GPU; the track may move
+    // meanwhile. Reacquire the same outgoing edge before recording exit.
+    rect=await position();
+    await move(rect[0]+rect[2]*.88,rect[1]+rect[3]*.5);
+    await until('(()=>{const q=window.__squareProbe,p='+idx+'*20;return q.focus==='+idx+'&&q.data[p+12]>.8&&q.data[p+14]>.65*q.data[p+2]})()',path+" hover peak after pixel readback");
     await evalJS("window.__squareRecording=[window.__squareProbe]");
     // Cross the actual right edge by a few pixels and stop. The tile
     // moves vertically, so it cannot legitimately re-enter this pointer.
     rect=await position();
     await move(rect[0]+rect[2]+3,rect[1]+rect[3]*.5);
-    // The real controller clamps integration to 50ms per scene frame.
-    // CI SwiftShader measured ~1.28s per full submission in run
-    // 48400632822; an 18s wall deadline expired before spring extinction.
-    // Keep zero extinction and every sample assertion mandatory, while
-    // allowing a bounded number of slow actual scene submissions.
+    // Active spring integration is bounded, but release uses wall time.
+    // Slow software WebGPU may deliver only one frame after extinction.
+    // Keep exact extinction and a rendered post-release observation.
     await until('window.__squareProbe.focus!=='+idx+'&&window.__squareProbe.data['+(idx*20+12)+']===0',path+" released light",90000);
     const dark=await evalJS("({at:window.__squareProbe.at,count:window.__squareRecording.length})");
     // A wall-clock sleep alone could observe no frames on a software GPU.
-    // Require both the full 650ms observation and three later submissions.
-    await until("window.__squareProbe.at>="+(dark.at+650)+"&&window.__squareRecording.length>="+(dark.count+3),path+" post-extinction rendered frames",45000);
+    // Require both the full 650ms observation and four later submissions.
+    await until("window.__squareProbe.at>="+(dark.at+650)+"&&window.__squareRecording.length>="+(dark.count+4),path+" post-extinction rendered frames",45000);
     const frames=await evalJS("window.__squareRecording");
     const exit=frames.findIndex(f=>f.focus!==idx);
     assert.ok(exit>0&&frames.length-exit>=5,path+" release and post-extinction frames");
@@ -96,13 +145,21 @@ try{
     for(const [n,f] of frames.slice(exit-1).entries()){
       const p=idx*20,[,,w,h]=f.data.slice(p,p+4),[hover,press,x,y]=f.data.slice(p+12,p+16);
       assert.equal(press,0);if(n)assert.notEqual(f.focus,idx);
+      if(n&&f.at-frames[exit-1].at>=160){
+        assert.equal(hover,0,path+" delayed release after 160ms");
+        assert.equal(f.data[p+16],0,path+" delayed horizontal refraction");
+        assert.equal(f.data[p+17],0,path+" delayed vertical refraction");
+      }
       const reach=Math.max(24,Math.min(w,h)*.8),field=[];
       for(let j=0;j<=10;j++)for(let i=0;i<=10;i++)field.push(.075*hover*Math.exp(-((w*i/10-x)**2+(h*j/10-y)**2)/reach**2));
       if(previous)for(let k=0;k<field.length;k++){assert.ok(field[k]<=previous[k]+1e-7,path+" renewed hover contribution");samples++;}
       previous=field;
     }
     assert.ok(previous.every(v=>v===0));
-    console.log("PASS "+path+" real WebGPU renderer, "+(frames.length-exit)+" release frames, "+samples+" non-increasing shader light comparisons");
+    const darkPixels=await evalJS("window.__squarePixelProof("+idx+")");
+    assert.equal(darkPixels.hover,0);assert.equal(darkPixels.press,0);
+    assert.equal(darkPixels.changed,0,path+" post-release actual GPU pixels must exactly match neutral input");
+    console.log("PASS "+path+" real WebGPU renderer, "+(frames.length-exit)+" release frames, "+samples+" non-increasing shader light comparisons; paired shader pixels: "+lit.changed+" changed channels during hover, "+darkPixels.changed+" after release");
   }
 }finally{
   socket?.close();chrome?.kill();if(chrome&&chrome.exitCode===null)await Promise.race([new Promise(ok=>chrome.once("exit",ok)),sleep(2000)]);

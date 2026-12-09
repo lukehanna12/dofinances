@@ -16,17 +16,21 @@ const spring=glassSpring;
 export function createInteractionController(){
   let bounds=[],state=[],inert=new Uint8Array(0),radii=[],
     focus=-1,pressed=false,px=-1,py=-1,hasPointer=false;
-  // Leaving a tile ends its light input, not just its target. A positive
-  // spring velocity can otherwise increase illumination after exit, and
-  // moving the fading hotspot back to center produces a second light wave.
+  // A release must not turn into a second long-lived exposure.
+  // Keep the original active spring; after exit use a short, wall-clock
+  // monotone envelope for the pointer-light AND its UV perturbation.
   function setFocus(next){
     if(next===focus)return;
     const outgoing=state[focus];
     if(outgoing){
       outgoing.hoverVelocity=Math.min(0,outgoing.hoverVelocity);
-      outgoing.vx=0;outgoing.vy=0;
+
     }
     focus=next;pressed=false;
+    // Re-entry is a new light input, not the continuation of an exit
+    // derivative. Never let the fast outgoing envelope delay the rise.
+    const incoming=state[focus];
+    if(incoming)incoming.hoverVelocity=Math.max(0,incoming.hoverVelocity);
   }
   function hit(x,y){
     for(let i=bounds.length-1;i>=0;i--){
@@ -83,7 +87,8 @@ export function createInteractionController(){
   function setPressed(value){pressed=!!value && focus>=0;}
   function clear(){hasPointer=false;setFocus(-1);pressed=false;px=-1;py=-1;}
   function advance(seconds,reducedMotion=false){
-    const dt=clamp(finite(seconds),0,0.05);
+    const elapsed=Math.max(0,finite(seconds));
+    const dt=clamp(elapsed,0,0.05);
     let changing=false;
     for(let i=0;i<state.length;i++){
       const s=state[i],b=bounds[i],hoverTarget=i===focus?1:0;
@@ -92,25 +97,35 @@ export function createInteractionController(){
         s.hover=hoverTarget;s.press=pressTarget;
         s.hoverVelocity=0;s.pressVelocity=0;s.vx=0;s.vy=0;
       }else{
-        [s.hover,s.hoverVelocity]=spring(s.hover,s.hoverVelocity,hoverTarget,dt,hoverTarget?26:18);
+        if(hoverTarget){
+          [s.hover,s.hoverVelocity]=spring(s.hover,s.hoverVelocity,1,dt,26);
+        }else{
+          // Unlike the old 18/s spring, the exit has no delayed shoulder
+          // or frame-rate-dependent tail. 45/s reaches <1% in 103ms and
+          // is exactly dark by 154ms, even after a skipped GPU frame.
+          s.hover=Math.max(0,s.hover)*Math.exp(-45*elapsed);
+          if(s.hover<=.001)s.hover=0;
+          s.hoverVelocity=-45*s.hover;
+        }
         [s.press,s.pressVelocity]=spring(s.press,s.pressVelocity,pressTarget,dt,pressTarget?34:23);
         s.hover=clamp(s.hover,-0.01,1.01);
         s.press=clamp(s.press,-0.01,1.01);
-        const decay=Math.exp(-14*dt);s.vx*=decay;s.vy*=decay;
+        const decay=Math.exp(-14*(hoverTarget?dt:elapsed));s.vx*=decay;s.vy*=decay;
       }
-      // Keep the light field spatially fixed while it decays. Recenter
-      // only once both contributions are dark, so a later genuine entry
-      // retains the original centered starting position.
-      if(!hoverTarget&&s.hover<=.0007&&Math.abs(s.hoverVelocity)<=.001){
-        s.hover=0;s.hoverVelocity=0;
-      }
+      // Return the local hotspot toward rest DURING exit, rather than
+      // pinning a visible light at the trailing edge. For a square the
+      // maximum logarithmic Gaussian gain during 12/s recentering is
+      // 37.5/s (two corner axes, radius >= .8*side), less than the 45/s
+      // attenuation. Thus no pixel's authored light can rise on exit.
+      // A real click retains its separate press spring.
       if(!pressTarget&&Math.abs(s.press)<=.0007&&Math.abs(s.pressVelocity)<=.001){
         s.press=0;s.pressVelocity=0;
       }
       const dark=!hoverTarget&&s.hover===0&&s.press===0;
-      const targetX=hoverTarget?clamp(px-b[0],0,b[2]):dark?b[2]*.5:s.x;
-      const targetY=hoverTarget?clamp(py-b[1],0,b[3]):dark?b[3]*.5:s.y;
-      const follow=reducedMotion||dark?1:1-Math.exp(-25*dt);
+      const targetX=hoverTarget?clamp(px-b[0],0,b[2]):b[2]*.5;
+      const targetY=hoverTarget?clamp(py-b[1],0,b[3]):b[3]*.5;
+      const follow=reducedMotion||dark?1:hoverTarget?1-Math.exp(-25*dt):1-Math.exp(-12*elapsed);
+      if(dark){s.vx=0;s.vy=0;}
       s.x+=(targetX-s.x)*follow;s.y+=(targetY-s.y)*follow;
       if(Math.abs(s.hover-hoverTarget)>0.0007 ||
          Math.abs(s.press-pressTarget)>0.0007 ||
