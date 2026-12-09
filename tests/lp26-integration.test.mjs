@@ -37,11 +37,11 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.match(css,/background:#000;border:0;color:#fff/);
   assert.match(css,/studio-template-search-glass/);
   assert.match(css,/\.studio-template-search \.public-projects-search-button\{[^}]*animation:none;transform:none;opacity:1;/);
-  assert.match(css,/font-size:1\.3125em/);
-  assert.match(css,/font-size:2em/);
+  assert.match(css,/font-size:calc\(75\.7212 \* var\(--studio-study-unit\)\)/);
+  assert.match(css,/font-size:calc\(102\.739 \* var\(--studio-study-unit\)\)/);
   assert.match(css,/studio-template-watermark/);
   assert.match(renderer,/drawTemplateSearch\(encoder,"route-only"\)/);
-  assert.match(css,/translate:0 var\(--studio-template-badge-offset,9px\)/);
+  assert.match(css,/gap:calc\(15\.5 \* var\(--studio-study-unit\)\)/);
   assert.doesNotMatch(css,/--studio-template-line-scales|scaleX\(/);
   const sizing=readFileSync(join(studio,"assets/public-projects-title.js"),"utf8");
   assert.match(sizing,/Math\.max\(widths\[0\]\*1\.3125,widths\[1\]\*2\)/);

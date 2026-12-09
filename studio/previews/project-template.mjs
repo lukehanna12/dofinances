@@ -199,30 +199,8 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
       const width=Math.max(widths[0]*1.3125,widths[1]*2);
       card.style.setProperty("--studio-template-title-fit",String(100/(width+cap)));
      }`);
- titleSource=once(titleSource,'   const value=projectDetailInkLineHeight(size,lines.map(line=>ctx.measureText(line.textContent)))+"px";',`   if(hero.dataset.projectSlug==="project-template"){
-    for(const line of lines){
-     const s=getComputedStyle(line),fontSize=parseFloat(s.fontSize);
-     ctx.font=s.fontStyle+" "+s.fontWeight+" "+s.fontSize+" "+s.fontFamily;
-     if("letterSpacing" in ctx)ctx.letterSpacing=s.letterSpacing==="normal"?"0px":s.letterSpacing;
-     const metrics=ctx.measureText(line.textContent);
-     if(line===lines[0]){
-      const y=ctx.measureText("P").actualBoundingBoxAscent*.2+"px";
-      if(line.style.getPropertyValue("--studio-project-drop")!==y)line.style.setProperty("--studio-project-drop",y);
-     }
-     const height=projectDetailInkLineHeight(fontSize,[metrics]);
-     const h=height+"px";
-     if(line===lines.at(-1)){
-      const ascent=metrics.fontBoundingBoxAscent||metrics.actualBoundingBoxAscent||0;
-      const descent=metrics.fontBoundingBoxDescent||metrics.actualBoundingBoxDescent||0;
-      const belowInk=height-(height-ascent-descent)*.5-ascent-metrics.actualBoundingBoxDescent;
-      const gap=parseFloat(getComputedStyle(heading).marginBottom)+belowInk;
-      const extra=Math.max(0,gap)+"px";
-      if(hero.style.getPropertyValue("--studio-template-badge-offset")!==extra)hero.style.setProperty("--studio-template-badge-offset",extra);
-     }
-     if(line.style.getPropertyValue("--studio-template-ink-height")!==h)line.style.setProperty("--studio-template-ink-height",h);
-    }
-   }
-   const value=projectDetailInkLineHeight(size,lines.map(line=>ctx.measureText(line.textContent)))+"px";`);
+ titleSource=once(titleSource,'  const rect=hero.getBoundingClientRect(),band=boundary.getBoundingClientRect(),icon=marker.getBoundingClientRect();',`  if(hero.dataset.projectSlug==="project-template")return;
+  const rect=hero.getBoundingClientRect(),band=boundary.getBoundingClientRect(),icon=marker.getBoundingClientRect();`);
  writeFileSync(titlePath,titleSource);
  // The real detail back chip owns the route while mounted. The standalone
  // Studio opener is not a route pane, so hide its dormant DOM and canvas.
@@ -322,34 +300,54 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
   background:#111;border:1px solid #555;box-shadow:inset 0 0 1px rgb(255 255 255 / .2),0 10px 30px rgb(0 0 0 / .3);
 }
 
-/* Original font, kerning and glyph aspect ratio. Only the true font
- * sizes change; both lines use fresh destination-pixel optical geometry. */
+/* Approved layout study, 1037 × 923 CSS px. Preserve the deliberate
+ * stagger, saved true font sizes and icon box. At narrower widths the hero
+ * distances and typography contract proportionally; wider widths retain
+ * the reference typography and use the original inset progression. */
 .public-project-detail[data-project-detail="project-template"]{
-  --studio-template-heading-x:clamp(8px,1.6vw,26px);
-  --studio-template-heading-y:clamp(10px,1.4vw,22px);
-}
-.public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-upper{
-  padding-bottom:var(--studio-template-heading-y);
+  --studio-study-unit:min(1px,calc(100vw / 1037));
+  --studio-study-inset-extra:max(0px,calc(var(--project-detail-inset) - 31.11px));
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-detail-heading{
-  box-sizing:border-box;padding-inline-start:var(--studio-template-heading-x);
-  font-size:min(calc((100cqw - var(--project-card-inset))*var(--project-title-ratio,.1)),
-    calc((100cqw - 2*var(--project-card-inset) - 12px)*var(--project-detail-heading-fit,.1)),
-    var(--project-detail-title-max-size,115px),
-    calc((100cqw - 2*var(--project-card-inset) - 12px - var(--studio-template-heading-x))*var(--studio-template-title-fit,.05)));
+  box-sizing:border-box;
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-title{
-  width:max-content;max-width:none;flex:0 0 auto;text-align:left;
+  position:absolute;left:calc(34.34 * var(--studio-study-unit) + var(--studio-study-inset-extra));
+  bottom:calc(57.79 * var(--studio-study-unit));
+  width:max-content;max-width:none;flex:0 0 auto;text-align:left;z-index:1;
 }
 .public-project-detail[data-project-detail="project-template"] .project-showcase-title-line{
-  transform:none;letter-spacing:-.035em;line-height:var(--studio-template-ink-height,1.15em);
+  transform:none;letter-spacing:-.035em;translate:none;
 }
-.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(1){font-size:1.3125em;translate:0 var(--studio-project-drop,0px)}
-.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(2){font-size:2em}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(1){
+  font-size:calc(75.7212 * var(--studio-study-unit));line-height:1.1243878860873837;
+  margin-inline-start:calc(13.67 * var(--studio-study-unit));
+}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(2){
+  font-size:calc(102.739 * var(--studio-study-unit));line-height:1.11087318350383;
+  margin-top:calc(-8.78 * var(--studio-study-unit));
+}
+.public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-number{
+  position:absolute;right:calc(28.13 * var(--studio-study-unit) + var(--studio-study-inset-extra));
+  bottom:calc(20.45 * var(--studio-study-unit));translate:none;
+  --project-detail-icon-size:calc(73.54 * var(--studio-study-unit));
+}
 .public-project-detail[data-project-detail="project-template"] .project-detail-badges{
-  margin-inline-start:var(--studio-template-heading-x);
-  translate:0 var(--studio-template-badge-offset,9px);
-  max-width:calc(100% - var(--studio-template-heading-x));
+  position:absolute;left:calc(42.41 * var(--studio-study-unit) + var(--studio-study-inset-extra));
+  bottom:calc(23.55 * var(--studio-study-unit));
+  margin:0;translate:none;gap:calc(15.5 * var(--studio-study-unit));
+  max-width:calc(100% - 42.41 * var(--studio-study-unit) - var(--studio-study-inset-extra));
+}
+@media(min-width:749px){
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
+    justify-content:flex-start;box-sizing:border-box;padding-inline-start:calc(201.98 * 100vw / 1037);
+  }
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control{
+    margin:0;translate:0 -1.73px;
+  }
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control:nth-of-type(1){margin-inline-end:16.47px}
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control:nth-of-type(2){margin-inline-end:16.42px}
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control:nth-of-type(3){margin-inline-end:10.58px}
 }
 /* Route-owned copyright: the last item in the actual scrolling page. */
 .public-project-detail[data-project-detail="project-template"] > .studio-template-watermark{
