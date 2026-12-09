@@ -146,7 +146,20 @@ try{
         // scene can hold the shared submission fence for much longer than
         // a DOM transition. Require a fresh, completed search draw rather
         // than assuming the default 18s polling budget is enough.
-        const searchDrawn=async(count,before,label)=>await until('(()=>{const a=window.__dashboardWebGPU,s=a?.projectTemplateSearch;return a?.status==="ready"&&s?.instances==='+count+'&&s.frames>'+before+'&&a.studioRouteGpuFramesInFlight!==1&&a.resizePending!==true})()',label,600);
+        const searchDrawn=async(count,before,label)=>{
+          // Polling for zero frames in flight races the next queued redraw.
+          // Instead observe a fresh actual search submission, then read a
+          // pixel on the very same WebGPU queue. Its mapAsync is an ordered
+          // completion fence for the earlier search draw, even if another
+          // full frame has already begun by the time the test resumes.
+          const submitted='(()=>{const a=window.__dashboardWebGPU,s=a?.projectTemplateSearch;return a?.status==="ready"&&s?.instances==='+count+'&&s.frames>'+before+'&&a.resizePending!==true})()';
+          await until(submitted,label+" submitted",600);
+          if(offscreen){
+            const fence=await evalJS('window.__dashboardGpuControls.clockDisplayProof([1,Math.max(1,window.__dashboardWebGPU.sceneTopCSS||0)+1,1,1],"pixels")');
+            assert.ok(fence.width>=1&&fence.height>=1&&fence.pixels.length===fence.width*fence.height*4&&fence.pixels[3]===255,label+" completed GPU queue readback");
+          }else await until('window.__dashboardWebGPU.studioRouteGpuFramesInFlight!==1',label+" completed",600);
+          assert.ok(await evalJS(submitted),label+" fresh search draw remains current");
+        };
         await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="true"',"Search expanded in DOM");
         await searchDrawn(2,expandedFrom,"Shared expanded input");
         const collapsedFrom=await evalJS("window.__dashboardWebGPU.projectTemplateSearch.frames");
