@@ -44,10 +44,24 @@ test("qualified package serves both origins; all Studio routes use the qualified
   for(const path of ["/landing-page","/canvas","/project-template","/themes"]){
    assert.equal(rendererProfile.requiresLinkedOptics({dataset:{}},path,""),true,path);
   }
+  const {loadKernels}=await import(pathToFileURL(join(studio,"assets/home-dashboard/studio-lp26-kernels.js")));
+  const {windows}=await loadKernels();
+  assert.equal(windows.length,8);
+  const {canvasGlassTag,normalizeCanvasGlass,freshSpecimen}=await import("../studio/previews/mosaic-lab.js");
+  assert.equal(canvasGlassTag(freshSpecimen().glass),2);
+  assert.deepEqual(normalizeCanvasGlass({style:"bad",active:"false",scheme:"bad"}),freshSpecimen().glass);
+  for(const [i,{style,scheme,active,uniforms,bleed}] of windows.entries()){
+   const native=lib.nativeWindowCapturedBinding({style,scheme,active});
+   assert.deepEqual(uniforms,JSON.parse(JSON.stringify(native.uniforms)));
+   assert.deepEqual(bleed,JSON.parse(JSON.stringify(native.bleed)));
+   assert.equal(canvasGlassTag({style,scheme,active}),i+3);
+   assert.equal(rendererProfile.regionTag({hasAttribute:k=>k==="data-canvas-specimen",dataset:{canvasGlassTag:String(i+3)}},{}),i+3);
+  }
   const audit={};
   const shader=await rendererProfile.link(readFileSync(join(studio,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),{device:{},continuous:false,audit});
   const fragment=shader.slice(shader.indexOf("fn fsGlass("),shader.indexOf("var<private> lpSourceRaw"));
-  assert.match(fragment,/let base=lpThemeClockBase\(/);
+  assert.match(fragment,/base=lpThemeClockBase\(/);
+  assert.match(fragment,/base=lpWindowSurface\(/);
   assert.match(fragment,/color=lpThemeClockVibrancy\(/);
   assert.match(fragment,/color=lpThemeSurface\(/);
   assert.doesNotMatch(fragment.slice(0,fragment.indexOf("fn studioDensity(")),/\b(?:clockTextBase|clockTextVibrancy|regularFace|clearFace)\s*\(/);

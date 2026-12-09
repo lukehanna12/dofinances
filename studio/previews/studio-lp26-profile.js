@@ -10,7 +10,9 @@ export const rendererProfile=Object.freeze({
  routeActive:detailState,
  suspendHomeTrack:body=>Boolean(body.dataset.studioDetailRoute),
  regionTag(node,body){
-  if(node.hasAttribute("data-canvas-specimen"))return 2;
+  if(node.hasAttribute("data-canvas-specimen")){
+   const tag=Number(node.dataset?.canvasGlassTag);return Number.isInteger(tag)&&tag>=2&&tag<=10?tag:2;
+  }
   return 1;
  },
  finishRegions({panes,regions,regionData,tileCount,regionFloats,audit,sceneTop,geometry,body}){
@@ -19,6 +21,10 @@ export const rendererProfile=Object.freeze({
   for(let i=0;i<tileCount;i++)regionData[i*regionFloats+19]=1;
   if(!audit.themesLP26)return;
   audit.themesLP26.mosaicSurfaces=tileCount;
+  const specimenIndex=panes.findIndex(node=>node.hasAttribute("data-canvas-specimen"));
+  if(specimenIndex>=0){const node=panes[specimenIndex],tag=regionData[(tileCount+specimenIndex)*regionFloats+19];
+   audit.themesLP26.canvasMaterial={tag,style:node.dataset?.canvasGlassStyle??"clock",active:node.dataset?.canvasGlassActivity!=="inactive",scheme:node.dataset?.canvasGlassScheme??"dark",binding:tag===2?"nativeClockGlassProfile":"nativeWindowCapturedBinding"};
+  }else delete audit.themesLP26.canvasMaterial;
   const hero=panes.find(node=>node.hasAttribute("data-studio-artwork-owner"));
   if(hero){
    const ready=hero.hasAttribute("data-project-art-gpu-ready")&&regions.some(r=>r.slug===hero.dataset.projectSlug&&r.artworkLayer>0&&r.artworkOpacity>.999)&&panes.some(node=>node.hasAttribute("data-project-detail-clock")&&node.hasAttribute("data-glass-text-ready"));
@@ -43,8 +49,8 @@ export const rendererProfile=Object.freeze({
  },
  async link(source,{device,continuous,audit}){
   const opaque=prelinked&&device.adapterInfo?.vendor==="apple"&&device.adapterInfo?.architecture==="metal-3"&&!device.adapterInfo?.isFallbackAdapter;
-  const {air,appearance,clock}=await loadKernels();
-  const linked=linkThemesLP26(source,air,appearance,clock,continuous,prelinked,opaque);
+  const {air,appearance,clock,windows}=await loadKernels();
+  const linked=linkThemesLP26(source,air,appearance,clock,continuous,prelinked,opaque,windows);
   audit.themesLP26={...release,qualified:true,backend:"linked-package-wgsl",prelinked,opaque,scope:"All four Studio routes; mosaic, glyphs, silhouettes, controls and detail surfaces"};
   return linked;
  }

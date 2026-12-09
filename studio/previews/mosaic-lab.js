@@ -7,8 +7,20 @@ import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
-export const freshSpecimen=()=>({fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
-export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
+// Clock is the original typographic material; the eight window endpoints are
+// separate package bindings, never hover states or host tint presets.
+export const DEFAULT_GLASS=Object.freeze({style:"clock",active:true,scheme:"dark"});
+export function normalizeCanvasGlass(value){
+ return {style:["clock","clear","regular"].includes(value?.style)?value.style:DEFAULT_GLASS.style,
+  active:typeof value?.active==="boolean"?value.active:DEFAULT_GLASS.active,
+  scheme:["dark","light"].includes(value?.scheme)?value.scheme:DEFAULT_GLASS.scheme};
+}
+export function canvasGlassTag(value){
+ const {style,active,scheme}=normalizeCanvasGlass(value);
+ return style==="clock"?2:3+(style==="regular"?4:0)+(active?2:0)+(scheme==="light"?1:0);
+}
+export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
+export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={glass:normalizeCanvasGlass(v.glass),fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
  const numeric=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null&&n!==""?Math.max(min,Math.min(max,Number(n))):fallback;
  m.fields.text=typeof m.fields.text==="string"?m.fields.text.slice(0,160):d.fields.text;
  m.fields.font=FONT_FAMILIES.includes(m.fields.font)?m.fields.font:d.fields.font;
@@ -187,7 +199,7 @@ export function mountCanvasLab(){
    specimen.dataset.canvasGeometryUpdates=String((Number(specimen.dataset.canvasGeometryUpdates)||0)+1);
   }
   specimen.style.setProperty("--studio-clock-glow",String(v.fields.gain),"important");
-  specimen.dataset.mosaicState="rest";specimen.__studioMosaic=paint;
+  specimen.dataset.mosaicState="rest";specimen.dataset.canvasGlassTag=String(canvasGlassTag(model.glass));specimen.dataset.canvasGlassStyle=model.glass.style;specimen.dataset.canvasGlassActivity=model.glass.active?"active":"inactive";specimen.dataset.canvasGlassScheme=model.glass.scheme;specimen.__studioMosaic={...paint,glass:{...model.glass}};
   if(paint.rgba[3]>0)specimen.dataset.clockTint=paint.rgba.join(" ");else delete specimen.dataset.clockTint;
   window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));
  }
@@ -343,7 +355,7 @@ export function mountCanvasLab(){
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
  function group(key,title){
-  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"font",tint:"drop",edge:"sun",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"font",tint:"cube",edge:"sun",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
   button.onclick=()=>{if(!popped&&current===key&&railSelected&&drawer.dataset.open==="true"){railSelected=false;syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
@@ -372,15 +384,38 @@ export function mountCanvasLab(){
   textField(text,"Bold","bold","checkbox");textField(text,"Italic","italic","checkbox");textField(text,"Underline","underline","checkbox");
   slider(text,"Scale","scale",.25,3,.01,"Geometry scale multiplier.","fields");
  }
- const tint=group("tint","Tint");
- if(popped){
-  const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color",hidden:true,tabIndex:-1}),colorTrigger=el("button",{type:"button",className:"canvas-picker-field-trigger",ariaLabel:"Choose tint color"});color.setAttribute("aria-hidden","true");row(tint,"Enable tint","",tintOn);const colorRow=row(tint,"Tint color","",colorTrigger);colorRow.append(color);
-  tintOn.onchange=()=>{model.tint.enabled=tintOn.checked;commit();};color.oninput=()=>{model.tint.hex=color.value;model.tint.enabled=true;tintOn.checked=true;commit();};const picker=mountColorPopover({trigger:colorTrigger,label:"Tint and color",signal,read:()=>({kind:"tint",first:model.tint.hex,second:model.tint.second,dual:model.tint.dual,alpha:model.tint.alpha,angle:model.tint.angle,strength:model.tint.strength,depth:model.tint.depth}),write:patch=>{for(const [k,v] of Object.entries(patch))model.tint[k==="first"?"hex":k]=v;model.tint.enabled=true;sync();commit();}});
-   const paint=()=>{tintOn.checked=model.tint.enabled;color.value=model.tint.hex;colorTrigger.style.setProperty("--picker-chip",model.tint.dual?"linear-gradient(90deg,"+model.tint.hex+","+model.tint.second+")":model.tint.hex);colorTrigger.textContent=model.tint.dual?"Two colors":model.tint.hex.toUpperCase();picker.refresh();};paint.dispose=()=>picker.dispose();painters.push(paint);
-  slider(tint,"Tint opacity","alpha",0,1,.01,"0 is clear; 1 is full tint.","tint");
+ const glass=group("tint","Glass");
+ const glassPanel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel canvas-glass-panel",ariaLabel:"Glass material and window state"});
+ const choices=[
+  ["Material","style",[["Clock","clock"],["Clear","clear"],["Regular","regular"]]],
+  ["Activity","active",[["Active",true],["Inactive",false]]],
+  ["Appearance","scheme",[["Dark","dark"],["Light","light"]]]
+ ];
+ const glassButtons=[];
+ for(const [label,key,options] of choices){
+  const segments=el("div",{className:"canvas-glass-segments canvas-grid-segments",role:"group",ariaLabel:label});
+  for(const [name,value] of options){
+   const b=el("button",{type:"button",textContent:name});
+   b.dataset.glassChoice=key;b.dataset.glassValue=String(value);
+   b.onclick=()=>{model.glass[key]=value;sync();commit();};
+   glassButtons.push({b,key,value});segments.append(b);
+  }
+  glassPanel.append(el("div",{className:"canvas-glass-row"},el("span",{textContent:label}),segments));
  }
- slider(tint,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
+ const glassNote=el("small",{className:"canvas-glass-note"});
+ glassPanel.append(glassNote);glass.append(glassPanel);
+ painters.push(()=>{for(const {b,key,value} of glassButtons){b.setAttribute("aria-pressed",String(model.glass[key]===value));b.disabled=key!=="style"&&model.glass.style==="clock";}
+  glassNote.textContent=model.glass.style==="clock"?"Original clock glass. Choose Clear or Regular to compare window states.":"LP26 captured window material · live backdrop.";
+ });
+ // The detached inspector has no Canvas perimeter; retain its tint access.
+ if(popped){
+  const trigger=el("button",{type:"button",textContent:"Tint and color",ariaLabel:"Choose canvas tint color"});
+  glass.append(trigger);
+  const picker=mountColorPopover({trigger,label:"Tint and color",signal,read:()=>{const t=model.tint;return {kind:"tint",first:t.hex,...t};},write:patch=>{for(const [k,v] of Object.entries(patch))model.tint[k==="first"?"hex":k]=v;if(!Object.hasOwn(patch,"enabled"))model.tint.enabled=true;sync();commit();}});
+  const paint=()=>picker.refresh();paint.dispose=()=>picker.dispose();painters.push(paint);
+ }
  const edge=group("edge","Edges");
+ slider(edge,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
  slider(edge,"Intensity","intensity",0,2,.01,"Brightness of the highlight.");slider(edge,"Thickness","thickness",.05,4,.01,"Width of the highlight band.");slider(edge,"Falloff","falloff",.1,4,.01,"How sharply the highlight fades.");slider(edge,"Light gain","gain",0,1.8,.01,"Fixed illumination strength.","fields");
  const optics=group("optics","Optics");
  slider(optics,"Refraction","refractionStrength",0,3,.01,"Displacement of the backdrop.");slider(optics,"Depth","refractionDepth",.05,4,.01,"Depth of the refractive envelope.");slider(optics,"Blur offset","blur",-8,8,.1,"Changes the source mip level.");slider(optics,"Exposure","exposure",0,4,.01,"Brightness of sampled background.");
@@ -389,7 +424,7 @@ export function mountCanvasLab(){
  let backdropHost=null;if(!popped){tabs.append(el("hr"));backdropHost=group("backdrop","Backdrop");}
  function sync(){for(const paint of painters)paint();}
  if(!popped){
-  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text,tintHost:tint}));
+  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text}));
   rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
   [...rail.querySelectorAll("button")].slice(0,9).forEach((button,i)=>button.setAttribute("aria-keyshortcuts","Meta+Shift+"+(i+1)));
   window.addEventListener("dofinances:canvas-layout",()=>apply(true),{signal});

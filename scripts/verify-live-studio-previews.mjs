@@ -243,7 +243,7 @@ try{
     await verifyTintSwatch();
     await verifyBackdropHeader();
     await evalJS('(()=>{const c=document.querySelector("#canvas-bottom-tint input");c.value="#4b95d2";c.dispatchEvent(new Event("input"))})()');
-    await until('document.querySelector("#canvas-theme-panel input[type=text]").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the tint inspector");
+    await until('document.querySelector("#canvas-bottom-tint input").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the specimen");
     // Use the actual shared dropdown and real GPU state transport.
     await evalJS('document.querySelector("#canvas-bottom-tint .canvas-picker-trigger").click()');
     await until('!!document.querySelector(".canvas-color-popover:not([hidden])")',"Custom tint dropdown opened");
@@ -390,18 +390,20 @@ try{
     await cmd("Page.navigate",{url:origin+"/canvas?release="+(process.env.GITHUB_SHA||Date.now())});
     await until('!!document.getElementById("canvas-theme-panel")&&!!document.getElementById("canvas-text-panel")',"Canvas compact controls");
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
-    assert.ok(await evalJS("(()=>{const p=document.getElementById(\"canvas-theme-panel\"),f=p.querySelector('input[aria-label=\"Hexadecimal color\"]');f.focus();f.value=\"123abc\";f.dispatchEvent(new Event(\"input\"));f.blur();const a=p.querySelector('input[aria-label=\"A slider\"]');a.value=\".5\";a.dispatchEvent(new Event(\"input\"));const family=document.querySelector(\".canvas-inspector-field select\");family.value=\"Georgia\";family.dispatchEvent(new Event(\"change\"));return true;})()"));
+    await evalJS('document.querySelector("#canvas-bottom-tint .canvas-picker-trigger").click()');
+    assert.ok(await evalJS("(()=>{const p=document.querySelector(\".canvas-color-popover:not([hidden])\"),f=p.querySelector('input[aria-label=\"Hexadecimal color\"]');f.focus();f.value=\"123abc\";f.dispatchEvent(new Event(\"input\"));f.blur();const a=p.querySelector('input[aria-label=\"Alpha slider\"]');a.value=\".5\";a.dispatchEvent(new Event(\"input\"));const family=document.querySelector(\".canvas-inspector-field select\");family.value=\"Georgia\";family.dispatchEvent(new Event(\"change\"));return true;})()"));
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic?.rgba[3]===.5&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Georgia"',"Tint, opacity and font family reach specimen");
-    await evalJS('document.querySelector(".canvas-tint-toggle[role=switch]").click()');
-    await until('document.querySelector(".canvas-tint-toggle").getAttribute("aria-checked")==="false"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===0',"Tint switch disables tint");
-    await evalJS('document.querySelector(".canvas-tint-toggle").click()');
-    await until('document.querySelector(".canvas-tint-toggle").getAttribute("aria-checked")==="true"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===.5',"Tint switch restores authored opacity");
+    await evalJS('document.querySelector(".canvas-color-popover:not([hidden]) .canvas-tint-toggle[role=switch]").click()');
+    await until('document.querySelector(".canvas-color-popover:not([hidden]) .canvas-tint-toggle").getAttribute("aria-checked")==="false"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===0',"Tint switch disables tint");
+    await evalJS('document.querySelector(".canvas-color-popover:not([hidden]) .canvas-tint-toggle").click()');
+    await until('document.querySelector(".canvas-color-popover:not([hidden]) .canvas-tint-toggle").getAttribute("aria-checked")==="true"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===.5',"Tint switch restores authored opacity");
     assert.deepEqual(await evalJS('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba.slice(0,3)'),[18/255,58/255,188/255]);
     await evalJS('(()=>{const n=document.querySelector("#canvas-bottom-tint input[type=color]");n.value="#abcdef";n.dispatchEvent(new Event("input"))})()');
-    await until('document.querySelector("#canvas-theme-panel input[type=text]")?.value==="#abcdef"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===171/255',"Compact tint swatch and material synchronize");
+    await until('document.querySelector(".canvas-color-popover:not([hidden]) input[type=text]")?.value==="#abcdef"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===171/255',"Compact tint swatch and material synchronize");
     await evalJS('(()=>{const n=document.querySelector("#canvas-bottom-tint input[type=color]");n.value="#123abc";n.dispatchEvent(new Event("input"))})()');
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===18/255',"Restore original test tint");
 
+    await evalJS('document.querySelector(".canvas-color-popover:not([hidden]) [aria-label=\\\"Close color selector\\\"]").click()');
     await cmd("Page.reload",{ignoreCache:true});
     await until('document.querySelector("[data-canvas-specimen]")?.__studioMosaic?.rgba[3]===.5&&document.querySelector(".canvas-inspector-field select")?.value==="Georgia"',"Canvas persisted tint and font");
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
@@ -428,6 +430,19 @@ try{
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .canvas-inspector-popout").dataset.canvasIcon'),"popout");
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .canvas-inspector-popout").getAttribute("aria-label")'),"Pop out inspector");
     await until('window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("specimen")',"Canvas direct library glass");
+    // Verify the actual persistent renderer receives every captured material
+    // endpoint without changing geometry or rebuilding the shader.
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
+    for(const [si,style] of ["clear","regular"].entries())for(const [ai,active] of [false,true].entries())for(const [ci,scheme] of ["dark","light"].entries()){
+      for(const [key,value] of Object.entries({style,active,scheme}))await evalJS('Array.from(document.querySelectorAll("[data-glass-choice]")).find(b=>b.dataset.glassChoice==='+JSON.stringify(key)+'&&b.dataset.glassValue==='+JSON.stringify(String(value))+').click()');
+      const tag=3+si*4+ai*2+ci;
+      await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag==='+tag+'&&window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.binding==="nativeWindowCapturedBinding"',"LP26 window binding "+style+" "+active+" "+scheme);
+      assert.deepEqual(await evalJS('window.__dashboardWebGPU.themesLP26.canvasMaterial'),{tag,style,active,scheme,binding:"nativeWindowCapturedBinding"});
+    }
+    await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value=clock]").click()');
+    await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag===2',"Restore original clock material");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
+    console.log("PASS: all eight package window material states and original clock glass");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),0);
     assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker"],"Redundant pure colors removed from Canvas backdrop choices");
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);
@@ -570,8 +585,8 @@ try{
         assert.ok(!polish.bad.length&&polish.top<1&&polish.bottom<1&&Math.abs(polish.refresh-1.9)<.001&&Math.abs(polish.openerStroke-1.75)<.001,JSON.stringify({key,width,height,polish}));
         const pages=await evalJS('Number(document.querySelector("#studio-mosaic-drawer").dataset.controlPages)');
         if(key==="tint"){
-          const tint=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel"),a=[...p.querySelectorAll(".canvas-hex-row button")],channels=[...p.querySelectorAll(".canvas-color-row")],r=channels.map(n=>n.getBoundingClientRect()),iconOK=a.every(b=>{const q=b.getBoundingClientRect(),s=b.querySelector("svg").getBoundingClientRect();return Math.abs(q.width-q.height)<.5&&Math.abs(q.x+q.width/2-s.x-s.width/2)<.5&&Math.abs(q.y+q.height/2-s.y-s.height/2)<.5});return {pages:Number(d.dataset.controlPages),iconOK,iconCount:a.length,channelCount:r.length,twoPerRow:r[0].y===r[1].y&&r[2].y===r[3].y&&r[0].x<r[1].x,visible:[...p.querySelectorAll("input,button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden}})()');
-          assert.ok(tint.pages===1&&tint.iconOK&&tint.iconCount===3&&tint.channelCount===4&&tint.twoPerRow&&tint.visible&&tint.pager,JSON.stringify({width,height,tint}));
+          const glass=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel");return {pages:Number(d.dataset.controlPages),count:p.querySelectorAll("[data-glass-choice]").length,visible:[...p.querySelectorAll("button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden,groups:p.querySelectorAll("[role=group]").length,duplicateTint:p.querySelectorAll("input").length}})()');
+          assert.ok(glass.pages===1&&glass.count===7&&glass.groups===3&&glass.visible&&glass.pager&&glass.duplicateTint===0,JSON.stringify({width,height,glass}));
         }
         const reached=new Set();
         const total=await evalJS('document.querySelectorAll("#studio-mosaic-lab [data-canvas-page-item]").length');
@@ -663,7 +678,9 @@ try{
       const after=await evalJS('Number(document.querySelector('+JSON.stringify(selector)+').value)');
       assert.ok(after>rect.before||after>0,JSON.stringify({selector,rect,after}));
     }
-    await dragCanvasRange('#canvas-theme-panel input[aria-label="A slider"]','document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]>.65&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]<.98');
+    await evalJS('document.querySelector("#canvas-bottom-tint .canvas-picker-trigger").click()');
+    await dragCanvasRange('.canvas-color-popover:not([hidden]) input[aria-label="Alpha slider"]','document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]>.65&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]<.98');
+    await evalJS('document.querySelector(".canvas-color-popover:not([hidden]) [aria-label=\\\"Close color selector\\\"]").click()');
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=edge]").click()');await pause(80);
     assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height'),fixedInspector,"Switching tools retains mobile inspector height");
     await dragCanvasRange('.mosaic-simple-page[data-section=edge] input[aria-label=Intensity]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.intensity>1.4');

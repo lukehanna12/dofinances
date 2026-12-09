@@ -10,7 +10,55 @@ function namespace(source,prefix,group){
 }
 const vec=(a)=>"vec4<f32>("+a.map(x=>Number(x).toFixed(12)).join(",")+")";
 function clockMatrices(p){return p.matrices.map((m,i)=>"const lpClockMatrix"+i+"=array<f32,20>("+m.map(x=>Number(x).toFixed(12)).join(",")+");").join("\n");}
-export function linkThemesLP26(host,air,appearance,clock,continuous,prelinked=false,opaque=false){
+// Map the package's explicit AIR uniform transport to its existing Query ABI.
+// The linked kernel still performs every optical operation; only source
+// coordinates and coverage are owned by the site's persistent renderer.
+export function windowProfileWGSL(windows){
+ if(!Array.isArray(windows)||windows.length!==8)throw Error("Missing LP26 window endpoints");
+ const data=windows.flatMap(({uniforms:u,bleed:b},i)=>{
+  const style=i<4?"clear":"regular",active=(i%4)>=2,scheme=i%2?"light":"dark";
+  if(windows[i].style!==style||windows[i].active!==active||windows[i].scheme!==scheme)throw Error("LP26 window endpoint order");
+  return [
+   ...[0,4,8].map(j=>u.faceRows.slice(j,j+4)),
+   ...[0,4,8].map(j=>u.shadowRows.slice(j,j+4)),
+   u.blurWeights,u.blurDistances,
+   [u.innerAmount,u.innerHeight,u.outerAmount,u.outerHeight],
+   [u.blurWord,u.shadowAmount,u.shadowHeight,u.shadowDistanceOffset],
+   [u.shadowCoverageScale,u.shadowBlurWord,u.faceOpacity,u.shadowOpacity],
+   [u.shadowFaceOpacity,u.shadowBaseAlpha,u.outerOpacity,u.outerStart],
+   [u.outerEnd,Number(u.complex),u.holdingOpacity,u.holdingStart],
+   [u.holdingEnd,u.holdingWhite,u.clampLimit,u.edr],
+   [Number(u.preserveHue),0,Number(b!==null),0],
+   ...[0,4,8].map(j=>b?b.rows.slice(j,j+4):[0,0,0,0]),
+   b?[b.amount,b.height,b.blurWord,b.opacity]:[0,1,0,0],
+   b?[b.start,b.end,...b.darken]:[0,1,0,1]
+  ];
+ });
+ if(data.some(v=>v.length!==4||!v.every(Number.isFinite)))throw Error("Invalid LP26 window operands");
+ return `
+const lpWindowBindings=array<vec4<f32>,${data.length}>(${data.map(vec).join(",")});
+fn lpWindowSurface(tag:f32,signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32)->vec3<f32>{
+ let i=(u32(clamp(tag,3.0,10.0))-3u)*20u;
+ var q:lpAir_Query;
+ q.point=vec4<f32>(uv,normal);q.shape=vec4<f32>(signed/scale,signed/scale,1.0,1.0);
+ q.normalMatrix=vec4<f32>(scale/extent.x,0.0,0.0,scale/extent.y);
+ q.face0=lpWindowBindings[i];q.face1=lpWindowBindings[i+1u];q.face2=lpWindowBindings[i+2u];
+ q.shadow0=lpWindowBindings[i+3u];q.shadow1=lpWindowBindings[i+4u];q.shadow2=lpWindowBindings[i+5u];
+ q.weights=lpWindowBindings[i+6u];q.distances=lpWindowBindings[i+7u];
+ q.lens=lpWindowBindings[i+8u];q.lens.x*=studioValue(5u,1.0);q.lens.y*=max(.05,studioValue(6u,1.0));
+ q.lens.z*=studioValue(5u,1.0);q.lens.w*=max(.05,studioValue(6u,1.0));
+ q.blurShadow=lpWindowBindings[i+9u];q.opacity=lpWindowBindings[i+10u];
+ q.outer=lpWindowBindings[i+11u];q.holding=lpWindowBindings[i+12u];q.output=lpWindowBindings[i+13u];
+ q.flags=lpWindowBindings[i+14u];
+ q.bleed0=lpWindowBindings[i+15u];q.bleed1=lpWindowBindings[i+16u];q.bleed2=lpWindowBindings[i+17u];
+ q.bleedParameters=lpWindowBindings[i+18u];q.bleedEdge=lpWindowBindings[i+19u];
+ q.bleedParameters.x*=studioValue(5u,1.0);q.bleedParameters.y*=max(.05,studioValue(6u,1.0));
+ lpSourceCanvas=true;lpSourceRaw=false;lpSourceBias=0.0;
+ return lpAir_evaluate(q).rgba.rgb;
+}
+`;
+}
+export function linkThemesLP26(host,air,appearance,clock,continuous,prelinked=false,opaque=false,windows){
  if(!prelinked){
  const [,start,end]=functionRange(air,"sampleAir");
  // Replace only the package's resource transport with the site's existing
@@ -121,10 +169,11 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
  // qualified package, including the lower mosaic and Home glyphs. Keep
  // host geometry, compositing, custom pigment and motion outside it.
  host=once(host,"let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);",
- "let base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5);");
+ "var base:vec3<f32>;if(region.face2.w>2.5){base=lpWindowSurface(region.face2.w,signed,field.yz,baseUV,backdropExtent,pointScale);}else{base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5);}");
  const vibrancy=/color=clockTextVibrancy\(base,signed,field.yz,pointScale,(\w+)\);/;
  const match=host.match(vibrancy);if(!match)throw Error("Missing clock composition");
- host=once(host,match[0],"color=lpThemeClockVibrancy(base,signed,field.yz,pointScale,"+match[1]+",region.face2.w>1.5);");
+ host=once(host,match[0],"if(region.face2.w>2.5){color=base;}else{color=lpThemeClockVibrancy(base,signed,field.yz,pointScale,"+match[1]+",region.face2.w>1.5);}");
+ host=once(host,"if(gain>0.0){color=clamp(color+","if(gain>0.0 && region.face2.w<2.5){color=clamp(color+");
  // Remove the compositor-only imitation face and the legacy material
  // alternatives from the executable Studio fragment, not just its audit.
  const compositorStart=host.indexOf("  if(authPane && state.tintMeta.z>0.5 && !dropdown && !clockText){");
@@ -159,7 +208,7 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
  // Only lpAirQuery constructs these full-coverage calls. External coverage
  // remains in the host compositor exactly as before.
  if(opaque&&!prelinked)throw Error("Opaque linkage requires the qualified library linker");
- const bodies=bridge+"\n"+text;
+ const bodies=bridge+"\n"+text+"\n"+windowProfileWGSL(windows);
  const specialized=opaque?bodies.replaceAll("lpAir_evaluate(","lpAir_evaluateOpaque("):bodies;
  // The icon adapter is embedded into the host, and also uses full coverage.
  const shell=opaque?host.replaceAll("lpAir_evaluate(","lpAir_evaluateOpaque("):host;

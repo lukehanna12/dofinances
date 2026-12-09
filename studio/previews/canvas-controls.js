@@ -48,6 +48,7 @@ export function bindCanvasRanges(root){
 export function mountColorPopover({trigger,read,write,label="Color",signal}){
  const pop=el("section",{className:"canvas-color-popover canvas-control-panel",hidden:true,ariaLabel:label,tabIndex:-1});
  pop.setAttribute("role","dialog");
+ const tintSwitch=el("button",{type:"button",className:"canvas-tint-toggle",ariaLabel:"Tint",role:"switch"}),tintReset=iconButton("reset","Reset tint");
  const closeBtn=iconButton("x","Close color selector"),options=el("div",{className:"picker-options"}),ends=el("div",{className:"picker-options"});
  const map=el("div",{className:"picker-map"},el("div",{className:"canvas-color-white"}),el("div",{className:"canvas-color-black"}),el("span",{className:"canvas-color-marker"}));
  const hue=el("input",{type:"range",min:"0",max:"360",step:"1",className:"picker-hue",ariaLabel:"Hue"});
@@ -71,7 +72,9 @@ export function mountColorPopover({trigger,read,write,label="Color",signal}){
  compass.setAttribute("role","slider");compass.setAttribute("aria-valuemin","0");compass.setAttribute("aria-valuemax","359");
  compass.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><path d="M32 32H58"/><circle cx="32" cy="32" r="2" fill="currentColor"/></svg>';
  const axis=el("div",{className:"picker-axis"},el("span",{textContent:"Axis"}),compass,axisValue);
- pop.append(el("div",{className:"picker-heading"},el("strong",{textContent:label}),closeBtn),options,ends,editor,alpha.row,axis,depth.row,strength.row,status);document.body.append(pop);
+ pop.append(el("div",{className:"picker-heading"},el("strong",{textContent:label}),tintSwitch,tintReset,closeBtn),options,ends,editor,alpha.row,axis,depth.row,strength.row,status);document.body.append(pop);
+ tintSwitch.onclick=()=>{write({enabled:!read().enabled});refresh();};
+ tintReset.onclick=()=>{write({first:"#ffffff",second:"#61758c",alpha:1,enabled:false,dual:false,angle:0,strength:1,depth:.5});refresh();};
  const angle=value=>{write({angle:((Math.round(value)%360)+360)%360});refresh();};
  compass.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();compass.focus();compass.setPointerCapture(e.pointerId);drag={y:e.clientY,a:read().angle};};
  compass.onpointermove=e=>{if(drag&&compass.hasPointerCapture(e.pointerId))angle(drag.a+(drag.y-e.clientY)*2);};
@@ -92,6 +95,7 @@ export function mountColorPopover({trigger,read,write,label="Color",signal}){
   const rgb=parseHex(active())||[255,255,255],key=hex(rgb);
   if(key!==last){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];last=key;}
   map.style.backgroundColor="hsl("+h+" 100% 50%)";map.lastElementChild.style.cssText="left:"+s*100+"%;top:"+(1-v)*100+"%";hue.value=h;rgbFields.forEach((x,i)=>x.paint(rgb[i]));if(document.activeElement!==hexField)hexField.value=key;
+  tintSwitch.hidden=tintReset.hidden=kind!=="tint";tintSwitch.setAttribute("aria-checked",String(d.enabled===true));tintSwitch.textContent=d.enabled?"On":"Off";
   const specs=[],endpointSpecs=[];
   if(kind==="tint"){specs.push(["Single",!d.dual,()=>write({dual:false})],["Dual",d.dual,()=>write({dual:true})]);}
   if(kind==="gradient"||kind==="steps"){specs.push([kind==="gradient"?"Two colors":"Color steps",!d.rainbow,()=>write({rainbow:false})],["Rainbow",d.rainbow,()=>write({rainbow:true})]);}
@@ -114,28 +118,10 @@ export function mountColorPopover({trigger,read,write,label="Color",signal}){
  bindCanvasRanges(pop);refresh();return {refresh,dispose(){close();pop.remove();}};
 }
 
-export function mountCanvasControls({read,write,textHost,tintHost}){
+export function mountCanvasControls({read,write,textHost}){
  const lifetime=new AbortController();
- const panel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel",ariaLabel:"Theme color control"});
- const tintEnabled=el("button",{type:"button",ariaLabel:"Tint",className:"canvas-tint-toggle"},el("span",{className:"canvas-toggle-thumb"}));tintEnabled.setAttribute("role","switch");tintEnabled.setAttribute("aria-checked","false");
- const header=el("div",{className:"canvas-theme-header"},el("strong",{textContent:"Tint color"}),tintEnabled);
- tintEnabled.onclick=()=>{write("tint","enabled",!read().tint.enabled);sync();};
- const body=el("div",{className:"canvas-theme-body"}),family=el("select",{ariaLabel:"Font family"});for(const font of FONT_FAMILIES)family.append(el("option",{value:font,textContent:font}));
+ const family=el("select",{ariaLabel:"Font family"});for(const font of FONT_FAMILIES)family.append(el("option",{value:font,textContent:font}));
  textHost.append(el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font family"}),family));
- const map=el("div",{id:"canvas-color-map",role:"presentation"},el("div",{className:"canvas-color-white"}),el("div",{className:"canvas-color-black"}),el("span",{className:"canvas-color-marker"}));
- const hue=el("input",{type:"range",min:"0",max:"360",step:"1",ariaLabel:"Hue",id:"canvas-color-hue"});
- const channelsGrid=el("div",{className:"canvas-color-channels"});
- body.append(map,hue,channelsGrid);
- const channels=["R","G","B","A"].map((c,i)=>{
-  const props={min:"0",max:i===3?"1":"255",step:i===3?".01":"1"};
-  const number=el("input",{type:"number",...props,ariaLabel:c+" value"}),slider=el("input",{type:"range",...props,ariaLabel:c+" slider"});
-  channelsGrid.append(el("div",{className:"canvas-color-row"},el("span",{textContent:c}),number,slider));return {number,slider};
- });
- const dropper=iconButton("pipette","Sample color"),copy=iconButton("copy","Copy hex color"),hexField=el("input",{type:"text",ariaLabel:"Hexadecimal color",maxLength:7,spellcheck:false,autocomplete:"off"});
- const reset=iconButton("reset","Reset tint");
- body.append(el("div",{className:"canvas-hex-row"},el("span",{textContent:"Hex"}),hexField,dropper,copy,reset));
- const status=el("span",{role:"status",className:"canvas-color-status"});body.append(status);
- panel.append(header,body);
  const toolbar=el("section",{id:"canvas-text-panel",className:"canvas-control-panel",ariaLabel:"Canvas text controls"});
  const size=el("input",{type:"number",min:"8",max:"240",step:"1",ariaLabel:"Font size (px)"});size.dataset.materialKey="size";
  const grid=el("div",{className:"canvas-grid-segments",role:"group",ariaLabel:"Specimen grid"});
@@ -155,22 +141,16 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
  const bottomSwatch=el("div",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),bottomPicker,bottomTrigger);
  const bottomQuick=el("div",{id:"canvas-bottom-tint",className:"canvas-control-panel"},bottomSwatch);
  document.body.append(bottomQuick);
- const tintPopover=mountColorPopover({trigger:bottomTrigger,label:"Tint and color",signal:lifetime.signal,read:()=>{const t=read().tint;return {kind:"tint",first:t.hex,second:t.second,dual:t.dual,alpha:t.alpha,angle:t.angle,strength:t.strength,depth:t.depth};},write:patch=>{for(const [k,v] of Object.entries(patch))write("tint",k==="first"?"hex":k,v);write("tint","enabled",true);sync();}});
+ const tintPopover=mountColorPopover({trigger:bottomTrigger,label:"Tint and color",signal:lifetime.signal,read:()=>{const t=read().tint;return {kind:"tint",first:t.hex,...t};},write:patch=>{for(const [k,v] of Object.entries(patch))write("tint",k==="first"?"hex":k,v);if(!Object.hasOwn(patch,"enabled"))write("tint","enabled",true);sync();}});
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.append(styles);
- tintHost.prepend(panel);textHost.append(vertical);
+ textHost.append(vertical);
  const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"})),gridField=el("div",{className:"canvas-inspector-field"},el("span",{textContent:"Grid"}));
  sizeField.append(size);gridField.append(grid);mobileDetails.append(sizeField,gridField);
  textHost.prepend(toolbar,mobileDetails);
- let h=0,s=0,v=1,previous="";
  function sync(){
   const m=read(),f=m.fields,t=m.tint,rgb=parseHex(t.hex)||[255,255,255];
-  if(t.hex!==previous){const hsv=rgbToHSV(rgb);if(hsv[1]>0)h=hsv[0];s=hsv[1];v=hsv[2];previous=t.hex;}
-  map.style.backgroundColor="hsl("+h+" 100% 50%)";map.querySelector(".canvas-color-marker").style.cssText="left:"+(100*s)+"%;top:"+(100*(1-v))+"%";
-  hue.value=h;const values=[...rgb,t.alpha];
-  tintEnabled.setAttribute("aria-checked",String(t.enabled));tintEnabled.title=t.enabled?"Turn tint off":"Turn tint on";bottomSwatch.firstElementChild.style.background=t.dual?"linear-gradient("+((t.angle+90)%360)+"deg,"+t.hex+","+t.second+")":t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
-  channels.forEach(({number,slider},i)=>{if(document.activeElement!==number)number.value=values[i];slider.value=values[i];});
-  if(document.activeElement!==hexField)hexField.value=hex(rgb);
+  bottomSwatch.firstElementChild.style.background=t.dual?"linear-gradient("+((t.angle+90)%360)+"deg,"+t.hex+","+t.second+")":t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
   family.value=f.font;
   if(document.activeElement!==size)size.value=f.size;
   gridButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(GRID_COUNTS[i]===Number(f.grid))));
@@ -178,23 +158,7 @@ export function mountCanvasControls({read,write,textHost,tintHost}){
   scale.input.value=f.scale;if(document.activeElement!==scale.editor)scale.editor.value=Number(f.scale).toFixed(2);
   const wi=FONT_WEIGHTS.indexOf(Number(f.weight));weight.input.value=wi<0?6:wi;weight.editor.value=String(f.weight);tintPopover.refresh();
  }
- function color(rgb){previous=hex(rgb);write("tint","hex",previous);if(!read().tint.enabled){write("tint","enabled",true);if(read().tint.alpha===0)write("tint","alpha",1);}sync();}
- function rgbColor(rgb){const next=rgbToHSV(rgb);if(next[1]>0)h=next[0];s=next[1];v=next[2];color(rgb);}
- function moveMap(e){const r=map.getBoundingClientRect();s=clamp((e.clientX-r.left)/r.width,0,1);v=1-clamp((e.clientY-r.top)/r.height,0,1);color(hsvToRGB(h,s,v));}
- map.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();map.setPointerCapture(e.pointerId);moveMap(e);});map.addEventListener("pointermove",e=>{if(map.hasPointerCapture(e.pointerId))moveMap(e);});
- hue.oninput=()=>{h=Number(hue.value);color(hsvToRGB(h,s,v));};
- channels.forEach(({number,slider},i)=>{
-  const change=x=>{if(x===""||!Number.isFinite(Number(x)))return;if(i===3){const a=clamp(x,0,1);write("tint","enabled",true);write("tint","alpha",a);sync();}else{const rgb=parseHex(read().tint.hex)||[255,255,255];rgb[i]=Math.round(clamp(x,0,255));rgbColor(rgb);}};
-  slider.oninput=()=>change(slider.value);number.oninput=()=>change(number.value);number.onblur=()=>{number.value=i===3?read().tint.alpha:(parseHex(read().tint.hex)||[255,255,255])[i];sync();};
- });
- bottomPicker.oninput=()=>{const rgb=parseHex(bottomPicker.value);if(rgb)rgbColor(rgb);};
- hexField.oninput=()=>{const rgb=/^#?[a-f0-9]{6}$/i.test(hexField.value)?parseHex(hexField.value):null;if(rgb)rgbColor(rgb);};
- hexField.onblur=()=>{const rgb=parseHex(hexField.value);if(rgb)rgbColor(rgb);hexField.value=read().tint.hex;};
- hexField.onkeydown=e=>{if(e.key==="Enter")hexField.blur();};
- dropper.disabled=!("EyeDropper" in window);dropper.onclick=async()=>{try{const {sRGBHex}=await new EyeDropper().open();const rgb=parseHex(sRGBHex);if(rgb)rgbColor(rgb);}catch(e){if(e.name!=="AbortError")status.textContent="Color sampling unavailable";}};
- copy.onclick=async()=>{const t=read().tint;try{await navigator.clipboard.writeText(t.hex+(t.enabled&&t.alpha<1?Math.round(t.alpha*255).toString(16).padStart(2,"0"):""));status.textContent="Copied";}catch{hexField.select();status.textContent="Select and copy the hex value";}};
-
- reset.onclick=()=>{write("tint","hex","#ffffff");write("tint","alpha",1);write("tint","enabled",false);write("tint","dual",false);write("tint","second","#61758c");write("tint","angle",0);write("tint","strength",1);write("tint","depth",.5);sync();status.textContent="Tint reset";};
+ bottomPicker.oninput=()=>{const rgb=parseHex(bottomPicker.value);if(rgb){write("tint","hex",hex(rgb));write("tint","enabled",true);if(read().tint.alpha===0)write("tint","alpha",1);sync();}};
  family.onchange=()=>{write("fields","font",family.value);sync();};
  size.oninput=size.onchange=()=>{if(size.value!==""&&Number.isFinite(size.valueAsNumber))write("fields","size",clamp(size.valueAsNumber,8,240));};size.onblur=()=>{size.value=read().fields.size;};
  scale.input.oninput=()=>{write("fields","scale",Number(scale.input.value));sync();};

@@ -979,3 +979,15 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-action[hidden
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-action svg{position:relative;z-index:1;width:19.8px;height:19.8px;stroke-width:1.75;pointer-events:none}
 .canvas-wallpaper-action canvas{position:absolute;left:0;top:0;pointer-events:none}
 .canvas-wallpaper-action:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+/* Material selector: the inspector owns only the three independent state axes.
+   Tint editing lives in the perimeter popover. */
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel.canvas-glass-panel{
+ display:grid;gap:10px;padding:0;border:0;background:transparent;box-shadow:none;
+}
+.canvas-glass-row{display:grid;gap:5px;min-width:0}
+.canvas-glass-row>span{font-size:11px;font-weight:600}
+.canvas-glass-segments{display:flex;width:100%;box-sizing:border-box;min-width:0}
+.canvas-glass-segments>button{flex:1;min-width:0;font-size:12px;white-space:nowrap}
+.canvas-glass-segments>button:disabled{opacity:.45;cursor:default}
+.canvas-glass-note{font-size:11px;color:var(--canvas-muted,#a1a1aa);line-height:1.3}

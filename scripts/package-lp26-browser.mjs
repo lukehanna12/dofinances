@@ -15,20 +15,26 @@ export async function packageLP26(output){
   cpSync(join(studio,"themes-lp26-link.mjs"),join(dash,"themes-lp26-link.mjs"));
   cpSync(join(studio,"studio-lp26-profile.js"),join(dash,"dashboard-renderer-profile.js"));
   const packageApi=await import(pathToFileURL(join(dir,"web/index.mjs")));
+  // Preserve the package's eight captured native window endpoints verbatim.
+  const windowProfiles=api=>["clear","regular"].flatMap(style=>[false,true].flatMap(active=>["dark","light"].map(scheme=>{
+   const {uniforms,bleed}=api.nativeWindowCapturedBinding({style,active,scheme});
+   return {style,active,scheme,uniforms,bleed};
+  })));
+  const windows=windowProfiles(packageApi);
   const prelinked=typeof packageApi.linkPortableFragmentKernels==="function";
   const receipt={version:release.version,sourceCommit:release.sourceCommit};
   const header="export const release="+JSON.stringify(receipt)+";\nexport const prelinked="+JSON.stringify(prelinked)+";\n";
   let module;
   if(prelinked){
     const kernels=packageApi.linkPortableFragmentKernels(readFileSync(join(dir,"browser/air-optics.wgsl"),"utf8"),readFileSync(join(dir,"browser/native-appearance.wgsl"),"utf8"),{optimize:true});
-    const data={air:kernels.air,appearance:kernels.appearance,clock:packageApi.nativeClockGlassProfile("settled")};
+    const data={air:kernels.air,appearance:kernels.appearance,clock:packageApi.nativeClockGlassProfile("settled"),windows};
     // All Studio routes load this verified kernel bundle before showing glass.
     // It remains separate from the unchanged apex renderer.
     writeFileSync(join(dash,"studio-lp26-data.js"),"export default "+JSON.stringify(data)+";\n");
     module=header+'let pending;export function loadKernels(){return pending??=import("./studio-lp26-data.js").then(m=>m.default);}\n';
   }else{
     const url="../lp26/"+release.version+"/";
-    module=header+'let pending;export function loadKernels(){return pending??=Promise.all([import("'+url+'index.mjs"),...["air-optics.wgsl","native-appearance.wgsl"].map(async name=>{const response=await fetch(new URL("'+url+'"+name,import.meta.url));if(!response.ok)throw Error("LP26 asset unavailable: "+name);return response.text();})]).then(([api,air,appearance])=>({air,appearance,clock:api.nativeClockGlassProfile("settled")}));}\n';
+    module=header+'let pending;export function loadKernels(){return pending??=Promise.all([import("'+url+'index.mjs"),...["air-optics.wgsl","native-appearance.wgsl"].map(async name=>{const response=await fetch(new URL("'+url+'"+name,import.meta.url));if(!response.ok)throw Error("LP26 asset unavailable: "+name);return response.text();})]).then(([api,air,appearance])=>({air,appearance,clock:api.nativeClockGlassProfile("settled"),windows:'+JSON.stringify(windows)+'}));}\n';
   }
   writeFileSync(join(dash,"studio-lp26-kernels.js"),module);
   function once(s,a,b){if(s.split(a).length!==2)throw Error("Themes packaging contract changed: "+a);return s.replace(a,b);}
