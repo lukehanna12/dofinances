@@ -13,14 +13,17 @@ function source(W,H,scheme){
  scenes.set(key,scene);if(scenes.size>16)scenes.delete(scenes.keys().next().value);return scene;
 }
 function layoutWithoutGlass(layout,cfg){
- if(cfg.glass)return layout;
- // Explicit host opt-out, not a claim of a separate native producer.
+ const toggle=layout.kind==="toggle"||layout.kind==="glass-toggle",retainThumb=toggle?cfg.glassLift:cfg.glass;
+ const remove=l=>l.profile==="slider-thumb"?!retainThumb:!cfg.glass;
+ if(cfg.glass&&retainThumb)return layout;
+ // Explicit host opt-out; unwrapped native toggles retain their own lift
+ // unless the separate glass-lift switch is disabled.
  const solid=layout.solid.slice();
- for(const l of layout.glass){
+ for(const l of layout.glass.filter(remove)){
   const thumb=l.profile==="slider-thumb";
   solid.push({id:"host-solid-"+l.id,kind:"solid",rect:l.rect,radius:l.radius,color:thumb?[.95,.95,.95,1]:layout.scheme==="dark"?[.22,.24,.28,1]:[.86,.88,.91,1],opacity:l.opacity});
  }
- return {...layout,solid,glass:[],backdrop:null,appearance:null};
+ return {...layout,solid,glass:layout.glass.filter(l=>!remove(l)),backdrop:cfg.glass?layout.backdrop:null,appearance:cfg.glass?layout.appearance:null};
 }
 function bindings(layout,cfg,W,H){
  const result={};

@@ -21,12 +21,12 @@ export const OPTICAL_FIELDS=Object.freeze([
 export const controlKind=(entry,cfg)=>entry.id==="segmented"&&cfg.glass?"glass-segmented":entry.id==="toggle"&&cfg.glass?"glass-toggle":entry.kind;
 const isItems=e=>["segmented","toolbar","dropdown"].includes(e.id);
 export function defaultControl(entry){
- return {glass:entry.glass,enabled:true,style:"regular",scheme:"dark",width:entry.width,height:entry.height,rtl:false,reduceMotion:false,count:3,selected:0,value:entry.id==="toggle"?0:.35,steps:0,increment:0,continuous:false,disabledItems:[],labels:["One","Two","Three"],label:"Button",accent:"#007aff",accentAlpha:1,menuWidth:116,rowHeight:24,menuGap:4,sourceScale:0,edr:1,captured:true,optics:Object.fromEntries(OPTICAL_FIELDS.map(([key])=>[key,1]))};
+ return {glass:entry.glass,glassLift:true,enabled:true,style:"regular",scheme:"dark",width:entry.width,height:entry.height,rtl:false,reduceMotion:false,count:3,selected:0,value:entry.id==="toggle"?0:.35,steps:0,increment:0,continuous:false,disabledItems:[],labels:["One","Two","Three"],label:"Button",accent:"#007aff",accentAlpha:1,menuWidth:116,rowHeight:24,menuGap:4,sourceScale:0,edr:1,captured:true,optics:Object.fromEntries(OPTICAL_FIELDS.map(([key])=>[key,1]))};
 }
 export function normalizeControl(entry,raw={}){
  raw=raw&&typeof raw==="object"?raw:{};const d=defaultControl(entry),v={...d,...raw,optics:{...d.optics,...raw.optics}};
  const n=(k,min,max,step=0)=>{const x=Number(v[k]);v[k]=Number.isFinite(x)?clamp(step?Math.round(x/step)*step:x,min,max):d[k];};
- for(const k of ["glass","enabled","rtl","reduceMotion","continuous","captured"])v[k]=typeof v[k]==="boolean"?v[k]:d[k];
+ for(const k of ["glass","glassLift","enabled","rtl","reduceMotion","continuous","captured"])v[k]=typeof v[k]==="boolean"?v[k]:d[k];
  v.scheme=["dark","light"].includes(v.scheme)?v.scheme:d.scheme;v.style=["regular","clear","prominent"].includes(v.style)?v.style:d.style;
  n("width",36,280,1);n("height",12,48,1);n("count",1,12,1);n("selected",0,v.count-1,1);
  n("value",0,1);if(entry.id==="toggle")v.value=Number(v.value>=.5);
@@ -115,7 +115,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
  function paint(c){
   if(!api||!c.state||!active||!c.stage.getClientRects().length)return;
   try{const {layout,W,H}=layoutFor(c);c.layout=layout;c.stage.style.height=H+"px";paintLabels(c,layout);
-   const key=JSON.stringify([W,H,layout,c.cfg.optics,c.cfg.glass,c.cfg.sourceScale,c.cfg.edr,c.cfg.captured]);
+   const key=JSON.stringify([W,H,layout,c.cfg.optics,c.cfg.glass,c.cfg.glassLift,c.cfg.sourceScale,c.cfg.edr,c.cfg.captured]);
    if(key!==c.last&&isVisible(c)){c.last=key;queue(c,layout,W,H);}
   }catch(e){c.error.hidden=false;c.error.textContent=String(e.message||e);}
  }
@@ -180,7 +180,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
   field(c,basic,entry.id==="slider"?"Glass lift":entry.id==="dropdown"?"Glass popup":"Glass effect","glass","checkbox");
   field(c,basic,"Enabled","enabled","checkbox");
   if(entry.id==="button")field(c,basic,"Style","style","select",{values:[["regular","Regular"],["clear","Clear"],["prominent","Prominent"]]});
-  if(entry.id==="toggle")field(c,basic,"On","value","checkbox"); // normalized to numeric state
+  if(entry.id==="toggle"){field(c,basic,"On","value","checkbox");field(c,basic,"Glass lift","glassLift","checkbox");} // normalized to numeric state
   if(entry.id==="slider")range(c,basic,"Value","value",0,1,.01,false);
   const geometry=section(adv,"Geometry");
   field(c,geometry,"Width (px)","width","number",{min:36,max:280},true);field(c,geometry,"Height (px)","height","number",{min:12,max:48},true);
@@ -201,7 +201,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
   if(isItems(entry)){
    const items=section(adv,"Items");
    field(c,items,"Count","count","number",{min:1,max:12},true);field(c,items,"Selected (0-based)","selected","number",{min:0,max:11},true);
-   const list=el("div",{className:"lp26-item-list"});items.append(el("div",{className:"lp26-item-caption",textContent:"Label                     Disabled"}),list);
+   const list=el("div",{className:"lp26-item-list"});items.append(el("div",{className:"lp26-item-caption"},el("span",{textContent:"Label"}),el("span",{textContent:"Disabled"})),list);
    c.fields.push(()=>{if(list.children.length!==c.cfg.count){list.replaceChildren();for(let i=0;i<c.cfg.count;i++){
     const text=el("input",{type:"text",maxLength:24,ariaLabel:"Item "+(i+1)+" label"}),disabled=el("input",{type:"checkbox",ariaLabel:"Disable item "+(i+1)});text.onchange=()=>{const labels=c.cfg.labels.slice();labels[i]=text.value;update(c,{labels});};disabled.onchange=()=>update(c,{disabledItems:disabled.checked?[...c.cfg.disabledItems,i]:c.cfg.disabledItems.filter(x=>x!==i)});list.append(el("div",{className:"lp26-item-row"},el("span",{textContent:String(i+1)}),text,disabled));}}
     [...list.children].forEach((r,i)=>{const text=r.children[1];if(document.activeElement!==text)text.value=c.cfg.labels[i];r.children[2].checked=c.cfg.disabledItems.includes(i);});});
@@ -222,7 +222,8 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
    else if(entry.id==="dropdown"&&c.state.phase==="open")dispatch(c,"dismiss");
    else dispatch(c,"down",q);
   });
-  c.stage.addEventListener("pointermove",e=>{if(pointer===e.pointerId&&c.layout)dispatch(c,"move",hit(e));});
+  c.stage.addEventListener("pointermove",e=>{if(c.layout&&(pointer===e.pointerId||entry.id==="dropdown"&&c.state?.phase==="open"))dispatch(c,"move",hit(e));});
+  c.stage.addEventListener("pointerleave",()=>{if(entry.id==="dropdown"&&c.state?.phase==="open"&&pointer===null)dispatch(c,"move",{inside:false});});
   c.stage.addEventListener("pointerup",e=>{if(pointer!==e.pointerId||!c.layout)return;const q=hit(e);pointer=null;if(c.stage.hasPointerCapture(e.pointerId))c.stage.releasePointerCapture(e.pointerId);if(entry.id!=="dropdown"||q.index!==null)dispatch(c,"up",q);});
   for(const type of ["pointercancel","lostpointercapture"])c.stage.addEventListener(type,e=>{if(pointer===e.pointerId){pointer=null;dispatch(c,"cancel");}});
   c.stage.onfocus=()=>dispatch(c,"focus",{focused:true});c.stage.onblur=()=>dispatch(c,"focus",{focused:false});
