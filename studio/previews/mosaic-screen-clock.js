@@ -48,16 +48,26 @@ function configureFont(ctx,style){
  if("letterSpacing" in ctx)ctx.letterSpacing=style.letterSpacing==="normal"?"0px":style.letterSpacing;
  if("fontKerning" in ctx)ctx.fontKerning=style.fontKerning||"auto";
 }
-// The CSS owner opts into this explicit per-line host geometry. Ordinary
-// clock, Canvas and Themes glyphs continue to use their original vector path.
-export function screenClockLineScales(style,count){
- const value=style.getPropertyValue("--studio-template-line-scales").trim();
- if(!value)return Array(count).fill(1);
- const scales=value.split(/\s+/).map(Number);
- if(scales.length!==count||scales.some(n=>!Number.isFinite(n)||n<=0))throw RangeError("Invalid per-line clock scales");
- return scales;
+// Mixed-font titles use the actual line boxes and actual computed fonts.
+// Retain normal glyph advances, not an anisotropic transform. Existing
+// single-font vector and raster paths are untouched.
+export function mixedClockLines(owner,rect,w,h){
+ if(!owner.closest('[data-project-detail="project-template"]')||!owner.hasAttribute("data-project-detail-clock"))return null;
+ const sx=rect.width/w,sy=rect.height/h;
+ if(!(sx>0&&sy>0))return null;
+ return [...owner.querySelectorAll(".project-showcase-title-line")].map(node=>{
+  const r=node.getBoundingClientRect(),s=getComputedStyle(node);
+  return {line:node.textContent,x:(r.left-rect.left)/sx,top:(r.top-rect.top)/sy,height:r.height/sy,
+   style:{fontStyle:s.fontStyle,fontWeight:s.fontWeight,fontSize:s.fontSize,fontFamily:s.fontFamily,direction:s.direction,letterSpacing:s.letterSpacing,fontKerning:s.fontKerning}};
+ });
 }
-function linePositions(ctx,text,style,naturalWidth,naturalHeight){
+function linePositions(ctx,text,style,naturalWidth,naturalHeight,mixed=null){
+ if(mixed)return mixed.map(({line,x,top,height,style:s})=>{
+  configureFont(ctx,s);
+  const m=ctx.measureText(line),a=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0,b=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0;
+  return {line,m,x,y:top+(height-a-b)*.5+a,style:s};
+ });
+
  const grid=Number(style.getPropertyValue("--canvas-grid"))||1;
  if(grid>1){
   const m=ctx.measureText(text),a=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0,b=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0;
@@ -69,18 +79,18 @@ function linePositions(ctx,text,style,naturalWidth,naturalHeight){
   }));
  }
 
- const lines=text.split("\n"),lineHeight=naturalHeight/lines.length,scales=screenClockLineScales(style,lines.length);
+ const lines=text.split("\n"),lineHeight=naturalHeight/lines.length;
  return lines.map((line,i)=>{const m=ctx.measureText(line),a=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0,b=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0;
- return {line,m,x:style.direction==="rtl"?naturalWidth:0,y:(lineHeight-a-b)*.5+a+i*lineHeight,sx:scales[i]};});
+ return {line,m,x:style.direction==="rtl"?naturalWidth:0,y:(lineHeight-a-b)*.5+a+i*lineHeight};});
 }
-function clockInkBounds(text,style,w,h){
+function clockInkBounds(text,style,w,h,mixed=null){
  const ctx=document.createElement("canvas").getContext("2d");if(!ctx)return [0,0,w,h];configureFont(ctx,style);
  const pad=style.getPropertyValue("--studio-embolden")==="1"?parseFloat(style.fontSize)*.0175:0;
- const lines=linePositions(ctx,text,style,w,h);
- return [Math.min(0,...lines.map(({m,x,sx=1})=>x-(m.actualBoundingBoxLeft+pad)*sx)),Math.min(0,...lines.map(({m,y})=>y-m.actualBoundingBoxAscent-pad)),
- Math.max(w,...lines.map(({m,x,sx=1})=>x+(m.actualBoundingBoxRight+pad)*sx)),Math.max(h,...lines.map(({m,y})=>y+m.actualBoundingBoxDescent+pad))];
+ const lines=linePositions(ctx,text,style,w,h,mixed);
+ return [Math.min(0,...lines.map(({m,x})=>x-m.actualBoundingBoxLeft-pad)),Math.min(0,...lines.map(({m,y})=>y-m.actualBoundingBoxAscent-pad)),
+ Math.max(w,...lines.map(({m,x})=>x+m.actualBoundingBoxRight+pad)),Math.max(h,...lines.map(({m,y})=>y+m.actualBoundingBoxDescent+pad))];
 }
-export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,vector=false){
+export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,vector=false,mixed=null){
  const {width,height,offset,density}=region,canvas=document.createElement("canvas");
  canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Clock glyph raster unavailable");
@@ -88,16 +98,14 @@ export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,d
   ctx.setTransform(density,0,0,density,-offset[0],-offset[1]);
   configureFont(ctx,style);
   ctx.fillStyle="#fff";ctx.strokeStyle="#fff";ctx.lineJoin="round";
-  for(const {line,x:baseX,y:baseY,sx=1} of linePositions(ctx,text,style,naturalWidth,naturalHeight)){
-   const stretched=sx!==1,x=stretched?0:baseX,y=stretched?0:baseY;
-   if(stretched){ctx.save();ctx.translate(baseX,baseY);ctx.scale(sx,1);}
+  for(const {line,x,y,style:lineStyle} of linePositions(ctx,text,style,naturalWidth,naturalHeight,mixed)){
+   if(lineStyle)configureFont(ctx,lineStyle);
    if(style.getPropertyValue("--studio-embolden")==="1"){ctx.lineWidth=parseFloat(style.fontSize)*.035;ctx.strokeText(line,x,y);}
    ctx.fillText(line,x,y);
    if(style.getPropertyValue("--canvas-underline")==="1"){
     const metrics=ctx.measureText(line),size=parseFloat(style.fontSize),left=style.direction==="rtl"?x-metrics.width:x;
     ctx.fillRect(left,y+size*.10,metrics.width,Math.max(.5,size*.055));
    }
-   if(stretched)ctx.restore();
   }
   const rgba=ctx.getImageData(0,0,width,height).data,alpha=new Uint8Array(width*height);let filled=0;
   for(let i=0;i<alpha.length;i++){alpha[i]=rgba[i*4+3];if(alpha[i])filled++;}
@@ -118,22 +126,23 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
  const style=geometry?.style||getComputedStyle(owner),rect=geometry?.rect||owner.getBoundingClientRect(),detail=owner.hasAttribute("data-project-detail-clock"),text=detail?[...owner.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):owner.dataset.canvasText??owner.textContent;
  const naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);
  if(!text.trim()||!(naturalWidth>0&&naturalHeight>0))return null;
- const logicalKey=JSON.stringify([text,naturalWidth,naturalHeight,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),style.getPropertyValue("--canvas-grid"),style.getPropertyValue("--canvas-underline"),style.getPropertyValue("--studio-template-line-scales"),style.columnGap,style.rowGap,document.fonts?.status]);
- const ink=previous?.logicalKey===logicalKey?previous.ink:clockInkBounds(text,style,naturalWidth,naturalHeight);
+ const mixed=detail?mixedClockLines(owner,rect,naturalWidth,naturalHeight):null;
+ const logicalKey=JSON.stringify([text,naturalWidth,naturalHeight,mixed,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),style.getPropertyValue("--canvas-grid"),style.getPropertyValue("--canvas-underline"),style.columnGap,style.rowGap,document.fonts?.status]);
+ const ink=previous?.logicalKey===logicalKey?previous.ink:clockInkBounds(text,style,naturalWidth,naturalHeight,mixed);
  const region=clockScreenRegion(rect,naturalWidth,naturalHeight,ink,dpr,scale,sceneTop,physicalWidth,physicalHeight,device.limits.maxTextureDimension2D);
  if(!region)return null;
  const layoutWidth=region.extent[0]/scale,layoutHeight=region.extent[1]/scale;
  // The existing optical vector adapter is valid only in its qualified font
  // domain. Do not magnify a finite contour approximation beyond its evidence:
  // beyond subpixel deviation, obtain a fresh full-precision destination field.
- const candidate=style.getPropertyValue("--studio-template-line-scales").trim()||style.getPropertyValue("--studio-embolden")==="1"||Number(style.getPropertyValue("--canvas-grid"))>1||style.getPropertyValue("--canvas-underline")==="1"||owner.hasAttribute("data-canvas-specimen")&&style.fontStyle!=="normal"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
+ const candidate=mixed||style.getPropertyValue("--studio-embolden")==="1"||Number(style.getPropertyValue("--canvas-grid"))>1||style.getPropertyValue("--canvas-underline")==="1"||owner.hasAttribute("data-canvas-specimen")&&style.fontStyle!=="normal"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
  const projectedError=(candidate?.deviation??Infinity)*parseFloat(style.fontSize)/(candidate?.referenceSize||1)*region.density;
  const vector=candidate?.index&&!candidate.pending&&projectedError<=.5?candidate:null;
  const format=vector?"r8unorm":"rgba32float";
  const key=JSON.stringify([logicalKey,region.width,region.height,...region.offset,region.density,dpr,format,vector?.index??0]);
  // A translation by whole output pixels changes only placement, not samples.
  if(previous?.key===key){previous.owner=owner;previous.region=region;previous.receipt.visibleRegion=[...region.offset,region.width,region.height];return previous;}
- const start=performance.now(),raster=rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,!!vector);
+ const start=performance.now(),raster=rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,!!vector,mixed);
  const reusable=detail||owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock");
  const [allocWidth,allocHeight]=studioClockTextureExtent(region.width,region.height,format,previous,device.limits.maxTextureDimension2D,reusable);
  const reuse=previous?.format===format&&previous.texture.width===allocWidth&&previous.texture.height===allocHeight;
@@ -141,7 +150,7 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
  device.queue.writeTexture({texture},raster.pixels,{bytesPerRow:region.width*(vector?1:16),rowsPerImage:region.height},[region.width,region.height]);
  return {owner,key,logicalKey,ink,texture,format,vector,region,width:layoutWidth,height:layoutHeight,receipt:{
   material:"clock-text",pipeline:"shared-webgpu-glassPipeline",vector:!!vector,referenceSize:vector?.referenceSize??null,referenceFallback:!!candidate?.referenceFallback,geometryPending:!!candidate?.pending,geometryBuilds:previous?.logicalKey===logicalKey?previous.receipt.geometryBuilds:(previous?.receipt.geometryBuilds??0)+1,maskUploads:(previous?.receipt.maskUploads??0)+1,
-  width:region.width,height:region.height,textureWidth:allocWidth,textureHeight:allocHeight,textureAllocations:(previous?.receipt.textureAllocations??0)+(reuse?0:1),fontSize:parseFloat(style.fontSize),layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,sampleDensity:region.density,coverage:raster.filled,prepMs:performance.now()-start,scale,glow:0,
+  width:region.width,height:region.height,textureWidth:allocWidth,textureHeight:allocHeight,textureAllocations:(previous?.receipt.textureAllocations??0)+(reuse?0:1),fontSize:parseFloat(style.fontSize),lineFontSizes:mixed?.map(l=>parseFloat(l.style.fontSize))??null,layoutWidth:naturalWidth,layoutHeight:naturalHeight,maskDpr:dpr,sampleDensity:region.density,coverage:raster.filled,prepMs:performance.now()-start,scale,glow:0,
   coverageMode:"destination-pixel",edgeCoverage:(owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock"))&&vector?"analytic-vector":"browser-destination",highlightFootprint:(owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock"))?"local-normal":"legacy-derivative",distanceMode:vector?"continuous-vector":"destination-f32",visibleRegion:[...region.offset,region.width,region.height],projectedContourError:Number.isFinite(projectedError)?projectedError:null
  }};
 }

@@ -185,24 +185,30 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
 }
 `;
  writeFileSync(entry,detail);
- // Preserve the original measured font size before applying the per-line
- // horizontal composition. Reserve the transformed advance in flex layout.
- // This is a generated Studio-only copy, never the production title module.
+ // Measure unmodified glyph advances at 100px, then compute a responsive
+ // base size for real .75em and 2em font sizes. No horizontal transforms.
  const titlePath=join(assets,"public-projects-title.js");
  let titleSource=readFileSync(titlePath,"utf8");
- titleSource=once(titleSource,'   const widths=lines.map(line=>line.getBoundingClientRect().width);',`   const template=root.dataset.projectDetail==="project-template"&&lines.length===2;
-   const widths=lines.map(line=>{
-    const w=line.getBoundingClientRect().width;
-    if(!template)return w;
-    const transform=getComputedStyle(line).transform;
-    return transform==="none"?w:w/Math.abs(new DOMMatrixReadOnly(transform).a);
-   });`);
+ titleSource=once(titleSource,'   title.style.fontSize="100px";',`   const template=root.dataset.projectDetail==="project-template"&&lines.length===2;
+   if(template)title.dataset.studioTemplateMeasuring="";
+   title.style.fontSize="100px";`);
+ titleSource=once(titleSource,'   title.style.removeProperty("font-size");',`   title.style.removeProperty("font-size");
+   if(template)delete title.dataset.studioTemplateMeasuring;`);
  titleSource=once(titleSource,'     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));',`     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));
      if(template){
-      const stretched=Math.max(widths[0]*.75,widths[1]*2);
-      card.style.setProperty("--studio-template-title-width",String(stretched/100));
-      card.style.setProperty("--studio-template-title-fit",String(100/(stretched+cap)));
+      const width=Math.max(widths[0]*.75,widths[1]*2);
+      card.style.setProperty("--studio-template-title-fit",String(100/(width+cap)));
      }`);
+ titleSource=once(titleSource,'   const value=projectDetailInkLineHeight(size,lines.map(line=>ctx.measureText(line.textContent)))+"px";',`   if(hero.dataset.projectSlug==="project-template"){
+    for(const line of lines){
+     const s=getComputedStyle(line),fontSize=parseFloat(s.fontSize);
+     ctx.font=s.fontStyle+" "+s.fontWeight+" "+s.fontSize+" "+s.fontFamily;
+     if("letterSpacing" in ctx)ctx.letterSpacing=s.letterSpacing==="normal"?"0px":s.letterSpacing;
+     const h=projectDetailInkLineHeight(fontSize,[ctx.measureText(line.textContent)])+"px";
+     if(line.style.getPropertyValue("--studio-template-ink-height")!==h)line.style.setProperty("--studio-template-ink-height",h);
+    }
+   }
+   const value=projectDetailInkLineHeight(size,lines.map(line=>ctx.measureText(line.textContent)))+"px";`);
  writeFileSync(titlePath,titleSource);
  // The real detail back chip owns the route while mounted. The standalone
  // Studio opener is not a route pane, so hide its dormant DOM and canvas.
@@ -223,14 +229,18 @@ body[data-studio-nav-phase="closing"] .public-project-detail [data-project-detai
  * The live Canvas LP26 shader owns the background, not a baked strip. */
 body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu{
   position:fixed;inset:0 0 auto;width:100%;height:44px;box-sizing:border-box;
-  background:#000;border:0;color:#fff;isolation:isolate;overflow:visible;
+  background:#505050;border:0;color:#fff;isolation:isolate;overflow:visible;
+  transform:none!important;translate:none!important;transition:none!important;
   font:500 14px/1.3 "Geist Variable",Arial,sans-serif;
 }
-#studio-template-topbar-glass{display:none}
-body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu > #studio-template-topbar-glass:not([hidden]){
+#studio-template-topbar-glass,#studio-template-topbar-fallback{display:none}
+body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu > :is(#studio-template-topbar-glass,#studio-template-topbar-fallback):not([hidden]){
   display:block;position:absolute;inset:0;width:100%;height:100%;z-index:-1;
-  pointer-events:none;
+  pointer-events:none;margin:0;padding:0;transform:none!important;translate:none!important;transition:none!important;
 }
+body[data-studio-detail-route="project-template"] #global-menu[data-studio-topbar-glass-ready] #studio-template-topbar-fallback{display:none!important}
+html:has(body[data-studio-detail-route="project-template"]),body[data-studio-detail-route="project-template"]{overscroll-behavior:none}
+body[data-studio-detail-route="project-template"] #public-route-content{overscroll-behavior:contain}
 body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu::after{
   content:"";position:absolute;left:0;right:0;top:calc(100% + 2px);height:2px;
   background:#000;z-index:2;pointer-events:none;
@@ -296,8 +306,8 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
   background:#111;border:1px solid #555;box-shadow:inset 0 0 1px rgb(255 255 255 / .2),0 10px 30px rgb(0 0 0 / .3);
 }
 
-/* Project Template's stacked glass heading: original height and typography,
- * independently stretched advances; preserve a safe fit at compact widths. */
+/* Original font, kerning and glyph aspect ratio. Only the true font
+ * sizes change; both lines use fresh destination-pixel optical geometry. */
 .public-project-detail[data-project-detail="project-template"]{
   --studio-template-heading-x:clamp(8px,1.6vw,26px);
   --studio-template-heading-y:clamp(10px,1.4vw,22px);
@@ -313,19 +323,13 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
     calc((100cqw - 2*var(--project-card-inset) - 12px - var(--studio-template-heading-x))*var(--studio-template-title-fit,.05)));
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-title{
-  --studio-template-line-scales:.75 2;
-  width:calc(var(--studio-template-title-width,12)*1em);
-  flex:0 0 auto;text-align:left;
+  width:max-content;max-width:none;flex:0 0 auto;text-align:left;
 }
 .public-project-detail[data-project-detail="project-template"] .project-showcase-title-line{
-  transform-origin:left center;
+  transform:none;letter-spacing:-.035em;line-height:var(--studio-template-ink-height,1.15em);
 }
-.public-project-detail[data-project-detail="project-template"] .project-showcase-title-line:nth-of-type(1){
-  transform:scaleX(.75);
-}
-.public-project-detail[data-project-detail="project-template"] .project-showcase-title-line:nth-of-type(2){
-  transform:scaleX(2);
-}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(1){font-size:.75em}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(2){font-size:2em}
 .public-project-detail[data-project-detail="project-template"] .project-detail-badges{
   margin-inline-start:var(--studio-template-heading-x);
   max-width:calc(100% - var(--studio-template-heading-x));

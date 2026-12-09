@@ -1448,8 +1448,9 @@ try{
   await evalJS('window.__studioTemplateShell=document.getElementById("cta6-mosaic");window.__studioTemplateDismiss=null;window.addEventListener("dofinances:home-dismiss",e=>{window.__studioTemplateDismiss=e.detail.durationMs},{once:true});document.querySelector("[data-studio-projects-clock]").click()');
   assert.equal(await evalJS("window.__studioTemplateDismiss"),440);
   await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Studio project template enters");
-  const templateTitleLayout=await evalJS(`(()=>{const t=document.querySelector('[data-project-detail="project-template"] .project-showcase-title'),ls=[...t.querySelectorAll(".project-showcase-title-line")],b=t.closest(".project-showcase-upper").querySelector(".project-detail-badges"),rs=ls.map(n=>n.getBoundingClientRect()),br=b.getBoundingClientRect();return {words:ls.map(n=>n.textContent),scales:ls.map(n=>new DOMMatrixReadOnly(getComputedStyle(n).transform).a),lefts:[rs[0].left,rs[1].left,br.left],vertical:rs[0].bottom<=rs[1].top+.5&&rs[1].bottom<=br.top+.5,inside:rs[1].right<=t.closest(".project-detail-hero").getBoundingClientRect().right+.5};})()`);
-  assert.deepEqual(templateTitleLayout.words,["Project","Template"]);assert.deepEqual(templateTitleLayout.scales,[.75,2]);
+  const templateTitleLayout=await evalJS(`(()=>{const t=document.querySelector('[data-project-detail="project-template"] .project-showcase-title'),ls=[...t.querySelectorAll(".project-showcase-title-line")],b=t.closest(".project-showcase-upper").querySelector(".project-detail-badges"),rs=ls.map(n=>n.getBoundingClientRect()),br=b.getBoundingClientRect(),base=parseFloat(getComputedStyle(t).fontSize);return {words:ls.map(n=>n.textContent),transforms:ls.map(n=>getComputedStyle(n).transform),ratios:ls.map(n=>parseFloat(getComputedStyle(n).fontSize)/base),lefts:[rs[0].left,rs[1].left,br.left],vertical:rs[0].bottom<=rs[1].top+.5&&rs[1].bottom<=br.top+.5,inside:rs[1].right<=t.closest(".project-detail-hero").getBoundingClientRect().right+.5};})()`);
+  assert.deepEqual(templateTitleLayout.words,["Project","Template"]);assert.deepEqual(templateTitleLayout.transforms,["none","none"]);
+  assert.ok(Math.abs(templateTitleLayout.ratios[0]-.75)<.0001&&Math.abs(templateTitleLayout.ratios[1]-2)<.0001,"Actual font sizes");
   assert.ok(templateTitleLayout.lefts.every(x=>Math.abs(x-templateTitleLayout.lefts[0])<.5),"Title and badges share a left edge");
   assert.ok(templateTitleLayout.vertical&&templateTitleLayout.inside,"Stacked title fits before badges");
   await until('!!document.querySelector("#global-menu [data-studio-template-search]")',"Template reuses project search");
@@ -1460,6 +1461,13 @@ try{
   assert.ok(await evalJS('[...document.querySelectorAll("#studio-template-search-results [role=option]")].some(n=>n.textContent==="Performance")'));
   await evalJS('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
   assert.ok(await evalJS('!document.querySelector(".studio-template-search").classList.contains("is-expanded")&&document.querySelector("#studio-template-search-field input").value===""&&document.querySelector("#studio-template-search-results").hidden'));
+  const fixedHeader='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,line:l.top,height:l.height,position:getComputedStyle(b).position};})()';
+  const fixed=await evalJS(fixedHeader);assert.equal(fixed.top,0);assert.equal(fixed.bottom,44);assert.equal(fixed.line,"46px");assert.equal(fixed.height,"2px");
+  await evalJS('document.getElementById("public-route-content").scrollTop=120');
+  await until('document.getElementById("public-route-content").scrollTop>=119',"Template scroll");
+  assert.deepEqual(await evalJS(fixedHeader),fixed,"Header and separator fixed throughout scrolling");
+  await evalJS('document.getElementById("public-route-content").scrollTop=0');
+
 
   assert.ok(await evalJS('window.__studioTemplateShell===document.getElementById("cta6-mosaic")&&document.querySelector("[data-project-detail-clock]").textContent.trim()==="Project Template"&&document.querySelector(".project-detail-hero").dataset.publicProjectGlass==="card"'));
   assert.deepEqual(await evalJS('[...document.querySelectorAll(".project-detail-section-title")].map(e=>e.textContent)'),["Overview","Features","How It Works","Getting Started","Performance","Examples"]);

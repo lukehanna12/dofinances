@@ -2,10 +2,19 @@ import {makeLayoutData} from "./home-dashboard/dashboard-renderer-layout.js";
 // One isolated draw through the SAME existing device, linked glassPipeline,
 // active Regular window endpoint and window tint function as Canvas.
 // No pre-rendered glass, no CSS backdrop-filter, no extra device or loop.
-export const TEMPLATE_TOPBAR_WINDOW=Object.freeze({style:"regular",active:true,scheme:"dark",tag:9,tint:Object.freeze([0,0,0,1]),referenceHeight:48});
+export const TEMPLATE_TOPBAR_WINDOW=Object.freeze({style:"regular",active:true,scheme:"light",tag:10,tint:Object.freeze([0,0,0,1]),referenceHeight:48});
 export function templateTopbarSourceGeometry(width,heroHeight,headerHeight,iw,ih){
  const scale=Math.max(width/iw,heroHeight/ih),w=iw*scale,h=ih*scale;
  return {x:(width-w)/2,y:headerHeight+(heroHeight-h)/2,w,h,extent:[width,heroHeight+headerHeight]};
+}
+export function paintTemplateTopbarSource(canvas,image,width,heroHeight,height,sw,sh){
+ canvas.width=sw;canvas.height=sh;
+ const c=canvas.getContext("2d",{alpha:false,willReadFrequently:true});
+ const g=templateTopbarSourceGeometry(width,heroHeight,height,image.naturalWidth,image.naturalHeight);
+ c.setTransform(sw/width,0,0,sh/(heroHeight+height),0,0);
+ c.drawImage(image,0,0,image.naturalWidth,1,g.x,0,g.w,Math.max(1,g.y));
+ c.drawImage(image,g.x,g.y,g.w,g.h);
+ return c;
 }
 export function createProjectTemplateTopbar({device,format,continuous,offscreen,copyPipeline,displayCopyPipeline,mipPipeline,wake}){
  const bar=document.getElementById("global-menu"),canvas=document.createElement("canvas");
@@ -39,7 +48,7 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
  }
  const sourceCanvas=document.createElement("canvas");
  const image=new Image();image.decoding="async";image.addEventListener("load",wake);image.src="/assets/project-art/bootscript-holsoe-still-life.v1.webp";
- let source=null,upload=null,sourceView=null,sourceKey="",frameKey="",group=null,attachment=null;
+ let source=null,upload=null,sourceView=null,sourceKey="",frameKey="",group=null,attachment=null,lastPipeline=null;
  function releaseSource(){
   releaseHeader();source?.destroy();upload?.destroy();source=null;upload=null;sourceView=null;sourceKey="";group=null;sourceCanvas.width=sourceCanvas.height=0;
  }
@@ -56,13 +65,7 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   const key=JSON.stringify([width,height,heroHeight,sw,sh,image.currentSrc]);
   if(key!==sourceKey){
    releaseSource();sourceKey=key;
-   sourceCanvas.width=sw;sourceCanvas.height=sh;
-   const c=sourceCanvas.getContext("2d",{alpha:false});
-   const g=templateTopbarSourceGeometry(width,heroHeight,height,image.naturalWidth,image.naturalHeight);
-   c.setTransform(sw/width,0,0,sh/extent,0,0);
-   // The original artwork is extended behind the fixed header, not a DOM screenshot.
-   c.drawImage(image,0,0,image.naturalWidth,1,g.x,0,g.w,Math.max(1,g.y));
-   c.drawImage(image,g.x,g.y,g.w,g.h);
+   paintTemplateTopbarSource(sourceCanvas,image,width,heroHeight,height,sw,sh);
    upload=device.createTexture({size:[sw,sh],format:"rgba8unorm",usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
    device.queue.copyExternalImageToTexture({source:sourceCanvas},{texture:upload},[sw,sh]);
    source=device.createTexture({size:[sw,sh],mipLevelCount:Math.floor(Math.log2(Math.max(sw,sh)))+1,format:"rgba16float",
@@ -77,6 +80,7 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
    }
    frameKey="";
   }
+  if(lastPipeline!==compositePipeline){lastPipeline=compositePipeline;group=null;searchGroup=null;headerKey="";frameKey="";}
   if(!group){
    const replacements=new Map([[1,tile],[3,tint],[5,material],[6,region],[11,icons]]);
    group=device.createBindGroup({layout:compositePipeline.getBindGroupLayout(0),entries:entries(globals,sourceView).map(e=>replacements.has(e.binding)?{binding:e.binding,resource:{buffer:replacements.get(e.binding)}}:e)});
@@ -135,5 +139,5 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   audit.projectTemplateSearch=count?{pipeline:"shared-webgpu-glassPipeline",material:"public-projects-clear",source:"completed header mip chain",instances:count}:null;
   audit.projectTemplateTopbar={...TEMPLATE_TOPBAR_WINDOW,shape:"infinite-horizontal-strip",source:"original project artwork, fixed cover extension",sourceSize:[sw,sh],size:[width,height],dpr,pipeline:"shared-webgpu-glassPipeline",tintStage:"Canvas window tint",frames:(audit.projectTemplateTopbar?.frames||0)+1};
  }
- return {draw,hide,invalidate(){group=null;searchGroup=null;headerKey="";frameKey="";},dispose(){hide();for(const b of [globals,tile,tint,material,region,icons,searchGlobals,searchTiles,searchTints,searchMaterial,searchRegions,searchIcons])b.destroy();canvas.remove();}};
+ return {draw,hide,invalidate(){group=null;searchGroup=null;},dispose(){hide();for(const b of [globals,tile,tint,material,region,icons,searchGlobals,searchTiles,searchTints,searchMaterial,searchRegions,searchIcons])b.destroy();canvas.remove();}};
 }

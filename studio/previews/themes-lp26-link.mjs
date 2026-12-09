@@ -213,7 +213,7 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
    let extent=vec2<f32>(state.viewport.x,state.fit.w);
    let uv=in.position.xy/extent;
    let scale=h/48.0;
-   let q=lpWindowQuery(9.0,signed,normal,uv,extent,scale);
+   let q=lpWindowQuery(10.0,signed,normal,uv,extent,scale);
    let color=lpWindowTint(lpAir_evaluate(q).rgba.rgb,tintTiles[in.tileIndex]);
    let coverage=nativeHalf1(clamp(0.5-signed,0.0,1.0));
    return vec4<f32>(color,coverage);
