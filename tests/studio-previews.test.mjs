@@ -77,6 +77,8 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.ok(readFileSync(join(dir,"assets/home-dashboard/dashboard-glass-artwork.js"),"utf8").includes("dataset.studioArtworkOwner||card.dataset.projectSlug"));
     assert.match(router,/\["\/themes",\{module:"\/assets\/public-projects-entry.js"/);
     const detail=readFileSync(join(dir,"assets/public-projects-entry.js"),"utf8");
+    assert.match(detail,/const unmountBody=presentation\?\.mountBody\?\.\(details\);\n  unmountSections\.syncHash\(\);/);
+    assert.match(detail,/unmountBody\?\.\(\);\n      unmountSections\(\);/);
     assert.match(detail,/export function mountStudioThemes/);
     assert.match(detail,/slug:"themes",name:"Themes"/);
     assert.match(detail,/mountStudioDetail\(host,options,\{slug:"themes"/);

@@ -155,8 +155,8 @@ installStudioNavigation(document.getElementById("studio-preview-sidebar"),reques
  detail=once(detail,'const hero=makeCard(project,index,{detail:true});','const hero=makeCard(project,index,{detail:true,presentation});\n  if(presentation){hero.dataset.studioArtworkOwner="bootscript";hero.querySelector("img.project-showcase-photo").fetchPriority="high";}');
  detail=once(detail,'of projectDetailBadges(project.slug)){','of (presentation?.badges??projectDetailBadges(project.slug))){');
  detail=once(detail,'back.title=back.getAttribute("aria-label");','if(presentation)back.setAttribute("aria-label","Open Studio navigation");\n  back.title=back.getAttribute("aria-label");');
- detail=once(detail,'  unmountSections.syncHash();','  const unmountBody=presentation?.mountBody?.(details);\\n  unmountSections.syncHash();');
- detail=once(detail,'      unmountSections();','      unmountBody?.();\\n      unmountSections();');
+ detail=once(detail,'  unmountSections.syncHash();','  const unmountBody=presentation?.mountBody?.(details);\n  unmountSections.syncHash();');
+ detail=once(detail,'      unmountSections();','      unmountBody?.();\n      unmountSections();');
  detail+=`
 export function mountStudioProjectTemplate(host,options){
  return mountStudioDetail(host,options,{slug:"project-template",name:"Project Template",status:"review"});

@@ -234,6 +234,9 @@
     0 2px 2px rgb(0 0 0 / 0.04),
     0 0 0 1px var(--brand-edge);
 }
+@layer base {
+  * { @apply border-border outline-ring/50; }
+}
 @layer components {
 [data-rehype-pretty-code-figure] {
     --frame-radius: var(--radius-xl);
@@ -289,13 +292,17 @@
 .framecn-studio {
   --font-sans: "Geist Variable", Arial, sans-serif;
   --font-mono: "Geist Mono Variable", monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
   font-family: var(--font-sans);
   font-synthesis-weight: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   color: var(--foreground);
   background: var(--background);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   min-width: 0;
 }
