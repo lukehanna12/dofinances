@@ -71,7 +71,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
  async function captureBackdrop(){
   if(popped||disposed||object==="mosaic"||!backdrop)return;
   const {url,fit}=backdrop,W=Math.max(1,innerWidth),H=Math.max(1,innerHeight),key=[url,fit,W,H].join("|");
-  if(key===sourceKey)return;sourceKey=key;scene=null;const token=++sourceToken;
+  if(key===sourceKey)return;sourceKey=key;pending.clear();const token=++sourceToken;
   try{
    const img=new Image();img.crossOrigin="anonymous";img.src=url;await img.decode();if(disposed||token!==sourceToken)return;
    // Source pixels from the selected image itself, mapped by the Canvas's
@@ -85,7 +85,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
  }
  function pump(){
   if(!worker||running||disposed||popped||object==="mosaic"||!scene)return;
-  const item=[...pending.values()].find(x=>isVisible(x.card));if(!item)return;
+  const item=[...pending.values()].find(x=>isVisible(x.card)&&x.message.sourceKey===scene.key);if(!item)return;
   pending.delete(item.card.entry.id);running=true;
   const m=item.message;if(sentScene!==scene.key){worker.postMessage({type:"source",...scene});sentScene=scene.key;}worker.postMessage(m);
  }
@@ -120,8 +120,11 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
  function rebuild(c){if(!api)return;c.state=api.nativeControlState(controlKind(c.entry,c.cfg),controlOptions(c.entry,c.cfg,stamp(),reduced.matches));c.revision++;paint(c);}
  function layoutFor(c,time=stamp()){
   const body=getComputedStyle(document.body),viewport=document.getElementById("canvas-viewport").getBoundingClientRect();
-  const zoom=Number(body.getPropertyValue("--canvas-view-zoom"))||1,cx=parseFloat(body.getPropertyValue("--canvas-specimen-x"))||viewport.x+viewport.width/2,cy=parseFloat(body.getPropertyValue("--canvas-specimen-y"))||viewport.y+viewport.height/2;
   const width=c.cfg.width,height=c.cfg.height,menuWidth=c.cfg.menuWidth;
+  const camera=Number(body.getPropertyValue("--canvas-view-zoom"))||1,fit=Math.min(1,Math.max(1,viewport.width-24)/Math.max(width,c.entry.id==="dropdown"?menuWidth:width),Math.max(1,viewport.height-24)/(height+(c.entry.id==="dropdown"?c.cfg.rowHeight*c.cfg.count+10+c.cfg.menuGap:0))),zoom=camera*fit;
+  const cx=parseFloat(body.getPropertyValue("--canvas-specimen-x"))||viewport.x+viewport.width/2;
+  let cy=parseFloat(body.getPropertyValue("--canvas-specimen-y"))||viewport.y+viewport.height/2;
+  if(c.entry.id==="dropdown"){const menuH=c.cfg.rowHeight*c.cfg.count+10+c.cfg.menuGap;cy=Math.max(viewport.top+height*zoom/2,Math.min(cy,viewport.bottom-(menuH+height/2)*zoom-4));}
   // Retain the library's logical dimensions and magnify only the output
   // viewport, not its geometry or optical operands.
   const opts={rect:[cx/zoom-width/2,cy/zoom-height/2,width,height],time:Math.max(time,c.state.time),menuWidth,rowHeight:c.cfg.rowHeight,menuGap:c.cfg.menuGap};
@@ -278,6 +281,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
   c.stage.addEventListener("pointerleave",()=>{if(entry.id==="dropdown"&&c.state?.phase==="open"&&pointer===null)dispatch(c,"move",{inside:false});});
   c.stage.addEventListener("pointerup",e=>{if(pointer!==e.pointerId||!c.layout)return;const q=hit(e);pointer=null;if(c.stage.hasPointerCapture(e.pointerId))c.stage.releasePointerCapture(e.pointerId);if(entry.id!=="dropdown"||q.index!==null)dispatch(c,"up",q);});
   for(const type of ["pointercancel","lostpointercapture"])c.stage.addEventListener(type,e=>{if(pointer===e.pointerId){pointer=null;dispatch(c,"cancel");}});
+  c.stage.addEventListener("wheel",e=>{const viewport=document.getElementById("canvas-viewport");if(viewport){e.preventDefault();viewport.dispatchEvent(new WheelEvent("wheel",{deltaY:e.deltaY,deltaMode:e.deltaMode,clientX:e.clientX,clientY:e.clientY,cancelable:true}));}},{passive:false});
   c.stage.onfocus=()=>dispatch(c,"focus",{focused:true});c.stage.onblur=()=>dispatch(c,"focus",{focused:false});
   c.stage.onkeydown=e=>{const key=keyMap[e.key];if(!key||!api)return;e.preventDefault();e.stopPropagation();dispatch(c,"key",{key});};
   cards.set(entry.id,c);refreshFields(c);return c;

@@ -236,7 +236,7 @@ export function mountCanvasLab(){
  toggle.replaceChildren(...iconButton("panel","Toggle inspector").childNodes);toggle.title="Toggle inspector";toggle.setAttribute("aria-label","Toggle inspector");
  toggle.onclick=()=>{setOpen(drawer.dataset.open!=="true");syncNav();};
  pop.onclick=()=>{persist();const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=no");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
- reset.onclick=()=>{model=freshSpecimen();sync();commit();window.dispatchEvent(new Event("dofinances:canvas-reset-view"));};
+ reset.onclick=()=>{if(document.body.dataset.canvasObject&&document.body.dataset.canvasObject!=="mosaic"){libraryControls?.resetObject();}else{model=freshSpecimen();sync();commit();}window.dispatchEvent(new Event("dofinances:canvas-reset-view"));};
  pop.classList.add("canvas-inspector-popout");
  const collapse=iconButton("collapseInspector","Collapse inspector"),expand=iconButton("expandInspector","Expand collapsed inspector");
  collapse.classList.add("canvas-inspector-collapse");expand.classList.add("canvas-inspector-expand");
@@ -271,7 +271,7 @@ export function mountCanvasLab(){
   libraryControls?.setActive(current==="tint"&&drawer.dataset.open==="true");
   paginate();syncNav();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
- function activate(key,open=true){if(current!==key){current=key;pageIndex=0;anchor=null;}railSelected=true;if(open)setOpen(true);showPages();}
+ function activate(key,open=true){if(key==="text"&&open)libraryControls?.restoreMosaic();if(current!==key){current=key;pageIndex=0;anchor=null;}railSelected=true;if(open)setOpen(true);showPages();}
  // Pages hold existing DOM controls, not cloned inputs. An atomic row is
  // never split, and resizing preserves the current row whenever possible.
  function pageItems(grid){
@@ -365,7 +365,7 @@ export function mountCanvasLab(){
   slider(text,"Scale","scale",.25,3,.01,"Geometry scale multiplier.","fields");
  }
  const tint=group("tint","Controls");
- libraryControls=mountLP26Controls(tint,{signal});libraryControls.setAdvanced(advanced.checked);
+ libraryControls=mountLP26Controls(tint,{signal,popped});libraryControls.setAdvanced(advanced.checked);
  const edge=group("edge","Edges");
  if(popped){
   const tintOn=el("input",{type:"checkbox"}),color=el("input",{type:"color",hidden:true,tabIndex:-1}),colorTrigger=el("button",{type:"button",className:"canvas-picker-field-trigger",ariaLabel:"Choose tint color"});color.setAttribute("aria-hidden","true");row(edge,"Enable tint","",tintOn);const colorRow=row(edge,"Tint color","",colorTrigger);colorRow.append(color);
@@ -401,7 +401,7 @@ export function mountCanvasLab(){
  window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY&&!dirty){model=readSpecimen();sync();apply();}},{signal});
  disposeLab=()=>{
   persist();lifetime.abort();inspectorMotion?.cancel();paginationObserver.disconnect();statusObserver.disconnect();
-  for(const paint of painters)paint.dispose?.();
+  libraryControls?.dispose();for(const paint of painters)paint.dispose?.();
   if(pending)cancelAnimationFrame(pending);if(reflowFrame)cancelAnimationFrame(reflowFrame);
   disposeStudy?.();rail.remove();drawer.remove();toggle.remove();
   delete document.body.dataset.canvasStudy;delete document.body.dataset.canvasTarget;delete document.body.dataset.mosaicPopout;
