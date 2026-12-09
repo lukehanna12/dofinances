@@ -313,19 +313,20 @@
 /* Host adaptation: exact FrameCN component geometry with the authenticated
  * DoFinances neutral-black surfaces and its existing one-pixel highlights. */
 .framecn-studio.dofinances-neutral {
-  --background:#0a0a0a;--foreground:#fafafa;
-  --card:#171717;--card-foreground:#fafafa;
-  --popover:#171717;--popover-foreground:#fafafa;
-  --primary:#fafafa;--primary-foreground:#171717;
-  --secondary:#212121;--secondary-foreground:#fafafa;
-  --muted:#212121;--muted-foreground:#a3a3a3;
-  --accent:#262626;--accent-foreground:#fafafa;
-  --border:#303030;--input:#373737;--ring:#8e8e8e;
-  --surface:#171717;--surface-foreground:#a3a3a3;
-  --code-highlight:#262626;--code-number:#737373;
-  --brand:#fafafa;--brand-foreground:#171717;
-  --brand-gradient-from:#343434;--brand-gradient-to:#212121;--brand-edge:#454545;
-  --selection:#fafafa;--selection-foreground:#171717;
+  --background:#050505;--foreground:#f7f7f7;
+  --card:#171717;--card-foreground:#f7f7f7;
+  --popover:#202020;--popover-foreground:#f7f7f7;
+  --primary:#f5f5f5;--primary-foreground:#101010;
+  --secondary:#292929;--secondary-foreground:#f5f5f5;
+  --muted:#252525;--muted-foreground:#a8a8a8;
+  --accent:#303030;--accent-foreground:#ffffff;
+  --border:#363636;--input:#414141;--ring:#e0e0e0;
+  --surface:#171717;--surface-foreground:#a8a8a8;
+  --code-highlight:#292929;--code-number:#a8a8a8;
+  --brand:#f5f5f5;--brand-foreground:#101010;
+  --brand-gradient-from:#ffffff;--brand-gradient-to:#e5e5e5;--brand-edge:#bcbcbc;
+  --selection:#f5f5f5;--selection-foreground:#101010;
+  --status-accent:#d6bf69;
 }
 /* Collections composer: 1px blurred white inset. */
 .dofinances-neutral .framecn-panel,
@@ -340,5 +341,22 @@
   box-shadow:inset 0 1px rgba(255,255,255,.10);
 }
 .dofinances-neutral .primary-gradient {
-  text-shadow:0 0.5px 0 rgb(0 0 0 / 0.32);
+  color:var(--primary-foreground);
+  text-shadow:none;
+}
+/* Black canvas, dark-gray panel, lighter recessed frame and white controls.
+ * Yellow is restricted to the single small status indicator. */
+.dofinances-neutral .framecn-panel {background:#101010}
+.dofinances-neutral [data-slot="frame-content"] {background:#171717}
+.dofinances-neutral .framecn-status-dot {
+  display:inline-block;width:5px;height:5px;flex:none;border-radius:50%;
+  background:var(--status-accent);
+}
+/* Typography expectation utility e8a701: human-facing UI is proportional.
+ * Only literal commands and other machine data may use the mono face. */
+.dofinances-neutral :is(h1,h2,h3,h4,h5,h6,p,button,a,dt,dd,th,td,[data-slot="badge"],[data-slot="tabs-trigger"],[data-slot="frame-header"],[data-slot="frame-footer"]) {
+  font-family:var(--font-sans);
+}
+.dofinances-neutral :is(pre,code,kbd,samp,[data-slot="code-block"]) {
+  font-family:var(--font-mono);
 }

@@ -1533,7 +1533,7 @@ try{
   assert.equal(framecn.sections,6);assert.equal(framecn.featureRows,4);
   assert.deepEqual(framecn.headings,["Overview","Features","How it works","Getting started","Performance","Examples"]);
   assert.equal(framecn.images,0,"No unrelated body icon cards");
-  assert.equal(framecn.background,"rgb(10, 10, 10)");assert.equal(framecn.card,"rgb(23, 23, 23)");
+  assert.equal(framecn.background,"rgb(5, 5, 5)");assert.equal(framecn.card,"rgb(23, 23, 23)");
   assert.equal(framecn.padding,"2px");assert.equal(framecn.radius,"14px");assert.equal(framecn.innerRadius,"11px");
   assert.match(framecn.gradient,/linear-gradient/);assert.match(framecn.shadow,/inset/);
   assert.match(framecn.frameShadow,/rgba?\(255, 255, 255/);assert.match(framecn.frameShadow,/inset/);
@@ -1541,7 +1541,13 @@ try{
   await evalJS('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelectorAll("[data-slot=tabs-trigger]")[1].click()');
   await until('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelectorAll("[data-slot=tabs-trigger]")[1].getAttribute("aria-selected")==="true"',"FrameCN command tab changes");
   assert.ok(await evalJS('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelector("[data-slot=tabs-content]:not([hidden])").textContent.includes("package-studio-previews")'),"Selected command corresponds to actual build action");
-  console.log("PASS: FrameCN detail panels, neutral illuminated surfaces, native tabs and zero unrelated body images");
+  const typography=await evalJS('(()=>{const hosts=[...document.querySelectorAll("[data-framecn-section]")],roots=hosts.map(h=>h.shadowRoot),prose=roots.flatMap(r=>[...r.querySelectorAll("h2,h3,p,button,a,dt,dd,th,td,[data-slot=badge],[data-slot=tabs-trigger],[data-slot=frame-header]")]),heads=roots.map(r=>r.querySelector(".framecn-panel>header")),status=roots[0].querySelector(".framecn-status-dot"),command=roots[3].querySelector("[data-slot=code-block]");return {monoProse:prose.filter(n=>/mono/i.test(getComputedStyle(n).fontFamily)).map(n=>n.textContent),headingFirst:heads.every(h=>h?.firstElementChild?.firstElementChild?.tagName==="H2"&&h.children.length===1),accentCount:roots.reduce((n,r)=>n+r.querySelectorAll(".framecn-status-dot").length,0),accent:getComputedStyle(status).backgroundColor,accentWidth:getComputedStyle(status).width,commandFont:getComputedStyle(command).fontFamily,panel:getComputedStyle(roots[0].querySelector(".framecn-panel")).backgroundColor,primary:getComputedStyle(roots[0].querySelector("[data-variant=gradient]")).color}})()');
+  assert.deepEqual(typography.monoProse,[],"Human-facing text must be proportional");
+  assert.equal(typography.headingFirst,true,"No eyebrow or decorative preheading");
+  assert.equal(typography.accentCount,1);assert.equal(typography.accent,"rgb(214, 191, 105)");assert.equal(typography.accentWidth,"5px");
+  assert.match(typography.commandFont,/mono/i,"Machine command remains monospace");
+  assert.equal(typography.panel,"rgb(16, 16, 16)");assert.equal(typography.primary,"rgb(16, 16, 16)");
+  console.log("PASS: FrameCN detail panels, black/gray surfaces, white highlights, minimal yellow, and typography constraints");
   await until('document.body.dataset.studioNavPhase==="closed"',"project-template sidebar closed before back");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"project-template library close opens sidebar");

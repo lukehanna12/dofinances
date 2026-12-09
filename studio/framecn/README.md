@@ -11,7 +11,10 @@ and unrelated icon thumbnails are no longer mounted.
 
 Appearance adaptation: FrameCN's upstream dark palette is warm charcoal.
 The project body deliberately selects the authenticated DoFinances
-neutral black/gray palette and its existing 1px white inset highlights.
+near-black canvas, layered neutral grays, white primary actions and 1px white
+inset highlights. A single 5px muted-yellow status dot is the only accent
+in the body. The non-glass hero badges are neutralized without changing
+its artwork or optical rendering.
 FrameCN nested geometry, typography, control sizes and gradient-shadow
 recipe remain. The original glass hero, title, header, scroll controller
 and navigation lifecycle remain unchanged. Content is illustrative;
@@ -19,3 +22,9 @@ commands are taken from the Studio repository.
 
 The separate bundle is staged only in the Studio Pages artifact. Themes,
 Canvas, Landing and apex do not mount it.
+
+Typography requirements: owner-authored Colosseum utility e8a701 v1.0.0.
+No eyebrow headings, decorative overlines, or monospace human prose.
+Ordinal list markers use proportional tabular numerals; literal terminal
+commands retain Geist Mono. Live browser assertions check effective fonts,
+heading order, and the single accent element.

@@ -21,24 +21,24 @@ function Facts({title,rows}){
     </FrameContent>
   </Frame>;
 }
-function Panel({title,description,children,actions}){
+function Panel({title,description,children}){
   return <section className="bg-card flex min-w-0 flex-col rounded-xl border framecn-panel px-4 py-5 sm:px-5">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-xl font-semibold tracking-[-0.02em]">{title}</h2>
         {description&&<p className="text-muted-foreground mt-2 text-sm leading-6">{description}</p>}
-      </div>{actions}
+      </div>
     </header>
     <div className="mt-5 flex min-w-0 flex-col gap-3">{children}</div>
   </section>;
 }
-function Overview(){return <Panel title="Overview" description={summary} actions={<Badge variant="outline">Project template</Badge>}>
+function Overview(){return <Panel title="Overview" description={summary}>
   <div className="flex flex-wrap items-center gap-2">
     <Button size="sm" variant="gradient" nativeButton={false} render={<Link href="#features"/>}>Explore features <ArrowRightIcon/></Button>
     <CopyButton value={summary} variant="outline" size="sm" showTooltip={false}>Copy overview</CopyButton>
   </div>
   <Facts title="Project details" rows={[
-    ["Type","Project template"],["Status",<Badge variant="secondary">In review</Badge>],
+    ["Type","Project template"],["Status",<Badge variant="secondary"><span aria-hidden="true" className="framecn-status-dot"/>In review</Badge>],
     ["Environment","Web"],["Requirements","Project specific"],["Source size","Not specified"]
   ]}/>
 </Panel>}
@@ -51,7 +51,7 @@ const features=[
 function Features(){return <Panel title="Features" description="The project’s primary capabilities.">
   <Frame><FrameContent className="divide-y">
     {features.map(([name,description],i)=><div className="flex min-w-0 items-center gap-4 px-3 py-3" key={name}>
-      <span className="text-muted-foreground font-mono text-xs tabular-nums">{String(i+1).padStart(2,"0")}</span>
+      <span className="text-muted-foreground text-xs tabular-nums">{String(i+1).padStart(2,"0")}</span>
       <div className="min-w-0 flex-1"><h3 className="text-sm font-medium">{name}</h3>
         <p className="text-muted-foreground mt-0.5 text-xs leading-5">{description}</p></div>
     </div>)}
@@ -66,7 +66,7 @@ function HowItWorks(){return <Panel title="How it works" description="A concise 
   <Frame><FrameHeader className="text-foreground text-sm font-medium">Workflow</FrameHeader>
     <FrameContent className="divide-y">
       {steps.map(([title,description],i)=><div className="flex items-start gap-4 px-3 py-3.5" key={title}>
-        <span className="bg-muted text-muted-foreground inline-flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-medium">{String(i+1).padStart(2,"0")}</span>
+        <span className="bg-muted text-muted-foreground inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums">{String(i+1).padStart(2,"0")}</span>
         <div className="min-w-0"><h3 className="text-sm font-medium">{title}</h3><p className="text-muted-foreground mt-1 text-xs leading-5">{description}</p></div>
       </div>)}
     </FrameContent>
