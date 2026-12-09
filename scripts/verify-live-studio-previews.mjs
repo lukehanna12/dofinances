@@ -1485,11 +1485,19 @@ try{
     assert.ok(await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),c=document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light'),f=m.readSurfaceLight(c);if(!f||f.maximum<.95||!f.rendered)return false;const rgba=c.getContext("2d").getImageData(0,0,f.size,f.size).data;let count=0;for(let i=0;i<f.peak.length;i+=3){if(Math.max(f.peak[i],f.peak[i+1],f.peak[i+2])<.3)continue;const j=i/3*4;for(let k=0;k<3;k++){if(Math.abs(rgba[j+k]*rgba[j+3]/65025-f.rendered[i+k])>.012)return false;count++}}return count>10})()`),"Canvas encodes the audited emitted light field");
     await until(`Number(document.querySelector('[data-home-project-icon="${q.slug}"]').style.getPropertyValue("--studio-icon-glow"))>=.999999`,mode+" neutral peak before trace");
     await evalJS(`(async()=>{const t=document.querySelector('[data-home-project-icon="${q.slug}"]');const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src),canvas=t.querySelector(".studio-surface-light");
-      window.__decayTrace=[];window.__traceStop=false;window.__fieldAudit={frames:0,channels:0,maxExcess:0,initial:0,end:0,falling:0};let previous=null,previousTime=0;
+      window.__decayTrace=[];window.__traceStop=false;window.__fieldAudit={frames:0,channels:0,maxExcess:0,initial:0,end:0,falling:0,releaseFrames:0,releaseChannels:0,maxReleaseRise:0};let previous=null,previousRendered=null,previousTime=0;
       const sample=()=>{const s=t.style,f=m.readSurfaceLight(canvas),a=window.__fieldAudit;
-        window.__decayTrace.push([performance.now(),Number(s.getPropertyValue("--studio-icon-glow")),Number(s.getPropertyValue("--studio-glow-target")),Number(s.getPropertyValue("--studio-focus-uniform")),s.getPropertyValue("--studio-glow-y"),s.getPropertyValue("--studio-focus-field")]);
+        window.__decayTrace.push([t.__dofGlowSampleTime,Number(s.getPropertyValue("--studio-icon-glow")),Number(s.getPropertyValue("--studio-glow-target")),Number(s.getPropertyValue("--studio-focus-uniform")),s.getPropertyValue("--studio-glow-y"),s.getPropertyValue("--studio-focus-field")]);
         if(f&&f.time!==previousTime){if(!previous)a.initial=f.maximum;
           if(previous&&previous.length===f.values.length){const dt=(f.time-previousTime)/3000;for(let k=0;k<previous.length;k++){const drop=previous[k]-f.values[k];if(drop>0)a.falling++;a.maxExcess=Math.max(a.maxExcess,drop-dt);a.channels++;}}
+          // Audit the final emitted RGB, including the separately retained
+          // perimeter, not just the scalar power or normalized light values.
+          if(f.stats?.freeRelease&&previousRendered&&f.rendered?.length===previousRendered.length){
+            a.releaseFrames++;for(let k=0;k<previousRendered.length;k++){
+              a.maxReleaseRise=Math.max(a.maxReleaseRise,f.rendered[k]-previousRendered[k]);a.releaseChannels++;
+            }
+          }
+          previousRendered=f.rendered?.slice()??null;
           previous=f.values.slice();previousTime=f.time;a.frames++;a.end=f.maximum;
         }
         if(!window.__traceStop)requestAnimationFrame(sample)
@@ -1509,24 +1517,28 @@ try{
     for(let i=1;i<trace.length;i++){
       const [a,p,f]=trace[i-1],[b,n,g]=trace[i],dt=b-a;
       if(dt<=0)continue;
-      // Frame sampling may be offset from the animation callback by one
-      // refresh. Tolerance is in intensity, not a relaxed decay duration.
-      assert.ok(p-n<=dt/3000+.022,mode+" decrease exceeds constant rate");
+      // Use the actual controller timestamp, not the observer RAF's
+      // later timestamp; worker audits and touch input can delay that RAF.
+      // Keep the original intensity and duration tolerances.
+      assert.ok(p-n<=dt/3000+.022,mode+" decrease exceeds constant rate "+JSON.stringify({previous:trace[i-1].slice(0,5),next:trace[i].slice(0,5),dt,drop:p-n,expected:dt/3000}));
       if(g!==f)moving++;
-      if(n<p&&n>Math.max(f,g)+.025){assert.ok(Math.abs((p-n)-dt/3000)<.022,mode+" free descent not linear");decaying++;}
+      if(n<p&&n>Math.max(f,g)+.025){assert.ok(Math.abs((p-n)-dt/3000)<.022,mode+" free descent not linear "+JSON.stringify({previous:trace[i-1].slice(0,5),next:trace[i].slice(0,5),dt,drop:p-n,expected:dt/3000}));decaying++;}
     }
     assert.ok(moving>0&&decaying>5,mode+" exercises movement and free decay");
     assert.ok(trace[0][3]>.999&&trace[0][4]==="50.000%","Peak focus is neutral");
     assert.ok(trace.some(r=>r[1]>.2&&r[1]<.8&&r[3]===0&&r[4]!=="50.000%"&&r[5].includes("radial-gradient")),"Directional focus returns during the same linear descent");
     const fieldAudit=await evalJS("window.__fieldAudit");
     assert.ok(fieldAudit.frames>15&&fieldAudit.channels>1000&&fieldAudit.initial>.95&&fieldAudit.end===0&&fieldAudit.falling>100,"Real emission history exercised through release");
-    assert.ok(trace.some(r=>r[1]>.05&&r[1]<.8&&r[2]===0&&r[4]==="50.000%"),mode+" free release uses centered focus");
+    // A free release must retain the departing direction, rather than
+    // jumping to a new central disk while the icon still has power.
+    assert.ok(trace.some(r=>r[1]>.05&&r[1]<.8&&r[2]===0&&r[4]!=="50.000%"),mode+" free release retains departing focus");
+    assert.ok(fieldAudit.releaseFrames>2&&fieldAudit.releaseChannels>1000&&fieldAudit.maxReleaseRise<.00001,mode+" free release cannot emit a second flash "+JSON.stringify(fieldAudit));
     if(offscreen){
       assert.equal(await evalJS("window.__dashboardWebGPU.frameCount"),frozenFrame,"Only offscreen presentation paused; real worker trace remains active");
       await evalJS("window.__dashboardGpuControls.pauseOffscreenOpticalAudit(false)");
     }
     await evalJS(`(async()=>{const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);m.stopSurfaceLightAudit(document.querySelector('[data-home-project-icon="${q.slug}"] .studio-surface-light'))})()`);
-    console.log("PASS: "+mode+" "+duration+"ms swipe, "+trace.length+" frames, "+decaying+" free-decay intervals; "+fieldAudit.channels+" channel checks, max excess "+fieldAudit.maxExcess);
+    console.log("PASS: "+mode+" "+duration+"ms swipe, "+trace.length+" frames, "+decaying+" free-decay intervals; "+fieldAudit.channels+" channel checks, max excess "+fieldAudit.maxExcess+"; "+fieldAudit.releaseChannels+" emitted RGB release comparisons, max renewed light "+fieldAudit.maxReleaseRise);
   };
   await checkDecay("mouse",100);await checkDecay("mouse",1800);
   await checkDecay("touch",100);await checkDecay("touch",1800);

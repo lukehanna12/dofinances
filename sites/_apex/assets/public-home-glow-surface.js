@@ -631,7 +631,7 @@ function prepareMesh(state,size,radius){
   if(rebuilt){
     Object.assign(state,buildOpticalMesh(state.segments,radius,state.colors,state.field));
     state.geometryRadius=radius;state.values=new Float32Array(state.peak.length);state.uniformStrength=0;state.perimeterStrength=0;
-    state.presentation=null;state.presentationUniform=null;state.saturated=false;
+    state.presentation=null;state.presentationUniform=null;state.saturated=false;state.requestedPower=0;
   }
   const resized=state.size!==size;
   if(resized){state.size=size;state.presentation=null;state.presentationUniform=null;}
@@ -715,6 +715,16 @@ export function renderSurfaceLight(state,power,target,focus,now){
   const dt=state.time?Math.max(0,now-state.time):0;
   state.time=now;
   const requested=clamp(power);
+  // A free release has no new incident light. The last evaluated field
+  // is its upper envelope, including when the worker coalesces several
+  // pointer frames. Preserve the original transfer wherever it already
+  // decreases; never allow an unobserved source-position change to
+  // brighten an already fading material vertex.
+  const freeRelease=Boolean(focus?.freeRelease)&&target<=0;
+  const priorPower=state.requestedPower??0,priorUniform=state.uniformStrength;
+  const releaseRatio=freeRelease&&priorPower>0?Math.min(1,requested/priorPower):1;
+  const capRelease=freeRelease&&priorPower>0;
+  state.requestedPower=requested;
   const oldPerimeter=state.perimeterStrength??0;
   state.perimeterStrength=advancePerimeterStrength(oldPerimeter,perimeterTarget(target),dt);
   // Power already includes the controller's three-second persistence.
@@ -737,7 +747,7 @@ export function renderSurfaceLight(state,power,target,focus,now){
   // do not retain a uniformly fading copy of the saturated white field.
   if(uniform>=1||!requested){
     state.uniformStrength=uniform>=1?1:0;state.maximum=state.uniformStrength;
-    state.saturated=uniform>=1;state.stats={solved:0,skipped:pointIndices.length,points:pointIndices.length,uniform:true};
+    state.saturated=uniform>=1;state.stats={solved:0,skipped:pointIndices.length,points:pointIndices.length,uniform:true,freeRelease};
     writeFrame(state);return state.maximum>0;
   }
   state.uniformStrength=null;
@@ -774,12 +784,13 @@ export function renderSurfaceLight(state,power,target,focus,now){
       const a=clamp(materialData[o+16+ch]*(c+ct));
       const local=peak[idx+ch]>0?clamp((1-(1-a)*(1-b))/peak[idx+ch]):0;
       const goal=peak[idx+ch]>0?requested*mix(local,1,uniform):0;
-      values[idx+ch]=goal;if(goal>max)max=goal;
+      const emitted=capRelease?Math.min(goal,(priorUniform??values[idx+ch])*releaseRatio):goal;
+      values[idx+ch]=emitted;if(emitted>max)max=emitted;
     }
   }
   state.maximum=max;state.saturated=uniform===1;
   if(!max)state.uniformStrength=0;
-  state.stats={solved,skipped,points:pointIndices.length,uniform:false};
+  state.stats={solved,skipped,points:pointIndices.length,uniform:false,freeRelease};
   writeFrame(state);return max>0;
 }
 

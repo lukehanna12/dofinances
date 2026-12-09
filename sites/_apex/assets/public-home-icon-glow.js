@@ -145,6 +145,13 @@ export function advanceGlowDisplay(power,oldTarget,target,dt){
   const shoulder=Math.max(decayed,Math.min(.82,target));
   return Math.min(target,shoulder+Math.max(0,dt)*.18/GLOW_PEAK_SPREAD_MS);
 }
+// The final directional light field belongs to the completed exposure,
+// not to a new source at the center of the icon.
+export function releaseGlowFocus(focus,power){
+  const result=focus&&power>0?focus:{x:.5,y:.5,squareX:.5,squareY:.5,sourceX:.5,sourceY:.5,proximity:1,core:0};
+  result.freeRelease=true;result.core=0;
+  return result;
+}
 function scaledGlowRect(tile,scale){
   const width=tile.width*scale,height=tile.height*scale;
   return {left:tile.left-(width-tile.width)/2,top:tile.top-(height-tile.height)/2,width,height,
@@ -405,12 +412,17 @@ export function mountStudioIconGlow(root){
         const dt=Math.max(0,now-state.time);
         state.power=advanceGlowDisplay(state.power,state.target,target,dt);
         state.time=now;state.target=target;
+        // A diagnostic sample uses the controller's clock, not the
+        // observer's potentially delayed animation callback timestamp.
+        tile.__dofGlowSampleTime=now;
         set(tile,"--studio-glow-target",target.toFixed(6));
         set(tile,"--studio-icon-glow",state.power.toFixed(6));
         set(tile,"--studio-glow-diffusion",glassDiffusion(state.power).toFixed(6));
-        // A fading tile remains responsive throughout its own sensitivity
+        // A fading icon remains responsive throughout its own sensitivity
         // region, even if a neighboring tile wins the activation contest.
-        // Outside that region, evaluate the centered, direction-neutral field.
+        // Outside that region there is no new light input. Keep the last
+        // departing source geometry until the afterglow is dark; resetting
+        // the disk to the center here used to cause a second bright flash.
         const focusRect=entry===best?tileRect:focusRects.get(tile);
         if(focusRect&&hit&&!hit.closest(excluded)){
           const rect=focusRect;
@@ -423,8 +435,11 @@ export function mountStudioIconGlow(root){
               for(const key of Object.keys(next))state.focus[key]+=(next[key]-state.focus[key])*amount;
             }
           }
-        }else state.focus={x:.5,y:.5,squareX:.5,squareY:.5,sourceX:.5,sourceY:.5,proximity:1,core:0};
+        }else state.focus=releaseGlowFocus(state.focus,state.power);
         if(state.focus){
+          // The worker can skip intermediate focus frames. Explicitly
+          // distinguish free release from a live directional exposure.
+          state.focus.freeRelease=!focusRect;
           const optics=glowFocusOptics(state.focus,state.power);
           set(tile,"--studio-focus-uniform",optics.uniform.toFixed(6));
           set(tile,"--studio-focus-field",optics.field);

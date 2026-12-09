@@ -645,7 +645,8 @@ test("Offscreen optical timing isolation is explicitly gated and cannot pause no
   const smoke=readFileSync(new URL("../scripts/verify-live-studio-previews.mjs",import.meta.url),"utf8");
   assert.ok(smoke.includes("fieldAudit.frames>15"));
   assert.ok(smoke.includes("result.reverseError<.00001"));
-  assert.ok(smoke.includes("free release uses centered focus"));
+  assert.ok(smoke.includes("free release retains departing focus"));
+  assert.ok(smoke.includes("fieldAudit.maxReleaseRise<.00001"));
   assert.ok(smoke.includes("trace.length>15"));
 });
 
