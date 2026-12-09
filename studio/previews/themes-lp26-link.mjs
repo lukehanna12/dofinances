@@ -78,7 +78,7 @@ fn lpThemeSurface(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scal
  const n=k=>Number(c[k]).toFixed(12);
  const text=`
 ${clockMatrices(clock)}
-fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,profile:MaterialProfile,canvas:bool)->vec3<f32>{
+fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,profile:MaterialProfile,canvas:bool,rawArtwork:bool)->vec3<f32>{
  let d=clamp(signed/scale,${n("element.contentsOneValueDistance")},${n("element.contentsZeroValueDistance")});
  var q=lpAirQuery(d*scale,normal,uv,extent,scale,${n("background.inputInnerRefractionAmount")}*scale,${n("background.inputInnerRefractionHeight")}*scale,1.2,48.0*scale,false);
  if(canvas){q.lens.x*=studioValue(5u,1.0);q.lens.y*=max(.05,studioValue(6u,1.0));}
@@ -89,7 +89,10 @@ fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,sc
  q.bleedEdge=vec4<f32>(1.0,0.0,-1.0,1.0);q.flags.z=1.0;
  q.holding.z=1.0;q.holding.w=-1.0;q.output.x=-.5;q.output.y=${n("background.inputSDRHoldingToneWhite")};q.output.z=1.0;
  if(canvas){q.bleedParameters.x*=studioValue(5u,1.0);q.bleedParameters.y*=max(.05,studioValue(6u,1.0));}
- lpSourceCanvas=canvas;lpSourceRaw=!canvas;lpSourceBias=select(profile.optics.w${continuous?"":"-1.0"},profile.optics.w,canvas);
+ // Only detail artwork owns the raw half-scale capture. Landing glyphs
+ // and Canvas sample the live scene/mosaic source, not that capture.
+ lpSourceCanvas=canvas;lpSourceRaw=rawArtwork&&!canvas;
+ lpSourceBias=select(profile.optics.w,profile.optics.w${continuous?"":"-1.0"},lpSourceRaw);
  return lpAir_evaluate(q).rgba.rgb;
 }
 fn lpClockVibrant(rgb:vec3<f32>,alpha:f32,which:u32,limit:f32)->vec3<f32>{
@@ -114,25 +117,44 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
  return lpClockVibrant(grad,a,1u,${n("highlightFilter.inputClamp")});
 }
 `;
- // Gate each replacement on the route-owned region flag. The host keeps
- // geometry, coverage, background image, fade, tint, and motion exactly as before.
+ // This is a Studio-only shader. Every material fragment must enter the
+ // qualified package, including the lower mosaic and Home glyphs. Keep
+ // host geometry, compositing, custom pigment and motion outside it.
  host=once(host,"let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);",
- "var base:vec3<f32>;if(region.face2.w>0.5){base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5);}else{base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);}");
+ "let base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5);");
  const vibrancy=/color=clockTextVibrancy\(base,signed,field.yz,pointScale,(\w+)\);/;
  const match=host.match(vibrancy);if(!match)throw Error("Missing clock composition");
- host=once(host,match[0],"if(region.face2.w>0.5){color=lpThemeClockVibrancy(base,signed,field.yz,pointScale,"+match[1]+",region.face2.w>1.5);}else{"+match[0]+"}");
- host=once(host,"}else if(regular){\n    let source=mipSample(interactiveInnerUV,innerLOD);",
- "}else if(region.face2.w>0.5){\n color=lpThemeSurface(signed,field.yz,baseUV+shiftUV,backdropExtent,pointScale,innerAmount,1.0/max(innerInvHeight,.000001),outerAmount,1.0/max(outerInvHeight,.000001),select(tile.properties.z,region.params.y,split),d,profile,regular,darkFace,split,edge+pointerLight);\n  }else if(regular){\n    let source=mipSample(interactiveInnerUV,innerLOD);");
- // Preserve SVG coverage and its display-only haze. Replace only optical
- // color evaluation for the detail icon, before the existing final blend.
- host=once(host,"let glass=clearTint(clearFace(base,darkFace),icon.tint,0.25);",
- `var glass=clearTint(clearFace(base,darkFace),icon.tint,0.25);
- if(region.face2.w>0.5){
+ host=once(host,match[0],"color=lpThemeClockVibrancy(base,signed,field.yz,pointScale,"+match[1]+",region.face2.w>1.5);");
+ // Remove the compositor-only imitation face and the legacy material
+ // alternatives from the executable Studio fragment, not just its audit.
+ const compositorStart=host.indexOf("  if(authPane && state.tintMeta.z>0.5 && !dropdown && !clockText){");
+ const compositorEnd=host.indexOf("  // Regular's measured",compositorStart);
+ if(compositorStart<0||compositorEnd<0)throw Error("Missing compositor material branch");
+ host=host.slice(0,compositorStart)+host.slice(compositorEnd);
+ const materialStart=host.indexOf("}else if(regular){\n    let source=mipSample(interactiveInnerUV,innerLOD);");
+ const materialEnd=host.indexOf("\n  // Back button, card",materialStart);
+ if(materialStart<0||materialEnd<0)throw Error("Missing legacy material branches");
+ host=host.slice(0,materialStart)+
+ "}else{\n    color=lpThemeSurface(signed,field.yz,baseUV+shiftUV,backdropExtent,pointScale,innerAmount,1.0/max(innerInvHeight,.000001),outerAmount,1.0/max(outerInvHeight,.000001),select(tile.properties.z,region.params.y,split),d,profile,regular,darkFace,split,edge+pointerLight);\n  }"+host.slice(materialEnd);
+ // Replace the legacy icon color evaluation for both artwork icons and
+ // landing mosaics. Keep the host's independent vector coverage and haze.
+ const iconStart=host.indexOf("  let inner=",host.indexOf("fn composeGlassSilhouette("));
+ const iconEnd=host.indexOf("  return mix(shaded,glass,",iconStart);
+ if(iconStart<0||iconEnd<0)throw Error("Missing silhouette optics");
+ host=host.slice(0,iconStart)+`
+  let rim=exp(-abs(signed)${continuous?"/referenceDensity()":""}*1.16);
+  let edge=clamp(rim*0.28,0.0,0.28);
   var q=lpAirQuery(signed,normal,baseUV,backdropExtent,pointScale,max(-60.0,-clearD)*pointScale,min(20.0,.36*clearD)*pointScale,icon.params.z,d,false);
-  q=lpFaceRows(q,darkFace);lpSourceCanvas=false;lpSourceRaw=true;lpSourceBias=${continuous?"0.0":"-1.0"};
+  q=lpFaceRows(q,darkFace);
+  lpSourceCanvas=false;lpSourceRaw=region.optics.y>0.5;
+  lpSourceBias=select(0.0,${continuous?"0.0":"-1.0"},lpSourceRaw);
   let refracted=lpAir_evaluate(q).rgba.rgb;
-  glass=clearTint(lpThemeFace(clamp(refracted+vec3<f32>(edge+hover*.075),vec3<f32>(0.0),vec3<f32>(1.0)),darkFace),icon.tint,.25);
- }`);
+  let glass=clearTint(lpThemeFace(clamp(refracted+vec3<f32>(edge+hover*.075),vec3<f32>(0.0),vec3<f32>(1.0)),darkFace),icon.tint,.25);
+`+host.slice(iconEnd);
+ // Ensure the linked fragment cannot silently recover its historical
+ // optical evaluator if a future host shader changes.
+ const fragment=host.slice(host.indexOf("fn fsGlass("));
+ if(/\\b(?:clockTextBase|clockTextVibrancy|regularFace|clearFace)\\s*\\(/.test(fragment))throw Error("Studio fragment still calls legacy optics");
  // Only lpAirQuery constructs these full-coverage calls. External coverage
  // remains in the host compositor exactly as before.
  if(opaque&&!prelinked)throw Error("Opaque linkage requires the qualified library linker");

@@ -1148,6 +1148,8 @@ try{
   await cmd("Page.navigate",{url:origin+"/landing-page?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
   await until('document.body.dataset.studioPreview==="landing-page"&&!!document.getElementById("studio-preview-toggle")',"landing preview");
   await waitGPU("Studio live GPU attachment ready");
+  await until('window.__dashboardWebGPU?.activeOptics==="lp26"&&window.__dashboardWebGPU?.themesLP26?.mosaicSurfaces>0&&window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("wordmark")&&window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("action-clock")',"Landing LP26 mosaic and glyphs");
+  assert.equal(await evalJS('window.__dashboardWebGPU.themesLP26.backend'),"linked-package-wgsl");
   await until('document.readyState==="complete"',"landing page readiness");
   await until('document.querySelectorAll(".cta6-tile--icon img").length===15&&[...document.querySelectorAll(".cta6-tile--icon img")].every(img=>img.complete&&img.naturalWidth>0)',"all 15 home mosaic icons");
   await until('document.querySelectorAll(".studio-icon-glow").length===15',"Shared glow accents");
@@ -1460,7 +1462,7 @@ try{
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Ordered sidebar opening");
   await evalJS('window.__studioCanvasShell=document.getElementById("studio-preview-sidebar");window.__studioCanvasMosaic=document.getElementById("cta6-mosaic");document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
   await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas preview",360);
-  assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&window.__dashboardWebGPU.tiles===0'),"Canvas uses existing document and switches to its own optical variant");
+  assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&window.__dashboardWebGPU.tiles===0'),"Canvas uses existing document and retains the qualified library optical variant");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
   assert.ok(await evalJS('document.getElementById("studio-preview-toggle").hidden&&document.querySelectorAll("#studio-preview-sidebar a").length===4'));
   await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -1471,12 +1473,12 @@ try{
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Mobile Canvas opens");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").dataset.lp26NotificationClose'),"dismissed","Canvas opener uses the LP26 notification state machine");
   await evalJS('document.querySelectorAll("#studio-preview-sidebar a")[0].click()');
-  await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="home"&&window.__dashboardWebGPU?.tiles>0',"return to landing preview",360);
+  await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"&&window.__dashboardWebGPU?.tiles>0',"return to landing preview",360);
   assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&!document.getElementById("studio-mosaic-drawer")&&!document.getElementById("canvas-backdrop-color")'),"Canvas releases its editor and restores Home in the same document");
   await evalJS('history.back()');
   await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas browser back",360);
   await evalJS('history.forward()');
-  await until('location.pathname==="/landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="home"&&window.__dashboardWebGPU?.tiles>0',"Canvas browser forward",360);
+  await until('location.pathname==="/landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"&&window.__dashboardWebGPU?.tiles>0',"Canvas browser forward",360);
   assert.ok(await evalJS('window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&document.querySelectorAll("#canvas-viewport").length===0'),"Repeated navigation retains shell and removes detached editor");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
   await evalJS('document.getElementById("studio-preview-collapse").click()');

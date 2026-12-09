@@ -7,7 +7,7 @@ import {packageStudio} from "../scripts/package-studio-previews.mjs";
 import {packageLP26} from "../scripts/package-lp26-browser.mjs";
 import {root,verifyInstalledLP26} from "../scripts/verify-lp26-dependency.mjs";
 const installed=existsSync(join(root,"node_modules/@lukehanna12/liquid-plexiglass-26/package.json"));
-test("qualified package serves both origins; Studio routes share the gated optics bridge",{skip:!installed},async()=>{
+test("qualified package serves both origins; all Studio routes use the qualified optics bridge",{skip:!installed},async()=>{
  const dir=mkdtempSync("/tmp/dofinances-lp26-test-");
  try{
   const studio=join(dir,"studio"),apex=join(dir,"apex");
@@ -40,6 +40,25 @@ test("qualified package serves both origins; Studio routes share the gated optic
   assert.ok(kernels.includes(release.version));
   assert.match(renderer,/createOpticsVariants/);
   assert.match(profile,/activeSurfaces/);
+  const {rendererProfile}=await import(pathToFileURL(join(studio,"assets/home-dashboard/dashboard-renderer-profile.js")));
+  for(const path of ["/landing-page","/canvas","/project-template","/themes"]){
+   assert.equal(rendererProfile.requiresLinkedOptics({dataset:{}},path,""),true,path);
+  }
+  const audit={};
+  const shader=await rendererProfile.link(readFileSync(join(studio,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),{device:{},continuous:false,audit});
+  const fragment=shader.slice(shader.indexOf("fn fsGlass("),shader.indexOf("var<private> lpSourceRaw"));
+  assert.match(fragment,/let base=lpThemeClockBase\(/);
+  assert.match(fragment,/color=lpThemeClockVibrancy\(/);
+  assert.match(fragment,/color=lpThemeSurface\(/);
+  assert.doesNotMatch(fragment.slice(0,fragment.indexOf("fn studioDensity(")),/\b(?:clockTextBase|clockTextVibrancy|regularFace|clearFace)\s*\(/);
+  assert.equal(audit.themesLP26.backend,"linked-package-wgsl");
+  const nodes=[{id:"dashboard-title",hasAttribute:()=>false},{hasAttribute:n=>n==="data-canvas-specimen"}];
+  const regionData=new Float32Array(4*24);
+  nodes.forEach((node,i)=>regionData[(2+i)*24+19]=rendererProfile.regionTag(node,{dataset:{}}));
+  rendererProfile.finishRegions({panes:nodes,regions:[],regionData,tileCount:2,regionFloats:24,audit,body:{dataset:{}}});
+  assert.deepEqual([regionData[19],regionData[43],regionData[67],regionData[91]],[1,1,1,2]);
+  assert.equal(audit.themesLP26.mosaicSurfaces,2);
+  assert.deepEqual(audit.themesLP26.activeSurfaces,["wordmark","specimen"]);
   assert.match(profile,/data-project-detail-hero/);
   assert.match(profile,/data-project-detail-clock/);
   assert.match(profile,/data-project-detail-back/);

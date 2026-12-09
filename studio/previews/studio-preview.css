@@ -193,3 +193,11 @@ body.public-home[data-studio-preview="landing-page"] .dashboard-home .cta6-botto
 /* A persisted open drawer is already open on a new document or BFCache restore. */
 body[data-studio-nav-restoring] #studio-preview-sidebar{transition:none!important}
 .public-project-detail [data-project-detail-back][hidden]{display:none!important}
+
+/* Studio's glass is produced by the qualified LP26 pipeline. Normal DOM
+   panels, pigments and text are allowed, but never a second CSS/SVG
+   backdrop-filter imitation (including unsupported-GPU fallback). */
+body[data-studio-preview] *,body[data-studio-preview] *::before,body[data-studio-preview] *::after{
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}

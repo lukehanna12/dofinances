@@ -22,8 +22,8 @@ export async function packageLP26(output){
   if(prelinked){
     const kernels=packageApi.linkPortableFragmentKernels(readFileSync(join(dir,"browser/air-optics.wgsl"),"utf8"),readFileSync(join(dir,"browser/native-appearance.wgsl"),"utf8"),{optimize:true});
     const data={air:kernels.air,appearance:kernels.appearance,clock:packageApi.nativeClockGlassProfile("settled")};
-    // Kept outside the main renderer: landing-only visits never fetch or
-    // compile these kernels. The shared renderer activates them on demand.
+    // All Studio routes load this verified kernel bundle before showing glass.
+    // It remains separate from the unchanged apex renderer.
     writeFileSync(join(dash,"studio-lp26-data.js"),"export default "+JSON.stringify(data)+";\n");
     module=header+'let pending;export function loadKernels(){return pending??=import("./studio-lp26-data.js").then(m=>m.default);}\n';
   }else{
