@@ -59,6 +59,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   cpSync(join(src,"studio-mosaic-renderer-design.js"),join(dash,"dashboard-renderer-design.js"));
   writeFileSync(join(dash,"dashboard-renderer-options.js"),"export const utilityRestColor="+JSON.stringify(utilityRestColor)+";\n");
   prepareStudioProjectTemplate(assets);
+  cpSync(join(src,"studio-framecn-entry.js"),join(assets,"studio-framecn-entry.js"));
   const apexShell=readFileSync(join(apex,"index.html"),"utf8");
   const shell=once(apexShell,"</head>",'  <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n</head>');
   for(const page of ["landing-page"]){

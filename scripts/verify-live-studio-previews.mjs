@@ -1529,6 +1529,12 @@ try{
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Close template sidebar");
   const readSharedTemplate='(()=>{const r=document.querySelector(".public-project-detail"),b=r.querySelector(".project-detail-body"),h=r.querySelector(".project-detail-hero");return {body:b.textContent.replace(/Project Template|Themes/g,"Sample"),background:getComputedStyle(r).backgroundColor,bodyBackground:getComputedStyle(b).backgroundColor,bodyFont:getComputedStyle(b).fontFamily,hero:h.dataset.publicProjectGlass,images:[...r.querySelectorAll("img")].map(n=>n.getAttribute("src")),sections:[...r.querySelectorAll(".project-detail-section-title")].map(n=>n.textContent)}})()';
   const sharedTemplate=await evalJS(readSharedTemplate);
+  const framecn=await evalJS('(()=>{const body=document.querySelector(".project-detail-body"),hosts=[...body.querySelectorAll("[data-framecn-section]")],hero=hosts[0].shadowRoot,showcase=hosts[1].shadowRoot,frame=showcase.querySelector("[data-slot=frame]"),inner=frame.querySelector("[data-slot=frame-content]"),gradient=hero.querySelector("[data-variant=gradient]");return {sections:hosts.length,cards:showcase.querySelectorAll("[data-slot=frame]").length,background:getComputedStyle(body).backgroundColor,card:getComputedStyle(inner).backgroundColor,padding:getComputedStyle(frame).paddingTop,radius:getComputedStyle(frame).borderTopLeftRadius,innerRadius:getComputedStyle(inner).borderTopLeftRadius,gradient:getComputedStyle(gradient).backgroundImage,shadow:getComputedStyle(gradient).boxShadow,accordion:!!hosts[5].shadowRoot.querySelector("[data-slot=accordion]")}})()');
+  assert.equal(framecn.sections,6);assert.equal(framecn.cards,6);
+  assert.equal(framecn.background,"rgb(23, 22, 18)");assert.equal(framecn.card,"rgb(31, 30, 26)");
+  assert.equal(framecn.padding,"2px");assert.equal(framecn.radius,"14px");assert.equal(framecn.innerRadius,"11px");
+  assert.match(framecn.gradient,/linear-gradient/);assert.match(framecn.shadow,/inset/);assert.equal(framecn.accordion,true);
+  console.log("PASS: original FrameCN frame geometry, dark palette, CTA and accordion mounted in project detail only");
   await until('document.body.dataset.studioNavPhase==="closed"',"project-template sidebar closed before back");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"project-template library close opens sidebar");
@@ -1545,7 +1551,11 @@ try{
   assert.equal(await evalJS('document.querySelector(".project-detail-hero").dataset.publicProjectGlass'),"card");
   await evalJS('document.getElementById("studio-preview-collapse").click()');
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="false"',"Close Themes sidebar");
-  assert.deepEqual(await evalJS(readSharedTemplate),sharedTemplate,"Themes is the same shared project template presentation");
+  const themesTemplate=await evalJS(readSharedTemplate);
+  for(const key of ["background","hero","images","sections"])assert.deepEqual(themesTemplate[key],sharedTemplate[key],"Themes retains the shared glass and section contract: "+key);
+  assert.equal(await evalJS('!!document.querySelector("[data-framecn-project]")'),false,"FrameCN styling is limited to Project Template");
+  assert.notEqual(themesTemplate.bodyBackground,sharedTemplate.bodyBackground,"Themes body remains independent");
+  console.log("PASS: original shared Themes body and glass are unchanged by FrameCN project styling");
   assert.equal(await evalJS('!!document.querySelector(".theme-workbench,[data-theme-selection],link[href*=studio-themes]")'),false);
   console.log("PASS: Themes restored to the shared Project Template presentation");
   await evalJS('document.querySelector(".project-detail-nav-button:nth-of-type(2)").click()');

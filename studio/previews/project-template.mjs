@@ -15,7 +15,7 @@ export function prepareStudioProjectTemplate(assets){
  const first=router.indexOf("const registry=new Map(["),last=router.indexOf("const outlet=",first);
  if(first<0||last<0)throw Error("Missing public route registry");
  router=router.slice(0,first)+`const registry=new Map([
-  ["/project-template",{module:"/assets/public-projects-entry.js",
+  ["/project-template",{module:"/assets/studio-framecn-entry.js",
     css:["/assets/public-projects.css"],mount:"mountStudioProjectTemplate"}],
   ["/themes",{module:"/assets/public-projects-entry.js",
     css:["/assets/public-projects.css"],mount:"mountStudioThemes"}]
@@ -155,6 +155,8 @@ installStudioNavigation(document.getElementById("studio-preview-sidebar"),reques
  detail=once(detail,'const hero=makeCard(project,index,{detail:true});','const hero=makeCard(project,index,{detail:true,presentation});\n  if(presentation){hero.dataset.studioArtworkOwner="bootscript";hero.querySelector("img.project-showcase-photo").fetchPriority="high";}');
  detail=once(detail,'of projectDetailBadges(project.slug)){','of (presentation?.badges??projectDetailBadges(project.slug))){');
  detail=once(detail,'back.title=back.getAttribute("aria-label");','if(presentation)back.setAttribute("aria-label","Open Studio navigation");\n  back.title=back.getAttribute("aria-label");');
+ detail=once(detail,'  unmountSections.syncHash();','  const unmountBody=presentation?.mountBody?.(details);\\n  unmountSections.syncHash();');
+ detail=once(detail,'      unmountSections();','      unmountBody?.();\\n      unmountSections();');
  detail+=`
 export function mountStudioProjectTemplate(host,options){
  return mountStudioDetail(host,options,{slug:"project-template",name:"Project Template",status:"review"});
@@ -162,9 +164,10 @@ export function mountStudioProjectTemplate(host,options){
 export function mountStudioThemes(host,options){
  return mountStudioDetail(host,options,{slug:"themes",name:"Themes",status:"review"});
 }
-function mountStudioDetail(host,{onBack,onExitComplete},project){
+function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
  // The photograph and icon are sample assets, not a claim about a real project.
  const presentation={
+  mountBody:project.slug==="project-template"?mountBody:undefined,
   artwork:publicProjectArtworkSource({slug:"bootscript"},0),
   icon:publicProjectIconSource("bootscript"),
   description:"A reusable project detail page. Replace this overview with the project’s purpose, capabilities and intended audience.",
@@ -197,5 +200,26 @@ body[data-studio-detail-route]:not([data-studio-detail-source-ready]) .public-pr
 body[data-studio-detail-route]:not([data-studio-detail-source-ready]) .public-project-detail [data-glass-icon-owned]{clip-path:none!important}
 body[data-studio-nav-phase="open"] .public-project-detail [data-project-detail-back],
 body[data-studio-nav-phase="closing"] .public-project-detail [data-project-detail-back]{visibility:hidden!important;pointer-events:none}
+/* Only the body adopts FrameCN. The existing hero/title palette and GPU
+ * ownership stay untouched. Keep the proven section rail and scrollport. */
+.public-projects-root.public-project-detail[data-project-detail="project-template"] .project-detail-body[data-framecn-project]{
+  background:#171612;color:#f5f4ef;
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav{
+  color:#f5f4ef;
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-section-title[hidden]{display:none}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-section{
+  min-height:0;padding:0 0 24px;
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-section+.project-detail-section{
+  border:0;padding-top:0;
+}
+.public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-section:last-child{
+  min-height:max(260px,calc(100svh - 44px - 76px));
+}
+@media(max-width:600px){
+  .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav{background:#171612}
+}
 `);
 }

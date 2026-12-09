@@ -35,7 +35,8 @@ test("Studio deploy contains only the requested previews and public assets",()=>
         original.replace('stroke-width="2"','stroke-width="0.62"').replace('stroke="currentColor"','stroke="white"'));
     }
     const router=readFileSync(join(dir,"assets/public-home-transition.js"),"utf8");
-    assert.match(router,/\["\/project-template",\{module:"\/assets\/public-projects-entry.js"/);
+    assert.match(router,/\["\/project-template",\{module:"\/assets\/studio-framecn-entry.js"/);
+    assert.match(readFileSync(join(dir,"assets/studio-framecn-entry.js"),"utf8"),/mountFrameCNProject/);
     assert.match(router,/requestStudioNavigation\(new URL\("\/project-template"\+location.search,location.origin\)\)/);
     assert.match(router,/installStudioNavigation\(document.getElementById\("studio-preview-sidebar"\),requestStudioNavigation\)/);
     assert.doesNotMatch(router,/\["\/(?:login|projects)",\{/);

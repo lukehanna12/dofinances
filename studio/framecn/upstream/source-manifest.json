@@ -1,0 +1,84 @@
+{
+  "repository": "https://github.com/shadcn-labs/framecn",
+  "revision": "fd22510b6a2e889145061e3c45ce118c0304bbb9",
+  "colosseum_uid": "00017e",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "2116437eb84a668ec174d73dcf4bee162e44fc733b162aa2e268fe04378f33b5"
+    },
+    {
+      "path": "package.json",
+      "sha256": "e5bb80a347b5d2aaf7ebb3aedecdad8d89598dc1eb07e99464368b79da1bed3c"
+    },
+    {
+      "path": "styles/globals.css",
+      "sha256": "7ee848aadecba46445139e8f5c7730f2c62c515355ec4aca00137f17cad362f4"
+    },
+    {
+      "path": "components/ui/frame.tsx",
+      "sha256": "9f88fce1bc9fbbd938605e61bb68ac8fead8276758a6a2e4816bf7f762f4b865"
+    },
+    {
+      "path": "components/ui/button.tsx",
+      "sha256": "5127c8391d9fad13148d817e326cdd51c199f6422389b540e5b78706b317f473"
+    },
+    {
+      "path": "components/ui/badge.tsx",
+      "sha256": "7b058b21a73b971c0dcfaad52cbecc7e55274e75ba3fafea1836ec1839cb40da"
+    },
+    {
+      "path": "components/ui/card.tsx",
+      "sha256": "68c5661f11977432c26d06314cf2a3efe158aef86593cbab04b2a4e95dfb8f30"
+    },
+    {
+      "path": "components/catalog-card.tsx",
+      "sha256": "2d57818e305cd72aaabb80f7c6eb087ad3602032e2a3ae5510415dde76012775"
+    },
+    {
+      "path": "components/landing/section-heading.tsx",
+      "sha256": "a6b0de21141139837eb1bd26829774a6ecd169789bef291c417fb2c1f254ea12"
+    },
+    {
+      "path": "components/landing/hero.tsx",
+      "sha256": "3df4cfbead19173e9a41c36a7bd9d517333f51c9eda632c9f5caeb1caf7107fa"
+    },
+    {
+      "path": "components/landing/showcase.tsx",
+      "sha256": "f75e7b0f0c3f356f2058a22d8be17b41833faf3b565a5885234fc48d6a9eac3b"
+    },
+    {
+      "path": "components/landing/how-it-works.tsx",
+      "sha256": "d5abd101f55ba4be47f950537e1acc7dde89adde9e8224e6a9f26ee0e648c7fe"
+    },
+    {
+      "path": "components/copy-button.tsx",
+      "sha256": "a00324a15607505c810b6556cfb508e516b9aab18c30a2438c7bd51dd989f02f"
+    },
+    {
+      "path": "components/pro-badge.tsx",
+      "sha256": "7a2b2219c1840789c2544cee784cfd9296dc3731fdf16b8a3a3ec727ee84c104"
+    },
+    {
+      "path": "hooks/use-copy-to-clipboard.ts",
+      "sha256": "d5ee4b9eb385341bfd2d555413c7ba85d3deeb6f3bb80859967a62e0cc48ef3e"
+    },
+    {
+      "path": "components/ui/accordion.tsx",
+      "sha256": "9e2652ac6920898a7e56db26ba7254cdc4ac85a4371729725bfba6e3020e58e2"
+    },
+    {
+      "path": "components/landing/faq.tsx",
+      "sha256": "1fbae614499faf1009c019f8004dffeb9ab1aab02a6422f8e189945719fba0aa"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "6ce0c2dc1b054d7f63b7613da7816424be95555f71a09aa4639e8519e612d717"
+    },
+    {
+      "path": "app/(app)/(root)/page.tsx",
+      "sha256": "a45c086e5f8bab22b52142286f259ec2b27406d487ee20e2ad58c1a62580f37b"
+    }
+  ],
+  "notes": "Original React component markup/classes preserved; host data, Next navigation, server-only highlighting and analytics adapted. Original upstream globals retained; applicable rules compiled in an isolated shadow root."
+}
