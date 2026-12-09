@@ -1016,3 +1016,5 @@ body[data-studio-canvas=true] .canvas-color-popover .picker-tint-row .canvas-tin
 body[data-studio-canvas=true] .canvas-color-popover .picker-tint-row>button:last-child{width:28px;height:28px;padding:0;min-height:28px}
 @media(max-width:360px){body[data-studio-canvas=true] #studio-mosaic-lab .lp26-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-studio-canvas=true] #studio-mosaic-lab .lp26-control-card[data-expanded=true]{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.lp26-card-chevron,.canvas-color-popover .picker-tint-row .canvas-toggle-thumb{transition:none}}
+
+.lp26-preview{box-sizing:content-box}.lp26-item-caption{font-size:10px;color:#a7dfac;white-space:pre}

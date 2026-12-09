@@ -14,6 +14,7 @@ const localOptions={
  "verify-public-home-browser.mjs":{seconds:12},
  "verify-sidebar-olive-health-browser.mjs":{seconds:4},
  "verify-public-login-transition-browser.mjs":{stage:"built",seconds:43},
+ "verify-canvas-lp26-controls-browser.mjs":{stage:"built",seconds:35},
 };
 export const localSuites=readdirSync(resolve(root,"scripts")).filter(n=>/^verify-.+-browser\.mjs$/.test(n)).sort().map(n=>({
  id:n.replace(/^verify-|-browser\.mjs$/g,""),stage:"local",script:"scripts/"+n,attempts:2,retry:"chrome-startup",seconds:15,...localOptions[n]

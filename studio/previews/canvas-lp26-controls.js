@@ -24,7 +24,7 @@ export function defaultControl(entry){
  return {glass:entry.glass,enabled:true,style:"regular",scheme:"dark",width:entry.width,height:entry.height,rtl:false,reduceMotion:false,count:3,selected:0,value:entry.id==="toggle"?0:.35,steps:0,increment:0,continuous:false,disabledItems:[],labels:["One","Two","Three"],label:"Button",accent:"#007aff",accentAlpha:1,menuWidth:116,rowHeight:24,menuGap:4,sourceScale:0,edr:1,captured:true,optics:Object.fromEntries(OPTICAL_FIELDS.map(([key])=>[key,1]))};
 }
 export function normalizeControl(entry,raw={}){
- const d=defaultControl(entry),v={...d,...raw,optics:{...d.optics,...raw.optics}};
+ raw=raw&&typeof raw==="object"?raw:{};const d=defaultControl(entry),v={...d,...raw,optics:{...d.optics,...raw.optics}};
  const n=(k,min,max,step=0)=>{const x=Number(v[k]);v[k]=Number.isFinite(x)?clamp(step?Math.round(x/step)*step:x,min,max):d[k];};
  for(const k of ["glass","enabled","rtl","reduceMotion","continuous","captured"])v[k]=typeof v[k]==="boolean"?v[k]:d[k];
  v.scheme=["dark","light"].includes(v.scheme)?v.scheme:d.scheme;v.style=["regular","clear","prominent"].includes(v.style)?v.style:d.style;
@@ -94,7 +94,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
   const W=Math.max(40,Math.floor(c.stage.clientWidth)),height=c.cfg.height,margin=8;
   const width=Math.min(c.cfg.width,Math.max(24,W-margin*2)),x=(W-width)/2,y=12;
   const opts={rect:[x,y,width,height],time:Math.max(time,c.state.time),accent:accent(c.cfg),menuWidth:Math.min(c.cfg.menuWidth,W-2*margin),rowHeight:c.cfg.rowHeight,menuGap:c.cfg.menuGap};
-  if(c.entry.id==="dropdown")opts.rect[0]=c.cfg.rtl?Math.max(margin,Math.min(x,W-margin-width)):Math.min(x,Math.max(margin,W-margin-opts.menuWidth));
+  if(c.entry.id==="dropdown")opts.rect[0]=c.cfg.rtl?Math.max(x,margin+opts.menuWidth-width):Math.min(x,W-margin-opts.menuWidth);
   const layout=api.nativeControlLayout(c.state,opts);
   const H=Math.max(50,Math.ceil(height+24),layout.regions.popup?Math.ceil(layout.regions.popup[1]+layout.regions.popup[3]+8):0);
   return {layout,W,H};
@@ -168,7 +168,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
  function card(entry){
   const cfg=normalizeControl(entry,saved[entry.id]),c={entry,cfg,fields:[],state:null,revision:0,last:"",activations:0};
   c.card=el("article",{className:"lp26-control-card"});c.card.dataset.control=entry.id;c.card.dataset.expanded="false";
-  c.head=el("button",{type:"button",className:"lp26-card-heading",ariaLabel:entry.title+" settings"},el("span",{textContent:entry.title}),el("span",{className:"lp26-card-chevron",ariaHidden:"true",textContent:"⌄"}));c.head.setAttribute("aria-expanded","false");c.head.onclick=()=>select(c);
+  c.head=el("button",{type:"button",className:"lp26-card-heading",ariaLabel:entry.title+" settings"},el("span",{textContent:entry.title}),el("span",{className:"lp26-card-chevron",ariaHidden:"true",textContent:"⌄"}));c.head.setAttribute("aria-expanded","false");c.head.onclick=()=>select(c);c.card.addEventListener("click",e=>{if(!c.head.contains(e.target)&&!c.settings.contains(e.target)&&selected!==entry.id)select(c);});
   c.canvas=el("canvas",{ariaHidden:"true"});c.labels=el("div",{className:"lp26-preview-labels",ariaHidden:"true"});c.error=el("span",{className:"lp26-preview-error",hidden:true});
   c.stage=el("div",{className:"lp26-preview",tabIndex:0,ariaLabel:entry.title+" interactive preview"},c.canvas,c.labels,c.error);
   c.stage.setAttribute("role",entry.id==="slider"?"slider":entry.id==="toggle"?"switch":entry.id==="dropdown"?"combobox":"button");
@@ -201,20 +201,20 @@ export function mountLP26Controls(host,{signal,load=loadDefault}={}){
   if(isItems(entry)){
    const items=section(adv,"Items");
    field(c,items,"Count","count","number",{min:1,max:12},true);field(c,items,"Selected (0-based)","selected","number",{min:0,max:11},true);
-   const list=el("div",{className:"lp26-item-list"});items.append(list);
+   const list=el("div",{className:"lp26-item-list"});items.append(el("div",{className:"lp26-item-caption",textContent:"Label                     Disabled"}),list);
    c.fields.push(()=>{if(list.children.length!==c.cfg.count){list.replaceChildren();for(let i=0;i<c.cfg.count;i++){
     const text=el("input",{type:"text",maxLength:24,ariaLabel:"Item "+(i+1)+" label"}),disabled=el("input",{type:"checkbox",ariaLabel:"Disable item "+(i+1)});text.onchange=()=>{const labels=c.cfg.labels.slice();labels[i]=text.value;update(c,{labels});};disabled.onchange=()=>update(c,{disabledItems:disabled.checked?[...c.cfg.disabledItems,i]:c.cfg.disabledItems.filter(x=>x!==i)});list.append(el("div",{className:"lp26-item-row"},el("span",{textContent:String(i+1)}),text,disabled));}}
     [...list.children].forEach((r,i)=>{const text=r.children[1];if(document.activeElement!==text)text.value=c.cfg.labels[i];r.children[2].checked=c.cfg.disabledItems.includes(i);});});
   }
   if(entry.id==="dropdown"){const menu=section(adv,"Popup");for(const [name,key,min,max] of [["Width","menuWidth",40,280],["Row height","rowHeight",12,48],["Gap","menuGap",0,16]])field(c,menu,name,key,"number",{min,max},true);}
-  const optics=section(adv,"Glass optics");
+  const optics=section(adv,"Glass optics · multipliers");
   for(const [key,name,min,max,step] of OPTICAL_FIELDS)range(c,optics,name,key,min,max,step,true,true);
   const source=section(adv,"Source & binding");
   range(c,source,"Source scale (0 = native)","sourceScale",0,1,.05);
   range(c,source,"EDR","edr",0,2,.05);if(entry.id==="button")field(c,source,"Captured binding","captured","checkbox",{},true);
   const reset=el("button",{type:"button",className:"lp26-config-reset",textContent:"Reset control"});reset.onclick=()=>{c.cfg=defaultControl(entry);rebuild(c);refreshFields(c);persist();};adv.append(reset);
   let pointer=null;
-  function hit(e){const r=c.stage.getBoundingClientRect();return api.nativeControlHitTest(c.layout,[e.clientX-r.left,e.clientY-r.top]);}
+  function hit(e){const r=c.stage.getBoundingClientRect();return api.nativeControlHitTest(c.layout,[e.clientX-r.left-c.stage.clientLeft,e.clientY-r.top-c.stage.clientTop]);}
   c.stage.addEventListener("pointerdown",e=>{
    if(!api||!c.state||!c.layout||!c.cfg.enabled||e.button!==0||pointer!==null)return;
    const q=hit(e);if(!q.inside)return;pointer=e.pointerId;c.stage.focus({preventScroll:true});c.stage.setPointerCapture(pointer);

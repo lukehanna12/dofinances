@@ -24,6 +24,9 @@ test("qualified package serves both origins; Studio routes share the gated optic
   const html=readFileSync(join(studio,"themes.html"),"utf8");
   for(const page of ["landing-page","canvas","project-template","themes"])assert.match(readFileSync(join(studio,page+".html"),"utf8"),/themes-lp26-loader\.js/);
   assert.match(readFileSync(join(studio,"assets/studio-notification.mjs"),"utf8"),/notificationState,advanceNotification,notificationDuration,notificationPose/);
+  const controls=await import(pathToFileURL(join(studio,"assets/studio-control-library.mjs")));
+  for(const key of ["nativeControlState","advanceNativeControl","nativeControlLayout","nativeControlHitTest","renderNativeControlFrame","ContinuousScene","presentationRGBA8"])assert.equal(typeof controls[key],"function",key);
+  assert.ok(existsSync(join(studio,"assets/canvas-lp26-worker.js")));
   assert.match(html,/themes-lp26-loader\.js/);assert.match(html,/actions\/workflows\/update-lp26\.yml/);
   const renderer=readFileSync(join(studio,"assets/home-dashboard/dashboard-gpu-renderer.js"),"utf8");
   const profile=readFileSync(join(studio,"assets/home-dashboard/dashboard-renderer-profile.js"),"utf8");
