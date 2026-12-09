@@ -54,4 +54,8 @@ try{
   await ev('document.querySelector(".canvas-color-popover [aria-label=\\\"Close color selector\\\"]")?.click()');assert.equal(await ev(p+".hidden"),true);
   console.log("PASS: production picker mode/hex/alpha/compass controls "+width+"x"+height);
  }
+ await ev('document.body.dataset.mosaicPopout="true";Object.assign(model,{kind:"tint",dual:true});controller.refresh();document.getElementById("trigger").click()');
+ const popped=await read();assert.ok(popped.hex&&popped.drop&&popped.copy&&popped.alpha&&popped.axis,"Popped inspector must expose the same color dialog");
+ await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');assert.equal(await ev(p+".hidden"),true);
+ console.log("PASS: popped inspector color dialog and Escape dismissal");
 }finally{try{socket?.close();}catch{}if(chrome&&chrome.exitCode===null){chrome.kill("SIGTERM");await delay(200);}server.close();try{rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});}catch{}}

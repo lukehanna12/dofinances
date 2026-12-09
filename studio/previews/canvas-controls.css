@@ -51,7 +51,7 @@
 .canvas-vertical-control{display:grid;gap:4px;justify-items:center;color:#aaa}
 .canvas-vertical-control output{color:#eee;font-variant-numeric:tabular-nums}
 .canvas-vertical-control input{writing-mode:vertical-lr;direction:rtl;width:18px;height:clamp(38px,9dvh,96px)}
-body[data-mosaic-popout=true] .canvas-control-panel{display:none!important}
+body[data-mosaic-popout=true] .canvas-control-panel:not(.canvas-color-popover){display:none!important}
 body.public-home[data-studio-canvas=true] .dashboard-home .cta6-bottom-action>[data-canvas-specimen]{left:var(--canvas-specimen-x,50%)!important;display:grid!important;grid-template-columns:repeat(var(--canvas-grid,1),max-content);gap:.36em .55em;text-align:center}
 [data-canvas-specimen] span{white-space:pre;pointer-events:none}
 @media(max-width:930px){#canvas-text-panel{left:8px;transform:none;width:calc(100vw - 124px)}#canvas-format-panel{right:8px}#canvas-theme-panel{right:8px;top:48px}#canvas-scale-panel{left:5px}}
@@ -950,3 +950,15 @@ body[data-studio-canvas=true] :is(#canvas-backdrop-color,#canvas-bottom-tint) .c
 body[data-studio-canvas=true] .canvas-picker-field-trigger{display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:3px 6px;font-variant-numeric:tabular-nums;cursor:pointer}
 body[data-studio-canvas=true] .canvas-picker-field-trigger::before{content:"";width:17px;height:17px;background:var(--picker-chip,#fff);border:1px solid #71717a;border-radius:4px;flex:none}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-picker-field-trigger{min-width:90px}
+
+/* The popover belongs to both docked and popped inspectors. Match the
+   compact Canvas field chrome without inheriting the old 36px toolbar size. */
+body[data-studio-canvas=true] .canvas-color-popover :is(button,input:not([type=range])){
+ border-radius:5px;border-color:var(--canvas-line);background-color:var(--canvas-control);font:400 12px/1.3 system-ui,-apple-system,sans-serif;min-height:26px;
+}
+body[data-studio-canvas=true] .canvas-color-popover button[aria-pressed=true]{border-color:#ffffff1a;color:var(--canvas-ink)}
+body[data-studio-canvas=true] .canvas-color-popover button:hover{background-color:var(--canvas-tab,#27272a)}
+body[data-studio-canvas=true] .canvas-color-popover :is(.picker-hex,.picker-heading) button{min-height:28px}
+body[data-studio-canvas=true] .canvas-color-popover input[type=text]{font-family:ui-monospace,monospace}
+body[data-studio-canvas=true] .canvas-color-popover button.picker-compass{border-radius:50%;min-height:58px}
+@media(pointer:coarse){body[data-studio-canvas=true] .canvas-color-popover input:is([type=text],[type=number]){font-size:16px}}
