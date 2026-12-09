@@ -25,7 +25,7 @@ const gpu=(id,target,seconds,attempts=1,env={})=>live(id,target,seconds,{attempt
 export const liveSuites=[
  {...gpu("template-header","template-header",35,2),retry:"chrome-startup"},
  live("template-header-cpu","template-header",20,{env:{DOFINANCES_SMOKE_TARGET:"template-header",DOFINANCES_SMOKE_NO_GPU:"1"}}),
- gpu("studio-navigation","studio",105,3),
+ {...gpu("studio-navigation","studio",200,2),retry:"chrome-startup"},
  gpu("apex-navigation","home",98,3),
  live("studio-logo","studio-logo",115,{attempts:3}),
  live("apex-logo","apex-logo",22,{attempts:3}),

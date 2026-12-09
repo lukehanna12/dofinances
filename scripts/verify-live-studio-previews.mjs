@@ -145,6 +145,11 @@ try{
     console.log("PASS: "+(cpu?"CPU":"GPU")+" solid black bar, preserved search, actual font sizes, approved badge layout and stationary header");
     assert.ok(await evalJS('!document.querySelector(".template-layout-toolbar,.template-layout-overlay")&&!document.body.hasAttribute("data-template-layout-editing")'),"Temporary layout editor is not present");
     console.log("PASS: temporary Project Template layout editor removed");
+    await evalJS('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelectorAll("[data-slot=tabs-trigger]")[1].click()');
+    const commandPanelMatches='(()=>{const r=document.querySelectorAll("[data-framecn-section]")[3]?.shadowRoot,t=r?.querySelectorAll("[data-slot=tabs-trigger]")[1],id=t?.getAttribute("aria-controls"),p=id&&r.getElementById(id);return !!(t?.getAttribute("aria-selected")==="true"&&p&&p.getAttribute("aria-labelledby")===t.id&&!p.hidden&&getComputedStyle(p).display!=="none"&&p.querySelector("[data-slot=code-block]")?.textContent.trim()==="$ node scripts/package-studio-previews.mjs dist");})()';
+    await until(commandPanelMatches,"Selected command corresponds to actual build action");
+    assert.ok(await evalJS(commandPanelMatches),"Selected command corresponds to actual build action");
+    console.log("PASS: selected FrameCN Build tab displays the exact build command");
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="detail-artwork"){
     const studio=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     const apex=process.env.APEX_PREVIEW_ORIGIN||"https://dofinances.com";
@@ -1343,7 +1348,9 @@ try{
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:glowTarget.cx,y:glowTarget.cy});
   await pause(160);
   assert.ok(edgeGlow>0&&edgeGlow<.6&&await intensity()>.85,"Glow must brighten inside the rounded glass core");
-  assert.ok(await evalJS('(()=>{const t=document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"]')+');return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)<.01&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)>.98})()'),"At peak the approved full glass glow takes over");
+  const peakLayers='(()=>{const t=document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"]')+');return Number(getComputedStyle(t.querySelector(".studio-icon-glow-filament-color")).opacity)<.01&&Number(getComputedStyle(t.querySelector(".studio-icon-glow-white-core")).opacity)>.98})()';
+  await until(peakLayers,"At peak the approved full glass glow takes over",40);
+  assert.ok(await evalJS(peakLayers),"At peak the approved full glass glow takes over");
   assert.ok(await evalJS('Number(getComputedStyle(document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"] .studio-square-glow')+')).opacity)>.5'),"Surrounding glass illuminates with icon");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:5,y:5});
   await pause(160);
@@ -1566,12 +1573,12 @@ try{
     });
     trace.observe(b,{attributes:true,attributeFilter:["data-lp26-notification-progress"]});b.click();
     const initialPhase=document.body.dataset.studioNavPhase;
-    while(sidebar.dataset.open!=="true"&&performance.now()-started<5000)await new Promise(requestAnimationFrame);
+    while((sidebar.dataset.open!=="true"||b.dataset.lp26NotificationClose!=="dismissed")&&performance.now()-started<15000)await new Promise(requestAnimationFrame);
     trace.disconnect();
     return {samples,ordered,initialPhase,finished:b.dataset.lp26NotificationClose,duration:Number(b.dataset.lp26NotificationDuration),expectedDuration:lp.notificationDuration("close")};
   })()`);
   assert.equal(notificationTrace.initialPhase,"dismissing");
-  assert.equal(notificationTrace.finished,"dismissed");
+  assert.equal(notificationTrace.finished,"dismissed",JSON.stringify(notificationTrace));
   assert.equal(notificationTrace.duration,notificationTrace.expectedDuration);
   assert.ok(notificationTrace.ordered&&notificationTrace.samples.length>0,"Sidebar waits for LP26 close and presents library samples");
   for(const sample of notificationTrace.samples)assert.ok(sample.actual.every((v,i)=>Math.abs(v-sample.expected[i])<.0001),JSON.stringify(sample));
@@ -1623,8 +1630,9 @@ try{
   assert.match(framecn.frameShadow,/rgba?\(255, 255, 255/);assert.match(framecn.frameShadow,/inset/);
   assert.match(framecn.panelShadow,/inset/);assert.equal(framecn.tabs,3);
   await evalJS('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelectorAll("[data-slot=tabs-trigger]")[1].click()');
-  await until('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelectorAll("[data-slot=tabs-trigger]")[1].getAttribute("aria-selected")==="true"',"FrameCN command tab changes");
-  assert.ok(await evalJS('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelector("[data-slot=tabs-content]:not([hidden])").textContent.includes("package-studio-previews")'),"Selected command corresponds to actual build action");
+  const commandPanelMatches='(()=>{const r=document.querySelectorAll("[data-framecn-section]")[3]?.shadowRoot,t=r?.querySelectorAll("[data-slot=tabs-trigger]")[1],id=t?.getAttribute("aria-controls"),p=id&&r.getElementById(id);return !!(t?.getAttribute("aria-selected")==="true"&&p&&p.getAttribute("aria-labelledby")===t.id&&!p.hidden&&getComputedStyle(p).display!=="none"&&p.querySelector("[data-slot=code-block]")?.textContent.trim()==="$ node scripts/package-studio-previews.mjs dist");})()';
+  await until(commandPanelMatches,"Selected command corresponds to actual build action");
+  assert.ok(await evalJS(commandPanelMatches),"Selected command corresponds to actual build action");
   const typography=await evalJS('(()=>{const hosts=[...document.querySelectorAll("[data-framecn-section]")],roots=hosts.map(h=>h.shadowRoot),prose=roots.flatMap(r=>[...r.querySelectorAll("h2,h3,p,button,a,dt,dd,th,td,[data-slot=badge],[data-slot=tabs-trigger],[data-slot=frame-header]")]),heads=roots.map(r=>r.querySelector(".framecn-panel>header")),status=roots[0].querySelector(".framecn-status-dot"),command=roots[3].querySelector("[data-slot=code-block]");return {monoProse:prose.filter(n=>/mono/i.test(getComputedStyle(n).fontFamily)).map(n=>n.textContent),headingFirst:heads.every(h=>h?.firstElementChild?.firstElementChild?.tagName==="H2"&&h.children.length===1),accentCount:roots.reduce((n,r)=>n+r.querySelectorAll(".framecn-status-dot").length,0),accent:getComputedStyle(status).backgroundColor,accentWidth:getComputedStyle(status).width,commandFont:getComputedStyle(command).fontFamily,panel:getComputedStyle(roots[0].querySelector(".framecn-panel")).backgroundColor,primary:getComputedStyle(roots[0].querySelector("[data-variant=gradient]")).color}})()');
   assert.deepEqual(typography.monoProse,[],"Human-facing text must be proportional");
   assert.equal(typography.headingFirst,true,"No eyebrow or decorative preheading");

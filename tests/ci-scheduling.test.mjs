@@ -53,6 +53,10 @@ test("failures remain failures, later tests run, retries never repeat successful
  assert.deepEqual(results.map(r=>[r.id,r.status,r.attempt]),[["pass",0,1],["transient",0,2],["fail",1,2],["after",0,1]]);
  const detail=liveSuites.find(t=>t.id==="detail-apex-desktop");
  const themes=liveSuites.find(t=>t.id==="themes-lp26");
+ const studio=liveSuites.find(t=>t.id==="studio-navigation");
+ assert.equal(studio.retry,"chrome-startup");
+ assert.equal(shouldRetry(studio,{status:1,stderr:"AssertionError [ERR_ASSERTION]: Selected command corresponds to actual build action"}),false);
+ assert.ok(shouldRetry(studio,{status:1,stderr:"AssertionError [ERR_ASSERTION]: Chrome DevTools unavailable\n"}));
  const chromeFailure={status:1,stderr:"AssertionError [ERR_ASSERTION]: Chrome DevTools unavailable\n"};
  assert.ok(shouldRetry(detail,chromeFailure));
  assert.ok(shouldRetry(themes,chromeFailure));
