@@ -131,6 +131,30 @@ try{
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="390"',"Compact title measured",360);
     verifyTitle(await evalJS(layout));
     console.log("PASS: "+(cpu?"CPU":"GPU")+" solid black bar, preserved search, actual font sizes, doubled badge gap and stationary header");
+    // The editing surface must not touch normal layout until explicitly enabled.
+    await evalJS('localStorage.removeItem("dofinances.studio.template-layout.v1");document.querySelector(".template-layout-toolbar > button").click()');
+    await until('document.body.hasAttribute("data-template-layout-editing")&&!!document.querySelector(".template-layout-picker option[value=\'title:0\']")',"Layout editor opens");
+    await evalJS('(()=>{const p=document.querySelector(".template-layout-picker");p.value="title:0";p.dispatchEvent(new Event("change"));})()');
+    await until('!document.querySelector(".template-layout-overlay .canvas-object-box").hidden',"Canvas selection handles");
+    const before=await evalJS('(()=>{const e=document.querySelector(".project-showcase-title-line"),r=e.getBoundingClientRect();return {x:r.x,y:r.y,size:parseFloat(getComputedStyle(e).fontSize)}})()');
+    const boxRect=await evalJS('(()=>{const e=document.querySelector(".template-layout-overlay [data-corner=se]"),r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
+    await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:boxRect.x,y:boxRect.y});
+    await cmd("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",buttons:1,clickCount:1,x:boxRect.x,y:boxRect.y});
+    await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,x:boxRect.x+15,y:boxRect.y+12});
+    await cmd("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",buttons:0,clickCount:1,x:boxRect.x+15,y:boxRect.y+12});
+    await until('parseFloat(getComputedStyle(document.querySelector(".project-showcase-title-line")).fontSize)>'+before.size,"Corner resize changes actual title font");
+    await evalJS('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,shiftKey:true}))');
+    await evalJS('[...document.querySelectorAll(".template-layout-toolbar button")].find(b=>b.textContent==="Save").click()');
+    const savedStudy=await evalJS('JSON.parse(localStorage.getItem("dofinances.studio.template-layout.v1"))["390"]');
+    assert.ok(savedStudy.edits["title:0"].scale>1&&savedStudy.edits["title:0"].x>=9&&savedStudy.objects.length>15);
+    await cmd("Emulation.setDeviceMetricsOverride",{width:480,height:844,deviceScaleFactor:1,mobile:true});
+    await until('document.querySelector(".template-layout-tools output").textContent.startsWith("480")',"Independent width study");
+    await evalJS('[...document.querySelectorAll(".template-layout-toolbar button")].find(b=>b.textContent==="Save").click()');
+    const widths=await evalJS('Object.keys(JSON.parse(localStorage.getItem("dofinances.studio.template-layout.v1"))).sort()');
+    assert.deepEqual(widths,["390","480"]);
+    await evalJS('document.querySelector(".template-layout-toolbar > button").click();localStorage.removeItem("dofinances.studio.template-layout.v1")');
+    assert.equal(await evalJS('document.body.hasAttribute("data-template-layout-editing")'),false);
+    console.log("PASS: Canvas corner resize, actual font scaling, keyboard movement and independent viewport studies");
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="detail-artwork"){
     const studio=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     const apex=process.env.APEX_PREVIEW_ORIGIN||"https://dofinances.com";

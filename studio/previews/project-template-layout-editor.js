@@ -1,6 +1,6 @@
 // Project Template layout-study mode. Save locally by CSS viewport width,
 // and export reproducible geometry, never mutate the deployed layout.
-import {paddedObjectBounds,cornerResize} from "./canvas-object-geometry.js";
+import {paddedObjectBounds,objectDragBounds,containsPoint,cornerResize} from "./canvas-object-geometry.js";
 const KEY="dofinances.studio.template-layout.v1";
 const round=n=>Math.round(n*100)/100;
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -30,7 +30,7 @@ export function mountTemplateLayoutEditor(host){
  const root=host.querySelector('[data-project-detail="project-template"]');if(!root)return {dispose(){}};
  const abort=new AbortController(),signal=abort.signal,route=document.getElementById("public-route-content");
  let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch{}
- let active=false,selected=null,drag=null,frame=0,draft={},currentWidth=innerWidth,objects=new Map(),originals=new Map();
+ let active=false,selected=null,drag=null,frame=0,draft={},currentWidth=innerWidth,objects=new Map(),originals=new Map(),drafts=new Map();
  const toolbar=el("div",{className:"template-layout-toolbar"});toolbar.setAttribute("aria-label","Project Template layout editor");
  const toggle=el("button",{type:"button",textContent:"Edit layout"}),picker=el("select",{className:"template-layout-picker"});picker.setAttribute("aria-label","Select page object");
  const width=el("output"),status=el("output",{className:"template-layout-status"});
@@ -86,7 +86,7 @@ export function mountTemplateLayoutEditor(host){
  function choose(id){selected=objects.has(id)?id:null;picker.value=selected||"";refresh();}
  function fillProfiles(){profiles.replaceChildren(el("option",{value:"",textContent:"Saved widths…"}),...Object.keys(saved).sort((a,b)=>Number(a)-Number(b)).map(w=>el("option",{value:w,textContent:w+"px"})));profiles.value=saved[currentWidth]?String(currentWidth):"";}
  function viewport(){
-  clearApplied();currentWidth=innerWidth;draft=clone(saved[currentWidth]?.edits||{});inventory();
+  clearApplied();currentWidth=innerWidth;draft=clone(drafts.get(currentWidth)||saved[currentWidth]?.edits||{});inventory();
   for(const id of Object.keys(draft))apply(id);
   width.textContent=currentWidth+" × "+innerHeight;fillProfiles();refresh();wake();
  }
@@ -94,7 +94,7 @@ export function mountTemplateLayoutEditor(host){
   active=true;toggle.textContent="Done";extras.hidden=false;overlay.hidden=false;document.body.dataset.templateLayoutEditing="";
   viewport();status.textContent="Select or drag an object";
  }
- function stop(){active=false;drag=null;clearApplied();choose(null);overlay.hidden=true;extras.hidden=true;toggle.textContent="Edit layout";delete document.body.dataset.templateLayoutEditing;wake();}
+ function stop(){if(active)drafts.set(currentWidth,clone(draft));active=false;drag=null;clearApplied();choose(null);overlay.hidden=true;extras.hidden=true;toggle.textContent="Edit layout";delete document.body.dataset.templateLayoutEditing;wake();}
  function snapshot(){
   const page=root.getBoundingClientRect();
   return {width:currentWidth,height:innerHeight,dpr:devicePixelRatio,scrollTop:route.scrollTop,edits:clone(draft),objects:[...objects].map(([id,{node,label}])=>({id,label,visible:!!node.getClientRects().length,viewportRect:rect(node),pageRect:{x:round(node.getBoundingClientRect().left-page.left),y:round(node.getBoundingClientRect().top-page.top),width:round(node.getBoundingClientRect().width),height:round(node.getBoundingClientRect().height)},fontSize:getComputedStyle(node).fontSize,position:getComputedStyle(node).position})),savedAt:new Date().toISOString()};
@@ -106,7 +106,9 @@ export function mountTemplateLayoutEditor(host){
  resetAll.onclick=()=>{clearApplied();draft={};refresh();wake();status.textContent="Width reset; Save to replace study";};
  download.onclick=()=>{const data={schema:1,route:"/project-template",widths:saved,unsaved:active?snapshot():null};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})),a=el("a",{href:url,download:"project-template-layouts.json"});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  function pointTarget(e){
-  if(e.target.closest(".template-layout-toolbar"))return null;
+  if(e.target.closest?.(".template-layout-toolbar"))return null;
+  const chosen=objects.get(selected)?.node;
+  if(chosen&&chosen.getClientRects().length&&containsPoint(objectDragBounds(paddedObjectBounds(chosen.getBoundingClientRect())),{x:e.clientX,y:e.clientY}))return selected;
   for(const node of document.elementsFromPoint(e.clientX,e.clientY)){
    for(const [id,o] of objects)if(node===o.node)return id;
   }
@@ -116,8 +118,8 @@ export function mountTemplateLayoutEditor(host){
   return hits[0]?.[0]||null;
  }
  document.addEventListener("pointerdown",e=>{
-  if(!active||e.button!==0||e.target.closest(".template-layout-toolbar"))return;
-  const corner=e.target.closest("[data-corner]")?.dataset.corner,id=corner?selected:pointTarget(e);
+  if(!active||e.button!==0||e.target.closest?.(".template-layout-toolbar"))return;
+  const corner=e.target.closest?.("[data-corner]")?.dataset.corner,id=corner?selected:pointTarget(e);
   if(!id){choose(null);return;}e.preventDefault();e.stopImmediatePropagation();choose(id);
   const r=objects.get(id).node.getBoundingClientRect(),v=clone(draft[id]||{x:0,y:0,scale:1});
   drag={id,corner,start:{x:e.clientX,y:e.clientY},rect:r,origin:{x:r.left,y:r.top},v,pointer:e.pointerId};
@@ -130,9 +132,9 @@ export function mountTemplateLayoutEditor(host){
   apply(drag.id);refresh();wake();
  },{capture:true,signal});
  for(const type of ["pointerup","pointercancel"])document.addEventListener(type,e=>{if(drag?.pointer===e.pointerId){drag=null;e.preventDefault();e.stopImmediatePropagation();}},{capture:true,signal});
- document.addEventListener("click",e=>{if(active&&!e.target.closest(".template-layout-toolbar")){e.preventDefault();e.stopImmediatePropagation();}},{capture:true,signal});
- document.addEventListener("keydown",e=>{if(!active||e.target.closest(".template-layout-toolbar"))return;if(e.key==="Escape"){choose(null);return;}if(!selected||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;e.preventDefault();const v=draft[selected]||{x:0,y:0,scale:1},d=e.shiftKey?10:1;draft[selected]={...v,x:v.x+(e.key==="ArrowRight"?d:e.key==="ArrowLeft"?-d:0),y:v.y+(e.key==="ArrowDown"?d:e.key==="ArrowUp"?-d:0)};apply(selected);refresh();wake();},{signal});
- window.addEventListener("resize",()=>{if(!active)return;if(innerWidth!==currentWidth){viewport();status.textContent="Editing "+currentWidth+"px";}else{width.textContent=currentWidth+" × "+innerHeight;refresh();}},{signal});
+ document.addEventListener("click",e=>{if(active&&!e.target.closest?.(".template-layout-toolbar")){e.preventDefault();e.stopImmediatePropagation();}},{capture:true,signal});
+ document.addEventListener("keydown",e=>{if(!active||e.target.closest?.(".template-layout-toolbar"))return;if(e.key==="Escape"){choose(null);return;}if(!selected||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;e.preventDefault();const v=draft[selected]||{x:0,y:0,scale:1},d=e.shiftKey?10:1;draft[selected]={...v,x:v.x+(e.key==="ArrowRight"?d:e.key==="ArrowLeft"?-d:0),y:v.y+(e.key==="ArrowDown"?d:e.key==="ArrowUp"?-d:0)};apply(selected);refresh();wake();},{signal});
+ window.addEventListener("resize",()=>{if(!active)return;if(innerWidth!==currentWidth){drafts.set(currentWidth,clone(draft));viewport();status.textContent="Editing "+currentWidth+"px";}else{width.textContent=currentWidth+" × "+innerHeight;refresh();}},{signal});
  route.addEventListener("scroll",refresh,{passive:true,signal});route.addEventListener("project-scroll-presented",refresh,{signal});
  const observer=new MutationObserver(()=>{if(active){inventory();refresh();}});observer.observe(root,{childList:true,subtree:true});
  return {dispose(){stop();abort.abort();observer.disconnect();if(frame)cancelAnimationFrame(frame);toolbar.remove();overlay.remove();}};
