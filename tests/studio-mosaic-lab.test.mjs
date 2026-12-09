@@ -282,10 +282,10 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  const controls=read("canvas-controls.js"),lab=read("mosaic-lab.js"),study=read("mosaic-canvas-study.js");
  assert.match(controls,/canvas-bottom-tint/);assert.match(study,/canvas-backdrop-color/);assert.match(study,/label.prepend\(colorGroup\)/);assert.doesNotMatch(controls,/saveButton/);
  assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?\[reset,close\]:\[collapse,pop\]/);
- assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=Math\.min\(tools\.getBoundingClientRect\(\)\.top,!mobile&&!expanded&&inspector\?inspector\.top:Infinity\)/);assert.match(controls,/mountColorPopover\(\{trigger:bottomTrigger,label:"Tint and color"/);assert.match(controls,/rgbFields/);assert.doesNotMatch(controls,/id:"canvas-theme-panel"/);
+ assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=Math\.min\(tools\.getBoundingClientRect\(\)\.top,!mobile&&!expanded&&inspector\?inspector\.top:Infinity\)/);assert.match(controls,/canvas-color-channels/);
  });
 
- test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(!!d.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:1\.9;/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=!\["color","gradient","bands","checker"\].includes\(cfg.backdrop\)/);});
+ test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:1\.9;/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=!\["color","gradient","bands","checker"\].includes\(cfg.backdrop\)/);});
 
 test("Canvas header uses a shared chip geometry and a stable midpoint with an out-of-flow color extension",()=>{
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
@@ -333,25 +333,4 @@ test("Canvas backdrop modes use authored palette values",async()=>{const {backdr
  assert.match(backdropSVG("bands","#ffffff",1600,900,{stepsRainbow:true}),/#ff0000/);
  const checker=backdropSVG("checker","#ffffff",390,844,{checkerFirst:"#123456",checkerSecond:"#abcdef"});
  assert.match(checker,/#123456/);assert.match(checker,/#abcdef/);assert.equal(new Set(checker.match(/#[0-9a-f]{6}/g)).size,2);
-});
-
-test("Canvas controls gallery models every pinned LP26 native render kind and validates authored settings",async()=>{
- const {CONTROL_CATALOG,OPTICAL_FIELDS,defaultControl,normalizeControl,controlKind,controlOptions}=await import("../studio/previews/canvas-lp26-controls.js");
- const kinds=new Set(CONTROL_CATALOG.flatMap(e=>[controlKind(e,{glass:false}),controlKind(e,{glass:true})]));
- assert.deepEqual([...kinds].sort(),["button","dropdown","glass-segmented","glass-toggle","segmented","slider","toggle","toolbar-segmented"]);
- for(const entry of CONTROL_CATALOG){
-  const d=defaultControl(entry),v=normalizeControl(entry,{...d,width:10000,height:0,selected:99,count:2,steps:-5,disabledItems:[0,0,1,4],accent:"invalid",optics:{blur:4}});
-  assert.equal(v.width,280);assert.equal(v.height,12);assert.equal(v.selected,1);assert.deepEqual(v.disabledItems,[0,1]);assert.equal(v.steps,0);assert.equal(v.optics.blur,3);assert.equal(v.accent,d.accent);
-  const o=controlOptions(entry,v,1,true);assert.equal(o.time,1);assert.equal(o.reduceMotion,true);assert.equal(o.continuous,false);
- }
- assert.equal(OPTICAL_FIELDS.length,8);
- const lab=readFileSync(new URL("../studio/previews/mosaic-lab.js",import.meta.url),"utf8");
- assert.match(lab,/group\("tint","Controls"\)/);assert.match(lab,/libraryControls=mountLP26Controls\(tint,\{signal,popped\}\)/);assert.match(lab,/if\(current==="tint"\)\{pages=\[\[\]\]/);
- const css=readFileSync(new URL("../studio/previews/canvas-controls.css",import.meta.url),"utf8");assert.match(css,/\.lp26-control-library\{[^}]*overflow-y:auto/);assert.match(css,/\.lp26-control-card\[data-expanded=true\] \.lp26-disclosure\{grid-template-rows:1fr/);
- const controls=readFileSync(new URL("../studio/previews/canvas-lp26-controls.js",import.meta.url),"utf8"),worker=readFileSync(new URL("../studio/previews/canvas-lp26-worker.js",import.meta.url),"utf8");
- assert.match(controls,/c.card.append\(c.head,c.disclosure\);grid.append\(c.card\);objectRoot.append\(c.stage\)/);
- assert.match(controls,/dofinances:canvas-source/);assert.match(worker,/if\(cfg.sourceScale===0&&cfg.edr===1&&cfg.captured&&Object.values\(o\).every\(v=>v===1\)\)return \{\}/);
- assert.match(worker,/renderNativeControlFrame\(layout,scene,viewport/);
- assert.deepEqual(CONTROL_CATALOG.map(e=>[e.width,e.height]),[[68.5,24],[169.5,24],[184.5,36],[240,16],[94,24],[54,24]]);
-
 });

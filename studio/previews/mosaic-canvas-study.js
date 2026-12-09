@@ -95,8 +95,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,gallery,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
- let revision=0,sourceKey=undefined;
- const publishSource=(url,fit,veil=0)=>window.dispatchEvent(new CustomEvent("dofinances:canvas-source",{detail:{url,fit,veil}}));
+ let revision=0,sourceKey=null;
  const readColors=()=>cfg.backdrop==="gradient"?{kind:"gradient",first:cfg.gradientFirst,second:cfg.gradientSecond,rainbow:cfg.gradientRainbow}:cfg.backdrop==="bands"?{kind:"steps",first:cfg.stepsColor,rainbow:cfg.stepsRainbow}:cfg.backdrop==="checker"?{kind:"checker",first:cfg.checkerFirst,second:cfg.checkerSecond}:{kind:"flat",first:cfg.color};
  const writeColors=patch=>{const keys=cfg.backdrop==="gradient"?{first:"gradientFirst",second:"gradientSecond",rainbow:"gradientRainbow"}:cfg.backdrop==="bands"?{first:"stepsColor",rainbow:"stepsRainbow"}:cfg.backdrop==="checker"?{first:"checkerFirst",second:"checkerSecond"}:{first:"color"};for(const [k,v] of Object.entries(patch))if(keys[k])cfg[keys[k]]=v;sync();};
  const pickers=[colorTrigger,inspectorTrigger].map(trigger=>mountColorPopover({trigger,read:readColors,write:writeColors,label:"Backdrop colors",signal}));
@@ -110,11 +109,11 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   if(next!==sourceKey){sourceKey=next;const token=++revision;
    if(next){
     const candidate=new Image();candidate.crossOrigin="anonymous";
-    candidate.onload=()=>{if(token!==revision)return;image.onload=()=>{if(token!==revision)return;image.hidden=false;image.setAttribute("data-glass-paint","scene");window.__dashboardGpuControls?.invalidateBackdrop();publishSource(image.currentSrc||image.src,photo?"cover":"fill");};image.src=candidate.src;};
+    candidate.onload=()=>{if(token!==revision)return;image.onload=()=>{if(token!==revision)return;image.hidden=false;image.setAttribute("data-glass-paint","scene");window.__dashboardGpuControls?.invalidateBackdrop();};image.src=candidate.src;};
     candidate.onerror=()=>{if(token!==revision)return;sourceKey=null;gallery.dataset.loadError="true";gallery.setAttribute("aria-label","Wallpaper images. Selected image could not be loaded; choose again.");};
     delete gallery.dataset.loadError;gallery.setAttribute("aria-label","Wallpaper images");
     candidate.src=photo?next:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(next);
-   }else{image.onload=null;image.removeAttribute("data-glass-paint");image.hidden=true;image.removeAttribute("src");publishSource(defaults.wallpaper,"cover",.12);}
+   }else{image.onload=null;image.removeAttribute("data-glass-paint");image.hidden=true;image.removeAttribute("src");}
    window.__dashboardGpuControls?.invalidateBackdrop();
   }
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}
@@ -170,9 +169,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  function textAt(q){return inkRects().findIndex(r=>containsPoint(r,q));}
  function editorRect(){return specimen.children[editCell]?.getBoundingClientRect()||layoutRect();}
 
- const textObject=()=>!document.body.dataset.canvasObject||document.body.dataset.canvasObject==="mosaic";
  function updateBox(){
-  if(!textObject()){box.hidden=true;editor.hidden=true;return;}
   const r=editorRect(),b=bounds(),s=surface.getBoundingClientRect();
   box.style.cssText="left:"+(b.left-s.left)+"px;top:"+(b.top-s.top)+"px;width:"+b.width+"px;height:"+b.height+"px";
   const t=getComputedStyle(specimen);
@@ -181,7 +178,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   if(lastPointer)cursorAt(lastPointer);
  }
  function select(value){selected=value;box.hidden=!value;surface.dataset.selected=String(value);if(!value){editor.blur();editor.hidden=true;}updateBox();}
- function cursorAt(e){if(!textObject()){surface.dataset.objectCursor="default";return;}const q={x:e.clientX,y:e.clientY};surface.dataset.objectCursor=!containsPoint(bounds(),q)?"default":textAt(q)>=0?(selected?"text":"pointer"):"grab";}
+ function cursorAt(e){const q={x:e.clientX,y:e.clientY};surface.dataset.objectCursor=!containsPoint(bounds(),q)?"default":textAt(q)>=0?(selected?"text":"pointer"):"grab";}
  function openEditor(e){
   editor.value=String(readText?.()??"");editCell=e?Math.max(0,textAt({x:e.clientX,y:e.clientY})):0;editor.hidden=false;updateBox();editor.focus({preventScroll:true});
   let index=editor.value.length;
@@ -217,10 +214,10 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  function resetCamera(){select(false);view={x:0,y:0,zoom:1};resetScale?.();scheduleView();}
  window.addEventListener("dofinances:canvas-reset-view",resetCamera,{signal});
  minus.onclick=()=>zoomAt(1/1.25);plus.onclick=()=>zoomAt(1.25);resetView.onclick=resetCamera;
- surface.addEventListener("wheel",e=>{if(!stage||(textObject()&&!containsPoint(bounds(),{x:e.clientX,y:e.clientY})))return;e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.height:1);zoomAt(Math.exp(-clamp(delta,-400,400)*.0025),{x:e.clientX,y:e.clientY});},{passive:false});
+ surface.addEventListener("wheel",e=>{if(!stage||!containsPoint(bounds(),{x:e.clientX,y:e.clientY}))return;e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.height:1);zoomAt(Math.exp(-clamp(delta,-400,400)*.0025),{x:e.clientX,y:e.clientY});},{passive:false});
  function geometry(){const p=[...pointers.values()];return p.length===2?{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.max(1,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y))}:p[0];}
  surface.addEventListener("pointerdown",e=>{
-  if(!textObject()||e.button!==0||pointers.size>=2||e.target===editor)return;
+  if(e.button!==0||pointers.size>=2||e.target===editor)return;
   const q={x:e.clientX,y:e.clientY},corner=e.target.dataset.corner;
   if(!corner&&!containsPoint(bounds(),q)){select(false);return;}
   select(true);e.preventDefault();surface.dataset.pointerFocus="true";surface.focus({preventScroll:true});
@@ -242,11 +239,10 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  for(const type of ["pointerup","pointercancel","lostpointercapture"])surface.addEventListener(type,finish);
  window.addEventListener("blur",()=>{for(const id of [...pointers.keys()])finish({pointerId:id});},{signal});
  surface.addEventListener("blur",()=>{delete surface.dataset.pointerFocus;});
- surface.addEventListener("keydown",e=>{if(!textObject()||e.target===editor)return;if(e.key==="Escape"){select(false);return;}if(e.key==="Enter"){e.preventDefault();select(true);openEditor();return;}if(selected&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key.length===1||e.key==="Backspace")){e.preventDefault();openEditor();if(e.key==="Backspace")editor.value=editor.value.slice(0,-1);else editor.value+=e.key;writeText?.(editor.value);editor.setSelectionRange(editor.value.length,editor.value.length);}});
+ surface.addEventListener("keydown",e=>{if(e.target===editor)return;if(e.key==="Escape"){select(false);return;}if(e.key==="Enter"){e.preventDefault();select(true);openEditor();return;}if(selected&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key.length===1||e.key==="Backspace")){e.preventDefault();openEditor();if(e.key==="Backspace")editor.value=editor.value.slice(0,-1);else editor.value+=e.key;writeText?.(editor.value);editor.setSelectionRange(editor.value.length,editor.value.length);}});
  window.addEventListener("keydown",e=>{if(!e.metaKey||e.altKey||e.ctrlKey||e.shiftKey&&!["+" ,"="].includes(e.key))return;if(["+","=","-"].includes(e.key)){e.preventDefault();zoomAt(e.key==="-"?1/1.25:1.25);}}, {signal});
  const specimenObserver=new ResizeObserver(updateBox);specimenObserver.observe(specimen);
  window.addEventListener("dofinances:studio-mosaic-change",updateBox,{signal});
- window.addEventListener("dofinances:canvas-object-change",()=>{select(false);for(const id of [...pointers.keys()])finish({pointerId:id});window.__dashboardGpuControls?.invalidateBackdrop();window.dispatchEvent(new Event("dofinances:studio-mosaic-change",{detail:{urgent:true}}));scheduleView();},{signal});
  function positionSpecimen(){
   const headerRect=root.getBoundingClientRect();
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");

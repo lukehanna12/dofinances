@@ -166,10 +166,7 @@ function authPaneElements(){
   const projects=document.querySelector(".public-projects-root");
   if(!projects){
     if(texts.length||dropdowns.length)return [...texts,...dropdowns].slice(0,AUTH_PANE_CAPACITY);
-    if(document.body.dataset.studioCanvas==="true"){
-      const object=document.body.dataset.canvasObject;
-      return [...document.querySelectorAll(object&&object!=="mosaic"?"[data-studio-sidebar-toggle]":"[data-canvas-specimen],[data-studio-sidebar-toggle]")];
-    }
+    if(document.body.dataset.studioCanvas==="true")return [...document.querySelectorAll("[data-canvas-specimen],[data-studio-sidebar-toggle]")];
     const ctas=[...document.querySelectorAll(HOME_CTA_SELECTOR)].filter(n=>!rendererDesign.enabled||getComputedStyle(n).display!=="none").slice(0,3);
     const brand=document.querySelector(".cta6-center > #dashboard-title[data-glass-text]");
     // Preserve the Home glyphs through dismissal and its reverse.

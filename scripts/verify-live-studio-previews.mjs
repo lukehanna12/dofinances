@@ -233,7 +233,7 @@ try{
     await verifyTintSwatch();
     await verifyBackdropHeader();
     await evalJS('(()=>{const c=document.querySelector("#canvas-bottom-tint input");c.value="#4b95d2";c.dispatchEvent(new Event("input"))})()');
-    await until('document.querySelector("#canvas-bottom-tint input[type=color]").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the tint inspector");
+    await until('document.querySelector("#canvas-theme-panel input[type=text]").value==="#4b95d2"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.tint.hex==="#4b95d2"',"Bottom tint synchronizes with the tint inspector");
     // Use the actual shared dropdown and real GPU state transport.
     await evalJS('document.querySelector("#canvas-bottom-tint .canvas-picker-trigger").click()');
     await until('!!document.querySelector(".canvas-color-popover:not([hidden])")',"Custom tint dropdown opened");
@@ -350,37 +350,24 @@ try{
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     // Canvas owns the compact picker and persists the same material model.
     await cmd("Page.navigate",{url:origin+"/canvas?release="+(process.env.GITHUB_SHA||Date.now())});
-    await until('!!document.querySelector(".lp26-control-library")&&!!document.getElementById("canvas-text-panel")',"Canvas compact controls");
-    await evalJS('document.querySelector("#canvas-bottom-tint .canvas-picker-trigger").click()');
-    await until('!!document.querySelector(".canvas-color-popover:not([hidden])")',"Quick specimen tint opened");
-    assert.ok(await evalJS("(()=>{const p=document.querySelector(\".canvas-color-popover:not([hidden])\"),f=p.querySelector('input[aria-label=\"Hexadecimal color\"]');f.focus();f.value=\"123abc\";f.dispatchEvent(new Event(\"input\"));f.blur();const a=p.querySelector('input[aria-label=\"Alpha slider\"]');a.value=\".5\";a.dispatchEvent(new Event(\"input\"));const family=document.querySelector(\".canvas-inspector-field select\");family.value=\"Georgia\";family.dispatchEvent(new Event(\"change\"));return true;})()"));
+    await until('!!document.getElementById("canvas-theme-panel")&&!!document.getElementById("canvas-text-panel")',"Canvas compact controls");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
+    assert.ok(await evalJS("(()=>{const p=document.getElementById(\"canvas-theme-panel\"),f=p.querySelector('input[aria-label=\"Hexadecimal color\"]');f.focus();f.value=\"123abc\";f.dispatchEvent(new Event(\"input\"));f.blur();const a=p.querySelector('input[aria-label=\"A slider\"]');a.value=\".5\";a.dispatchEvent(new Event(\"input\"));const family=document.querySelector(\".canvas-inspector-field select\");family.value=\"Georgia\";family.dispatchEvent(new Event(\"change\"));return true;})()"));
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic?.rgba[3]===.5&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Georgia"',"Tint, opacity and font family reach specimen");
-    await evalJS('document.querySelector(".canvas-color-popover:not([hidden]) .canvas-tint-toggle[role=switch]").click()');
-    await until('document.querySelector(".canvas-color-popover:not([hidden]) .canvas-tint-toggle").getAttribute("aria-checked")==="false"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===0',"Tint switch disables tint");
-    await evalJS('document.querySelector(".canvas-color-popover:not([hidden]) .canvas-tint-toggle").click()');
-    await until('document.querySelector(".canvas-color-popover:not([hidden]) .canvas-tint-toggle").getAttribute("aria-checked")==="true"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===.5',"Tint switch restores authored opacity");
+    await evalJS('document.querySelector(".canvas-tint-toggle[role=switch]").click()');
+    await until('document.querySelector(".canvas-tint-toggle").getAttribute("aria-checked")==="false"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===0',"Tint switch disables tint");
+    await evalJS('document.querySelector(".canvas-tint-toggle").click()');
+    await until('document.querySelector(".canvas-tint-toggle").getAttribute("aria-checked")==="true"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]===.5',"Tint switch restores authored opacity");
     assert.deepEqual(await evalJS('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba.slice(0,3)'),[18/255,58/255,188/255]);
     await evalJS('(()=>{const n=document.querySelector("#canvas-bottom-tint input[type=color]");n.value="#abcdef";n.dispatchEvent(new Event("input"))})()');
-    await until('document.querySelector(".canvas-color-popover:not([hidden]) input[type=text]")?.value==="#abcdef"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===171/255',"Compact tint swatch and material synchronize");
+    await until('document.querySelector("#canvas-theme-panel input[type=text]")?.value==="#abcdef"&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===171/255',"Compact tint swatch and material synchronize");
     await evalJS('(()=>{const n=document.querySelector("#canvas-bottom-tint input[type=color]");n.value="#123abc";n.dispatchEvent(new Event("input"))})()');
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[0]===18/255',"Restore original test tint");
 
-    await evalJS('document.querySelector(\'.canvas-color-popover:not([hidden]) button[aria-label="Close color selector"]\').click()');
     await cmd("Page.reload",{ignoreCache:true});
     await until('document.querySelector("[data-canvas-specimen]")?.__studioMosaic?.rgba[3]===.5&&document.querySelector(".canvas-inspector-field select")?.value==="Georgia"',"Canvas persisted tint and font");
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
     console.log("PASS: compact theme control, tint RGB/alpha, synchronized font family and reload persistence");
-    await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
-    await evalJS('document.querySelector(\'.lp26-control-card[data-control=button] .lp26-card-heading\').click()');
-    await until('document.querySelector(".lp26-control-library").dataset.libraryReady==="true"&&document.querySelector("#lp26-canvas-object .lp26-preview:not([hidden])")?.dataset.rendered==="true"',"LP26 control rendered on Canvas",360);
-    assert.ok(await evalJS('document.body.dataset.canvasObject==="button"&&!document.querySelector(".lp26-control-library canvas")&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).visibility==="hidden"'),"Control replaces text on the canvas, never in inspector");
-    await evalJS('(()=>{const n=document.querySelector(".canvas-advanced-toggle input");if(!n.checked)n.click()})()');
-    await until('(()=>{const c=document.querySelector(".lp26-control-card[data-expanded=true]"),g=document.querySelector(".lp26-card-grid");return c&&Math.abs(c.getBoundingClientRect().width-g.getBoundingClientRect().width)<1&&!!c.querySelector(".lp26-advanced-fields:not([hidden])")})()',"Advanced card occupies complete inspector width");
-    await evalJS('(()=>{const n=document.querySelector(".canvas-advanced-toggle input");if(n.checked)n.click()})()');
-    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
-    await until('document.body.dataset.canvasObject==="mosaic"&&document.getElementById("lp26-canvas-object").hidden',"Typography restores the original Canvas specimen");
-    console.log("PASS: live LP26 Canvas object, inspector icon selection, full-width settings and restored specimen");
-
 
     // Do not bypass the real canonical URL or reuse the older saved style.
     await cmd("Page.navigate",{url:origin+"/landing-page"+(process.platform==="linux"?"?webgpu-offscreen-ci=1&glass-source-proof=1":"")});
@@ -545,8 +532,8 @@ try{
         assert.ok(!polish.bad.length&&polish.top<1&&polish.bottom<1&&Math.abs(polish.refresh-1.9)<.001&&Math.abs(polish.openerStroke-1.75)<.001,JSON.stringify({key,width,height,polish}));
         const pages=await evalJS('Number(document.querySelector("#studio-mosaic-drawer").dataset.controlPages)');
         if(key==="tint"){
-          const gallery=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.querySelector(".lp26-control-library"),r=p.getBoundingClientRect(),cards=[...p.querySelectorAll(".lp26-control-card")];return {pages:Number(d.dataset.controlPages),count:cards.length,overflowX:p.scrollWidth>p.clientWidth+1,scrollY:getComputedStyle(p).overflowY,inside:r.bottom<=d.getBoundingClientRect().bottom,pager:document.querySelector(".canvas-control-pages").hidden}})()');
-          assert.ok(gallery.pages===1&&gallery.count===7&&!gallery.overflowX&&gallery.scrollY==="auto"&&gallery.inside&&gallery.pager,JSON.stringify({width,height,gallery}));
+          const tint=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel"),a=[...p.querySelectorAll(".canvas-hex-row button")],channels=[...p.querySelectorAll(".canvas-color-row")],r=channels.map(n=>n.getBoundingClientRect()),iconOK=a.every(b=>{const q=b.getBoundingClientRect(),s=b.querySelector("svg").getBoundingClientRect();return Math.abs(q.width-q.height)<.5&&Math.abs(q.x+q.width/2-s.x-s.width/2)<.5&&Math.abs(q.y+q.height/2-s.y-s.height/2)<.5});return {pages:Number(d.dataset.controlPages),iconOK,iconCount:a.length,channelCount:r.length,twoPerRow:r[0].y===r[1].y&&r[2].y===r[3].y&&r[0].x<r[1].x,visible:[...p.querySelectorAll("input,button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden}})()');
+          assert.ok(tint.pages===1&&tint.iconOK&&tint.iconCount===3&&tint.channelCount===4&&tint.twoPerRow&&tint.visible&&tint.pager,JSON.stringify({width,height,tint}));
         }
         const reached=new Set();
         const total=await evalJS('document.querySelectorAll("#studio-mosaic-lab [data-canvas-page-item]").length');
@@ -638,10 +625,7 @@ try{
       const after=await evalJS('Number(document.querySelector('+JSON.stringify(selector)+').value)');
       assert.ok(after>rect.before||after>0,JSON.stringify({selector,rect,after}));
     }
-    await evalJS('document.querySelector("#canvas-bottom-tint .canvas-picker-trigger").click()');
-    await until('!!document.querySelector(".canvas-color-popover:not([hidden])")',"Mobile quick tint opens");
-    await dragCanvasRange('.canvas-color-popover:not([hidden]) input[aria-label="Alpha slider"]','document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]>.65&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]<.98');
-    await evalJS('document.querySelector(\'.canvas-color-popover:not([hidden]) button[aria-label="Close color selector"]\').click()');
+    await dragCanvasRange('#canvas-theme-panel input[aria-label="A slider"]','document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]>.65&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]<.98');
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=edge]").click()');await pause(80);
     assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height'),fixedInspector,"Switching tools retains mobile inspector height");
     await dragCanvasRange('.mosaic-simple-page[data-section=edge] input[aria-label=Intensity]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.intensity>1.4');
@@ -1418,7 +1402,7 @@ try{
   assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").dataset.open'),"false","Sidebar cannot cover an unfinished disappearance");
   await until('document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.getElementById("studio-preview-toggle").hidden',"Ordered sidebar opening");
   await evalJS('window.__studioCanvasShell=document.getElementById("studio-preview-sidebar");window.__studioCanvasMosaic=document.getElementById("cta6-mosaic");document.querySelectorAll("#studio-preview-sidebar a")[1].click()');
-  await until('location.pathname==="/canvas"&&!!document.querySelector(".lp26-control-library")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas preview",360);
+  await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas preview",360);
   assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&window.__dashboardWebGPU.tiles===0'),"Canvas uses existing document and switches to its own optical variant");
   assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"true");
   assert.ok(await evalJS('document.getElementById("studio-preview-toggle").hidden&&document.querySelectorAll("#studio-preview-sidebar a").length===4'));
@@ -1432,7 +1416,7 @@ try{
   await until('location.pathname==="/landing-page"&&document.body.dataset.studioPreview==="landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="home"&&window.__dashboardWebGPU?.tiles>0',"return to landing preview",360);
   assert.ok(await evalJS('window.__studioCanvasShell===document.getElementById("studio-preview-sidebar")&&window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&!document.getElementById("studio-mosaic-drawer")&&!document.getElementById("canvas-backdrop-color")'),"Canvas releases its editor and restores Home in the same document");
   await evalJS('history.back()');
-  await until('location.pathname==="/canvas"&&!!document.querySelector(".lp26-control-library")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas browser back",360);
+  await until('location.pathname==="/canvas"&&!!document.getElementById("canvas-theme-panel")&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="lp26"',"Canvas browser back",360);
   await evalJS('history.forward()');
   await until('location.pathname==="/landing-page"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.activeOptics==="home"&&window.__dashboardWebGPU?.tiles>0',"Canvas browser forward",360);
   assert.ok(await evalJS('window.__studioCanvasMosaic===document.getElementById("cta6-mosaic")&&document.querySelectorAll("#canvas-viewport").length===0'),"Repeated navigation retains shell and removes detached editor");
