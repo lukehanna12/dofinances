@@ -322,6 +322,28 @@ try{
     const mobilePoint=await point(".canvas-wallpaper-gallery");
     await cmd("Input.dispatchMouseEvent",{type:"mouseWheel",x:mobilePoint.x,y:mobilePoint.y,deltaX:0,deltaY:180});
     await until('('+gallerySnapshot+').left>0&&('+gallerySnapshot+').top===0',"Bottom wallpaper gallery scrolls horizontally");
+    // Re-enter from a known section to verify session reset and return.
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click();document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
+    await until('document.querySelector("[data-gallery-action=back]")?.getClientRects().length>0&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Gallery back overlay");
+    const galleryActionGeometry=await evalJS('(()=>{const b=document.querySelector("[data-gallery-action=back]"),r=b.getBoundingClientRect(),d=document.getElementById("studio-mosaic-drawer").getBoundingClientRect(),g=document.querySelector(".canvas-wallpaper-gallery").getBoundingClientRect();return {width:r.width,height:r.height,radius:parseFloat(getComputedStyle(b).borderRadius),top:r.top-g.top,right:g.right-r.right,expected:1.25*(d.right-g.right)}})()');
+    assert.ok(Math.abs(galleryActionGeometry.width-39.6)<.1&&Math.abs(galleryActionGeometry.height-39.6)<.1&&Math.abs(galleryActionGeometry.radius-11)<.1,JSON.stringify(galleryActionGeometry));
+    assert.ok(Math.abs(galleryActionGeometry.top-galleryActionGeometry.expected)<.2&&Math.abs(galleryActionGeometry.right-galleryActionGeometry.expected)<.2,JSON.stringify(galleryActionGeometry));
+    await until('document.querySelector("[data-gallery-action=back]").dataset.lp26GlassReady==="regular-dark"',"Actual package-rendered Regular dark gallery glass",360);
+    await evalJS('document.querySelector("[data-gallery-action=back]").click()');
+    await until('document.getElementById("studio-mosaic-drawer").dataset.section==="text"',"Back returns to Typography");
+    await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
+    const reverseTrace=await evalJS(`(async()=>{
+      const lp=await import("/assets/studio-notification.mjs"),b=document.querySelector("[data-gallery-action=confirm]"),s=lp.advanceNotification(lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive"),"close");
+      const samples=[];const ob=new MutationObserver(()=>{if(b.dataset.lp26NotificationPhase!=="materializing")return;const t=+b.dataset.lp26NotificationProgress,p=lp.notificationPose(s,t,39.6,39.6),c=getComputedStyle(b),m=new DOMMatrix(c.transform);samples.push({expected:[p.opacity,...p.translation,...p.scale],actual:[+c.opacity,m.e,m.f,m.a,m.d]});});
+      ob.observe(b,{attributes:true,attributeFilter:["data-lp26-notification-progress"]});document.querySelector(".canvas-wallpaper-card").click();
+      const at=performance.now();while(b.dataset.lp26NotificationPhase!=="visible"&&performance.now()-at<5000)await new Promise(requestAnimationFrame);ob.disconnect();
+      return {samples,phase:b.dataset.lp26NotificationPhase,duration:+b.dataset.lp26NotificationDuration,expected:lp.notificationDuration("close"),backHidden:document.querySelector("[data-gallery-action=back]").hidden};
+    })()`);
+    assert.equal(reverseTrace.phase,"visible");assert.equal(reverseTrace.duration,reverseTrace.expected);assert.ok(reverseTrace.backHidden&&reverseTrace.samples.length>0);
+    for(const sample of reverseTrace.samples)assert.ok(sample.actual.every((v,i)=>Math.abs(v-sample.expected[i])<.0001),JSON.stringify(sample));
+    await evalJS('document.querySelector("[data-gallery-action=confirm]").click()');
+    await until('document.getElementById("studio-mosaic-drawer").dataset.section==="text"&&document.body.dataset.canvasBackdrop==="photo"',"Confirm returns and preserves wallpaper");
+    await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
     for(const [width,height,mobile] of [[320,568,true],[375,812,true],[430,932,true],[768,900,false],[844,390,true],[1280,844,false],[1600,900,false]]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
       await until("innerWidth==="+width+"&&innerHeight==="+height,"Canvas viewport "+width+"x"+height);

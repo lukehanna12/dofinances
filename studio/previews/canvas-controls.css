@@ -962,3 +962,20 @@ body[data-studio-canvas=true] .canvas-color-popover :is(.picker-hex,.picker-head
 body[data-studio-canvas=true] .canvas-color-popover input[type=text]{font-family:ui-monospace,monospace}
 body[data-studio-canvas=true] .canvas-color-popover button.picker-compass{border-radius:50%;min-height:58px}
 @media(pointer:coarse){body[data-studio-canvas=true] .canvas-color-popover input:is([type=text],[type=number]){font-size:16px}}
+
+/* Gallery actions are viewport overlays, not scrollable thumbnail children. */
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-viewport{position:relative;height:100%;min-height:0;min-width:0;isolation:isolate}
+.canvas-wallpaper-viewport[hidden]{display:none!important}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-action{
+ position:absolute;z-index:3;top:var(--gallery-action-inset,12px);right:var(--gallery-action-inset,12px);
+ display:grid;place-items:center;box-sizing:border-box;
+ width:calc(var(--studio-nav-button-size,36px)*1.1);height:calc(var(--studio-nav-button-size,36px)*1.1);
+ min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:calc(var(--studio-nav-button-radius,10px)*1.1);
+ color:white;background:#242428;box-shadow:none;transition:none!important;transform-origin:center;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-action[data-lp26-glass-ready]{background:transparent}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-action--confirm{background:#fff;color:#000}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-action[hidden]{display:none!important}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-action svg{position:relative;z-index:1;width:19.8px;height:19.8px;stroke-width:1.75;pointer-events:none}
+.canvas-wallpaper-action canvas{position:absolute;left:0;top:0;pointer-events:none}
+.canvas-wallpaper-action:focus-visible{outline:2px solid #fff;outline-offset:3px}

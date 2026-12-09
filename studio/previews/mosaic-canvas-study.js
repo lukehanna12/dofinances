@@ -1,5 +1,6 @@
 import {iconButton,mountColorPopover,hsvToRGB} from "./canvas-controls.js";
 import {CANVAS_WALLPAPERS} from "./canvas-wallpapers.js";
+import {mountWallpaperGalleryActions} from "./canvas-gallery-actions.js";
 import {paddedObjectBounds,objectDragBounds,containsPoint,cornerResize,measureObjectInk,projectObjectInk,unionObjectInk} from "./canvas-object-geometry.js";
 // Canvas-only visual qualification. The source image is registered in the
 // actual WebGPU scene, never painted over a finished glass result.
@@ -50,7 +51,7 @@ export function limitCanvasView(view,stage){
  return {zoom:clamp(view.zoom,VIEW_MIN,VIEW_MAX),x:clamp(view.x,-stage.width/2,stage.width/2),y:clamp(view.y,-stage.height/2,stage.height/2)};
 }
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props);
-export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetScale,showBackdrop,readText,writeText,readScale,writeScale}={}){
+export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetScale,showBackdrop,returnFromBackdrop,readText,writeText,readScale,writeScale}={}){
  if(document.getElementById("mosaic-canvas-study"))return;
  const defaults={backdrop:"gradient",color:"#61758c",wallpaper:CANVAS_WALLPAPERS[0].url,gradientFirst:"#000000",gradientSecond:"#ffffff",gradientRainbow:false,stepsColor:"#ffffff",stepsRainbow:false,checkerFirst:"#eeeeee",checkerSecond:"#202020"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
@@ -83,7 +84,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  inspectorColorLabel.append(make("span",{textContent:"Backdrop colors"}),inspectorColor,inspectorTrigger);
  const reset=make("button",{type:"button",textContent:"Reset backdrop",ariaLabel:"Reset backdrop"});
  const gallery=make("div",{className:"canvas-wallpaper-gallery"});gallery.setAttribute("role","group");gallery.setAttribute("aria-label","Wallpaper images");
- const wallpaperButtons=CANVAS_WALLPAPERS.map(w=>{const b=make("button",{type:"button",title:w.name,ariaLabel:w.name,className:"canvas-wallpaper-card"});const thumbnail=make("img",{src:w.url,alt:"",loading:"lazy",decoding:"async",draggable:false});b.append(thumbnail);b.onclick=()=>{cfg.backdrop="photo";cfg.wallpaper=w.url;sync();};gallery.append(b);return b;});
+ const wallpaperButtons=CANVAS_WALLPAPERS.map(w=>{const b=make("button",{type:"button",title:w.name,ariaLabel:w.name,className:"canvas-wallpaper-card"});const thumbnail=make("img",{crossOrigin:"anonymous",src:w.url,alt:"",loading:"lazy",decoding:"async",draggable:false});b.append(thumbnail);b.onclick=()=>{cfg.backdrop="photo";cfg.wallpaper=w.url;sync();galleryActions.select();};gallery.append(b);return b;});
  // Translate a conventional wheel only when the bottom drawer actually
  // has horizontal overflow. Side inspectors retain native vertical scroll.
  gallery.addEventListener("wheel",e=>{
@@ -92,7 +93,8 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   if(delta<0&&gallery.scrollLeft<=0||delta>0&&gallery.scrollLeft>=gallery.scrollWidth-gallery.clientWidth-1)return;
   e.preventDefault();gallery.scrollLeft+=delta;
  },{passive:false});
- if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,gallery,reset);
+ const galleryActions=mountWallpaperGalleryActions(gallery,{onReturn:returnFromBackdrop,signal});
+ if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,galleryActions.root,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null;
@@ -102,7 +104,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  function sync(){
   backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));const paletteState=readColors();color.value=inspectorColor.value=paletteState.first;colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=!["color","gradient","bands","checker"].includes(cfg.backdrop);inspectorTrigger.disabled=colorTrigger.disabled=inspectorColor.disabled=color.disabled;colorChip.style.background=paletteState.rainbow?"linear-gradient(90deg,"+RAINBOW.join(",")+")":paletteState.second?"linear-gradient(90deg,"+paletteState.first+","+paletteState.second+")":paletteState.first;inspectorTrigger.style.setProperty("--picker-chip",colorChip.style.background);inspectorTrigger.textContent=paletteState.rainbow?"Rainbow":paletteState.second?"Two colors":paletteState.first.toUpperCase();for(const p of pickers)p.refresh();
   document.body.dataset.canvasBackdrop=cfg.backdrop;
-  gallery.hidden=cfg.backdrop!=="photo";inspectorLabel.hidden=cfg.backdrop==="photo";reset.hidden=cfg.backdrop==="photo";
+  gallery.hidden=galleryActions.root.hidden=cfg.backdrop!=="photo";inspectorLabel.hidden=cfg.backdrop==="photo";reset.hidden=cfg.backdrop==="photo";
   wallpaperButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(CANVAS_WALLPAPERS[i].url===cfg.wallpaper)));
   const photo=cfg.backdrop==="photo";
   const next=photo?(cfg.wallpaper===defaults.wallpaper?null:cfg.wallpaper):backdropSVG(cfg.backdrop,cfg.color,innerWidth,innerHeight,cfg);

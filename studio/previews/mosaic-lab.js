@@ -260,7 +260,7 @@ export function mountCanvasLab(){
  palette.dataset.backdrop="spectrum";cube.dataset.shortcut="optics";lamp.dataset.shortcut="edge";
  const secondary=el("div",{className:"canvas-secondary-tools",role:"group",ariaLabel:"Scene shortcuts"},palette,cube,lamp);
  cube.onclick=()=>activate("optics");lamp.onclick=()=>activate("edge");
- let current="text",railSelected=true;
+ let current="text",railSelected=true,backdropReturn=null;
  function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&railSelected));}
  function showPages(){
   drawer.dataset.section=current;
@@ -269,7 +269,18 @@ export function mountCanvasLab(){
   for(const g of groups)g.page.hidden=g.key!==current;
   paginate();syncNav();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
- function activate(key,open=true){if(current!==key){current=key;pageIndex=0;anchor=null;}railSelected=true;if(open)setOpen(true);showPages();}
+ function activate(key,open=true){
+  if(current!==key){
+   if(key==="backdrop")backdropReturn={key:current,pageIndex,anchor};
+   current=key;pageIndex=0;anchor=null;
+  }
+  railSelected=true;if(open)setOpen(true);showPages();
+ }
+ function returnFromBackdrop(){
+  const previous=backdropReturn||{key:"text",pageIndex:0,anchor:null};
+  backdropReturn=null;current=previous.key;pageIndex=previous.pageIndex;anchor=previous.anchor;pages=[];
+  railSelected=true;setOpen(true);showPages();
+ }
  // Pages hold existing DOM controls, not cloned inputs. An atomic row is
  // never split, and resizing preserves the current row whenever possible.
  function pageItems(grid){
@@ -386,7 +397,7 @@ export function mountCanvasLab(){
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,showBackdrop:()=>activate("backdrop"),readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},resetScale:()=>{model.fields.scale=1;sync();commit();}}):null;
+ const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,showBackdrop:()=>activate("backdrop"),returnFromBackdrop,readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},resetScale:()=>{model.fields.scale=1;sync();commit();}}):null;
  const paginationObserver=new ResizeObserver(schedulePagination);paginationObserver.observe(drawer);
  window.addEventListener("resize",()=>{if(inspectorMotion)finishInspectorMotion();else schedulePagination();},{passive:true,signal});
  window.addEventListener("dofinances:canvas-panel-moved",schedulePagination,{signal});
