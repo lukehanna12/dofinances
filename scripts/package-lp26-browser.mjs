@@ -39,7 +39,6 @@ export async function packageLP26(output){
     module=header+'let pending;export function loadKernels(){return pending??=Promise.all([import("'+url+'index.mjs"),...["air-optics.wgsl","native-appearance.wgsl"].map(async name=>{const response=await fetch(new URL("'+url+'"+name,import.meta.url));if(!response.ok)throw Error("LP26 asset unavailable: "+name);return response.text();})]).then(([api,air,appearance])=>({air,appearance,clock:api.nativeClockGlassProfile("settled"),windows:'+JSON.stringify(windows)+'}));}\n';
   }
   writeFileSync(join(dash,"studio-lp26-kernels.js"),module);
-  writeFileSync(join(resolve(output),"assets/studio-topbar-window-api.mjs"),'export {AirMipSource,evaluateAirBackground,nativeWindowCapturedBinding} from "./lp26/'+release.version+'/index.mjs";\n');
   function once(s,a,b){if(s.split(a).length!==2)throw Error("Themes packaging contract changed: "+a);return s.replace(a,b);}
   writeFileSync(join(resolve(output),"assets/studio-notification.mjs"),'export {notificationState,advanceNotification,notificationDuration,notificationPose,Glass,glassEffect,ContinuousScene,renderReference,decodeSRGB,encodeSRGB} from "./lp26/'+release.version+'/index.mjs";\n');
   writeFileSync(join(dash,"themes-lp26-loader.js"),'import "./dashboard-home-loader.js";\n');

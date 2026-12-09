@@ -34,29 +34,21 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.equal(existsSync(join(apex,"assets/project-template-topbar.mjs")),false);
   const css=readFileSync(join(studio,"assets/studio-project-template.css"),"utf8");
   assert.match(css,/data-studio-detail-route="project-template"[^\n]+#global-menu::after\{[\s\S]*?top:calc\(100% \+ 2px\);height:2px/);
-  assert.match(css,/studio-template-topbar-glass/);
-  const {TEMPLATE_TOPBAR_WINDOW,templateTopbarSourceGeometry}=await import(pathToFileURL(join(studio,"assets/project-template-topbar.mjs")));
-  assert.deepEqual(TEMPLATE_TOPBAR_WINDOW.tint,[0,0,0,1]);
-  assert.equal(TEMPLATE_TOPBAR_WINDOW.tag,10);
-  assert.equal(TEMPLATE_TOPBAR_WINDOW.scheme,"light");
-  assert.equal(TEMPLATE_TOPBAR_WINDOW.active,true);
-  assert.deepEqual(templateTopbarSourceGeometry(600,300,44,1200,600),{x:0,y:44,w:600,h:300,extent:[600,344]});
-  assert.match(css,/font-size:\.75em/);
+  assert.match(css,/background:#000;border:0;color:#fff/);
+  assert.match(css,/studio-template-search-glass/);
+  assert.match(css,/font-size:1\.75em/);
   assert.match(css,/font-size:2em/);
+  assert.match(css,/translate:0 var\(--studio-template-badge-offset,9px\)/);
   assert.doesNotMatch(css,/--studio-template-line-scales|scaleX\(/);
   const sizing=readFileSync(join(studio,"assets/public-projects-title.js"),"utf8");
-  assert.match(sizing,/Math\.max\(widths\[0\]\*\.75,widths\[1\]\*2\)/);
+  assert.match(sizing,/Math\.max\(widths\[0\]\*1\.75,widths\[1\]\*2\)/);
   const screen=readFileSync(join(studio,"assets/mosaic-screen-clock.js"),"utf8");
   assert.match(screen,/mixedClockLines/);assert.doesNotMatch(screen,/ctx\.scale\(sx,1\)/);
-  const worker=readFileSync(join(studio,"assets/project-template-topbar-worker.mjs"),"utf8");
-  assert.match(worker,/evaluateAirBackground\(p,u,sample,b\.bleed\)/);
-  assert.match(worker,/rgba\[c\]\*\.4/);
-  const strip=lib.glassEffect({rect:[-2048,0,4096,44],shape:"rectangle",radii:[0,0,0,0],glass:lib.Glass.regular.appearance("dark").tint([0,0,0,1]),windowActive:true});
-  for(const y of [1,43])for(const x of [-1024,0,1024]){
-   const f=lib.field(strip,x,y),n=f.opticalNormal??f.gradient;
-   assert.ok(Math.abs(n[0])<1e-6,"no horizontal corner refraction");
-   assert.ok(Math.abs(Math.abs(n[1])-1)<1e-6,"vertical strip optical normal");
-  }
+  for(const asset of ["project-template-topbar-worker.mjs","project-template-topbar-fallback.js","studio-topbar-window-api.mjs"])assert.equal(existsSync(join(studio,"assets",asset)),false);
+  const searchGlass=readFileSync(join(studio,"assets/project-template-topbar.mjs"),"utf8");
+  assert.match(searchGlass,/Solid black search substrate/);
+  assert.match(searchGlass,/material:"public-projects-clear"/);
+  assert.doesNotMatch(searchGlass,/TEMPLATE_TOPBAR_WINDOW|new Image|compositePipeline/);
   if(typeof lib.linkPortableFragmentKernels==="function"){
    assert.match(kernels,/prelinked=true/);
    const data=readFileSync(join(studio,"assets/home-dashboard/studio-lp26-data.js"),"utf8");
@@ -93,12 +85,7 @@ test("qualified package serves both origins; all Studio routes use the qualified
   const shader=await rendererProfile.link(readFileSync(join(studio,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),{device:{},continuous:false,audit});
   const fragment=shader.slice(shader.indexOf("fn fsGlass("),shader.indexOf("var<private> lpSourceRaw"));
   assert.match(fragment,/base=lpThemeClockBase\(/);
-  assert.match(fragment,/if\(tile\.properties\.y==-10\.0\)\{[\s\S]*?field=vec3<f32>\(signed,normal\);\s*\}else if\(glassTitle\)/);
-  assert.match(fragment,/let signed=max\(-y,y-h\)/);
-  assert.match(fragment,/let normal=vec2<f32>\(0\.0,select\(-1\.0,1\.0,y>h\*\.5\)\)/);
-  assert.doesNotMatch(fragment.slice(fragment.indexOf("if(tile.properties.y==-10.0)"),fragment.indexOf("}else if(glassTitle)")),/return|fwidth/);
-  assert.match(fragment,/if\(region\.face2\.w>2\.5\)\{color=lpWindowTint\(color,localTint\)/);
-  assert.match(shader,/fn lpWindowTint[^\n]+clearTint\(color,pigment,0\.60\)/);
+  assert.doesNotMatch(fragment,/tile\.properties\.y==-10\.0/);
   assert.match(shader,/if\(windowTag>2\.5\)\{q=lpWindowQuery\(/);
   assert.match(fragment,/lpThemeSurface\([^;]+region\.face2\.w,region\.face1\.x\)/);
   assert.match(fragment,/color=lpThemeClockVibrancy\(/);

@@ -186,7 +186,7 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
 `;
  writeFileSync(entry,detail);
  // Measure unmodified glyph advances at 100px, then compute a responsive
- // base size for real .75em and 2em font sizes. No horizontal transforms.
+ // base size for real 1.75em and 2em font sizes. No horizontal transforms.
  const titlePath=join(assets,"public-projects-title.js");
  let titleSource=readFileSync(titlePath,"utf8");
  titleSource=once(titleSource,'   title.style.fontSize="100px";',`   const template=root.dataset.projectDetail==="project-template"&&lines.length===2;
@@ -196,7 +196,7 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
    if(template)delete title.dataset.studioTemplateMeasuring;`);
  titleSource=once(titleSource,'     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));',`     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));
      if(template){
-      const width=Math.max(widths[0]*.75,widths[1]*2);
+      const width=Math.max(widths[0]*1.75,widths[1]*2);
       card.style.setProperty("--studio-template-title-fit",String(100/(width+cap)));
      }`);
  titleSource=once(titleSource,'   const value=projectDetailInkLineHeight(size,lines.map(line=>ctx.measureText(line.textContent)))+"px";',`   if(hero.dataset.projectSlug==="project-template"){
@@ -204,7 +204,17 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
      const s=getComputedStyle(line),fontSize=parseFloat(s.fontSize);
      ctx.font=s.fontStyle+" "+s.fontWeight+" "+s.fontSize+" "+s.fontFamily;
      if("letterSpacing" in ctx)ctx.letterSpacing=s.letterSpacing==="normal"?"0px":s.letterSpacing;
-     const h=projectDetailInkLineHeight(fontSize,[ctx.measureText(line.textContent)])+"px";
+     const metrics=ctx.measureText(line.textContent);
+     const height=projectDetailInkLineHeight(fontSize,[metrics]);
+     const h=height+"px";
+     if(line===lines.at(-1)){
+      const ascent=metrics.fontBoundingBoxAscent||metrics.actualBoundingBoxAscent||0;
+      const descent=metrics.fontBoundingBoxDescent||metrics.actualBoundingBoxDescent||0;
+      const belowInk=height-(height-ascent-descent)*.5-ascent-metrics.actualBoundingBoxDescent;
+      const gap=parseFloat(getComputedStyle(heading).marginBottom)+belowInk;
+      const extra=Math.max(0,gap)+"px";
+      if(hero.style.getPropertyValue("--studio-template-badge-offset")!==extra)hero.style.setProperty("--studio-template-badge-offset",extra);
+     }
      if(line.style.getPropertyValue("--studio-template-ink-height")!==h)line.style.setProperty("--studio-template-ink-height",h);
     }
    }
@@ -226,19 +236,18 @@ body[data-studio-detail-route]:not([data-studio-detail-source-ready]) .public-pr
 body[data-studio-nav-phase="open"] .public-project-detail [data-project-detail-back],
 body[data-studio-nav-phase="closing"] .public-project-detail [data-project-detail-back]{visibility:hidden!important;pointer-events:none}
 /* Project Template only. Preserve the 44px viewport and menu hit targets.
- * The live Canvas LP26 shader owns the background, not a baked strip. */
+ * Solid black background; only the search controls use Clear glass. */
 body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu{
   position:fixed;inset:0 0 auto;width:100%;height:44px;box-sizing:border-box;
-  background:#505050;border:0;color:#fff;isolation:isolate;overflow:visible;
+  background:#000;border:0;color:#fff;isolation:isolate;overflow:visible;
   transform:none!important;translate:none!important;transition:none!important;
   font:500 14px/1.3 "Geist Variable",Arial,sans-serif;
 }
-#studio-template-topbar-glass,#studio-template-topbar-fallback{display:none}
-body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu > :is(#studio-template-topbar-glass,#studio-template-topbar-fallback):not([hidden]){
+#studio-template-search-glass{display:none}
+body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu > #studio-template-search-glass:not([hidden]){
   display:block;position:absolute;inset:0;width:100%;height:100%;z-index:-1;
   pointer-events:none;margin:0;padding:0;transform:none!important;translate:none!important;transition:none!important;
 }
-body[data-studio-detail-route="project-template"] #global-menu[data-studio-topbar-glass-ready] #studio-template-topbar-fallback{display:none!important}
 html:has(body[data-studio-detail-route="project-template"]),body[data-studio-detail-route="project-template"]{overscroll-behavior:none}
 body[data-studio-detail-route="project-template"] #public-route-content{overscroll-behavior:contain}
 body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu::after{
@@ -328,10 +337,11 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
 .public-project-detail[data-project-detail="project-template"] .project-showcase-title-line{
   transform:none;letter-spacing:-.035em;line-height:var(--studio-template-ink-height,1.15em);
 }
-.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(1){font-size:.75em}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(1){font-size:1.75em}
 .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(2){font-size:2em}
 .public-project-detail[data-project-detail="project-template"] .project-detail-badges{
   margin-inline-start:var(--studio-template-heading-x);
+  translate:0 var(--studio-template-badge-offset,9px);
   max-width:calc(100% - var(--studio-template-heading-x));
 }
 /* Neutralize the non-glass metadata chips only; preserve the glass hero artwork. */

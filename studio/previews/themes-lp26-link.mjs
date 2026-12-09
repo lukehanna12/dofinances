@@ -37,8 +37,6 @@ export function windowProfileWGSL(windows){
  if(data.some(v=>v.length!==4||!v.every(Number.isFinite)))throw Error("Invalid LP26 window operands");
  return `
 const lpWindowBindings=array<vec4<f32>,${data.length}>(${data.map(vec).join(",")});
-// Actual Canvas non-clock window specimen: route tag -2, .60 pigment film.
-fn lpWindowTint(color:vec3<f32>,pigment:vec4<f32>)->vec3<f32>{return clearTint(color,pigment,0.60);}
 fn lpWindowQuery(tag:f32,signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32)->lpAir_Query{
  let i=(u32(clamp(tag,3.0,10.0))-3u)*20u;
  var q:lpAir_Query;
@@ -202,17 +200,6 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
     let t=select(step(center,pos),smoothstep(center-max(width*.5,.00001),center+max(width*.5,.00001),pos),width>.00001);
     localTint=vec4<f32>(mix(localTint.rgb,region.face0.rgb,t),localTint.a);
   }`);
- // Only geometry differs from a Canvas window. No early return around
- // derivatives; the existing window material and coverage own the rest.
- host=once(host,"  if(glassTitle){\n    var glyph:vec4<f32>;",`  if(tile.properties.y==-10.0){
-    let h=tile.rect.w;
-    let y=in.local.y;
-    let signed=max(-y,y-h);
-    let normal=vec2<f32>(0.0,select(-1.0,1.0,y>h*.5));
-    field=vec3<f32>(signed,normal);
-  }else if(glassTitle){
-    var glyph:vec4<f32>;`);
- host=once(host,"color=clearTint(color,localTint,filmStrength);","if(region.face2.w>2.5){color=lpWindowTint(color,localTint);}else{color=clearTint(color,localTint,filmStrength);}");
  // Replace the legacy icon color evaluation for both artwork icons and
  // landing mosaics. Keep the host's independent vector coverage and haze.
  const iconStart=host.indexOf("  let inner=",host.indexOf("fn composeGlassSilhouette("));

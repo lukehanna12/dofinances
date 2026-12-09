@@ -91,26 +91,21 @@ try{
     const layout='(()=>{const t=document.querySelector("[data-project-detail-clock]"),lines=[...t.querySelectorAll(".project-showcase-title-line")],b=document.querySelector(".project-detail-badges"),br=b.getBoundingClientRect(),r=lines.map(n=>n.getBoundingClientRect()),size=parseFloat(getComputedStyle(t).fontSize);return {base:size,ratios:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)/size),transforms:lines.map(n=>getComputedStyle(n).transform),aligned:r.every(x=>Math.abs(x.left-br.left)<.5),stacked:r[0].bottom<=r[1].top+.5&&r[1].bottom<=br.top+.5,fit:r[1].right<=innerWidth+.5};})()';
     function verifyTitle(q){
       assert.deepEqual(q.transforms,["none","none"]);assert.ok(q.aligned&&q.stacked&&q.fit,JSON.stringify(q));
-      assert.ok(Math.abs(q.ratios[0]-.75)<.0001&&Math.abs(q.ratios[1]-2)<.0001,JSON.stringify(q));
+      assert.ok(Math.abs(q.ratios[0]-1.75)<.0001&&Math.abs(q.ratios[1]-2)<.0001,JSON.stringify(q));
     }
     await until('!!document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredFont',"Actual font measured");
     verifyTitle(await evalJS(layout));
-    if(cpu){
-      await until('!!document.getElementById("global-menu").hasAttribute("data-studio-topbar-cpu-ready")',"Real LP26 CPU header",360);
-      const receipt=await evalJS('JSON.parse(document.getElementById("global-menu").dataset.studioTopbarCpuReceipt)');
-      assert.equal(receipt.tag,10);assert.deepEqual(receipt.tint,[0,0,0,1]);assert.ok(receipt.range[1]>50,"CPU output is not black");
-      const pixels=await evalJS('(()=>{const c=document.getElementById("studio-template-topbar-fallback"),d=c.getContext("2d").getImageData(Math.floor(c.width/2),0,1,c.height).data;return [...d]})()');
-      assert.ok(pixels.filter((_,i)=>i%4===3).every(a=>a===255)&&Math.max(...pixels.filter((_,i)=>i%4!==3))>50,"Visible CPU canvas pixels are opaque and not black");
-    }else{
+    assert.equal(await evalJS('getComputedStyle(document.getElementById("global-menu")).backgroundColor'),"rgb(0, 0, 0)");
+    assert.ok(await evalJS('!document.querySelector("#studio-template-topbar-glass,#studio-template-topbar-fallback")'));
+    if(!cpu){
       await waitGPU("Studio linked GPU shader compiled",360);
-      await until('!!window.__dashboardWebGPU?.projectTemplateHeaderReadback?.rows?.length',"Actual header GPU pixels",360);
+      await until('!!window.__dashboardWebGPU?.projectTemplateHeaderReadback?.rows?.length',"Search attachment black background pixels",360);
       const pixels=await evalJS("window.__dashboardWebGPU.projectTemplateHeaderReadback.rows");
-      assert.ok(pixels.every(p=>p[3]===255),"Header is opaque");
-      assert.ok(Math.max(...pixels.flatMap(p=>p.slice(0,3)))>50,"GPU header is not black");
-      const receipt=await evalJS("window.__dashboardWebGPU.projectTemplateTopbar");
-      assert.equal(receipt.tag,10);assert.deepEqual(receipt.tint,[0,0,0,1]);assert.equal(receipt.shape,"infinite-horizontal-strip");
+      assert.ok(pixels.every(p=>p[0]===0&&p[1]===0&&p[2]===0&&p[3]===255),"Black header outside the search controls");
       await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===1',"Shared search face");
     }
+    const gap=await evalJS('(()=>{const t=document.querySelector("[data-project-detail-clock]"),l=t.lastElementChild,b=document.querySelector(".project-detail-badges"),s=getComputedStyle(l),r=l.getBoundingClientRect(),c=document.createElement("canvas").getContext("2d");c.font=s.fontStyle+" "+s.fontWeight+" "+s.fontSize+" "+s.fontFamily;c.letterSpacing=s.letterSpacing;const m=c.measureText(l.textContent),baseline=(r.height-m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2+m.fontBoundingBoxAscent,below=r.height-baseline-m.actualBoundingBoxDescent,original=parseFloat(getComputedStyle(t.parentElement).marginBottom)+below;return {actual:b.getBoundingClientRect().top-r.top-baseline-m.actualBoundingBoxDescent,expected:2*original};})()');
+    assert.ok(Math.abs(gap.actual-gap.expected)<.1,JSON.stringify(gap));
     const header='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {x:r.x,y:r.y,w:r.width,h:r.height,line:l.top,lineHeight:l.height,position:getComputedStyle(b).position};})()';
     const initial=await evalJS(header);assert.equal(initial.y,0);assert.equal(initial.h,44);assert.equal(initial.line,"46px");assert.equal(initial.lineHeight,"2px");assert.equal(initial.position,"fixed");
     for(const y of [120,240,0]){
@@ -127,7 +122,7 @@ try{
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="390"',"Compact title measured",360);
     verifyTitle(await evalJS(layout));
-    console.log("PASS: "+(cpu?"CPU":"GPU")+" active black-tinted glass, actual font sizes, stationary header and responsive title");
+    console.log("PASS: "+(cpu?"CPU":"GPU")+" solid black bar, preserved search, actual font sizes, doubled badge gap and stationary header");
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="detail-artwork"){
     const studio=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     const apex=process.env.APEX_PREVIEW_ORIGIN||"https://dofinances.com";
@@ -1495,7 +1490,7 @@ try{
   await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Studio project template enters");
   const templateTitleLayout=await evalJS(`(()=>{const t=document.querySelector('[data-project-detail="project-template"] .project-showcase-title'),ls=[...t.querySelectorAll(".project-showcase-title-line")],b=t.closest(".project-showcase-upper").querySelector(".project-detail-badges"),rs=ls.map(n=>n.getBoundingClientRect()),br=b.getBoundingClientRect(),base=parseFloat(getComputedStyle(t).fontSize);return {words:ls.map(n=>n.textContent),transforms:ls.map(n=>getComputedStyle(n).transform),ratios:ls.map(n=>parseFloat(getComputedStyle(n).fontSize)/base),lefts:[rs[0].left,rs[1].left,br.left],vertical:rs[0].bottom<=rs[1].top+.5&&rs[1].bottom<=br.top+.5,inside:rs[1].right<=t.closest(".project-detail-hero").getBoundingClientRect().right+.5};})()`);
   assert.deepEqual(templateTitleLayout.words,["Project","Template"]);assert.deepEqual(templateTitleLayout.transforms,["none","none"]);
-  assert.ok(Math.abs(templateTitleLayout.ratios[0]-.75)<.0001&&Math.abs(templateTitleLayout.ratios[1]-2)<.0001,"Actual font sizes");
+  assert.ok(Math.abs(templateTitleLayout.ratios[0]-1.75)<.0001&&Math.abs(templateTitleLayout.ratios[1]-2)<.0001,"Actual font sizes");
   assert.ok(templateTitleLayout.lefts.every(x=>Math.abs(x-templateTitleLayout.lefts[0])<.5),"Title and badges share a left edge");
   assert.ok(templateTitleLayout.vertical&&templateTitleLayout.inside,"Stacked title fits before badges");
   await until('!!document.querySelector("#global-menu [data-studio-template-search]")',"Template reuses project search");
