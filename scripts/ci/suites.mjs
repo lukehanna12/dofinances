@@ -23,6 +23,8 @@ const live=(id,target,seconds,options={})=>({id,stage:"live",script:"scripts/ver
 const offscreen={DOFINANCES_SMOKE_GPU_MODE:"offscreen"};
 const gpu=(id,target,seconds,attempts=1,env={})=>live(id,target,seconds,{attempts,env:{DOFINANCES_SMOKE_TARGET:target,...offscreen,...env}});
 export const liveSuites=[
+ {...gpu("template-header","template-header",35,2),retry:"chrome-startup"},
+ live("template-header-cpu","template-header",20,{env:{DOFINANCES_SMOKE_TARGET:"template-header",DOFINANCES_SMOKE_NO_GPU:"1"}}),
  gpu("studio-navigation","studio",105,3),
  gpu("apex-navigation","home",98,3),
  live("studio-logo","studio-logo",115,{attempts:3}),
