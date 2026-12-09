@@ -6,7 +6,7 @@ import {dirname,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {detailCases} from "./detail-cases.mjs";
 export const root=resolve(dirname(fileURLToPath(import.meta.url)),"../..");
-export const liveLanes=12;
+export const liveLanes=14;
 export const localLanes=3;
 const localOptions={
  "verify-readme-markdown-browser.mjs":{attempts:2,retry:"chrome-startup",seconds:17},
@@ -29,9 +29,10 @@ export const liveSuites=[
  // Independently required scenarios on fresh runners; the unsharded
  // script still executes the entire original sequence for developers.
  gpu("studio-navigation","studio",78,2,{DOFINANCES_SMOKE_PART:"routes"}),
- gpu("studio-navigation-optics","studio",95,2,{DOFINANCES_SMOKE_PART:"optics"}),
- gpu("apex-navigation","home",115,2,{DOFINANCES_SMOKE_PART:"desktop"}),
- gpu("apex-navigation-touch","home",85,2,{DOFINANCES_SMOKE_PART:"mobile"}),
+ gpu("studio-navigation-optics","studio",50,2,{DOFINANCES_SMOKE_PART:"optics"}),
+ gpu("studio-navigation-decay","studio",80,2,{DOFINANCES_SMOKE_PART:"decay"}),
+ gpu("apex-navigation","home",80,2,{DOFINANCES_SMOKE_PART:"desktop"}),
+ gpu("apex-navigation-touch","home",50,2,{DOFINANCES_SMOKE_PART:"mobile"}),
  ...[["backdrop",45],["layout",60],["tint",65],["ink",50],["utilities",100]].map(([part,seconds])=>
    live("studio-logo-"+part,"studio-logo",seconds,{env:{DOFINANCES_SMOKE_TARGET:"studio-logo",DOFINANCES_SMOKE_PART:part}})),
  live("apex-logo","apex-logo",22),

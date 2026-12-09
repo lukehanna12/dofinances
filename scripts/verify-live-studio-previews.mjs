@@ -84,7 +84,7 @@ try{
   const touch=(type,x,y,timestamp)=>cmd("Input.dispatchTouchEvent",{type,...(timestamp===undefined?{}:{timestamp}),touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
   const smokePart=process.env.DOFINANCES_SMOKE_PART||"all";
-  const partCatalog={"studio-logo":["backdrop","layout","tint","ink","utilities"],studio:["optics","routes"],home:["desktop","mobile"]};
+  const partCatalog={"studio-logo":["backdrop","layout","tint","ink","utilities"],studio:["optics","decay","routes"],home:["desktop","mobile"]};
   assert.ok(smokePart==="all"||partCatalog[process.env.DOFINANCES_SMOKE_TARGET]?.includes(smokePart),"Unknown smoke shard "+smokePart);
   const covers=name=>smokePart==="all"||smokePart===name;
   if(process.env.DOFINANCES_SMOKE_TARGET==="template-header"){
@@ -706,10 +706,14 @@ try{
     console.log("PASS: camera pan, wheel zoom, pinch, reset and six inspector categories at seven viewport sizes");
     // Verify actual layout at desktop and mobile, not only CSS declarations.
     const perimeter='(()=>{const b=document.body,s=getComputedStyle(b),r=id=>document.getElementById(id).getBoundingClientRect(),d=r("studio-mosaic-drawer"),t=r("canvas-text-panel"),h=r("mosaic-canvas-study"),rail=r("canvas-tool-rail");return {width:parseFloat(s.getPropertyValue("--canvas-stage-width")),height:parseFloat(s.getPropertyValue("--canvas-stage-height")),x:parseFloat(s.getPropertyValue("--canvas-specimen-x")),y:parseFloat(s.getPropertyValue("--canvas-live-center")),inside:h.right<=innerWidth+.5&&rail.top>=h.bottom&&d.right<=innerWidth+.5,overflow:document.documentElement.scrollWidth>innerWidth,railSize:document.querySelector("#canvas-tool-rail button").getBoundingClientRect().width,radius:getComputedStyle(document.querySelector("#canvas-tool-rail button")).borderRadius}})()';
-    await until('document.getElementById("studio-mosaic-drawer").dataset.open==="false"&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Inspector collapsed");
+    await until("innerWidth===1280&&innerHeight===844","Restored desktop viewport");
+    await evalJS('window.dispatchEvent(new Event("resize"))');
+    const desktopStage=state=>'(()=>{const d=document.getElementById("studio-mosaic-drawer"),rail=document.getElementById("canvas-tool-rail").getBoundingClientRect(),left=rail.right+12,right='+state+'?d.getBoundingClientRect().left-12:innerWidth-12,expected=Math.max(left+40,right)-left,actual=parseFloat(document.body.style.getPropertyValue("--canvas-stage-width"));return innerWidth===1280&&innerHeight===844&&d.dataset.open==='+JSON.stringify(String(state))+'&&!d.hasAttribute("data-inspector-animating")&&Math.abs(actual-expected)<.15})()';
+    await until(desktopStage(false),"Inspector collapsed at the actual desktop stage width");
     const closedBounds=await evalJS(perimeter);
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=optics]").click()');
-    await until('parseFloat(document.body.style.getPropertyValue("--canvas-stage-width"))<'+closedBounds.width+'&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Open inspector reserves only side space");
+    try{await until(desktopStage(true),"Open inspector reserves only side space");}
+    catch(error){console.error("Inspector transition diagnostic",JSON.stringify({closedBounds,current:await evalJS(perimeter),state:await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer");return {viewport:[innerWidth,innerHeight],open:d.dataset.open,section:d.dataset.section,animating:d.hasAttribute("data-inspector-animating"),drawer:d.getBoundingClientRect().toJSON(),rail:document.getElementById("canvas-tool-rail").getBoundingClientRect().toJSON()}})()')}));throw error;}
     await until('(()=>{const p=document.querySelector(".mosaic-simple-page[data-section=optics] .mosaic-simple-control:not([data-canvas-page-hidden])");return p&&p.getClientRects().length>0&&getComputedStyle(p).gridTemplateColumns.split(" ").length===2})()', "Visible compact optics property row");
     const compactPDFCN=await evalJS('(()=>{const drawer=document.getElementById("studio-mosaic-drawer"),row=document.querySelector(".mosaic-simple-page[data-section=optics] .mosaic-simple-control:not([data-canvas-page-hidden])"),style=getComputedStyle(drawer),r=getComputedStyle(row);return {width:drawer.getBoundingClientRect().width,background:style.backgroundColor,border:style.borderTopColor,radius:style.borderRadius,rowBackground:r.backgroundColor,rowBorder:r.borderTopWidth,columns:r.gridTemplateColumns,description:row.querySelector("input").getAttribute("aria-description")}})()');
     assert.deepEqual([compactPDFCN.width,compactPDFCN.background,compactPDFCN.border,compactPDFCN.radius,compactPDFCN.rowBackground,compactPDFCN.rowBorder],[320,"rgb(9, 9, 11)","rgb(39, 39, 42)","8px","rgba(0, 0, 0, 0)","0px"],JSON.stringify(compactPDFCN));
@@ -1431,6 +1435,9 @@ try{
   await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await pause(500);
+  }
+  if(covers("decay")){
+  await until('document.querySelectorAll(".cta6-tile--icon[data-studio-surface-ready=true] .studio-surface-light").length===15',"All optical worker fields for decay and DPR");
   const checkDecay=async(mode,duration)=>{
     const phone=mode==="touch";
     await cmd("Emulation.setDeviceMetricsOverride",{width:phone?390:1280,height:phone?844:940,deviceScaleFactor:phone?3:1,mobile:phone});

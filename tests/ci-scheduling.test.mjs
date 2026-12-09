@@ -46,7 +46,7 @@ test("balanced scheduling is deterministic, exhaustive, disjoint and matched to 
  assert.throws(()=>tasksFor("typo"));
 });
 test("every sharded scenario remains mandatory; local fixtures are independently exhaustive",()=>{
- const required={"studio-logo":["backdrop","layout","tint","ink","utilities"],studio:["optics","routes"],home:["desktop","mobile"]};
+ const required={"studio-logo":["backdrop","layout","tint","ink","utilities"],studio:["optics","decay","routes"],home:["desktop","mobile"]};
  for(const [target,parts] of Object.entries(required)){
   const actual=liveSuites.filter(t=>t.env.DOFINANCES_SMOKE_TARGET===target).map(t=>t.env.DOFINANCES_SMOKE_PART).sort();
   assert.deepEqual(actual,[...parts].sort());
