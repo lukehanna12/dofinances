@@ -210,10 +210,10 @@ test("Adaptive Canvas uses one vertical curve editor and preserves the fixed sha
  assert.ok(colors.every(Boolean));assert.equal(new Set(colors).size,5);
 });
 
-test("Canvas inspector is dismissible and the tool rail replaces the redundant toggle",()=>{
+test("Canvas inspector is collapsible independently of the tool rail selection",()=>{
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
  const lab=read("mosaic-lab.js"),css=read("mosaic-lab.css"),study=read("mosaic-canvas-study.css");
- assert.match(lab,/toggle\.hidden=true/);assert.match(lab,/current===key&&drawer\.dataset\.open==="true"/);assert.match(lab,/setOpen\(false\);syncNav\(\)/);assert.match(lab,/drawer\.inert=!open/);assert.match(lab,/canvas-tool-rail/);
+ assert.match(lab,/toggle\.hidden=true/);assert.match(lab,/current===key&&railSelected&&drawer\.dataset\.open==="true"/);assert.match(lab,/collapse\.onclick=\(\)=>\{setOpen\(false\);syncNav\(\);\}/);assert.match(lab,/panel\.hidden=panel\.inert=!open/);assert.match(lab,/drawer\.inert=false/);assert.match(lab,/canvas-tool-rail/);
  assert.match(css,/#studio-mosaic-toggle\[hidden\]\{display:none!important\}/);
  assert.doesNotMatch(css,/#studio-mosaic-drawer\[data-section=adaptive\]\{height:auto\}/);
  assert.match(css,/\.mosaic-adaptive-fields input\{position:absolute;top:-4px/);
@@ -282,7 +282,7 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  const controls=read("canvas-controls.js"),lab=read("mosaic-lab.js"),study=read("mosaic-canvas-study.js");
  assert.match(controls,/canvas-bottom-tint/);assert.match(study,/canvas-backdrop-color/);assert.match(study,/label.prepend\(colorGroup\)/);assert.doesNotMatch(controls,/saveButton/);
  assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?\[reset,close\]:\[collapse,pop\]/);
- assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=tools\.getBoundingClientRect\(\)\.top/);assert.match(controls,/canvas-color-channels/);
+ assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=Math\.min\(tools\.getBoundingClientRect\(\)\.top,!mobile&&!expanded&&inspector\?inspector\.top:Infinity\)/);assert.match(controls,/canvas-color-channels/);
  });
 
  test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:1\.9;/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color"/);});
