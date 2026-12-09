@@ -96,6 +96,9 @@ try{
     await until('!!document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredFont',"Actual font measured");
     verifyTitle(await evalJS(layout));
     assert.equal(await evalJS('getComputedStyle(document.getElementById("global-menu")).backgroundColor'),"rgb(0, 0, 0)");
+    await until('!!document.querySelector("[data-studio-template-search]")',"Template search mounted");
+    const entrance=await evalJS('(()=>{const b=document.querySelector("[data-studio-template-search]"),s=getComputedStyle(b);return {animation:s.animationName,transform:s.transform,opacity:s.opacity,transition:s.transitionProperty};})()');
+    assert.equal(entrance.animation,"none");assert.equal(entrance.transform,"none");assert.equal(entrance.opacity,"1");assert.ok(entrance.transition.includes("border-radius"),"Keep search morph transition");
     assert.ok(await evalJS('!document.querySelector("#studio-template-topbar-glass,#studio-template-topbar-fallback")'));
     if(!cpu){
       await waitGPU("Studio linked GPU shader compiled",360);

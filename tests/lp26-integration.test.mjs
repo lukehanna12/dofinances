@@ -36,6 +36,7 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.match(css,/data-studio-detail-route="project-template"[^\n]+#global-menu::after\{[\s\S]*?top:calc\(100% \+ 2px\);height:2px/);
   assert.match(css,/background:#000;border:0;color:#fff/);
   assert.match(css,/studio-template-search-glass/);
+  assert.match(css,/\.studio-template-search \.public-projects-search-button\{[^}]*animation:none;transform:none;opacity:1;/);
   assert.match(css,/font-size:1\.75em/);
   assert.match(css,/font-size:2em/);
   assert.match(css,/translate:0 var\(--studio-template-badge-offset,9px\)/);

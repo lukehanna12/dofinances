@@ -282,6 +282,8 @@ body[data-studio-detail-route="project-template"] #global-menu .studio-template-
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-button{
   display:grid;place-items:center;width:32px;min-width:32px;height:30px;min-height:30px;
   border-radius:9px;color:#fff;padding:0;
+  /* Catalog controls normally rise into view; fixed navigation never does. */
+  animation:none;transform:none;opacity:1;
 }
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search.is-expanded .public-projects-search-button{border-radius:15px}
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-morph{width:19px;height:19px}
