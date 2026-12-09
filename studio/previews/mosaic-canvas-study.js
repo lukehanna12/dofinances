@@ -1,4 +1,4 @@
-import {iconButton} from "./canvas-controls.js";
+import {iconButton,mountColorPopover,hsvToRGB} from "./canvas-controls.js";
 import {CANVAS_WALLPAPERS} from "./canvas-wallpapers.js";
 import {paddedObjectBounds,containsPoint,cornerResize,measureObjectInk,projectObjectInk,unionObjectInk} from "./canvas-object-geometry.js";
 // Canvas-only visual qualification. The source image is registered in the
@@ -7,17 +7,26 @@ const KEY="dofinances.studio.canvas.backdrop.v2";
 export const BACKDROPS=Object.freeze(["photo","color","gradient","bands","checker","spectrum"]);
 const W=1600,H=900;
 const hex=value=>/^#[0-9a-f]{6}$/i.test(value)?value:"#61758c";
-export function backdropSVG(name,color="#61758c",width=W,height=H){
+const RAINBOW=["#ff0000","#ffff00","#00ff00","#00ffff","#0000ff","#ff00ff","#ff0000"];
+const validColor=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v)?v:fallback;
+const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const mixColor=(a,b,t)=>"#"+rgb(a).map((v,i)=>Math.round(v+(rgb(b)[i]-v)*t).toString(16).padStart(2,"0")).join("");
+export function backdropSVG(name,color="#61758c",width=W,height=H,options={}){
  const w=name==="checker"?Math.max(1,Math.round(width)):W,h=name==="checker"?Math.max(1,Math.round(height)):H;
  const solid={black:"#000000",charcoal:"#202020",gray:"#808080",white:"#ffffff",color:hex(color)};
  const rect=(x,y,w,h,fill)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
  let body="";
  if(Object.hasOwn(solid,name))body=rect(0,0,W,H,solid[name]);
- else if(name==="gradient")body='<defs><linearGradient id="g"><stop stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>'+rect(0,0,W,H,"url(#g)");
- else if(name==="bands")body=Array.from({length:8},(_,i)=>rect(i*200,0,200,H,"#"+Math.round(i*255/7).toString(16).padStart(2,"0").repeat(3))).join("");
+ else if(name==="gradient"){
+  const colors=options.gradientRainbow?RAINBOW:[validColor(options.gradientFirst,"#000000"),validColor(options.gradientSecond,"#ffffff")];
+  body='<defs><linearGradient id="g" color-interpolation="sRGB">'+colors.map((c,i)=>'<stop offset="'+i/(colors.length-1)+'" stop-color="'+c+'"/>').join("")+'</linearGradient></defs>'+rect(0,0,W,H,"url(#g)");
+ }else if(name==="bands"){
+  const c=validColor(options.stepsColor,"#ffffff");
+  body=Array.from({length:8},(_,i)=>rect(i*200,0,200,H,options.stepsRainbow?"#"+hsvToRGB(i*360/8,1,1).map(n=>n.toString(16).padStart(2,"0")).join(""):mixColor("#000000",c,i/7))).join("");
+ }
  else if(name==="checker"){
   const n=50;
-  body='<defs><pattern id="p" width="'+(2*n)+'" height="'+(2*n)+'" patternUnits="userSpaceOnUse">'+rect(0,0,2*n,2*n,"#eee")+rect(0,0,n,n,"#202020")+rect(n,n,n,n,"#202020")+'</pattern></defs>'+rect(0,0,w,h,"url(#p)");
+  body='<defs><pattern id="p" width="'+(2*n)+'" height="'+(2*n)+'" patternUnits="userSpaceOnUse">'+rect(0,0,2*n,2*n,validColor(options.checkerFirst,"#eeeeee"))+rect(0,0,n,n,validColor(options.checkerSecond,"#202020"))+rect(n,n,n,n,validColor(options.checkerSecond,"#202020"))+'</pattern></defs>'+rect(0,0,w,h,"url(#p)");
  }else if(name==="spectrum")body=Array.from({length:8},(_,i)=>rect(i*200,0,200,H,["#17131b","#a72a42","#f6bc39","#f4f3e7","#247d58","#2d73c7","#6744b2","#1b1a22"][i])).join("");
  else return null;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${body}</svg>`;
@@ -43,14 +52,14 @@ export function limitCanvasView(view,stage){
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props);
 export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetScale,showBackdrop,readText,writeText,readScale,writeScale}={}){
  if(document.getElementById("mosaic-canvas-study"))return;
- const defaults={backdrop:"gradient",color:"#61758c",wallpaper:CANVAS_WALLPAPERS[0].url};
+ const defaults={backdrop:"gradient",color:"#61758c",wallpaper:CANVAS_WALLPAPERS[0].url,gradientFirst:"#000000",gradientSecond:"#ffffff",gradientRainbow:false,stepsColor:"#ffffff",stepsRainbow:false,checkerFirst:"#eeeeee",checkerSecond:"#202020"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
  const cfg={...defaults,...saved};
  if(!BACKDROPS.includes(cfg.backdrop)){const old={black:"#000000",charcoal:"#202020",gray:"#808080",white:"#ffffff"};if(old[cfg.backdrop]){cfg.color=old[cfg.backdrop];cfg.backdrop="color";}else cfg.backdrop=defaults.backdrop;}
- cfg.color=hex(cfg.color);if(!CANVAS_WALLPAPERS.some(w=>w.url===cfg.wallpaper))cfg.wallpaper=defaults.wallpaper;
+ cfg.color=hex(cfg.color);for(const k of ["gradientFirst","gradientSecond","stepsColor","checkerFirst","checkerSecond"])cfg[k]=validColor(cfg[k],defaults[k]);for(const k of ["gradientRainbow","stepsRainbow"])cfg[k]=cfg[k]===true;if(!CANVAS_WALLPAPERS.some(w=>w.url===cfg.wallpaper))cfg.wallpaper=defaults.wallpaper;
  const root=make("section",{id:"mosaic-canvas-study"});root.setAttribute("aria-label","Mosaic evaluation backdrop");
  const backdrop=make("select");backdrop.setAttribute("aria-label","Backdrop");
- for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Image",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Custom color",gradient:"Luminance ramp",bands:"Grayscale steps",checker:"Checkerboard",spectrum:"Color boundaries"})[k]}));
+ for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Image",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Flat",gradient:"Luminance",bands:"Steps",checker:"Checkerboard",spectrum:"Color boundaries"})[k]}));
  const label=make("div",{className:"canvas-backdrop-segments"});label.setAttribute("role","group");label.setAttribute("aria-label","Backdrop");
  const segments=BACKDROPS.map((k,i)=>{const b=k==="spectrum"?palette:iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();if(k==="photo")showBackdrop?.();};if(k!=="spectrum")label.append(b);return b;});
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
@@ -66,12 +75,12 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true);
  const lifetime=new AbortController(),signal=lifetime.signal;
  const compact=matchMedia("(max-width:720px)");
- const shortLabels={photo:"Image",color:"Color",gradient:"Ramp",bands:"Steps",checker:"Checker",spectrum:"Spectrum"};
+ const shortLabels={photo:"Image",color:"Flat",gradient:"Luminance",bands:"Steps",checker:"Checker",spectrum:"Spectrum"};
  function syncHeaderLabels(){for(const option of backdrop.options)option.textContent=compact.matches?shortLabels[option.value]:Array.from(inspectorSelect.options).find(o=>o.value===option.value).textContent;}
  compact.addEventListener("change",syncHeaderLabels,{signal});syncHeaderLabels();
  const inspectorLabel=make("label",{className:"canvas-inspector-field"}),inspectorColorLabel=make("label",{className:"canvas-inspector-field"});
  inspectorLabel.append(make("span",{textContent:"Backdrop"}),inspectorSelect);
- inspectorColorLabel.append(make("span",{textContent:"Custom color"}),inspectorColor);
+ inspectorColorLabel.append(make("span",{textContent:"Backdrop colors"}),inspectorColor);
  const reset=make("button",{type:"button",textContent:"Reset backdrop",ariaLabel:"Reset backdrop"});
  const gallery=make("div",{className:"canvas-wallpaper-gallery"});gallery.setAttribute("role","group");gallery.setAttribute("aria-label","Wallpaper images");
  const wallpaperButtons=CANVAS_WALLPAPERS.map(w=>{const b=make("button",{type:"button",title:w.name,ariaLabel:w.name,className:"canvas-wallpaper-card"});const thumbnail=make("img",{src:w.url,alt:"",loading:"lazy",decoding:"async",draggable:false});b.append(thumbnail);b.onclick=()=>{cfg.backdrop="photo";cfg.wallpaper=w.url;sync();};gallery.append(b);return b;});
@@ -87,13 +96,16 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null;
+ const readColors=()=>cfg.backdrop==="gradient"?{kind:"gradient",first:cfg.gradientFirst,second:cfg.gradientSecond,rainbow:cfg.gradientRainbow}:cfg.backdrop==="bands"?{kind:"steps",first:cfg.stepsColor,rainbow:cfg.stepsRainbow}:cfg.backdrop==="checker"?{kind:"checker",first:cfg.checkerFirst,second:cfg.checkerSecond}:{kind:"flat",first:cfg.color};
+ const writeColors=patch=>{const keys=cfg.backdrop==="gradient"?{first:"gradientFirst",second:"gradientSecond",rainbow:"gradientRainbow"}:cfg.backdrop==="bands"?{first:"stepsColor",rainbow:"stepsRainbow"}:cfg.backdrop==="checker"?{first:"checkerFirst",second:"checkerSecond"}:{first:"color"};for(const [k,v] of Object.entries(patch))if(keys[k])cfg[keys[k]]=v;sync();};
+ const pickers=[color,inspectorColor].map(trigger=>mountColorPopover({trigger,read:readColors,write:writeColors,label:"Backdrop colors",signal}));
  function sync(){
-  backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));color.value=inspectorColor.value=cfg.color;colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color";colorChip.style.backgroundColor=cfg.color;
+  backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));const paletteState=readColors();color.value=inspectorColor.value=paletteState.first;colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=!["color","gradient","bands","checker"].includes(cfg.backdrop);inspectorColor.disabled=color.disabled;colorChip.style.background=paletteState.rainbow?"linear-gradient(90deg,"+RAINBOW.join(",")+")":paletteState.second?"linear-gradient(90deg,"+paletteState.first+","+paletteState.second+")":paletteState.first;for(const p of pickers)p.refresh();
   document.body.dataset.canvasBackdrop=cfg.backdrop;
   gallery.hidden=cfg.backdrop!=="photo";inspectorLabel.hidden=cfg.backdrop==="photo";reset.hidden=cfg.backdrop==="photo";
   wallpaperButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(CANVAS_WALLPAPERS[i].url===cfg.wallpaper)));
   const photo=cfg.backdrop==="photo";
-  const next=photo?(cfg.wallpaper===defaults.wallpaper?null:cfg.wallpaper):backdropSVG(cfg.backdrop,cfg.color,innerWidth,innerHeight);
+  const next=photo?(cfg.wallpaper===defaults.wallpaper?null:cfg.wallpaper):backdropSVG(cfg.backdrop,cfg.color,innerWidth,innerHeight,cfg);
   if(next!==sourceKey){sourceKey=next;const token=++revision;
    if(next){
     const candidate=new Image();candidate.crossOrigin="anonymous";
@@ -108,7 +120,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
  for(const n of [backdrop,inspectorSelect])n.onchange=()=>{cfg.backdrop=n.value;sync();};
- for(const n of [color,inspectorColor])n.oninput=n.onchange=()=>{cfg.color=n.value;sync();};
+ for(const n of [color,inspectorColor])n.oninput=n.onchange=()=>{writeColors({first:n.value});};
  reset.onclick=()=>{Object.assign(cfg,defaults);sync();};sync();
  const drawer=document.getElementById("studio-mosaic-drawer"),rail=document.getElementById("canvas-tool-rail");
  // A transparent input surface sits above the GPU specimen, but below
@@ -259,7 +271,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen,{signal});
  window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true,signal});positionSpecimen();
  return ()=>{
-  lifetime.abort();observer.disconnect();attributes.disconnect();specimenObserver.disconnect();if(frame)cancelAnimationFrame(frame);
+  lifetime.abort();for(const p of pickers)p.dispose();observer.disconnect();attributes.disconnect();specimenObserver.disconnect();if(frame)cancelAnimationFrame(frame);
   revision++;image.onload=null;for(const node of [image,root,surface,tools,bottomTint].filter(Boolean))node.remove();
   for(const key of ["--studio-nav-center","--canvas-header-bottom","--canvas-footer-height","--canvas-stage-width","--canvas-stage-height","--canvas-live-center","--canvas-specimen-x","--canvas-specimen-y","--canvas-view-zoom"])document.body.style.removeProperty(key);
   delete document.body.dataset.canvasBackdrop;

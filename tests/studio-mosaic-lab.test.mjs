@@ -285,7 +285,7 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.match(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=Math\.min\(tools\.getBoundingClientRect\(\)\.top,!mobile&&!expanded&&inspector\?inspector\.top:Infinity\)/);assert.match(controls,/canvas-color-channels/);
  });
 
- test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:1\.9;/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=cfg.backdrop!=="color"/);});
+ test("Canvas controls preserve compact icon sizing, a semantic tint switch and the three grid choices",()=>{const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");const c=read("canvas-controls.js"),css=read("canvas-controls.css"),s=read("mosaic-canvas-study.js");assert.match(c,/setAttribute\("role","switch"\)/);assert.match(c,/setAttribute\("aria-checked",String\(t.enabled\)\)/);assert.match(css,/--canvas-rail-inset:5px/);assert.match(css,/--canvas-rail-inset:2px/);assert.match(css,/stroke-width:1\.9;/);assert.match(s,/colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=!\["color","gradient","bands","checker"\].includes\(cfg.backdrop\)/);});
 
 test("Canvas header uses a shared chip geometry and a stable midpoint with an out-of-flow color extension",()=>{
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
@@ -324,4 +324,13 @@ test("Docked inspector collapse preserves width and separates rail selection",()
  assert.doesNotMatch(lab,/heading.textContent=groups/);
  assert.match(css,/--canvas-inspector-collapsed-height:39px/);
  assert.match(css,/translateX\(-50%\);width:58px/);
+});
+
+test("Canvas backdrop modes use authored palette values",async()=>{const {backdropSVG}=await import("../studio/previews/mosaic-canvas-study.js");
+ assert.match(backdropSVG("gradient","#123456",1600,900,{gradientFirst:"#123456",gradientSecond:"#abcdef"}),/#123456.*#abcdef/);
+ assert.match(backdropSVG("gradient","#ffffff",1600,900,{gradientRainbow:true}),/#ff0000.*#00ff00.*#0000ff/);
+ assert.match(backdropSVG("bands","#ffffff",1600,900,{stepsColor:"#ff0000"}),/#000000.*#ff0000/);
+ assert.match(backdropSVG("bands","#ffffff",1600,900,{stepsRainbow:true}),/#ff0000/);
+ const checker=backdropSVG("checker","#ffffff",390,844,{checkerFirst:"#123456",checkerSecond:"#abcdef"});
+ assert.match(checker,/#123456/);assert.match(checker,/#abcdef/);assert.equal(new Set(checker.match(/#[0-9a-f]{6}/g)).size,2);
 });

@@ -212,7 +212,7 @@ try{
     const verifyBackdropHeader=async()=>{
       const read='(()=>{const h=document.getElementById("mosaic-canvas-study"),g=h.querySelector(".canvas-backdrop-segments"),w=document.getElementById("canvas-backdrop-color"),c=w.querySelector("input"),chip=w.querySelector("span"),v=w.querySelector("hr"),rail=document.querySelector("#canvas-tool-rail hr"),b=h.querySelector("[data-backdrop=color]"),s=getComputedStyle(h),vs=getComputedStyle(v),rs=getComputedStyle(rail),r=g.getBoundingClientRect(),hr=h.getBoundingClientRect(),q=w.getBoundingClientRect();return {background:s.backgroundColor,border:s.borderTopWidth,groupBackground:getComputedStyle(g).backgroundColor,hidden:w.hidden,visible:w.getClientRects().length>0,pickerCount:h.querySelectorAll("input[type=color]").length,inside:g.firstElementChild===w&&g.contains(v),left:q.right<=b.getBoundingClientRect().left,separator:[vs.borderLeftWidth,vs.borderLeftColor,vs.height],rail:[rs.borderTopWidth,rs.borderTopColor,rs.width],center:Math.abs(r.x+r.width/2-hr.x-hr.width/2),anchor:r.x+r.width/2,baseWidth:r.width,fits:q.left>=hr.left+36&&r.right<=h.querySelector("#canvas-header-reset").getBoundingClientRect().left,chip:getComputedStyle(chip).backgroundColor,disabled:c.disabled}})()';
       let v=await evalJS(read);
-      assert.ok(v.hidden&&!v.visible&&v.disabled&&v.pickerCount===1&&v.inside,JSON.stringify(v));
+      assert.ok(v.pickerCount===1&&v.inside,JSON.stringify(v));
       assert.deepEqual([v.background,v.border,v.groupBackground],["rgba(0, 0, 0, 0)","0px","rgb(39, 39, 42)"]);
       const baseline=v;
       await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=color]").click()');

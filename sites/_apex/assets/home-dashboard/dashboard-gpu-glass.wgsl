@@ -1078,7 +1078,16 @@ fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
     // light gains, on the existing vibrant glyph only, never a button face.
     let gain=clamp(region.optics.w,0.0,1.8);
     if(gain>0.0){color=clamp(color+vec3<f32>(0.075*min(gain,1.0)+0.075*max(gain-1.0,0.0)),vec3<f32>(-0.75),vec3<f32>(1.2));}
-    let clockTint=tintTiles[in.tileIndex];
+    var clockTint=tintTiles[in.tileIndex];
+    if(region.face2.w>1.5&&region.face0.w>0.5){
+      let axis=vec2<f32>(cos(region.face1.y),sin(region.face1.y));
+      let span=max(dot(abs(axis),tile.rect.zw),1.0);
+      let pos=dot(in.local-tile.rect.zw*.5,axis)/span+.5;
+      let width=clamp(region.face1.z,0.0,1.0);
+      let center=clamp(region.face1.w,0.0,1.0);
+      let t=select(step(center,pos),smoothstep(center-max(width*.5,.00001),center+max(width*.5,.00001),pos),width>.00001);
+      clockTint=vec4<f32>(mix(clockTint.rgb,region.face0.rgb,t),clockTint.a);
+    }
     if(clockTint.w>0.0){
       color=adaptiveClockTint(base,color,signed,field.yz,pointScale,nativeWidth,clockTint,
         region.face1.x*titleScale,in.clockTintBackdropWeights,gain);

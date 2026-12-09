@@ -985,6 +985,13 @@ async function initialize(){
       // transform applied by the shader. No extra style read if untinted.
       const clockSlot=tileCount+i;
       regionData[clockSlot*REGION_FLOATS+19]=rendererProfile.regionTag(node,document.body);
+      // Canvas-only spatial pigment inputs in unused clock region lanes.
+      const tintGradient=node.hasAttribute("data-canvas-specimen")&&node.__studioMosaic?.tint;
+      if(tintGradient?.enabled&&tintGradient.dual){
+        const at=clockSlot*REGION_FLOATS,other=resolveClockTint(tintGradient.second);
+        regionData.set([...other.rgb,1],at+8);
+        regionData.set([tintGradient.angle*Math.PI/180,tintGradient.strength,tintGradient.depth],at+13);
+      }
       if(node.hasAttribute("data-glass-text")&&tintData[clockSlot*4+3]>0){
         const size=Number.parseFloat((framePaneGeometry.get(node)?.style||getComputedStyle(node)).fontSize);
         regionData[clockSlot*REGION_FLOATS+12]=Number.isFinite(size)?size:0;
