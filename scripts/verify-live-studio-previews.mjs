@@ -24,7 +24,7 @@ const chrome=spawn(binary,[...(process.env.DOFINANCES_SMOKE_HEADFUL==="1"?[]:["-
   // The production homepage deliberately hides glass on unsupported GPUs.
   // Linux CI has no physical GPU; explicitly use Chromium's real software
   // WebGPU adapter rather than bypassing the production startup contract.
-  ...(process.platform==="linux"?["--enable-unsafe-webgpu","--use-webgpu-adapter=swiftshader",
+  ...(process.env.DOFINANCES_SMOKE_NO_GPU==="1"?["--disable-webgpu"]:process.platform==="linux"?["--enable-unsafe-webgpu","--use-webgpu-adapter=swiftshader",
     "--use-angle=swiftshader","--enable-unsafe-swiftshader"]:["--enable-unsafe-webgpu"]),
   ...(["themes-lp26","detail-artwork"].includes(process.env.DOFINANCES_SMOKE_TARGET)?["--disable-features=BackForwardCache"]:[]),
   "--no-first-run","--remote-debugging-port=0","--window-size=1280,940",
@@ -83,7 +83,50 @@ try{
   };
   const touch=(type,x,y,timestamp)=>cmd("Input.dispatchTouchEvent",{type,...(timestamp===undefined?{}:{timestamp}),touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
-  if(process.env.DOFINANCES_SMOKE_TARGET==="detail-artwork"){
+  if(process.env.DOFINANCES_SMOKE_TARGET==="template-header"){
+    const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
+    const cpu=process.env.DOFINANCES_SMOKE_NO_GPU==="1";
+    await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
+    await until('!!document.querySelector("[data-project-detail=project-template].is-settled")',"Template route mounted",360);
+    const layout='(()=>{const t=document.querySelector("[data-project-detail-clock]"),lines=[...t.querySelectorAll(".project-showcase-title-line")],b=document.querySelector(".project-detail-badges"),br=b.getBoundingClientRect(),r=lines.map(n=>n.getBoundingClientRect()),size=parseFloat(getComputedStyle(t).fontSize);return {base:size,ratios:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)/size),transforms:lines.map(n=>getComputedStyle(n).transform),aligned:r.every(x=>Math.abs(x.left-br.left)<.5),stacked:r[0].bottom<=r[1].top+.5&&r[1].bottom<=br.top+.5,fit:r[1].right<=innerWidth+.5};})()';
+    function verifyTitle(q){
+      assert.deepEqual(q.transforms,["none","none"]);assert.ok(q.aligned&&q.stacked&&q.fit,JSON.stringify(q));
+      assert.ok(Math.abs(q.ratios[0]-.75)<.0001&&Math.abs(q.ratios[1]-2)<.0001,JSON.stringify(q));
+    }
+    await until('!!document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredFont',"Actual font measured");
+    verifyTitle(await evalJS(layout));
+    if(cpu){
+      await until('!!document.getElementById("global-menu").hasAttribute("data-studio-topbar-cpu-ready")',"Real LP26 CPU header",360);
+      const receipt=await evalJS("window.__dashboardWebGPU.projectTemplateTopbarCPU");
+      assert.equal(receipt.tag,10);assert.deepEqual(receipt.tint,[0,0,0,1]);assert.ok(receipt.range[1]>50,"CPU output is not black");
+    }else{
+      await waitGPU("Studio linked GPU shader compiled",360);
+      await until('!!window.__dashboardWebGPU?.projectTemplateHeaderReadback?.rows?.length',"Actual header GPU pixels",360);
+      const pixels=await evalJS("window.__dashboardWebGPU.projectTemplateHeaderReadback.rows");
+      assert.ok(pixels.every(p=>p[3]===255),"Header is opaque");
+      assert.ok(Math.max(...pixels.flatMap(p=>p.slice(0,3)))>50,"GPU header is not black");
+      const receipt=await evalJS("window.__dashboardWebGPU.projectTemplateTopbar");
+      assert.equal(receipt.tag,10);assert.deepEqual(receipt.tint,[0,0,0,1]);assert.equal(receipt.shape,"infinite-horizontal-strip");
+      await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===1',"Shared search face");
+    }
+    const header='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {x:r.x,y:r.y,w:r.width,h:r.height,line:l.top,lineHeight:l.height,position:getComputedStyle(b).position};})()';
+    const initial=await evalJS(header);assert.equal(initial.y,0);assert.equal(initial.h,44);assert.equal(initial.line,"46px");assert.equal(initial.lineHeight,"2px");assert.equal(initial.position,"fixed");
+    for(const y of [120,240,0]){
+      await evalJS('document.getElementById("public-route-content").scrollTop='+y);
+      await until('Math.abs(document.getElementById("public-route-content").scrollTop-'+y+')<2',"Template scroll "+y);
+      assert.deepEqual(await evalJS(header),initial);
+    }
+    if(!cpu){
+      await evalJS('document.querySelector("[data-studio-template-search]").click()');
+      await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===2',"Shared expanded input");
+      await evalJS('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+      await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===1',"Shared collapsed input");
+    }
+    await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="390"',"Compact title measured",360);
+    verifyTitle(await evalJS(layout));
+    console.log("PASS: "+(cpu?"CPU":"GPU")+" active black-tinted glass, actual font sizes, stationary header and responsive title");
+  }else if(process.env.DOFINANCES_SMOKE_TARGET==="detail-artwork"){
     const studio=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     const apex=process.env.APEX_PREVIEW_ORIGIN||"https://dofinances.com";
     const requireGPU=process.env.DOFINANCES_SMOKE_REQUIRE_GPU!=="0";

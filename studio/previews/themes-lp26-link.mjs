@@ -202,22 +202,16 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
     let t=select(step(center,pos),smoothstep(center-max(width*.5,.00001),center+max(width*.5,.00001),pos),width>.00001);
     localTint=vec4<f32>(mix(localTint.rgb,region.face0.rgb,t),localTint.a);
   }`);
- // The header uses the same window endpoint and tint stage as Canvas.
- // Its analytic field has no left/right boundary or corner normal.
- host=once(host,"fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{",`fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{
-  if(tiles[in.tileIndex].properties.y==-10.0){
-   let h=state.viewport.y;
-   let y=in.local.y;
-   let signed=max(-y,y-h);
-   let normal=vec2<f32>(0.0,select(-1.0,1.0,y>h*.5));
-   let extent=vec2<f32>(state.viewport.x,state.fit.w);
-   let uv=in.position.xy/extent;
-   let scale=h/48.0;
-   let q=lpWindowQuery(10.0,signed,normal,uv,extent,scale);
-   let color=lpWindowTint(lpAir_evaluate(q).rgba.rgb,tintTiles[in.tileIndex]);
-   let coverage=nativeHalf1(clamp(0.5-signed,0.0,1.0));
-   return vec4<f32>(color,coverage);
-  }`);
+ // Only geometry differs from a Canvas window. No early return around
+ // derivatives; the existing window material and coverage own the rest.
+ host=once(host,"  if(glassTitle){\n    var glyph:vec4<f32>;",`  if(tile.properties.y==-10.0){
+    let h=tile.rect.w;
+    let y=in.local.y;
+    let signed=max(-y,y-h);
+    let normal=vec2<f32>(0.0,select(-1.0,1.0,y>h*.5));
+    field=vec3<f32>(signed,normal);
+  }else if(glassTitle){
+    var glyph:vec4<f32>;`);
  host=once(host,"color=clearTint(color,localTint,filmStrength);","if(region.face2.w>2.5){color=lpWindowTint(color,localTint);}else{color=clearTint(color,localTint,filmStrength);}");
  // Replace the legacy icon color evaluation for both artwork icons and
  // landing mosaics. Keep the host's independent vector coverage and haze.

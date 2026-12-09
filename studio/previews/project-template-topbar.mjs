@@ -26,8 +26,8 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
  const buffer=(bytes,uniform=false)=>device.createBuffer({size:bytes,usage:(uniform?GPUBufferUsage.UNIFORM:GPUBufferUsage.STORAGE)|GPUBufferUsage.COPY_DST});
  const globals=buffer(continuous?112:96,true),tile=buffer(80),tint=buffer(16),material=buffer(64),region=buffer(96),icons=buffer(240);
  device.queue.writeBuffer(tint,0,new Float32Array(TEMPLATE_TOPBAR_WINDOW.tint));
- device.queue.writeBuffer(material,0,new Float32Array(16));
- device.queue.writeBuffer(region,0,new Float32Array(24));
+ const headerMaterial=new Float32Array(16);headerMaterial[0]=1;device.queue.writeBuffer(material,0,headerMaterial);
+ const headerRegion=new Float32Array(24);headerRegion[19]=TEMPLATE_TOPBAR_WINDOW.tag;
  device.queue.writeBuffer(icons,0,new Float32Array(60));
  // Two original Projects Clear control instances, using the actual CSS
  // dimensions and live morph geometry. Their source is the completed header,
@@ -48,11 +48,11 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
  }
  const sourceCanvas=document.createElement("canvas");
  const image=new Image();image.decoding="async";image.addEventListener("load",wake);image.src="/assets/project-art/bootscript-holsoe-still-life.v1.webp";
- let source=null,upload=null,sourceView=null,sourceKey="",frameKey="",group=null,attachment=null,lastPipeline=null;
+ let source=null,upload=null,sourceView=null,sourceKey="",frameKey="",group=null,attachment=null,lastPipeline=null,readbackKey="";
  function releaseSource(){
   releaseHeader();source?.destroy();upload?.destroy();source=null;upload=null;sourceView=null;sourceKey="";group=null;sourceCanvas.width=sourceCanvas.height=0;
  }
- function hide(){canvas.hidden=true;delete bar.dataset.studioTopbarGlassReady;delete bar.dataset.studioTopbarSearchReady;frameKey="";releaseSource();attachment?.destroy();attachment=null;}
+ function hide(){canvas.hidden=true;delete bar.dataset.studioTopbarGlassReady;delete bar.dataset.studioTopbarSearchReady;frameKey="";readbackKey="";releaseSource();attachment?.destroy();attachment=null;}
  function draw(encoder,{pipeline,compositePipeline,entries,dpr,sourceDpr,audit}){
   const hero=document.querySelector('[data-project-detail="project-template"] [data-project-detail-hero]');
   if(!hero||!image.complete||!image.naturalWidth)return;
@@ -109,6 +109,7 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
    attachment?.destroy();attachment=device.createTexture({size:[w,h],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   }
   const t=new Float32Array(20);t.set([0,0,w,h,0,-10,0,6]);t[18]=1;device.queue.writeBuffer(tile,0,t);
+  headerRegion[12]=height/TEMPLATE_TOPBAR_WINDOW.referenceHeight;device.queue.writeBuffer(region,0,headerRegion);
   const u=new Float32Array(continuous?28:24);u.set([w,h,1,dpr]);u[7]=extent*dpr;u[17]=1;
   if(continuous){u[20]=w;u[21]=h;}
   device.queue.writeBuffer(globals,0,u);
@@ -134,6 +135,15 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   draw.setPipeline(displayCopyPipeline);draw.setBindGroup(0,headerCopy);draw.draw(3);
   if(count){draw.setPipeline(pipeline);draw.setBindGroup(0,searchGroup);draw.draw(6,2);}
   draw.end();
+  if(offscreen&&readbackKey!==geometryKey){
+   readbackKey=geometryKey;
+   const sample=device.createBuffer({size:256*h,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+   encoder.copyTextureToBuffer({texture:attachment,origin:[Math.floor(w*.5),0]},{buffer:sample,bytesPerRow:256,rowsPerImage:h},[1,h]);
+   queueMicrotask(()=>sample.mapAsync(GPUMapMode.READ).then(()=>{
+    const bytes=new Uint8Array(sample.getMappedRange()),rows=Array.from({length:h},(_,y)=>Array.from(bytes.subarray(y*256,y*256+4)));
+    audit.projectTemplateHeaderReadback={rows,format};sample.unmap();sample.destroy();
+   },error=>{sample.destroy();audit.projectTemplateHeaderReadbackError=String(error);}));
+  }
   canvas.hidden=false;bar.dataset.studioTopbarGlassReady="canvas-window";
   if(count)bar.dataset.studioTopbarSearchReady="shared-projects-glass";else delete bar.dataset.studioTopbarSearchReady;
   audit.projectTemplateSearch=count?{pipeline:"shared-webgpu-glassPipeline",material:"public-projects-clear",source:"completed header mip chain",instances:count}:null;

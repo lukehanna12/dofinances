@@ -67,6 +67,9 @@ jobs:
       - name: Package public Studio previews and Canvas
         run: bash scripts/ci/steps/package-studio.sh
 
+      - name: Qualify actual Studio header and font rendering before deployment
+        run: bash scripts/ci/steps/verify-template-header.sh
+
       - name: Save exact Studio Pages distribution
         shell: bash
         run: |

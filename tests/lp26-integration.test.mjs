@@ -93,10 +93,10 @@ test("qualified package serves both origins; all Studio routes use the qualified
   const shader=await rendererProfile.link(readFileSync(join(studio,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),{device:{},continuous:false,audit});
   const fragment=shader.slice(shader.indexOf("fn fsGlass("),shader.indexOf("var<private> lpSourceRaw"));
   assert.match(fragment,/base=lpThemeClockBase\(/);
-  assert.match(fragment,/lpWindowQuery\(10\.0,signed,normal,uv,extent,scale\)/);
+  assert.match(fragment,/if\(tile\.properties\.y==-10\.0\)\{[\s\S]*?field=vec3<f32>\(signed,normal\);\s*\}else if\(glassTitle\)/);
   assert.match(fragment,/let signed=max\(-y,y-h\)/);
   assert.match(fragment,/let normal=vec2<f32>\(0\.0,select\(-1\.0,1\.0,y>h\*\.5\)\)/);
-  assert.match(fragment,/lpWindowTint\(lpAir_evaluate\(q\)\.rgba\.rgb,tintTiles/);
+  assert.doesNotMatch(fragment.slice(fragment.indexOf("if(tile.properties.y==-10.0)"),fragment.indexOf("}else if(glassTitle)")),/return|fwidth/);
   assert.match(fragment,/if\(region\.face2\.w>2\.5\)\{color=lpWindowTint\(color,localTint\)/);
   assert.match(shader,/fn lpWindowTint[^\n]+clearTint\(color,pigment,0\.60\)/);
   assert.match(shader,/if\(windowTag>2\.5\)\{q=lpWindowQuery\(/);
