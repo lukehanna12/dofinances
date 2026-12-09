@@ -89,7 +89,7 @@ const profile=mkdtempSync(join(tmpdir(),"dof-hover-release-"));
 let chrome,socket;
 try{
   assert.ok(binary,"Chrome required");
-  chrome=spawn(binary,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--no-first-run","--enable-unsafe-webgpu",...(process.platform==="linux"?["--use-webgpu-adapter=swiftshader","--use-angle=swiftshader","--enable-unsafe-swiftshader"]:[]),"--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+  chrome=spawn(binary,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--no-first-run","--enable-unsafe-webgpu",...(process.platform==="linux"?["--use-webgpu-adapter=swiftshader","--use-angle=swiftshader","--enable-unsafe-swiftshader"]:[]),"--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore",detached:true});
   const portFile=join(profile,"DevToolsActivePort");
   for(let i=0;i<120&&!existsSync(portFile);i++){if(chrome.exitCode!==null)throw Error("CI_BROWSER_STARTUP: Chrome exited");await sleep(100);}
   assert.ok(existsSync(portFile),"CI_BROWSER_STARTUP: DevTools unavailable");
@@ -167,15 +167,19 @@ try{
     console.log("PASS "+path+" real WebGPU renderer, "+(frames.length-exit)+" release frames, "+samples+" non-increasing shader light comparisons; paired shader pixels: "+lit.changed+" changed channels during hover, "+darkPixels.changed+" after release");
 }finally{
   socket?.close();
-  if(chrome&&chrome.exitCode===null){
-    // Don't let Chrome's graceful shutdown drain the authenticated
-    // renderer's software-GPU submission backlog before starting Home.
-    const exited=new Promise(ok=>chrome.once("exit",ok));
-    chrome.kill();
+  if(chrome?.pid){
+    // Chrome's browser process can exit before its GPU and renderer
+    // children finish writing the profile. Own a separate process group
+    // and terminate that entire group before removing the temporary files.
+    const signalGroup=signal=>{try{process.kill(-chrome.pid,signal);}catch(e){if(e.code!=="ESRCH")throw e;}};
+    const exited=chrome.exitCode!==null||chrome.signalCode!==null?Promise.resolve():new Promise(ok=>chrome.once("exit",ok));
+    signalGroup("SIGTERM");
     await Promise.race([exited,sleep(1500)]);
-    if(chrome.exitCode===null&&chrome.signalCode===null){chrome.kill("SIGKILL");await exited;}
+    signalGroup("SIGKILL");
+    await exited;
+    await sleep(250);
   }
-  rmSync(profile,{recursive:true,force:true,maxRetries:3});
+  rmSync(profile,{recursive:true,force:true,maxRetries:15,retryDelay:200});
 }
 }
 try{
