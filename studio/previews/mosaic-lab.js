@@ -171,10 +171,16 @@ export function mountCanvasLab(){
  drawer.addEventListener("change",persist);
  drawer.addEventListener("focusout",persist);
 
- let lastTypography=null,lastLayoutScale=null;
+ let lastTypography=null,lastLayoutScale=null,lastGlassStyle=null;
  function apply(layoutChanged=false){
   const v=resolvedState({action:{rest:model}},"action","rest",{});
   const paint=interpolateState(v,v,1);
+  const isClock=model.glass.style==="clock",shapeChanged=lastGlassStyle!==model.glass.style;
+  specimen.dataset.canvasGlassStyle=model.glass.style;
+  specimen.setAttribute("data-glass-material",isClock?"clock-text":model.glass.style);
+  if(isClock)specimen.setAttribute("data-glass-text","clock-text");else specimen.removeAttribute("data-glass-text");
+  if(!isClock)specimen.removeAttribute("data-glass-text-ready");
+  lastGlassStyle=model.glass.style;
   const grid=GRID_COUNTS.includes(Number(v.fields.grid))?Number(v.fields.grid):1;
   const text=String(v.fields.text);
   if(specimen.dataset.canvasText!==text||Number(specimen.dataset.canvasGrid)!==grid){
@@ -188,7 +194,7 @@ export function mountCanvasLab(){
    for(const [key,value] of Object.entries({"font-size":v.fields.size+"px","font-family":v.fields.font,"font-weight":v.fields.bold?Math.min(950,Math.max(700,Number(v.fields.weight)+200)):v.fields.weight,"font-style":v.fields.italic?"italic":"normal","text-decoration-line":v.fields.underline?"underline":"none","--canvas-underline":v.fields.underline?"1":"0","--studio-embolden":"0"}))specimen.style.setProperty(key,String(value),"important");
    lastTypography=typography;
   }
-  if(typographyChanged||layoutChanged||lastLayoutScale!==v.fields.scale){
+  if(typographyChanged||shapeChanged||layoutChanged||lastLayoutScale!==v.fields.scale){
    const bodyStyle=getComputedStyle(document.body);
    const stageWidth=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-width"))||innerWidth;
    const stageHeight=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-height"))||innerHeight;
@@ -405,7 +411,7 @@ export function mountCanvasLab(){
  const glassNote=el("small",{className:"canvas-glass-note"});
  glassPanel.append(glassNote);glass.append(glassPanel);
  painters.push(()=>{for(const {b,key,value} of glassButtons){b.setAttribute("aria-pressed",String(model.glass[key]===value));b.disabled=key!=="style"&&model.glass.style==="clock";}
-  glassNote.textContent=model.glass.style==="clock"?"Original clock glass. Choose Clear or Regular to compare window states.":"LP26 captured window material · live backdrop.";
+  glassNote.textContent=model.glass.style==="clock"?"Original clock glass. Choose Clear or Regular to compare window states.":"LP26 capsule · live backdrop. Typography is retained for Clock.";
  });
  // The detached inspector has no Canvas perimeter; retain its tint access.
  if(popped){

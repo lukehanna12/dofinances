@@ -17,13 +17,15 @@ export async function packageLP26(output){
   const packageApi=await import(pathToFileURL(join(dir,"web/index.mjs")));
   // Preserve the package's eight captured native window endpoints verbatim.
   const windowProfiles=api=>["clear","regular"].flatMap(style=>[false,true].flatMap(active=>["dark","light"].map(scheme=>{
-   const {uniforms,bleed}=api.nativeWindowCapturedBinding({style,active,scheme});
-   return {style,active,scheme,uniforms,bleed};
+   const {uniforms,bleed,size}=api.nativeWindowCapturedBinding({style,active,scheme});
+   const surface=api.glassEffect({rect:[0,0,...size],glass:new api.Glass({style,scheme}),shape:"capsule",windowActive:active});
+   if(surface.geometry.width!==240||surface.geometry.height!==48||surface.geometry.renderMode!==6)throw Error("Canvas window capsule geometry changed");
+   return {style,active,scheme,uniforms,bleed,geometry:surface.geometry};
   })));
   const windows=windowProfiles(packageApi);
   const prelinked=typeof packageApi.linkPortableFragmentKernels==="function";
   const receipt={version:release.version,sourceCommit:release.sourceCommit};
-  const header="export const release="+JSON.stringify(receipt)+";\nexport const prelinked="+JSON.stringify(prelinked)+";\n";
+  const header="export const release="+JSON.stringify(receipt)+";\nexport const prelinked="+JSON.stringify(prelinked)+";\nexport const windowGeometry="+JSON.stringify(windows.map(w=>w.geometry))+";\n";
   let module;
   if(prelinked){
     const kernels=packageApi.linkPortableFragmentKernels(readFileSync(join(dir,"browser/air-optics.wgsl"),"utf8"),readFileSync(join(dir,"browser/native-appearance.wgsl"),"utf8"),{optimize:true});

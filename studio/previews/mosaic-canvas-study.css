@@ -27,3 +27,12 @@ body[data-mosaic-popout=true] #mosaic-canvas-study{display:none}
 @media(pointer:coarse){#mosaic-canvas-study :is(select,input){height:34px}}
 
 body[data-canvas-backdrop=photo] #mosaic-canvas-backdrop{object-fit:cover}
+
+/* Window specimens are independent analytic shape surfaces.
+   240 x 48 points is the pinned native window binding's observed capsule.
+   Text remains in the model, not in the window's optical mask. */
+body.public-home[data-studio-canvas=true] .dashboard-home .cta6-bottom-action>[data-canvas-specimen]:is([data-canvas-glass-style=clear],[data-canvas-glass-style=regular]){
+ width:240px!important;height:48px!important;border-radius:24px!important;
+ color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;
+}
+body[data-studio-canvas=true] [data-canvas-specimen]:is([data-canvas-glass-style=clear],[data-canvas-glass-style=regular])>span{visibility:hidden!important}

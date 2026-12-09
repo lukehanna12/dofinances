@@ -105,7 +105,7 @@ fn lpThemeFace(rgb:vec3<f32>,dark:bool)->vec3<f32>{
  q.lanes[7]=vec4<f32>(0.0,0.0,1.0,0.0);
  return lpAppearance_vibrant(q).rgba.rgb;
 }
-fn lpThemeSurface(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,amount:f32,height:f32,outerAmount:f32,outerHeight:f32,blur:f32,dimension:f32,profile:MaterialProfile,regular:bool,dark:bool,raw:bool,edgeLight:f32)->vec3<f32>{
+fn lpThemeSurface(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,amount:f32,height:f32,outerAmount:f32,outerHeight:f32,blur:f32,dimension:f32,profile:MaterialProfile,regular:bool,dark:bool,raw:bool,edgeLight:f32,windowTag:f32,windowScale:f32)->vec3<f32>{
  let s=select(scale,${continuous?"referenceDensity()":"1.0"},!regular);
  var q=lpAirQuery(signed,normal,uv,extent,scale,amount,height,blur,dimension,regular);
  q.distances=vec4<f32>(min(-1.001*s/scale,-.5*dimension/scale),-s/scale,0.0,0.0);
@@ -117,7 +117,9 @@ fn lpThemeSurface(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scal
  }
  lpSourceCanvas=false;lpSourceRaw=raw;lpSourceBias=select(0.0,profile.optics.w,regular);
  if(regular){q.face0=profile.face0;q.face1=profile.face1;q.face2=profile.face2;}
+ if(windowTag>2.5){q=lpWindowQuery(windowTag,signed,normal,uv,extent,scale*max(windowScale,.0001));}
  let c=lpAir_evaluate(q).rgba.rgb;
+ if(windowTag>2.5){return c;}
  if(regular){return clamp(c+vec3<f32>(edgeLight*.75),vec3<f32>(0.0),vec3<f32>(1.0));}
  return lpThemeFace(clamp(c+vec3<f32>(edgeLight),vec3<f32>(0.0),vec3<f32>(1.0)),dark);
 }
@@ -126,7 +128,7 @@ fn lpThemeSurface(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scal
  const n=k=>Number(c[k]).toFixed(12);
  const text=`
 ${clockMatrices(clock)}
-fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,profile:MaterialProfile,canvas:bool,rawArtwork:bool,windowTag:f32)->vec3<f32>{
+fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32,profile:MaterialProfile,canvas:bool,rawArtwork:bool)->vec3<f32>{
  let d=clamp(signed/scale,${n("element.contentsOneValueDistance")},${n("element.contentsZeroValueDistance")});
  var q=lpAirQuery(d*scale,normal,uv,extent,scale,${n("background.inputInnerRefractionAmount")}*scale,${n("background.inputInnerRefractionHeight")}*scale,1.2,48.0*scale,false);
  if(canvas){q.lens.x*=studioValue(5u,1.0);q.lens.y*=max(.05,studioValue(6u,1.0));}
@@ -141,8 +143,6 @@ fn lpThemeClockBase(signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,sc
  // and Canvas sample the live scene/mosaic source, not that capture.
  lpSourceCanvas=canvas;lpSourceRaw=rawArtwork&&!canvas;
  lpSourceBias=select(profile.optics.w,profile.optics.w${continuous?"":"-1.0"},lpSourceRaw);
- // Keep one expensive package evaluator call for both the clock and window material routes.
- if(windowTag>2.5){q=lpWindowQuery(windowTag,signed,normal,uv,extent,scale);}
  return lpAir_evaluate(q).rgba.rgb;
 }
 fn lpClockVibrant(rgb:vec3<f32>,alpha:f32,which:u32,limit:f32)->vec3<f32>{
@@ -171,7 +171,7 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
  // qualified package, including the lower mosaic and Home glyphs. Keep
  // host geometry, compositing, custom pigment and motion outside it.
  host=once(host,"let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);",
- "let base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5,region.face2.w);");
+ "let base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5);");
  const vibrancy=/color=clockTextVibrancy\(base,signed,field.yz,pointScale,(\w+)\);/;
  const match=host.match(vibrancy);if(!match)throw Error("Missing clock composition");
  host=once(host,match[0],"if(region.face2.w>2.5){color=base;}else{color=lpThemeClockVibrancy(base,signed,field.yz,pointScale,"+match[1]+",region.face2.w>1.5);}");
@@ -186,7 +186,20 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
  const materialEnd=host.indexOf("\n  // Back button, card",materialStart);
  if(materialStart<0||materialEnd<0)throw Error("Missing legacy material branches");
  host=host.slice(0,materialStart)+
- "}else{\n    color=lpThemeSurface(signed,field.yz,baseUV+shiftUV,backdropExtent,pointScale,innerAmount,1.0/max(innerInvHeight,.000001),outerAmount,1.0/max(outerInvHeight,.000001),select(tile.properties.z,region.params.y,split),d,profile,regular,darkFace,split,edge+pointerLight);\n  }"+host.slice(materialEnd);
+ "}else{\n    color=lpThemeSurface(signed,field.yz,select(baseUV+shiftUV,baseUV,region.face2.w>2.5),backdropExtent,pointScale,innerAmount,1.0/max(innerInvHeight,.000001),outerAmount,1.0/max(outerInvHeight,.000001),select(tile.properties.z,region.params.y,split),d,profile,regular,darkFace,split,edge+pointerLight,region.face2.w,region.face1.x);\n  }"+host.slice(materialEnd);
+ // Window shapes have their own surface route, never the clock tint or
+ // glyph field. The existing explicit user pigment control is composited
+ // over the package material, including the user-authored dual-color split.
+ host=once(host,"let localTint=tintTiles[in.tileIndex];",`var localTint=tintTiles[in.tileIndex];
+  if(region.face2.w>2.5&&region.face0.w>0.5){
+    let axis=vec2<f32>(cos(region.face1.y),sin(region.face1.y));
+    let span=max(dot(abs(axis),tile.rect.zw),1.0);
+    let pos=dot(in.local-tile.rect.zw*.5,axis)/span+.5;
+    let width=clamp(region.face1.z,0.0,1.0);
+    let center=clamp(region.face1.w,0.0,1.0);
+    let t=select(step(center,pos),smoothstep(center-max(width*.5,.00001),center+max(width*.5,.00001),pos),width>.00001);
+    localTint=vec4<f32>(mix(localTint.rgb,region.face0.rgb,t),localTint.a);
+  }`);
  // Replace the legacy icon color evaluation for both artwork icons and
  // landing mosaics. Keep the host's independent vector coverage and haze.
  const iconStart=host.indexOf("  let inner=",host.indexOf("fn composeGlassSilhouette("));

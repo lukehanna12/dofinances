@@ -44,7 +44,7 @@ test("qualified package serves both origins; all Studio routes use the qualified
   for(const path of ["/landing-page","/canvas","/project-template","/themes"]){
    assert.equal(rendererProfile.requiresLinkedOptics({dataset:{}},path,""),true,path);
   }
-  const {loadKernels}=await import(pathToFileURL(join(studio,"assets/home-dashboard/studio-lp26-kernels.js")));
+  const {loadKernels,windowGeometry}=await import(pathToFileURL(join(studio,"assets/home-dashboard/studio-lp26-kernels.js")));
   const {windows}=await loadKernels();
   assert.equal(windows.length,8);
   const {canvasGlassTag,normalizeCanvasGlass,freshSpecimen}=await import("../studio/previews/mosaic-lab.js");
@@ -55,6 +55,11 @@ test("qualified package serves both origins; all Studio routes use the qualified
    assert.deepEqual(uniforms,JSON.parse(JSON.stringify(native.uniforms)));
    assert.deepEqual(bleed,JSON.parse(JSON.stringify(native.bleed)));
    assert.equal(canvasGlassTag({style,scheme,active}),i+3);
+   const surface=lib.glassEffect({rect:[0,0,...native.size],glass:new lib.Glass({style,scheme}),shape:"capsule",windowActive:active});
+   assert.deepEqual(windowGeometry[i],JSON.parse(JSON.stringify(surface.geometry)));
+   assert.equal(windowGeometry[i].renderMode,6);
+   assert.equal(windowGeometry[i].radius,24);
+   assert.deepEqual(rendererProfile.canvasWindowSurface({hasAttribute:k=>k==="data-canvas-specimen",dataset:{canvasGlassTag:String(i+3)}}),windowGeometry[i]);
    assert.equal(rendererProfile.regionTag({hasAttribute:k=>k==="data-canvas-specimen",dataset:{canvasGlassTag:String(i+3)}},{}),i+3);
   }
   const audit={};
@@ -62,6 +67,7 @@ test("qualified package serves both origins; all Studio routes use the qualified
   const fragment=shader.slice(shader.indexOf("fn fsGlass("),shader.indexOf("var<private> lpSourceRaw"));
   assert.match(fragment,/base=lpThemeClockBase\(/);
   assert.match(shader,/if\(windowTag>2\.5\)\{q=lpWindowQuery\(/);
+  assert.match(fragment,/lpThemeSurface\([^;]+region\.face2\.w,region\.face1\.x\)/);
   assert.match(fragment,/color=lpThemeClockVibrancy\(/);
   assert.match(fragment,/color=lpThemeSurface\(/);
   assert.doesNotMatch(fragment.slice(0,fragment.indexOf("fn studioDensity(")),/\b(?:clockTextBase|clockTextVibrancy|regularFace|clearFace)\s*\(/);

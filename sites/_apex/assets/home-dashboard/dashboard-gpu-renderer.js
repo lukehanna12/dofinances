@@ -220,7 +220,7 @@ function authPaneMaterialTag(node){
   return -2;
 }
 function authPaneTint(node,scheme){
-  if(node.hasAttribute("data-glass-text"))return resolveClockTint(node.dataset.clockTint);
+  if(node.hasAttribute("data-glass-text")||rendererProfile.canvasWindowSurface?.(node))return resolveClockTint(node.dataset.clockTint);
   if(node.hasAttribute("data-glass-dropdown"))return tintParameters("none",undefined,scheme);
   if(node.hasAttribute("data-home-cta-glass")){
     // The same computed CSS transition value drives tint and scale timing.
@@ -876,7 +876,7 @@ async function initialize(){
       "home-cta":node.dataset.publicProjectGlass?
       "project-"+node.dataset.publicProjectGlass:node.hasAttribute("data-auth-glass-card")?
       "card":node.hasAttribute("data-auth-glass-submit")?"submit":"neutral");
-    const liveTints=panes.map(node=>node.hasAttribute("data-glass-text")?
+    const liveTints=panes.map(node=>node.hasAttribute("data-glass-text")||rendererProfile.canvasWindowSurface?.(node)?
       JSON.stringify(node.dataset.clockTint??""):node.hasAttribute("data-home-cta-glass")?
       (framePaneGeometry.get(node)?.style||getComputedStyle(node)).getPropertyValue("--home-cta-tint").trim():"").join(",");
     const key=value.name+"|"+value.opacity+"|"+value.scheme+"|"+tileCount+
@@ -1154,6 +1154,10 @@ async function initialize(){
           lanes.set([0,0,studioClock.width,studioClock.height,dpr],0);lanes[19]=studioClock.vector.index;lanes[5]=1;
         }
         if(referenceActive&&owner===glyphMaskOwner&&glyphVectorIndex)referenceIconData.set(iconData.subarray(slot*GLASS_ICON_FLOATS,(slot+1)*GLASS_ICON_FLOATS),slot*GLASS_ICON_FLOATS);
+        if(rendererProfile.canvasWindowSurface?.(owner)&&owner.__studioMosaic){
+          const offset=instanceCount*GLASS_ICON_FLOATS+slot*40,values=materialLanes(owner.__studioMosaic);
+          iconData.set(values,offset);if(continuous)referenceIconData.set(values,offset);
+        }
         if(!img)continue;
         if(owner.hidden||tileData[p+18]<=.001){img.removeAttribute("data-glass-icon-owned");continue;}
         // A completely dissolved ghost remains in the DOM only for the
@@ -1506,7 +1510,7 @@ async function initialize(){
     for(const texture of retired)texture.destroy();
   }
   function syncStudioProjectsClock(panes){
-    const owner=panes.find(node=>node.hasAttribute("data-studio-projects-clock"));
+    const owner=panes.find(node=>node.hasAttribute("data-studio-projects-clock")&&!rendererProfile.canvasWindowSurface?.(node));
     if(!owner){studioClock?.owner?.removeAttribute("data-glass-text-ready");if(studioClock)studioClock.owner=null;audit.studioProjectsClock=null;return;}
     if(rendererDesign.mosaic(document.body)){
       try{const next=syncStudioScreen(owner,studioClock);if(!next){owner.removeAttribute("data-glass-text-ready");if(studioClock)studioClock.owner=null;audit.studioProjectsClock=null;return;}
@@ -1712,6 +1716,13 @@ async function initialize(){
         continue;
       }
       tileData.set(makeLayoutData(node,dpr,homeCtas?sceneTop:authOriginTop(),geometry),p);
+      const canvasWindow=rendererProfile.canvasWindowSurface?.(node);
+      if(canvasWindow){
+        // Library-resolved shape descriptor, mapped to actual physical pixels.
+        const z=tileData[p+2]/canvasWindow.width;
+        tileData[p+4]=canvasWindow.radius*z;tileData[p+7]=canvasWindow.renderMode;
+        tileData.set(canvasWindow.cornerLanes.map(r=>r*z),p+8);
+      }
       // Per-surface finite Blur/LOD word is owned by makeLayoutData.
       // Never override a capsule/card with the first square's word.
       // A negative delay selects the route pane's Motion-owned geometry.
@@ -2472,7 +2483,10 @@ async function initialize(){
     const studioActionSlot=audit.studioProjectsClock?.slot??-1;
     const actionIndex=tileCount+studioActionSlot,actionP=actionIndex*TILE_FLOATS;
     const actionVisible=studioActionSlot>=0&&studioClock?.owner&&homeVisibleRuns(actionIndex,1).length>0;
-    if(canvasStudy&&audit.canvasStudy)audit.canvasStudy.specimenVisible=Boolean(actionVisible);
+    const canvasWindowSlot=canvasStudy?panes.findIndex(node=>rendererProfile.canvasWindowSurface?.(node)):-1;
+    const canvasWindowIndex=tileCount+canvasWindowSlot;
+    const canvasWindowVisible=canvasWindowSlot>=0&&homeVisibleRuns(canvasWindowIndex,1).length>0;
+    if(canvasStudy&&audit.canvasStudy)audit.canvasStudy.specimenVisible=Boolean(actionVisible||canvasWindowVisible);
     let studioClip=studioBrand&&!homeCompositeActive&&continuous&&glyphHomeContinuous&&
       !routeActiveLayers.length&&compositeScene&&uniform[7]<=0&&uniform[11]===0&&uniform[19]===0&&tileData[brandP+5]===-8&&
       materialData[brandM]===3&&materialData[brandM+1]===-60&&materialData[brandM+2]===6&&materialData[brandM+3]===2&&regionData[brandR+6]===0&&!fullStudioUnderlay?
@@ -2543,6 +2557,7 @@ async function initialize(){
           pass.setBindGroup(0,homeCapsuleGroup);
           pass.draw(6,1,0,tileCount+brandSlot);
         }
+        if(canvasWindowVisible){pass.setBindGroup(0,glassGroup);pass.draw(6,1,0,canvasWindowIndex);}
         if(!studioLateEmission)drawExtraClocks(pass,studioBrand);
         if(actionVisible&&!studioLateEmission){
           const group=studioBrand?studioClockCompositeGroup:studioClockBaseGroup;

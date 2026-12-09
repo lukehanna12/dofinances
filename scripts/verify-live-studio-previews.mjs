@@ -440,6 +440,10 @@ try{
       const tag=3+si*4+ai*2+ci;
       await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag==='+tag+'&&window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.binding==="nativeWindowCapturedBinding"',"LP26 window binding "+style+" "+active+" "+scheme);
       assert.deepEqual(await evalJS('window.__dashboardWebGPU.themesLP26.canvasMaterial'),{tag,style,active,scheme,binding:"nativeWindowCapturedBinding"});
+      await until('window.__dashboardWebGPU?.canvasStudy?.specimenVisible===true&&window.__dashboardWebGPU?.themesLP26?.canvasGeometry?.shape==="capsule"&&window.__dashboardWebGPU?.studioProjectsClock===null',"Independent capsule submission");
+      assert.ok(await evalJS('(()=>{const s=document.querySelector("[data-canvas-specimen]"),r=s.getBoundingClientRect();return !s.hasAttribute("data-glass-text")&&!s.hasAttribute("data-glass-text-ready")&&Math.abs(r.width/r.height-5)<.02&&getComputedStyle(s.firstElementChild).visibility==="hidden"})()'));
+      const geometry=await evalJS('window.__dashboardWebGPU.themesLP26.canvasGeometry');
+      assert.deepEqual([geometry.width,geometry.height,geometry.renderMode,geometry.glyphMask,geometry.source],[240,48,6,false,"LP26 glassEffect"]);
       if(windowProofAvailable){
         const rect=await evalJS('(()=>{const r=document.querySelector("[data-canvas-specimen]").getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()');
         const proof=await evalJS('window.__dashboardGpuControls.clockDisplayProof('+JSON.stringify(rect)+')');
@@ -451,7 +455,7 @@ try{
       for(const [a,b] of [[3,4],[3,5],[4,6],[7,8],[7,9],[8,10],[9,10],[3,7],[5,9]])assert.notEqual(windowProofs.get(a),windowProofs.get(b),"Distinct LP26 window endpoint pixels "+a+"/"+b);
     }
     await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value=clock]").click()');
-    await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag===2',"Restore original clock material");
+    await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag===2&&window.__dashboardWebGPU?.studioProjectsClock&&document.querySelector("[data-canvas-specimen]").hasAttribute("data-glass-text-ready")',"Restore original clock material");
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
     console.log("PASS: all eight package window material states and original clock glass");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),0);

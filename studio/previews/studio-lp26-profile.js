@@ -1,6 +1,6 @@
 // Studio-only host contract. The package remains the source of optical math.
 import {linkThemesLP26} from "./themes-lp26-link.mjs";
-import {release,prelinked,loadKernels} from "./studio-lp26-kernels.js";
+import {release,prelinked,loadKernels,windowGeometry} from "./studio-lp26-kernels.js";
 const detailState=state=>state==="themes"||state==="project-template";
 export const rendererProfile=Object.freeze({
  enabled:true,
@@ -15,6 +15,10 @@ export const rendererProfile=Object.freeze({
   }
   return 1;
  },
+ canvasWindowSurface(node){
+  const tag=Number(node?.dataset?.canvasGlassTag);
+  return node?.hasAttribute("data-canvas-specimen")&&Number.isInteger(tag)&&tag>=3&&tag<=10?windowGeometry[tag-3]:null;
+ },
  finishRegions({panes,regions,regionData,tileCount,regionFloats,audit,sceneTop,geometry,body}){
   // The lower-layer mosaic occupies the slots before the DOM panes.
   // Tag these too, including both their display and optical underlay draws.
@@ -24,7 +28,13 @@ export const rendererProfile=Object.freeze({
   const specimenIndex=panes.findIndex(node=>node.hasAttribute("data-canvas-specimen"));
   if(specimenIndex>=0){const node=panes[specimenIndex],tag=regionData[(tileCount+specimenIndex)*regionFloats+19];
    audit.themesLP26.canvasMaterial={tag,style:node.dataset?.canvasGlassStyle??"clock",active:node.dataset?.canvasGlassActivity!=="inactive",scheme:node.dataset?.canvasGlassScheme??"dark",binding:tag===2?"nativeClockGlassProfile":"nativeWindowCapturedBinding"};
-  }else delete audit.themesLP26.canvasMaterial;
+   const shape=rendererProfile.canvasWindowSurface(node);
+   if(shape){
+    const rect=geometry?.get(node)?.rect??node.getBoundingClientRect(),scale=rect.width/shape.width;
+    regionData[(tileCount+specimenIndex)*regionFloats+12]=scale;
+    audit.themesLP26.canvasGeometry={shape:shape.shape,width:shape.width,height:shape.height,renderMode:shape.renderMode,source:"LP26 glassEffect",glyphMask:false,scale};
+   }else delete audit.themesLP26.canvasGeometry;
+  }else {delete audit.themesLP26.canvasMaterial;delete audit.themesLP26.canvasGeometry;}
   const hero=panes.find(node=>node.hasAttribute("data-studio-artwork-owner"));
   if(hero){
    const ready=hero.hasAttribute("data-project-art-gpu-ready")&&regions.some(r=>r.slug===hero.dataset.projectSlug&&r.artworkLayer>0&&r.artworkOpacity>.999)&&panes.some(node=>node.hasAttribute("data-project-detail-clock")&&node.hasAttribute("data-glass-text-ready"));
