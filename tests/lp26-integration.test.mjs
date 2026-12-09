@@ -37,6 +37,15 @@ test("qualified package serves both origins; all Studio routes use the qualified
   const css=readFileSync(join(studio,"assets/studio-project-template.css"),"utf8");
   assert.match(css,/data-studio-detail-route="project-template"[^\n]+#global-menu::after\{[\s\S]*?top:calc\(100% \+ 2px\);height:2px/);
   assert.match(css,/project-template-topbar\.svg/);
+  assert.match(css,/--studio-template-line-scales:\.75 2/);
+  assert.match(css,/transform:scaleX\(\.75\)/);
+  assert.match(css,/transform:scaleX\(2\)/);
+  const {screenClockLineScales}=await import(pathToFileURL(join(studio,"assets/mosaic-screen-clock.js")));
+  assert.deepEqual(screenClockLineScales({getPropertyValue:()=>".75 2"},2),[.75,2]);
+  assert.deepEqual(screenClockLineScales({getPropertyValue:()=>""},2),[1,1]);
+  assert.throws(()=>screenClockLineScales({getPropertyValue:()=>".75"},2),/Invalid per-line/);
+  const sizing=readFileSync(join(studio,"assets/public-projects-title.js"),"utf8");
+  assert.match(sizing,/Math\.max\(widths\[0\]\*\.75,widths\[1\]\*2\)/);
   const strip=lib.glassEffect({rect:[-2048,0,4096,44],shape:"rectangle",radii:[0,0,0,0],glass:lib.Glass.regular.appearance("dark").tint([0,0,0,1]),windowActive:true});
   for(const y of [1,43])for(const x of [-1024,0,1024]){
    const f=lib.field(strip,x,y),n=f.opticalNormal??f.gradient;

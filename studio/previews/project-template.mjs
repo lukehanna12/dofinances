@@ -185,6 +185,25 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
 }
 `;
  writeFileSync(entry,detail);
+ // Preserve the original measured font size before applying the per-line
+ // horizontal composition. Reserve the transformed advance in flex layout.
+ // This is a generated Studio-only copy, never the production title module.
+ const titlePath=join(assets,"public-projects-title.js");
+ let titleSource=readFileSync(titlePath,"utf8");
+ titleSource=once(titleSource,'   const widths=lines.map(line=>line.getBoundingClientRect().width);',`   const template=root.dataset.projectDetail==="project-template"&&lines.length===2;
+   const widths=lines.map(line=>{
+    const w=line.getBoundingClientRect().width;
+    if(!template)return w;
+    const transform=getComputedStyle(line).transform;
+    return transform==="none"?w:w/Math.abs(new DOMMatrixReadOnly(transform).a);
+   });`);
+ titleSource=once(titleSource,'     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));',`     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));
+     if(template){
+      const stretched=Math.max(widths[0]*.75,widths[1]*2);
+      card.style.setProperty("--studio-template-title-width",String(stretched/100));
+      card.style.setProperty("--studio-template-title-fit",String(100/(stretched+cap)));
+     }`);
+ writeFileSync(titlePath,titleSource);
  // The real detail back chip owns the route while mounted. The standalone
  // Studio opener is not a route pane, so hide its dormant DOM and canvas.
  writeFileSync(join(assets,"studio-project-template.css"),`
@@ -249,6 +268,40 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
   background:#111;border:1px solid #555;box-shadow:inset 0 0 1px rgb(255 255 255 / .2),0 10px 30px rgb(0 0 0 / .3);
 }
 
+/* Project Template's stacked glass heading: original height and typography,
+ * independently stretched advances; preserve a safe fit at compact widths. */
+.public-project-detail[data-project-detail="project-template"]{
+  --studio-template-heading-x:clamp(8px,1.6vw,26px);
+  --studio-template-heading-y:clamp(10px,1.4vw,22px);
+}
+.public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-upper{
+  padding-bottom:var(--studio-template-heading-y);
+}
+.public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-detail-heading{
+  box-sizing:border-box;padding-inline-start:var(--studio-template-heading-x);
+  font-size:min(calc((100cqw - var(--project-card-inset))*var(--project-title-ratio,.1)),
+    calc((100cqw - 2*var(--project-card-inset) - 12px)*var(--project-detail-heading-fit,.1)),
+    var(--project-detail-title-max-size,115px),
+    calc((100cqw - 2*var(--project-card-inset) - 12px - var(--studio-template-heading-x))*var(--studio-template-title-fit,.05)));
+}
+.public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-title{
+  --studio-template-line-scales:.75 2;
+  width:calc(var(--studio-template-title-width,12)*1em);
+  flex:0 0 auto;text-align:left;
+}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title-line{
+  transform-origin:left center;
+}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title-line:nth-of-type(1){
+  transform:scaleX(.75);
+}
+.public-project-detail[data-project-detail="project-template"] .project-showcase-title-line:nth-of-type(2){
+  transform:scaleX(2);
+}
+.public-project-detail[data-project-detail="project-template"] .project-detail-badges{
+  margin-inline-start:var(--studio-template-heading-x);
+  max-width:calc(100% - var(--studio-template-heading-x));
+}
 /* Neutralize the non-glass metadata chips only; preserve the glass hero artwork. */
 .public-projects-root.public-project-detail[data-project-detail="project-template"] .project-detail-badge{
   --detail-badge-bg:#202020;--detail-badge-color:#f5f5f5;
