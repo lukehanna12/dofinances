@@ -53,32 +53,45 @@ try{
   socket.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);};
   const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
   const evalJS=async expression=>{const r=await cmd("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
-  const until=async(expression,label,ms=18000)=>{const start=Date.now();while(Date.now()-start<ms){const r=await evalJS(expression);if(r)return r;await sleep(60);}throw Error(label+" "+JSON.stringify(await evalJS("window.__dashboardWebGPU||null")));};
+  const until=async(expression,label,ms=45000)=>{const start=Date.now();while(Date.now()-start<ms){const r=await evalJS(expression);if(r)return r;await sleep(60);}throw Error(label+" "+JSON.stringify(await evalJS("window.__dashboardWebGPU||null")));};
   const move=(x,y)=>cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x,y,buttons:0});
   await cmd("Page.enable");await cmd("Runtime.enable");
   await cmd("Emulation.setDeviceMetricsOverride",{width:1100,height:800,deviceScaleFactor:1,mobile:false});
   for(const path of ["/app/","/"]){
     await cmd("Page.navigate",{url:origin+path+"?webgpu-offscreen-ci=1&glass-source-proof=1"});
     await until('window.__dashboardWebGPU?.status==="ready"&&window.__squareProbe?.data.length>0',path+" actual WebGPU startup");
+    assert.equal(await evalJS("window.__dashboardWebGPU.offscreenPixelProof[3]"),255,path+" real GPU attachment readback");
     const idx=await until('(()=>{const a=window.__squareProbe?.data,c=document.getElementById("dashboard-webgpu-scene");if(!a||!c)return false;const top=c.getBoundingClientRect().top;for(let i=0;i<Math.min(a.length/20,window.__dashboardWebGPU.tiles);i++){const p=i*20,[x,y,w,h]=a.slice(p,p+4);if(w>25&&h>25&&x>220&&x+w<innerWidth-150&&y+top>170&&y+top+h<innerHeight-150&&a[p+18]>.8)return i+1;}return false})()',path+" visible moving tile")-1;
     const position=()=>evalJS('(()=>{const p='+idx+'*20,a=window.__squareProbe.data,c=document.getElementById("dashboard-webgpu-scene");return [a[p],a[p+1]+c.getBoundingClientRect().top,a[p+2],a[p+3]]})()');
     let rect=await position();
     // Move slowly through the actual moving bounds, with no button held.
     for(let i=0;i<=24;i++){
+      const prior=await evalJS("window.__squareProbe.at");
       rect=await position();await move(rect[0]+rect[2]*(.12+.76*i/24),rect[1]+rect[3]*.5);await sleep(35);
+      // Software WebGPU can coalesce many physical mouse events into one
+      // scene frame. Require intermediate rendered samples of the sweep,
+      // rather than silently testing only the final pointer location.
+      if(i%4===0)await until("window.__squareProbe.at>"+prior,path+" sweep frame");
     }
-    await until('window.__squareProbe.focus==='+idx+'&&window.__squareProbe.data['+(idx*20+12)+']>.8',path+" original hover peak");
+    await until('(()=>{const q=window.__squareProbe,p='+idx+'*20;return q.focus==='+idx+'&&q.data[p+12]>.8&&q.data[p+14]>.65*q.data[p+2]})()',path+" original hover peak at exit edge");
     await evalJS("window.__squareRecording=[window.__squareProbe]");
     // Cross the actual right edge by a few pixels and stop. The tile
     // moves vertically, so it cannot legitimately re-enter this pointer.
     rect=await position();
     await move(rect[0]+rect[2]+3,rect[1]+rect[3]*.5);
-    await until('window.__squareProbe.focus!=='+idx+'&&window.__squareProbe.data['+(idx*20+12)+']===0',path+" released light");
-    // Observe beyond full extinction to catch a delayed replay.
-    await sleep(650);
+    // The real controller clamps integration to 50ms per scene frame.
+    // CI SwiftShader measured ~1.28s per full submission in run
+    // 48400632822; an 18s wall deadline expired before spring extinction.
+    // Keep zero extinction and every sample assertion mandatory, while
+    // allowing a bounded number of slow actual scene submissions.
+    await until('window.__squareProbe.focus!=='+idx+'&&window.__squareProbe.data['+(idx*20+12)+']===0',path+" released light",90000);
+    const dark=await evalJS("({at:window.__squareProbe.at,count:window.__squareRecording.length})");
+    // A wall-clock sleep alone could observe no frames on a software GPU.
+    // Require both the full 650ms observation and three later submissions.
+    await until("window.__squareProbe.at>="+(dark.at+650)+"&&window.__squareRecording.length>="+(dark.count+3),path+" post-extinction rendered frames",45000);
     const frames=await evalJS("window.__squareRecording");
     const exit=frames.findIndex(f=>f.focus!==idx);
-    assert.ok(exit>0&&frames.length-exit>=2,path+" release frames");
+    assert.ok(exit>0&&frames.length-exit>=5,path+" release and post-extinction frames");
     let previous=null,samples=0;
     for(const [n,f] of frames.slice(exit-1).entries()){
       const p=idx*20,[,,w,h]=f.data.slice(p,p+4),[hover,press,x,y]=f.data.slice(p+12,p+16);
