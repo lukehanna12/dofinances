@@ -205,7 +205,6 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
  // The real detail back chip owns the route while mounted. The standalone
  // Studio opener is not a route pane, so hide its dormant DOM and canvas.
  writeFileSync(join(assets,"studio-project-template.css"),`
-@import url("/assets/project-template-layout-editor.css");
 body:has(.public-project-detail:is([data-project-detail="project-template"],[data-project-detail="themes"])) :is(#studio-preview-toggle,#studio-sidebar-glass){display:none!important}
 body[data-studio-detail-route]:not(:has(.public-project-detail)) > #public-route-content[hidden]{display:block!important;background:#262521;pointer-events:none}
 body[data-studio-detail-route] .public-project-detail:not(.is-exiting) .project-detail-hero,
