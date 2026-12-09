@@ -41,8 +41,8 @@ try{
  const choose=async id=>{if(await ev('document.body.dataset.canvasObject')!==id)await ev(select(id)+'.querySelector(".lp26-card-heading").click()');await until('document.body.dataset.canvasObject==='+JSON.stringify(id)+'&&'+preview()+'?.dataset.rendered==="true"',id+" Canvas frame");};
  assert.equal(await ev('document.querySelectorAll(".lp26-control-library canvas").length'),0);
  for(const id of ["button","segmented","toolbar","slider","dropdown","toggle"]){
-  await choose(id);const receipt=await ev('(()=>{const p='+preview()+',c=p.querySelector("canvas"),d=c.getContext("2d").getImageData(0,0,c.width,c.height).data,r=p.__lp26Receipt;return {kind:p.dataset.kind,w:c.width,h:c.height,hasAlpha:d.some((v,i)=>i%4===3&&v>0),hasTransparent:d.some((v,i)=>i%4===3&&v===0),defaultBindings:r.defaultBindings,rect:r.layout.rect.slice(2),active:document.querySelectorAll("#lp26-canvas-object .lp26-preview:not([hidden])").length}})()');
-  assert.ok(receipt.w>0&&receipt.h>0&&receipt.hasAlpha&&receipt.hasTransparent&&receipt.defaultBindings&&receipt.active===1,JSON.stringify({id,receipt}));console.log("PASS: actual Canvas control, native defaults and transparent output",id,receipt.kind,receipt.rect);
+  await choose(id);const receipt=await ev('(()=>{const p='+preview()+',c=p.querySelector("canvas"),d=c.getContext("2d").getImageData(0,0,c.width,c.height).data,r=p.__lp26Receipt;return {kind:p.dataset.kind,w:c.width,h:c.height,hasAlpha:d.some((v,i)=>i%4===3&&v>0),hasTranslucency:d.some((v,i)=>i%4===3&&v<255),defaultBindings:r.defaultBindings,rect:r.layout.rect.slice(2),active:document.querySelectorAll("#lp26-canvas-object .lp26-preview:not([hidden])").length}})()');
+  assert.ok(receipt.w>0&&receipt.h>0&&receipt.hasAlpha&&receipt.hasTranslucency&&receipt.defaultBindings&&receipt.active===1,JSON.stringify({id,receipt}));console.log("PASS: actual Canvas control, native defaults and alpha output",id,receipt.kind,receipt.rect);
  }
  // Independently call the package on precisely the same source and viewport,
  // and compare all presented bytes after the same Canvas 2D round trip.

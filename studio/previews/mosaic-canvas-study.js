@@ -96,7 +96,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=undefined;
- const publishSource=(url,fit)=>window.dispatchEvent(new CustomEvent("dofinances:canvas-source",{detail:{url,fit}}));
+ const publishSource=(url,fit,veil=0)=>window.dispatchEvent(new CustomEvent("dofinances:canvas-source",{detail:{url,fit,veil}}));
  const readColors=()=>cfg.backdrop==="gradient"?{kind:"gradient",first:cfg.gradientFirst,second:cfg.gradientSecond,rainbow:cfg.gradientRainbow}:cfg.backdrop==="bands"?{kind:"steps",first:cfg.stepsColor,rainbow:cfg.stepsRainbow}:cfg.backdrop==="checker"?{kind:"checker",first:cfg.checkerFirst,second:cfg.checkerSecond}:{kind:"flat",first:cfg.color};
  const writeColors=patch=>{const keys=cfg.backdrop==="gradient"?{first:"gradientFirst",second:"gradientSecond",rainbow:"gradientRainbow"}:cfg.backdrop==="bands"?{first:"stepsColor",rainbow:"stepsRainbow"}:cfg.backdrop==="checker"?{first:"checkerFirst",second:"checkerSecond"}:{first:"color"};for(const [k,v] of Object.entries(patch))if(keys[k])cfg[keys[k]]=v;sync();};
  const pickers=[colorTrigger,inspectorTrigger].map(trigger=>mountColorPopover({trigger,read:readColors,write:writeColors,label:"Backdrop colors",signal}));
@@ -114,7 +114,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
     candidate.onerror=()=>{if(token!==revision)return;sourceKey=null;gallery.dataset.loadError="true";gallery.setAttribute("aria-label","Wallpaper images. Selected image could not be loaded; choose again.");};
     delete gallery.dataset.loadError;gallery.setAttribute("aria-label","Wallpaper images");
     candidate.src=photo?next:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(next);
-   }else{image.onload=null;image.removeAttribute("data-glass-paint");image.hidden=true;image.removeAttribute("src");publishSource(defaults.wallpaper,"cover");}
+   }else{image.onload=null;image.removeAttribute("data-glass-paint");image.hidden=true;image.removeAttribute("src");publishSource(defaults.wallpaper,"cover",.12);}
    window.__dashboardGpuControls?.invalidateBackdrop();
   }
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}

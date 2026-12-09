@@ -70,7 +70,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
  function isVisible(c){return !popped&&object===c.entry.id&&!objectRoot.hidden&&!!scene&&!!document.getElementById("canvas-viewport")&&c.stage.getClientRects().length>0;}
  async function captureBackdrop(){
   if(popped||disposed||object==="mosaic"||!backdrop)return;
-  const {url,fit}=backdrop,W=Math.max(1,innerWidth),H=Math.max(1,innerHeight),key=[url,fit,W,H].join("|");
+  const {url,fit,veil=0}=backdrop,W=Math.max(1,innerWidth),H=Math.max(1,innerHeight),key=[url,fit,veil,W,H].join("|");
   if(key===sourceKey)return;sourceKey=key;pending.clear();const token=++sourceToken;
   try{
    const img=new Image();img.crossOrigin="anonymous";img.src=url;await img.decode();if(disposed||token!==sourceToken)return;
@@ -79,7 +79,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
    const scale=Math.min(1,1536/Math.max(W,H)),w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale));
    const cv=document.createElement("canvas");cv.width=w;cv.height=h;const ctx=cv.getContext("2d",{willReadFrequently:true});
    if(fit==="cover"){const s=Math.max(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*s,ih=img.naturalHeight*s;ctx.drawImage(img,(w-iw)/2,(h-ih)/2,iw,ih);}else ctx.drawImage(img,0,0,w,h);
-   scene={key:String(++sceneVersion),width:w,height:h,screenWidth:W,screenHeight:H,bytes:ctx.getImageData(0,0,w,h).data.buffer};
+   scene={key:String(++sceneVersion),width:w,height:h,screenWidth:W,screenHeight:H,veil,bytes:ctx.getImageData(0,0,w,h).data.buffer};
    for(const c of cards.values())c.last="";refreshVisible();
   }catch(e){if(token===sourceToken&&!disposed){const c=cards.get(object);if(c){c.error.hidden=false;c.error.textContent="Canvas source unavailable: "+String(e.message||e);}}}
  }

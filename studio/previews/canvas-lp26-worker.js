@@ -4,8 +4,10 @@ import {ContinuousScene,nativeControlOptics,renderNativeControlFrame,presentatio
 let source=null,cache=null;
 function sceneFor(zoom){
  if(cache?.zoom===zoom)return cache.scene;
- const {width,height,screenWidth,screenHeight,bytes}=source,raw=new Uint8ClampedArray(bytes),data=new Float64Array(raw.length);
- for(let i=0;i<raw.length;i+=4){data[i]=decodeSRGB(raw[i]/255);data[i+1]=decodeSRGB(raw[i+1]/255);data[i+2]=decodeSRGB(raw[i+2]/255);data[i+3]=raw[i+3]/255;}
+ const {width,height,screenWidth,screenHeight,bytes,veil=0}=source,raw=new Uint8ClampedArray(bytes),data=new Float64Array(raw.length);
+ // Match the Canvas base scene's authored 12% graphite veil for the
+ // original wallpaper; registered replacement sources have no veil.
+ for(let i=0;i<raw.length;i+=4){for(let k=0;k<3;k++)data[i+k]=decodeSRGB((raw[i+k]*(1-veil)+(19+k)*veil)/255);data[i+3]=raw[i+3]/255;}
  const step=[screenWidth/width/zoom,screenHeight/height/zoom],scene=new ContinuousScene(width,height,data,{origin:step.map(v=>v/2),step});
  cache={zoom,scene};return scene;
 }
