@@ -111,14 +111,15 @@ try{
     await cmd("Emulation.setDeviceMetricsOverride",{width:1037,height:923,deviceScaleFactor:2,mobile:false});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="1037"',"Reference viewport measured",360);
     await evalJS('document.fonts.ready');
-    const study=await evalJS('(()=>{const r=n=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height]},q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)].map(r);return {titles:all(".project-showcase-title-line"),badges:all(".project-detail-badge"),labels:all("#global-menu .global-menu-links .global-menu-control"),icon:r(q(".project-detail-hero .project-showcase-number")),artwork:r(q(".project-showcase-artwork"))};})()');
+    const study=await evalJS('(()=>{const r=n=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height]},q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)].map(r);return {titles:all(".project-showcase-title-line"),badges:all(".project-detail-badge"),labels:all("#global-menu .global-menu-links .global-menu-control"),icon:r(q(".project-detail-hero .project-showcase-number")),artwork:r(q(".project-showcase-artwork")),contentWidth:q(".project-detail-hero").getBoundingClientRect().width};})()');
     const near=(a,b,t=.12)=>assert.ok(Math.abs(a-b)<=t,JSON.stringify({actual:a,expected:b,study}));
     near(study.titles[0][0],48.01);near(study.titles[0][1],262.37);near(study.titles[1][0],34.34);near(study.titles[1][1],338.73);
     near(study.badges[0][0],42.41);for(const b of study.badges)near(b[1],471.10);
     for(let i=1;i<study.badges.length;i++)near(study.badges[i][0]-study.badges[i-1][0]-study.badges[i-1][2],15.5);
-    assert.equal(study.labels.length,4);near(study.labels[0][0],233.09);for(const b of study.labels)near(b[1],4.27);
-    near(study.icon[0],935.33);near(study.icon[1],416.66);near(study.icon[2],73.54);near(study.icon[3],73.54);
-    near(study.artwork[0],0);near(study.artwork[1],44);
+    assert.equal(study.labels.length,4);[233.09,307.81,383.61,448.88].forEach((x,i)=>near(study.labels[i][0],x));for(const b of study.labels)near(b[1],4.27);
+    // Preserve the 28.13px right inset relative to the content box, including classic scrollbar platforms.
+    near(study.icon[0],study.contentWidth-101.67);near(study.icon[1],416.66);near(study.icon[2],73.54);near(study.icon[3],73.54);
+    near(study.artwork[0],0);near(study.artwork[1],44);near(study.artwork[2],study.contentWidth);
     console.log("PASS: approved 1037px stagger, badge average and spacing, navigation height and artwork",JSON.stringify(study));
     const header='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {x:r.x,y:r.y,w:r.width,h:r.height,line:l.top,lineHeight:l.height,position:getComputedStyle(b).position};})()';
     const water=await evalJS('(()=>{const r=document.querySelector("#public-route-content"),f=document.querySelector(".studio-template-watermark");return {top:f.getBoundingClientRect().top,viewport:r.getBoundingClientRect().bottom,inside:!!f.closest("[data-project-detail=project-template]"),position:getComputedStyle(f).position};})()');
