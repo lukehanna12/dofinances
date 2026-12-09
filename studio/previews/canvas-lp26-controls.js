@@ -82,8 +82,12 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
    const cv=document.createElement("canvas");cv.width=w;cv.height=h;const ctx=cv.getContext("2d",{willReadFrequently:true});
    if(fit==="cover"){const s=Math.max(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*s,ih=img.naturalHeight*s;ctx.drawImage(img,(w-iw)/2,(h-ih)/2,iw,ih);}else ctx.drawImage(img,0,0,w,h);
    scene={key:String(++sceneVersion),width:w,height:h,screenWidth:W,screenHeight:H,veil,bytes:ctx.getImageData(0,0,w,h).data.buffer};
-   for(const c of cards.values())c.last="";refreshVisible();
+   for(const c of cards.values())c.last="";warmSource();refreshVisible();
   }catch(e){if(token===sourceToken&&!disposed){const c=cards.get(object);if(c){c.error.hidden=false;c.error.textContent="Canvas source unavailable: "+String(e.message||e);}}}
+ }
+ function warmSource(){
+  if(!worker||running||disposed||!scene||sentScene===scene.key||object!=="mosaic"||!active)return;
+  worker.postMessage({type:"source",...scene,prepare:true});sentScene=scene.key;
  }
  function pump(){
   if(!worker||running||disposed||popped||object==="mosaic"||!scene)return;
@@ -117,7 +121,7 @@ export function mountLP26Controls(host,{signal,load=loadDefault,popped=false}={}
    }
    pump();
   };
-  worker.onerror=e=>{running=false;notice.hidden=false;notice.textContent="Control renderer unavailable: "+(e.message||"worker error");worker?.terminate();worker=null;};
+  worker.onerror=e=>{running=false;notice.hidden=false;notice.textContent="Control renderer unavailable: "+(e.message||"worker error");root.dataset.libraryReady="false";worker?.terminate();worker=null;};warmSource();
  }
  function ensure(){
   if(loading)return loading;

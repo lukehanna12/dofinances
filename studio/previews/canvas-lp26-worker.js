@@ -1,8 +1,7 @@
 // Host transport only: reconstruct the actual selected Canvas source in
 // logical coordinates, then invoke the package's unmodified control renderer.
 import {ContinuousScene,nativeControlOptics,renderNativeControlFrame,presentationRGBA8,decodeSRGB,shellSourceFromScene,nativeControlForegroundQuery,vibrantColorMatrix,validateViewport} from "./studio-control-library.mjs";
-import {createControlSolidEvaluator} from "./studio-control-solids.mjs";
-let source=null,cache=null,sourceBuilds=0,solidGPU=null,solidGPUFailed=false;
+let source=null,cache=null,sourceBuilds=0,hardwareGPU=false,gpuFailed=false;
 const frames=new Map();
 // Reuse the library's actual immutable mip source across camera zooms.
 // Scaling the source rectangle changes the coordinate mapping, not its texels.
@@ -19,9 +18,9 @@ function preparedFor(zoom){
  if(!c.prepared){const start=performance.now();c.prepared=shellSourceFromScene(c.scene);c.prepareMs=performance.now()-start;sourceBuilds++;}
  return {...c.prepared,sourceRect:c.prepared.sourceRect.map(v=>v/zoom)};
 }
-// The library's own solid evaluator is reused for motion frames where no
-// optical layer is active. Its GPU device isn't recreated on every drag.
-if(globalThis.navigator?.gpu)createControlSolidEvaluator().then(g=>{if(g.adapter.isFallbackAdapter){g.dispose();solidGPUFailed=true;}else solidGPU=g;}).catch(()=>{solidGPUFailed=true;});
+// Use only the public renderer's GPU backend on a real hardware adapter.
+// Software adapters can be slower than the bounded CPU motion path.
+globalThis.navigator?.gpu?.requestAdapter({powerPreference:"high-performance"}).then(a=>{hardwareGPU=!!a&&!a.info.isFallbackAdapter;}).catch(()=>{});
 function buttonForeground(layout,prepared){
  if(layout.kind!=="button"||!layout.appearance?.text||!prepared)return null;
  const [x,y,w,h]=layout.rect,[rx,ry,rw,rh]=prepared.sourceRect;
@@ -56,19 +55,19 @@ function bindings(layout,cfg,scene,zoom){
  return result;
 }
 self.onmessage=async({data:m})=>{
- if(m.type==="source"){source=m;cache=null;frames.clear();return;}
+ if(m.type==="source"){source=m;cache=null;frames.clear();if(m.prepare){try{preparedFor(1);}catch{}}return;}
  try{
   if(!source||source.key!==m.sourceKey)throw Error("Canvas source generation mismatch");
   const started=performance.now(),{zoom,origin}=m.view,ratio=m.ratio,width=Math.max(1,Math.round(m.width*ratio)),height=Math.max(1,Math.round(m.height*ratio)),density=ratio*zoom;
   const layout=layoutWithoutGlass(m.layout,m.cfg),optical=!!layout.backdrop||layout.glass.length>0;
-  const scene=sceneFor().scene,prepared=optical?preparedFor(zoom):null,viewport={width,height,origin,density,samples:m.interactive?1:2},overrides=bindings(layout,m.cfg,scene,zoom);
+  const scene=optical?sceneFor().scene:null,prepared=optical?preparedFor(zoom):null,viewport={width,height,origin,density,samples:m.interactive?1:2},overrides=bindings(layout,m.cfg,scene,zoom);
   const key=JSON.stringify([layout,viewport,overrides]);
   let rgba,bytes,foreground,backend="cpu",cached=false;
   const prior=frames.get(key);
   if(prior){bytes=prior.bytes.slice();foreground=prior.foreground;backend=prior.backend;cached=true;}
   else{
-   if(m.interactive&&!optical&&solidGPU&&!solidGPUFailed&&layout.kind!=="glass-segmented"){
-    try{rgba=await solidGPU.evaluate(layout.solid,new Float32Array(width*height*4),validateViewport(viewport));backend="persistent-gpu";}catch{solidGPUFailed=true;solidGPU.dispose();solidGPU=null;}
+   if(m.interactive&&hardwareGPU&&!gpuFailed){
+    try{rgba=await renderNativeControlFrame(layout,scene,viewport,{backend:"gpu",source:prepared,bindings:overrides});backend="gpu";}catch{gpuFailed=true;}
    }
    // The qualified reference renderer remains the source of truth for
    // every optical layer and all settled frames. During motion only the
