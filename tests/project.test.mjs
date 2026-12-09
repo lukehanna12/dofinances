@@ -13,7 +13,7 @@ test("both deployments run through gated GitHub Actions", async ()=>{
   assert.match(yaml,/pages deploy dist --project-name=dofinances-studio/);
   assert.match(yaml,/deploy --config edge\/wrangler.jsonc/);
   assert.match(yaml,/cloudflare\/wrangler-action@v4/);
-  assert.equal((yaml.match(/needs: \[build, local-browser\]/g)||[]).length,2);
+  assert.equal((yaml.match(/needs: \[build, local-browser, built-browser\]/g)||[]).length,2);
   assert.match(yaml,/name: Download built Studio for apex \/login/);
   assert.match(yaml,/name: Checkout Pages route handler/);
   assert.match(yaml,/name: Package the persistent public shell at the apex \/login path/);
