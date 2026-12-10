@@ -178,15 +178,23 @@ export function rowIdentity(slot,phase){
   // partially visible row or reuse a previous icon's identity.
   return slot+ROWS*Math.floor((phase+6-slot)/ROWS);
 }
+export function streamFadeCount(layout){
+  return Math.round(Math.max(layout.mobile?12:11,2*Math.max(Math.abs(layout.visible.first+layout.offset),Math.abs(layout.visible.last+layout.offset))+1));
+}
+export function streamFadeColumn(layout,col,count=streamFadeCount(layout)){
+  return clamp(Math.round(col+layout.offset+(count-1)/2),0,count-1);
+}
+export function streamSideOpacity(slot,col,count){
+  const arch=Math.max(0,1-((slot-2.5)/3.5)**2);
+  const support=2+.35*(1-2*arch);
+  return .82+.18*smooth(Math.min(col,count-1-col)/support);
+}
 export function streamOpacity(slot,col,count){
   if(!Number.isFinite(slot)||!integer(col)||!integer(count)||count<1||col<0||col>=count)throw new RangeError("Invalid track position");
   const x=count===1?0:2*col/(count-1)-1;
   const bend=.8*(1-x*x);
   const shaped=d=>{const t=clamp(d/2,0,1);return smooth(t+bend*t*(1-t));};
-  const arch=Math.max(0,1-((slot-2.5)/3.5)**2);
-  const support=2+.35*(1-2*arch);
-  const side=.82+.18*smooth(Math.min(col,count-1-col)/support);
-  return shaped(slot+1)*shaped(6-slot)*side;
+  return shaped(slot+1)*shaped(6-slot)*streamSideOpacity(slot,col,count);
 }
 // A bounded descriptor window: no DOM nodes, meshes, GPU instances,
 // timers or preceding-history allocation for invisible tracks. The
@@ -197,14 +205,13 @@ export function planMosaicFrame(arrangement,layout,height,phase,{verticalGuard=0
   const descriptors=[];
   // Preserve the original authored fade domain on narrower windows;
   // expand it symmetrically for wide viewports, never count warm tracks.
-  const span=Math.max(layout.mobile?12:11,2*Math.max(Math.abs(layout.visible.first+layout.offset),Math.abs(layout.visible.last+layout.offset))+1);
-  const fadeCount=Math.round(span);
+  const fadeCount=streamFadeCount(layout);
   for(let poolRow=0;poolRow<ROWS;poolRow++){
     const row=rowIdentity(poolRow,phase),slot=row-phase;
     const y=height/2+(slot-2.5)*layout.pitch-layout.square/2;
     if(y+layout.square+verticalGuard<=0||y-verticalGuard>=height)continue;
     for(let col=first;col<=last;col++){
-      const alpha=streamOpacity(slot,clamp(Math.round(col+layout.offset+(fadeCount-1)/2),0,fadeCount-1),fadeCount);
+      const alpha=streamOpacity(slot,streamFadeColumn(layout,col,fadeCount),fadeCount);
       if(alpha<=0)continue;
       const cell=arrangement.cell(row,col);if(!cell)continue;
       const x=layout.centerX(col)-layout.square/2;
@@ -226,8 +233,7 @@ export function createMosaicWindow(arrangement){
     if(!finitePositive(height)||!Number.isFinite(phase)||phase<0||!Number.isFinite(verticalGuard)||verticalGuard<0)
       throw new RangeError("Invalid mosaic window");
     const {first,last}=layout.contributing;
-    const span=Math.max(layout.mobile?12:11,2*Math.max(Math.abs(layout.visible.first+layout.offset),Math.abs(layout.visible.last+layout.offset))+1);
-    const fadeCount=Math.round(span),nextRow=Math.floor(phase+6)+1;
+    const fadeCount=streamFadeCount(layout),nextRow=Math.floor(phase+6)+1;
     const keepRows=new Map(),visible=[],next=new Map(),added=[],retained=[];
     function descriptors(row){
       const key=row+":"+first+":"+last;
@@ -243,7 +249,7 @@ export function createMosaicWindow(arrangement){
       if(y+layout.square+verticalGuard<=0||y-verticalGuard>=height||slot<=-1||slot>=6)continue;
       for(const cell of descriptors(row)){
         const {col,icon}=cell;
-        const alpha=streamOpacity(slot,clamp(Math.round(col+layout.offset+(fadeCount-1)/2),0,fadeCount-1),fadeCount);
+        const alpha=streamOpacity(slot,streamFadeColumn(layout,col,fadeCount),fadeCount);
         if(alpha<=0)continue;
         const key=row+":"+col;
         const q={key,row,col,poolRow,icon,x:layout.centerX(col)-layout.square/2,y,size:layout.square,alpha};

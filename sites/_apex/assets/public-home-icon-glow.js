@@ -211,7 +211,7 @@ export function mountStudioIconGlow(root){
   function coreHit(tile,x,y){
     const rect=tile.getBoundingClientRect(),s=getComputedStyle(tile);
     const alpha=Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1);
-    const radius=(parseFloat(s.borderTopLeftRadius)||0)*rect.width/Math.max(1,tile.offsetWidth);
+    const radius=(parseFloat(s.borderTopLeftRadius)||0)*rect.width/Math.max(1,tile.hasAttribute("data-mosaic-mobile-geometry")?Number.parseFloat(tile.style.width):tile.offsetWidth);
     return alpha>=.025&&glowCoreDistance(x,y,rect,radius)<=0;
   }
   function activateLink(link,event){
@@ -274,7 +274,8 @@ export function mountStudioIconGlow(root){
       return "calc(20% "+(offset<0?"- ":"+ ")+Math.abs(offset)+"px)";
     };
     const insets=[inset(top,bottom),inset(right,left),inset(bottom,top),inset(left,right)].join(" ");
-    const borderRadius=(radius*ICON_GLOW_CORE)+"px";
+    const borderRadius=tile.hasAttribute("data-mosaic-mobile-geometry")?
+      "calc(var(--mosaic-square-radius) * "+ICON_GLOW_CORE+")":(radius*ICON_GLOW_CORE)+"px";
     if(link.style.inset!==insets)link.style.inset=insets;
     if(link.style.borderRadius!==borderRadius)link.style.borderRadius=borderRadius;
   }
@@ -391,7 +392,7 @@ export function mountStudioIconGlow(root){
       const alpha=Number(style.opacity)*Number(style.getPropertyValue("--public-icon-spatial-alpha")||1);
       if(alpha<.025)continue;
       const radius=parseFloat(style.borderTopLeftRadius)||0;
-      const scaledRadius=radius*rect.width/Math.max(1,entry.tile.offsetWidth);
+      const scaledRadius=radius*rect.width/Math.max(1,entry.tile.hasAttribute("data-mosaic-mobile-geometry")?Number.parseFloat(entry.tile.style.width):entry.tile.offsetWidth);
       const power=iconGlowAt(x,y,rect,null,scaledRadius);
       if(power>0&&lightStates.has(entry.tile))focusRects.set(entry.tile,rect);
       // The hit calculation is tile-only. Read the icon's geometry

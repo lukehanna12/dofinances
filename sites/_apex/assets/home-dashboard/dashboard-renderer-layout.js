@@ -35,7 +35,8 @@ export function makeLayoutData(tile,scale,sceneTop=0,geometry=null){
   const style=geometry?.style||getComputedStyle(tile);
   const live=tile.hasAttribute("data-home-cta-glass")||
     glassPaneNeedsLiveTransform(tile.dataset?.publicProjectGlass)||tile.hasAttribute("data-glass-dropdown")||projectHeadingScale(tile,style)<1||tile.id==="dashboard-title"||tile.hasAttribute("data-project-detail-clock")||tile.hasAttribute("data-studio-projects-clock")||tile.hasAttribute("data-studio-extra-clock");
-  const layoutW=Math.max(1,tile.offsetWidth),layoutH=Math.max(1,tile.offsetHeight);
+  const mobileSquare=tile.hasAttribute("data-mosaic-mobile-geometry")?Number.parseFloat(tile.style.width):0;
+  const layoutW=mobileSquare||Math.max(1,tile.offsetWidth),layoutH=mobileSquare||Math.max(1,tile.offsetHeight);
   const w=live?Math.max(1,b.width):layoutW;
   const h=live?Math.max(1,b.height):layoutH;
   const x=live?b.left:b.left+b.width*.5-w*.5;

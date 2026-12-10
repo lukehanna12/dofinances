@@ -73,7 +73,7 @@ function observeSurface(state){
       const state=surfaceByTile.get(entry.target);
       if(!state)continue;
       const box=Array.isArray(entry.borderBoxSize)?entry.borderBoxSize[0]:entry.borderBoxSize;
-      refreshSurfaceWidth(state,box?Math.round(box.inlineSize):entry.target.offsetWidth);
+      refreshSurfaceWidth(state,entry.target.hasAttribute("data-mosaic-mobile-geometry")?Number.parseFloat(entry.target.style.width):box?Math.round(box.inlineSize):entry.target.offsetWidth);
       if(state.maximum>0||pendingInputs.has(state.id)||batchIds.has(state.id))measureSurfaceRadius(state);
     }
   });
@@ -675,7 +675,7 @@ export function createSurfaceLight(tile,img,palette,field,convert){
   surfaceStates.set(canvas,state);liveSurfaces.add(state);
   if(!resolutionQuery)watchSurfaceResolution();
   if(worker)remoteStates.set(state.id,state);
-  refreshSurfaceWidth(state,tile.offsetWidth);
+  refreshSurfaceWidth(state,tile.hasAttribute("data-mosaic-mobile-geometry")?Number.parseFloat(tile.style.width):tile.offsetWidth);
   measureSurfaceRadius(state);
   observeSurface(state);
   const resize=()=>{

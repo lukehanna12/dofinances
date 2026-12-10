@@ -18,7 +18,7 @@
  */
 import "./dashboard-mosaic.js";
 import {updateStreamingMosaic} from "./dashboard-mosaic-lifecycle.js";
-import {TRACK_PITCH,streamOpacity} from "./dashboard-mosaic-stream.js";
+import {streamOpacity,streamFadeCount,streamFadeColumn,streamSideOpacity} from "./dashboard-mosaic-stream.js";
 import {rendererProfile} from "./dashboard-renderer-profile.js";
 import {rendererDesign} from "./dashboard-renderer-design.js";
 const {liveMosaicShader,materialLanes,makeStudioScreenClock,routeScreenLanes,prepareRouteScreenShader}=rendererDesign;
@@ -806,7 +806,8 @@ async function initialize(){
     if(previous?.size===size)return previous;
     previous?.destroy();
     audit.storageBufferAllocations=(audit.storageBufferAllocations||0)+1;
-    return device.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+    return device.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|
+      (OFFSCREEN_CI&&streamLayout&&new URLSearchParams(location.search).has("glass-source-proof")?GPUBufferUsage.COPY_SRC:0)});
   }
   let submittedRouteSize=null;
   const routeSizeKey=()=>routeMount?
@@ -2122,7 +2123,7 @@ async function initialize(){
     const rowIndex=new Map(cells.map((cell,i)=>[cell,Math.floor(i/11)]));
     const columnIndex=new Map(cells.map((cell,i)=>[cell,i%11]));
     // offsetTop is invariant under CSS transform and entrance animations.
-    pitchCSS=streamLayout?TRACK_PITCH:cells[11]?.offsetTop-cells[0]?.offsetTop;
+    pitchCSS=streamLayout?streamLayout.pitch:cells[11]?.offsetTop-cells[0]?.offsetTop;
     if(document.body.dataset.studioCanvas==="true"&&!all.length)pitchCSS=0;
     else if(!(pitchCSS>0))throw new Error("Original six-row pitch unavailable");
     trackTiles=all;
@@ -2308,10 +2309,10 @@ async function initialize(){
     const phase=phaseAtSeconds(trackSeconds);
     const streamPhase=trackSeconds/TRACK_SECONDS*7;
     if(streamLayout){
-      const stream=updateStreamingMosaic(root,physicalWidth/dpr,physicalHeight/dpr,streamPhase,{suspended:streamShouldSleep()});
+      const stream=updateStreamingMosaic(root,innerWidth,audit.sceneCSSHeight,streamPhase,{suspended:streamShouldSleep()});
       if(stream){
         streamLayout=stream.layout;
-        if(stream.changed){rebuildMosaicInstances({membershipOnly:true});audit.streamMembershipBuilds=(audit.streamMembershipBuilds||0)+1;}
+        if(stream.changed||stream.geometryChanged){rebuildMosaicInstances({membershipOnly:!stream.geometryChanged});audit.streamMembershipBuilds=(audit.streamMembershipBuilds||0)+1;}
         audit.mosaicStream=stream.stats;
         if(root.dataset.gpuTileCount!==String(tileCount))root.dataset.gpuTileCount=String(tileCount);
       }
@@ -2325,11 +2326,11 @@ async function initialize(){
     }
     let fading=0;
     const proxyOnly=document.body.classList.contains("public-home")&&document.body.dataset.gpuScene==="ready";
+    const span=streamLayout?streamFadeCount(streamLayout):11;
     for(let i=0;i<trackTiles.length;i++){
       const col=trackColumns[i];
       const legacyCol=streamLayout?Math.max(0,Math.min(10,col+5)):col;
-      const span=streamLayout?Math.max(11,2*Math.max(Math.abs(streamLayout.visible.first),Math.abs(streamLayout.visible.last))+1):11;
-      const normalizedCol=streamLayout?Math.max(0,Math.min(span-1,col+(span-1)/2)):col;
+      const normalizedCol=streamLayout?streamFadeColumn(streamLayout,col,span):col;
       const slot=streamLayout?trackWorldRows[i]-streamPhase:null;
       const pos=streamLayout?{slot,deltaRows:slot-trackRows[i],opacity:1}:trackPosition(trackRows[i],phase,col);
       const dy=pos.deltaRows*pitchCSS;
@@ -2343,7 +2344,7 @@ async function initialize(){
       dismissProgress[i]=dissolving;
       tileData[i*TILE_FLOATS]=baseTileX[i]+drift.x*dpr;
       tileData[i*TILE_FLOATS+1]=baseTileY[i]+(dy+drift.y)*dpr;
-      const sideOpacity=streamLayout?trackSideOpacity(Math.max(-1,Math.min(6,pos.slot)),legacyCol):trackSideOpacity(pos.slot,trackColumns[i]);
+      const sideOpacity=streamLayout?streamSideOpacity(pos.slot,normalizedCol,span):trackSideOpacity(pos.slot,trackColumns[i]);
       const combinedOpacity=streamLayout?streamOpacity(pos.slot,normalizedCol,span):pos.opacity*sideOpacity;
       trackOpacity[i]=combinedOpacity;
       // Only nearly imperceptible squares in the deep side corners stop
@@ -2811,7 +2812,7 @@ async function initialize(){
     if(!authContext||!instanceCount||stopped)return false;
     if(!optics.ensure())return false;
     if(streamLayout&&tileCount&&streamShouldSleep()){
-      const stream=updateStreamingMosaic(root,physicalWidth/dpr,physicalHeight/dpr,trackSeconds/TRACK_SECONDS*7,{suspended:true});
+      const stream=updateStreamingMosaic(root,innerWidth,audit.sceneCSSHeight,trackSeconds/TRACK_SECONDS*7,{suspended:true});
       if(stream?.changed){
         streamLayout=stream.layout;rebuildMosaicInstances({membershipOnly:true});
         audit.mosaicStream=stream.stats;root.dataset.gpuTileCount=String(tileCount);
@@ -2885,6 +2886,20 @@ async function initialize(){
   try{
     rebuild();
     render();
+    if(OFFSCREEN_CI&&streamLayout&&tileCount&&new URLSearchParams(location.search).has("glass-source-proof")){
+      // Read the actual first submitted instance buffer before revealing
+      // the renderer. No extra copy is made outside proof mode.
+      const bytes=tileCount*TILE_FLOATS*4,keys=trackTiles.map(tile=>tile.dataset.mosaicKey);
+      const first={layout:{...audit.mosaicStream},dpr,sceneTop};
+      const read=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      try{
+        const enc=device.createCommandEncoder({label:"First streaming frame geometry proof"});
+        enc.copyBufferToBuffer(tileBuffer,0,read,0,bytes);device.queue.submit([enc.finish()]);
+        await read.mapAsync(GPUMapMode.READ);
+        const values=new Float32Array(read.getMappedRange());
+        audit.firstMosaicGeometry={...first,cells:keys.map((key,i)=>({key,rect:Array.from(values.subarray(i*TILE_FLOATS,i*TILE_FLOATS+4))}))};
+      }finally{read.destroy();}
+    }
   }catch(error){
     await device.popErrorScope();await device.popErrorScope();throw error;
   }
@@ -3168,6 +3183,18 @@ async function initialize(){
       }
     }:{}),
     ...(OFFSCREEN_CI&&new URLSearchParams(location.search).has("glass-source-proof")?{
+      async mosaicGeometryProof(){
+        if(!streamLayout||!tileCount)throw Error("No live streaming mosaic");
+        const bytes=tileCount*TILE_FLOATS*4,keys=trackTiles.map(tile=>tile.dataset.mosaicKey);
+        const result={layout:{...audit.mosaicStream},sceneTop,dpr,frame:audit.frameCount};
+        const read=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+        try{
+          const enc=device.createCommandEncoder({label:"Streaming mosaic uploaded geometry proof"});
+          enc.copyBufferToBuffer(tileBuffer,0,read,0,bytes);device.queue.submit([enc.finish()]);
+          await read.mapAsync(GPUMapMode.READ);const values=new Float32Array(read.getMappedRange());
+          return {...result,cells:keys.map((key,i)=>({key,rect:Array.from(values.subarray(i*TILE_FLOATS,i*TILE_FLOATS+4)),alpha:values[i*TILE_FLOATS+18]}))};
+        }finally{read.destroy();}
+      },
       async routeTitlePixelProof(){
         if(!OFFSCREEN_CI||!offscreenRouteFrame||!glyphMaskOwner?.hasAttribute("data-project-detail-clock"))throw Error("No rendered route title");
         const i=authPaneElements().indexOf(glyphMaskOwner),slot=tileCount+i;if(i<0)throw Error("No route title slot");

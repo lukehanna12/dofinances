@@ -277,7 +277,7 @@ test("projects glass uses the exact existing WebGPU pane pipeline, not CSS optic
   const layout=await load("../sites/_apex/assets/home-dashboard/dashboard-renderer-layout.js");
   assert.match(layout,/normalizeGlassCornerRadii\(\[/);
   assert.match(layout,/const live=tile\.hasAttribute\("data-home-cta-glass"\)\|\|\s*glassPaneNeedsLiveTransform\(tile\.dataset\?\.publicProjectGlass\)/);
-  assert.match(layout,/const layoutW=Math\.max\(1,tile\.offsetWidth\),layoutH=Math\.max\(1,tile\.offsetHeight\)/);
+  assert.match(layout,/const layoutW=mobileSquare\|\|Math\.max\(1,tile\.offsetWidth\),layoutH=mobileSquare\|\|Math\.max\(1,tile\.offsetHeight\)/);
   assert.match(layout,/const w=live\?Math\.max\(1,b\.width\):layoutW;/);
   assert.match(layout,/const surface=resolveGlassSurface\(/);
   assert.match(renderer,/searchGlass,/);

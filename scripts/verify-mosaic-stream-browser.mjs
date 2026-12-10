@@ -7,8 +7,8 @@ import {tmpdir} from "node:os";
 import {join,resolve,extname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {promoteLanding} from "./promote-studio-landing.mjs";
-import {createMosaicArrangement,createMosaicWindow,trackLayout} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
-import {MOSAIC_OPTICAL_GUARD} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-lifecycle.js";
+import {createMosaicArrangement,createMosaicWindow,streamFadeCount,streamFadeColumn,streamOpacity} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
+import {mosaicViewportLayout} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-lifecycle.js";
 import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource} from "../sites/_apex/assets/public-projects-catalog.js";
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const work=mkdtempSync(join(tmpdir(),"dof-mosaic-proof-"));
@@ -46,16 +46,16 @@ try{
  const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
  const js=async expression=>{const r=await cmd("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
  const until=async(expr,label,timeout=90000)=>{const start=Date.now();while(Date.now()-start<timeout){try{if(await js(expr))return;}catch{}await wait(120);}throw Error("Timeout "+label+" "+JSON.stringify(await js('({url:location.href,audit:window.__dashboardWebGPU,root:document.querySelector("#cta6-mosaic")?.dataset})')).slice(0,9000));};
- const resize=async(width,height)=>{
-   await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
-   await until('window.__dashboardWebGPU?.outputLattice?.width==='+width+'&&window.__dashboardWebGPU?.resizePending!==true&&window.__dashboardWebGPU?.mosaicStream?.tracks>0',"resize "+width);
+ const resize=async(width,height,{mobile=false,dpr=1}={})=>{
+   await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:dpr,mobile});
+   await until('window.__dashboardWebGPU?.outputLattice?.width==='+Math.floor(width*dpr)+'&&window.__dashboardWebGPU?.resizePending!==true&&window.__dashboardWebGPU?.mosaicStream?.tracks>0',"resize "+width);
  };
  const snap=()=>js(`(()=>{
    const a=window.__dashboardWebGPU,r=document.querySelector("#cta6-mosaic");
    return {width:innerWidth,height:a.sceneCSSHeight,audit:a.mosaicStream,tiles:a.tiles,draw:a.homeDrawCull,storage:a.storageBufferAllocations,
      build:a.streamMembershipBuilds||0,measurements:a.streamLayoutMeasurements||0,geometryReuse:a.streamGeometryReuses||0,ready:a.status,errors:a.errors,phase:a.track.elapsed,render:a.homeGpuCompletionMs,
      startup:a.startupTimings,coverage:a.glassSilhouettes?.coverageCapacity,
-     cells:[...r.querySelectorAll(".cta6-tile")].map(n=>({key:n.dataset.mosaicKey,icon:n.dataset.homeProjectIcon||null,identity:n.__streamTestIdentity??=(++window.__streamTestSequence),surface:!!n.querySelector(".studio-surface-light")}))};
+     cells:[...r.querySelectorAll(".cta6-tile")].map(n=>({key:n.dataset.mosaicKey,icon:n.dataset.homeProjectIcon||null,identity:n.__streamTestIdentity??=(++window.__streamTestSequence),surface:!!n.querySelector(".studio-surface-light"),rect:(()=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]})(),size:parseFloat(n.style.width),radius:parseFloat(getComputedStyle(n).borderTopLeftRadius),linkRadius:n.querySelector("[data-home-project-link]")?parseFloat(getComputedStyle(n.querySelector("[data-home-project-link]")).borderTopLeftRadius):null}))};
  })()`);
  const ids=sortHomeProjectShowcase(PROJECT_SHOWCASE).filter(p=>publicProjectIconSource(p.slug)).map(p=>p.slug);
  const planner=createMosaicWindow(createMosaicArrangement(ids));
@@ -63,7 +63,7 @@ try{
    assert.equal(s.ready,"ready",JSON.stringify(s.errors));
    assert.deepEqual(s.errors,[]);
    assert.ok(s.audit&&s.draw);
-   const l=trackLayout(s.width,{opticalGuard:MOSAIC_OPTICAL_GUARD}),f=planner.update(l,s.height,s.audit.phase,{verticalGuard:MOSAIC_OPTICAL_GUARD});
+   const l=mosaicViewportLayout(s.width,s.audit.mobile),f=planner.update(l,s.height,s.audit.phase,{verticalGuard:l.guard});
    assert.equal(s.audit.tracks,l.visible.count);
    assert.equal(s.audit.contributingTracks,l.contributing.count);
    assert.equal(s.tiles,f.visible.length,JSON.stringify(s));
@@ -126,6 +126,85 @@ try{
  await until('window.__dashboardWebGPU?.mosaicStream?.live>0&&!window.__dashboardWebGPU?.mosaicStream?.suspended',"reverse dismissal restores stream");
  verify(await snap());
  console.log("PASS: real promoted GPU, dynamic narrow/desktop/wide membership, retained identities, continuous logical rows, dormant release and restoration");
+ // Device identity is deliberately independent of responsive/CDP mode.
+ // Validate real uploaded WebGPU storage, not just the planner or CSS.
+ const baseline=950/11,gap=13,pitch=baseline+gap;
+ const near=(actual,expected,tolerance=.035)=>assert.ok(Math.abs(actual-expected)<=tolerance,JSON.stringify({actual,expected,tolerance}));
+ async function geometry(width,expectedMobile,expectedSnap,{first=false}={}){
+   const s=await snap();verify(s);
+   assert.equal(s.width,width);assert.equal(s.audit.mobile,expectedMobile);
+   assert.equal(s.audit.snapped,expectedSnap);
+   const n=Math.round(width/(2*pitch)),scale=expectedSnap?width/(2*n*pitch+.5*gap):1;
+   const square=baseline*scale,p= pitch*scale;
+   near(s.audit.square,square,1e-9);near(s.audit.pitch,p,1e-9);
+   near(s.audit.gap,gap*scale,1e-9);
+   if(expectedSnap){
+     assert.equal(s.audit.tracks,2*n);
+     near(width/2-((n-.5)*p+square/2),.75*gap*scale,1e-9);
+   }
+   const proof=await js("window.__dashboardGpuControls.mosaicGeometryProof()");
+   assert.equal(proof.cells.length,s.tiles);
+   assert.equal(proof.layout.mobile,expectedMobile);
+   function verifyGPU(frame){
+     for(const cell of frame.cells){
+       const [row,col]=cell.key.split(":").map(Number),[x,y,w,h]=cell.rect.map(v=>v/frame.dpr);
+       const centerX=width/2+(col+(expectedMobile?.5:0))*p;
+       near(x+w/2,centerX,.04);near(w,expectedMobile?square:Math.round(square),.04);near(h,w,.001);
+       near(y+h/2,s.height/2+(row-frame.layout.phase-2.5)*p,.045);
+       if(cell.alpha!==undefined){
+         const l=mosaicViewportLayout(width,expectedMobile),count=streamFadeCount(l);
+         near(cell.alpha,streamOpacity(row-frame.layout.phase,streamFadeColumn(l,col,count),count),1e-6);
+       }
+     }
+   }
+   verifyGPU(proof);
+   if(first){
+     const initial=await js("window.__dashboardWebGPU.firstMosaicGeometry");
+     assert.ok(initial,"First submitted geometry receipt");
+     assert.equal(initial.layout.mobile,expectedMobile);assert.equal(initial.layout.snapped,expectedSnap);
+     verifyGPU(initial);
+   }
+   for(const c of s.cells){
+     const [row,col]=c.key.split(":").map(Number);
+     near(c.size,square,.001);
+     near(c.rect[0]+c.rect[2]/2,width/2+(col+(expectedMobile?.5:0))*p,.04);
+     near(c.rect[2],square,.04);near(c.rect[3],square,.04);
+     if(expectedMobile){near(c.radius,17*scale,.001);if(c.linkRadius!==null)near(c.linkRadius,17*scale*.60,.001);}
+   }
+   const result={width,mobile:expectedMobile,snapped:expectedSnap,scale,square,gap:s.audit.gap,tracks:s.audit.tracks,first,dpr:proof.dpr,instances:s.tiles};
+   console.log("GEOMETRY "+JSON.stringify(result));
+   return s;
+ }
+ const desktopUA=await js("navigator.userAgent");
+ const applePlatform=await js("navigator.platform");
+ async function cold({width,height,dpr=1,ua,platform,touch=0,emulatedMobile=true,mobile,snap:snapped,metadata}){
+   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+   await cmd("Network.setUserAgentOverride",{userAgent:ua,platform,...(metadata?{userAgentMetadata:metadata}:{})});
+   await cmd("Emulation.setTouchEmulationEnabled",{enabled:touch>0,...(touch?{maxTouchPoints:touch}:{})});
+   await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:dpr,mobile:emulatedMobile});
+   const url="http://127.0.0.1:"+server.address().port+"/?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-stream=1&cold="+encodeURIComponent(platform+width);
+   await cmd("Page.navigate",{url});
+   await until('location.href==='+JSON.stringify(url)+'&&window.__dashboardWebGPU?.status==="ready"&&!!window.__dashboardWebGPU.firstMosaicGeometry',"cold device "+platform+width);
+   assert.equal(await js("window.__dashboardWebGPU.offscreenPixelProof[3]"),255);
+   await js("window.__streamTestSequence=0");
+   return geometry(width,mobile,snapped,{first:true});
+ }
+ // A desktop Chrome with a narrow viewport AND touch emulation must
+ // still retain center-track geometry. Explicit platform CH is provided.
+ const isMac=/Mac/i.test(applePlatform);
+ await cold({width:375,height:800,ua:desktopUA,platform:applePlatform,touch:5,mobile:false,snap:false,
+   metadata:{platform:isMac?"macOS":"Linux",platformVersion:"1",architecture:"arm",model:"",mobile:false,bitness:"64",brands:[{brand:"Chromium",version:"158"}]}});
+ const phone=await cold({width:375,height:812,dpr:2,ua:"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",platform:"iPhone",touch:5,mobile:true,snap:true});
+ await resize(414,896,{mobile:true,dpr:2});const grow=await geometry(414,true,true);
+ const beforeResize=new Map(phone.cells.map(c=>[c.key,c.identity]));
+ for(const c of grow.cells)if(beforeResize.has(c.key))assert.equal(c.identity,beforeResize.get(c.key));
+ await resize(390,844,{mobile:true,dpr:2});await geometry(390,true,false);
+ await resize(375,812,{mobile:true,dpr:2});await geometry(375,true,true);
+ await cold({width:414,height:896,dpr:3,ua:"Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",platform:"Linux armv8l",touch:5,mobile:true,snap:true});
+ await cold({width:820,height:1100,ua:"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",platform:"MacIntel",touch:5,mobile:true,snap:true,emulatedMobile:false});
+ await resize(1100,820,{mobile:false});await geometry(1100,true,false);
+ console.log("PASS: device-specific first-frame geometry, both snap directions, unsnapped geometry, orientation resize, desktop touch emulation, exact GPU instance readback");
+
 }finally{
  try{socket?.close();}catch{}
  if(chrome?.pid){try{process.kill(-chrome.pid,"SIGTERM");}catch(e){if(e.code!=="ESRCH")throw e;}await wait(300);try{process.kill(-chrome.pid,"SIGKILL");}catch(e){if(e.code!=="ESRCH")throw e;}}

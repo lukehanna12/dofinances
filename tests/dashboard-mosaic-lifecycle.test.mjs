@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createMosaicResourcePool,MOSAIC_OPTICAL_GUARD,streamingMosaicEnabled} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-lifecycle.js";
-import {createMosaicArrangement,createMosaicWindow,trackLayout,SQUARE_SIZE} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
+import {createMosaicResourcePool,mosaicViewportLayout,MOSAIC_OPTICAL_GUARD,streamingMosaicEnabled} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-lifecycle.js";
+import {createMosaicArrangement,createMosaicWindow,trackLayout,SQUARE_SIZE,streamFadeCount,streamFadeColumn,streamOpacity} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
 import {createInteractionController,TILE_FLOATS} from "../sites/_apex/assets/home-dashboard/dashboard-interaction.js";
 const ids=Array.from({length:15},(_,i)=>"p"+i);
 test("Streaming integration is explicitly opted into until production qualification",()=>{
@@ -73,4 +73,19 @@ test("Identical optical topology can be shared without sharing or changing per-s
  const uncached=createOpticalMeshCache(0);
  assert.notEqual(uncached.get("icon.svg?v=1",segments,.17,colors,field),uncached.get("icon.svg?v=1",segments,.17,colors,field));
  assert.equal(uncached.stats().entries,0);
+});
+
+test("Mobile optical guard follows scaled geometry; mirrored tracks have identical fades",()=>{
+  for(const width of [375,390,414,820,1100,1920,3840])for(const mobile of [true,false]){
+    const layout=mosaicViewportLayout(width,mobile);
+    assert.equal(layout.guard,layout.square*(.15+.085/2)+3);
+    if(!mobile)assert.equal(layout.guard,MOSAIC_OPTICAL_GUARD);
+    const count=streamFadeCount(layout);
+    assert.equal(count%2,mobile?0:1);
+    for(let col=layout.contributing.first;col<=layout.contributing.last;col++){
+      const a=streamFadeColumn(layout,col,count),b=streamFadeColumn(layout,-col-2*layout.offset,count);
+      assert.equal(a+b,count-1);
+      for(const slot of [-1,-.5,0,2.5,5,5.5,6])assert.ok(Math.abs(streamOpacity(slot,a,count)-streamOpacity(slot,b,count))<1e-14);
+    }
+  }
 });

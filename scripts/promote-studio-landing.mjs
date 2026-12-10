@@ -61,7 +61,7 @@ export function promoteLanding(root){
   // existing rounded 60% hit boundary (visual and navigation are independent).
   let glow=read("public-home-icon-glow.js");
   glow=once(glow,"return alpha>=.025&&glowCoreDistance(x,y,rect,radius)<=0;","return alpha>=.025&&roundedSquareDistance(x,y,scaledGlowRect(rect,.60),radius*.60)<=0;");
-  glow=once(glow,'const borderRadius=(radius*ICON_GLOW_CORE)+"px";','const borderRadius=(radius*.60)+"px";');
+  glow=once(glow,'const borderRadius=tile.hasAttribute("data-mosaic-mobile-geometry")?\n      "calc(var(--mosaic-square-radius) * "+ICON_GLOW_CORE+")":(radius*ICON_GLOW_CORE)+"px";','const borderRadius=tile.hasAttribute("data-mosaic-mobile-geometry")?\n      "calc(var(--mosaic-square-radius) * "+.60+")":(radius*.60)+"px";');
   write("public-home-icon-glow.js",glow);
   const path=join(target,"index.html");
   let html=readFileSync(path,"utf8");

@@ -1,7 +1,8 @@
 // Live DOM membership adapter for the renderer-independent stream. The
 // existing production arrangement remains the default during qualification.
-import {createMosaicArrangement,createMosaicWindow,trackLayout,SQUARE_SIZE,SQUARE_GAP,TRACK_PITCH} from "./dashboard-mosaic-stream.js";
+import {createMosaicArrangement,createMosaicWindow,trackLayout,mobileDevice,SQUARE_SIZE} from "./dashboard-mosaic-stream.js";
 import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource} from "../public-projects-catalog.js";
+import {actualSceneViewport} from "./dashboard-renderer-layout.js";
 import {registerGlassSilhouette} from "./dashboard-glass-silhouette.js";
 import {preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
 
@@ -12,6 +13,12 @@ const images=new Map(),pools=new WeakMap();
 // Include the maximum dismissal expansion and a conservative 2 CSS px
 // raster fringe, even on fractional-density underlay attachments.
 export const MOSAIC_OPTICAL_GUARD=SQUARE_SIZE*(.15+.085/2)+3;
+export function mosaicViewportLayout(width,mobile=false){
+  const base=trackLayout(width,{mobile});
+  // Scale the optical support with the actual square, not the viewport.
+  const guard=base.square*(.15+.085/2)+3;
+  return Object.freeze({...trackLayout(width,{mobile,opticalGuard:guard}),guard});
+}
 export function streamingMosaicEnabled(search=globalThis.location?.search??""){
   return new URLSearchParams(search).get("mosaic-stream")==="1";
 }
@@ -61,9 +68,7 @@ function createTile(d){
   // uses the original global entrance clock.
   tile.style.setProperty("--cta6-delay","0s");
   tile.style.position="absolute";
-  tile.style.left=(1080/2+d.col*TRACK_PITCH-SQUARE_SIZE/2)+"px";
-  tile.style.top=(d.poolRow*TRACK_PITCH)+"px";
-  tile.style.width=SQUARE_SIZE+"px";tile.style.height=SQUARE_SIZE+"px";
+
   if(d.icon){
     tile.dataset.homeProjectIcon=d.icon;
     // Stable palette by project, not changing live DOM order.
@@ -80,23 +85,52 @@ function createTile(d){
 }
 function controller(root){
   const arrangement=createMosaicArrangement(iconIds),window=createMosaicWindow(arrangement);
+  const mobile=mobileDevice(navigator);
+  let lastLayout=null,priorKey="",latest=null,suspended=false,geometryKey="";
+  // Device identity is chosen once at mount; resizing and CDP mobile
+  // viewport/touch emulation alone never change the centering convention.
+  root.dataset.mosaicDevice=mobile?"mobile":"desktop";
+  function applyLayout(width,height){
+    const key=width+":"+height;
+    if(lastLayout&&priorKey===key)return false;
+    lastLayout=mosaicViewportLayout(width,mobile);priorKey=key;
+    geometryKey=lastLayout.scale+":"+lastLayout.offset;
+    root.style.height=(6*lastLayout.square+5*lastLayout.gap)+"px";
+    root.style.setProperty("--public-square-size",lastLayout.square+"px");
+    root.style.setProperty("--public-edge-fade-width",.75*lastLayout.square+"px");
+    return true;
+  }
   const pool=createMosaicResourcePool({
     create:createTile,
     retire:tile=>tile.remove(),
-    attach:tile=>{
+    attach:(tile,d)=>{
+      // No DOM geometry reads or writes on normal animation frames.
+      // A new tile or a changed scale/offset receives its entire geometry
+      // before it is measured by the GPU renderer.
+      if(tile.__mosaicGeometryKey!==geometryKey){
+        const l=lastLayout;
+        tile.style.left=(540+(d.col+l.offset)*l.pitch-l.square/2)+"px";
+        tile.style.top=(d.poolRow*l.pitch)+"px";
+        tile.style.width=l.square+"px";tile.style.height=l.square+"px";
+        if(mobile){
+          tile.dataset.mosaicMobileGeometry="";
+          tile.style.borderRadius=17*l.scale+"px";
+          tile.style.setProperty("--mosaic-square-radius",17*l.scale+"px");
+        }
+        tile.__mosaicGeometryKey=geometryKey;
+      }
       if(tile.parentElement!==root){
         if(root.dataset.gpuStatus==="ready")tile.classList.add("cta6-tile--webgpu");
         root.append(tile);
       }
     }
   });
-  let priorKey="",latest=null,lastLayout=null,suspended=false;
   let prepared=0,warmRequests=0,initialWarmKey="";
   function update(width,height,phase){
     const key=width+":"+height;
-    if(!lastLayout||priorKey!==key){lastLayout=trackLayout(width,{opticalGuard:MOSAIC_OPTICAL_GUARD});priorKey=key;}
+    const geometryChanged=applyLayout(width,height);
     suspended=false;
-    const frame=window.update(lastLayout,height,phase,{verticalGuard:MOSAIC_OPTICAL_GUARD});
+    const frame=window.update(lastLayout,height,phase,{verticalGuard:lastLayout.guard});
     const {changed,resources}=pool.reconcile(frame.visible);
     latest=frame;
     const firstWarm=phase===0&&initialWarmKey!==key;
@@ -113,19 +147,21 @@ function controller(root){
       }
     }
     const stats={...pool.stats(),...window.stats(),tracks:lastLayout.visible.count,contributingTracks:lastLayout.contributing.count,
+      mobile,scale:lastLayout.scale,square:lastLayout.square,gap:lastLayout.gap,pitch:lastLayout.pitch,snapped:lastLayout.snapped,edgeCut:lastLayout.edgeCut,guard:lastLayout.guard,
       visible:frame.visible.length,warmDescriptors:frame.warm.cells.length,assetCache:images.size,prepared,warmRequests,phase};
     root.__mosaicStreamStats=stats;
-    return {changed,resources,layout:lastLayout,stats};
+    return {changed,geometryChanged,resources,layout:lastLayout,stats};
   }
   function suspend(width,height,phase){
     const changed=pool.stats().live>0;
     if(changed)pool.dispose();
     suspended=true;
-    const layout=trackLayout(width,{opticalGuard:MOSAIC_OPTICAL_GUARD});
+    const geometryChanged=applyLayout(width,height),layout=lastLayout;
     const stats={...pool.stats(),...window.stats(),active:0,tracks:layout.visible.count,contributingTracks:layout.contributing.count,
+      mobile,scale:layout.scale,square:layout.square,gap:layout.gap,pitch:layout.pitch,snapped:layout.snapped,edgeCut:layout.edgeCut,guard:layout.guard,
       visible:0,warmDescriptors:0,assetCache:images.size,prepared,warmRequests,phase,suspended:true};
     root.__mosaicStreamStats=stats;
-    return {changed,resources:[],layout,stats};
+    return {changed,geometryChanged,resources:[],layout,stats};
   }
   return {update,suspend,dispose:()=>pool.dispose(),get latest(){return latest;}};
 }
@@ -137,9 +173,8 @@ export function mountStreamingMosaic(root){
     root.dataset.mosaicStreaming="true";
     // Keep the wordmark's original centered six-row layout carrier.
     // Tiles are now sparse absolute children, not fixed grid cells.
-    root.style.height=(6*SQUARE_SIZE+5*SQUARE_GAP)+"px";
     state=controller(root);pools.set(root,state);
-    const height=Math.max(1,innerHeight-(document.getElementById("global-menu")?.getBoundingClientRect().bottom||44));
+    const {height}=actualSceneViewport();
     if(document.body.dataset.publicRoute==="leaving"||location.pathname!=="/"&&!document.body.dataset.studioPreview)
       state.suspend(innerWidth,height,0);
     else state.update(innerWidth,height,0);
