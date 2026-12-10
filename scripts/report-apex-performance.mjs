@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,readdirSync,writeFileSync} from "node:fs";
 import {resolve,join} from "node:path";
 import {routes} from "./benchmark-apex-performance.mjs";
-const dir=resolve(process.argv[2]),files=readdirSync(dir,{recursive:true}).filter(f=>f.endsWith(".json")).map(f=>JSON.parse(readFileSync(join(dir,f),"utf8"))).filter(x=>x.paired);
+const dir=resolve(process.argv[2]),files=readdirSync(dir,{recursive:true}).filter(f=>f.endsWith(".json")).map(f=>JSON.parse(readFileSync(join(dir,f),"utf8"))).filter(x=>x.paired&&x.measurementScope!=="startup-only");
 assert.ok(files.length>0);
 const samples=files.flatMap(f=>f.results),errors=files.flatMap(f=>f.failures),cells=[];
 const median=xs=>{const a=[...xs].sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null;};
@@ -23,7 +23,7 @@ for(const route of routes)for(const profile of ["desktop","phone"])for(const cac
  cells.push(result);
 }
 const primary=["readyMs","gpuReadyMs","rafP95Ms","interactionP50Ms","interactionP95Ms","completedFramesPerSecond"];
-const incomplete=cells.filter(c=>c.pairs<3),regressions=cells.flatMap(c=>Object.entries(c.metrics).filter(([k,v])=>primary.includes(k)&&v.ratio!==null&&(k==="completedFramesPerSecond"?v.ratio<1:v.ratio>1)).map(([metric,v])=>({route:c.route,profile:c.profile,cache:c.cache,metric,...v})));
+const incomplete=cells.filter(c=>c.pairs<3||primary.filter(k=>k!=="completedFramesPerSecond"||c.route==="home").some(k=>!c.metrics[k]||c.metrics[k].allRatios.length<3)),regressions=cells.flatMap(c=>Object.entries(c.metrics).filter(([k,v])=>primary.includes(k)&&v.ratio!==null&&(k==="completedFramesPerSecond"?v.ratio<1:v.ratio>1)).map(([metric,v])=>({route:c.route,profile:c.profile,cache:c.cache,metric,...v})));
 const output={files:files.length,samples:samples.length,errors,incomplete,regressions,cells};
 writeFileSync("apex-paired-report.json",JSON.stringify(output,null,2)+"\n");
 console.log(JSON.stringify({samples:samples.length,cells:cells.length,incomplete:incomplete.length,errors:errors.length,regressions:regressions.length,worst:regressions.sort((a,b)=>Math.abs(Math.log(b.ratio))-Math.abs(Math.log(a.ratio))).slice(0,15)},null,2));

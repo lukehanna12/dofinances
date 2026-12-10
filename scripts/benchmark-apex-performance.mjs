@@ -12,6 +12,7 @@ import {PROJECT_SHOWCASE,publicProjectHref} from "../sites/_apex/assets/public-p
 import {serveApex} from "./apex-performance-fixture.mjs";
 export const BASELINE="f05ba35119e78004ebae207fee31235879664361";
 export const routes=Object.freeze([{id:"home",path:"/",kind:"home"},{id:"projects",path:"/projects",kind:"gallery"},{id:"signin",path:"/login",kind:"auth",inputs:2},{id:"signup",path:"/login?mode=signup",kind:"auth",inputs:3},...PROJECT_SHOWCASE.map(p=>({id:p.slug,path:publicProjectHref(p),kind:"detail"}))]);
+export const documentRoutes=Object.freeze([{id:"verify",path:"/verify",kind:"document"},{id:"reset",path:"/reset",kind:"document"}]);
 export const profiles=Object.freeze({
  desktop:{width:1280,height:900,deviceScaleFactor:1,mobile:false},
  phone:{width:390,height:844,deviceScaleFactor:3,mobile:true},
@@ -114,7 +115,7 @@ const workloadCode=String.raw`
 async route=>{
  const b=window.__apexBench,a=()=>window.__dashboardWebGPU,intervals=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(r));
  const before={frames:a().frameCount,submits:b.submits,longTasks:b.longTasks.length,t:performance.now()};
- let last=await raf();while(performance.now()-before.t<1000){const t=await raf();intervals.push(t-last);last=t;}
+ let last=await raf();while(performance.now()-before.t<1000||(route.kind==="home"&&a().frameCount-before.frames<3&&performance.now()-before.t<30000)){const t=await raf();intervals.push(t-last);last=t;}
  await b.queue.onSubmittedWorkDone();
  const steady={elapsedMs:performance.now()-before.t,frames:a().frameCount-before.frames,submits:b.submits-before.submits,rafMs:intervals,longTasks:b.longTasks.slice(before.longTasks)};
  const events=[];
@@ -150,10 +151,14 @@ async function runOne(context,origin,route,profileName,trial,cache,expected){
  const start=cache==="warm"?await cmd("Page.reload",{ignoreCache:false}):await cmd("Page.navigate",{url});assert.ok(!start.errorText,start.errorText);
  // Wait for this exact document, not the last page or its GPU state.
  const time=Date.now();while(true){try{if(await js("location.href==="+JSON.stringify(url)+"&&!!window.__apexBench&&window.__apexBench.nonce!=="+JSON.stringify(prior)+"&&!!document.body"))break;}catch{}if(Date.now()-time>30000)throw Error("Navigation failed "+url);await delay(75);}
- const startup=await js("("+readyCode+")("+JSON.stringify(route)+","+JSON.stringify(p)+","+JSON.stringify(expected)+","+JSON.stringify(presentation)+")");
+ const startup=route.kind==="document"?await js(`(async()=>{await new Promise(resolve=>{if(document.readyState==="complete")resolve();else addEventListener("load",resolve,{once:true});});await document.fonts.ready;const b=window.__apexBench,n=performance.getEntriesByType("navigation")[0];return {readyMs:performance.now(),paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,errors:b.errors,documentOnly:true,title:document.title};})()`):await js("("+readyCode+")("+JSON.stringify(route)+","+JSON.stringify(p)+","+JSON.stringify(expected)+","+JSON.stringify(presentation)+")");
  console.log("APEX_PERF_STARTUP "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,startup}));
- assert.ok(Number.isFinite(startup.gpuReadyMs)&&startup.readyMs>=startup.gpuReadyMs);
+ if(route.kind!=="document")assert.ok(Number.isFinite(startup.gpuReadyMs)&&startup.readyMs>=startup.gpuReadyMs);
  const network=context.network();
+ if(process.env.APEX_PERF_MODE==="startup"||route.kind==="document"){
+   const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,measurementScope:"startup-only",summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs??null,networkBytes:network.encodedBytes}};
+   console.log("APEX_PERF "+JSON.stringify(values));return values;
+ }
  const pixelProof=presentation==="transport"?await js("window.__apexBench.transportProof("+JSON.stringify(route.kind==="home"?"dashboard-webgpu-scene":"dashboard-auth-glass-scene")+")"):presentation==="offscreen"&&route.kind!=="home"?await js("window.__dashboardGpuControls.mosaicRoutePixelProof()"):null;
  if(pixelProof)assert.ok(pixelProof.coverage>0&&(route.kind==="home"?pixelProof.coverage===pixelProof.width*pixelProof.height:pixelProof.coverage<=pixelProof.width*pixelProof.height),JSON.stringify(pixelProof));
  console.log("APEX_PERF_PIXEL "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,pixelProof}));
@@ -161,7 +166,7 @@ async function runOne(context,origin,route,profileName,trial,cache,expected){
  const work=await js("("+workloadCode+")("+JSON.stringify(route)+")"),m1=metrics(await cmd("Performance.getMetrics"));
  assert.deepEqual(work.auditErrors,[]);assert.ok(work.events.length>=3);
  const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,work,pixelProof,
-   summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs,rafP50Ms:percentile(work.steady.rafMs,.5),rafP95Ms:percentile(work.steady.rafMs,.95),completedFramesPerSecond:route.kind==="home"?work.steady.frames*1000/work.steady.elapsedMs:null,interactionP50Ms:percentile(work.events.map(x=>x.completeMs),.5),interactionP95Ms:percentile(work.events.map(x=>x.completeMs),.95),scriptMs:(m1.ScriptDuration-m0.ScriptDuration)*1000,taskMs:(m1.TaskDuration-m0.TaskDuration)*1000,layoutMs:(m1.LayoutDuration-m0.LayoutDuration)*1000,heapBytes:m1.JSHeapUsedSize,networkBytes:network.encodedBytes}};
+   summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs,rafP50Ms:percentile(work.steady.rafMs,.5),rafP95Ms:percentile(work.steady.rafMs,.95),completedFramesPerSecond:route.kind==="home"&&work.steady.frames>=3?work.steady.frames*1000/work.steady.elapsedMs:null,interactionP50Ms:percentile(work.events.map(x=>x.completeMs),.5),interactionP95Ms:percentile(work.events.map(x=>x.completeMs),.95),scriptMs:(m1.ScriptDuration-m0.ScriptDuration)*1000,taskMs:(m1.TaskDuration-m0.TaskDuration)*1000,layoutMs:(m1.LayoutDuration-m0.LayoutDuration)*1000,heapBytes:m1.JSHeapUsedSize,networkBytes:network.encodedBytes}};
  console.log("APEX_PERF "+JSON.stringify({...values,work:{...work,steady:{...work.steady,rafMs:undefined}}}));
  return values;
 }
@@ -169,13 +174,13 @@ async function main(){
  const profile=process.env.APEX_PERF_PROFILE||"desktop",origin=(process.env.APEX_PERF_ORIGIN||"https://dofinances.com").replace(/\/$/,""),expected=process.env.APEX_PERF_OPTICS||"home",lane=Number(process.env.APEX_PERF_LANE||0),lanes=Number(process.env.APEX_PERF_LANES||1),repeats=Number(process.env.APEX_PERF_REPEATS||3);
  assert.ok(profiles[profile]&&Number.isInteger(lane)&&lane>=0&&lane<lanes&&Number.isInteger(repeats)&&repeats>=1);
  assert.ok(origin==="https://dofinances.com"||/^http:\/\/127\.0\.0\.1:\d+$/.test(origin),"Apex only");
- const selected=routes.filter((r,i)=>i%lanes===lane&&(!process.env.APEX_PERF_ROUTE||r.id===process.env.APEX_PERF_ROUTE));
+ const selected=(process.env.APEX_PERF_MODE==="startup"?[...routes,...documentRoutes]:routes).filter((r,i)=>i%lanes===lane&&(!process.env.APEX_PERF_ROUTE||r.id===process.env.APEX_PERF_ROUTE));
  assert.ok(selected.length,"Empty route shard");
  const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-performance.json"),paired=!!process.env.APEX_PERF_PAIR_DIR;
  let fixtures=[];
  if(paired){const root=resolve(process.env.APEX_PERF_PAIR_DIR);fixtures=await Promise.all([serveApex(join(root,"baseline"),join(root,"artwork")),serveApex(join(root,"candidate"),join(root,"artwork"))]);}
  mkdirSync(resolve(out,".."),{recursive:true});
- const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,profile,lane,lanes,repeats,expected,paired,platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,profile,lane,lanes,repeats,expected,paired,measurementScope:process.env.APEX_PERF_MODE==="startup"?"startup-only":"full",platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
  try{
   for(const route of selected)for(let trial=0;trial<repeats;trial++){
    const variants=paired?(trial%2?[1,0]:[0,1]):[0];
