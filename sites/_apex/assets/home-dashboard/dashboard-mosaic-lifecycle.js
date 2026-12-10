@@ -46,13 +46,15 @@ export function createMosaicResourcePool({create,retire,attach}){
 }
 function prepareIcon(slug){
   if(!slug)return null;
+  if(images.get(slug)?.status==="failed")images.delete(slug);
   if(!images.has(slug)){
     const image=new Image();
     image.decoding="async";
     image.src=publicProjectIconSource(slug);
     // Immutable SVG data and coverage models are shared by every occurrence.
-    const ready=Promise.allSettled([image.decode(),preloadVectorCoverage([image])]);
-    images.set(slug,{image,ready});
+    const entry={image,status:"pending",ready:null};
+    entry.ready=Promise.all([image.decode(),preloadVectorCoverage([image])]).then(()=>{entry.status="ready";},()=>{entry.status="failed";});
+    images.set(slug,entry);
   }
   return images.get(slug);
 }
@@ -86,7 +88,7 @@ function createTile(d){
 function controller(root){
   const arrangement=createMosaicArrangement(iconIds),window=createMosaicWindow(arrangement);
   const mobile=mobileDevice(navigator);
-  let lastLayout=null,priorKey="",latest=null,suspended=false,geometryKey="";
+  let lastLayout=null,priorKey="",latest=null,suspended=false,geometryKey="",resources=[],warmGeneration=0,lastWarmKey="";
   // Device identity is chosen once at mount; resizing and CDP mobile
   // viewport/touch emulation alone never change the centering convention.
   root.dataset.mosaicDevice=mobile?"mobile":"desktop";
@@ -130,19 +132,24 @@ function controller(root){
     const key=width+":"+height;
     const geometryChanged=applyLayout(width,height);
     suspended=false;
-    const frame=window.update(lastLayout,height,phase,{verticalGuard:lastLayout.guard});
-    const {changed,resources}=pool.reconcile(frame.visible);
-    latest=frame;
+    const frame=window.updateMembership(lastLayout,height,phase,{verticalGuard:lastLayout.guard});
+    let changed=false;
+    if(frame!==latest||geometryChanged){
+      const result=pool.reconcile(frame.visible);changed=result.changed;resources=result.resources;
+      latest=frame;
+    }
     const firstWarm=phase===0&&initialWarmKey!==key;
     if(firstWarm)initialWarmKey=key;
-    if(frame.warm.changed||firstWarm){
+    if(frame.warm.key!==lastWarmKey||firstWarm){
+      lastWarmKey=frame.warm.key;
+      const generation=++warmGeneration;
       // No DOM, interaction or optical surfaces are created for this row.
       // Prefetch each unique upcoming asset once, off the frame's hot path.
       const upcoming=firstWarm?[...frame.warm.cells,...arrangement.warmRow(6,lastLayout.contributing.first,lastLayout.contributing.last)]:frame.warm.cells;
-      const ids=[...new Set(upcoming.map(d=>d.icon).filter(Boolean))].filter(id=>!images.has(id));
+      const ids=[...new Set(upcoming.map(d=>d.icon).filter(Boolean))].filter(id=>!images.has(id)||images.get(id).status==="failed");
       if(ids.length){
         warmRequests+=ids.length;
-        const run=()=>{if(suspended)return;for(const id of ids)if(!images.has(id)){prepareIcon(id);prepared++;}};
+        const run=()=>{if(suspended||generation!==warmGeneration)return;for(const id of ids)if(!images.has(id)||images.get(id).status==="failed"){prepareIcon(id);prepared++;}};
         if(typeof requestIdleCallback==="function")requestIdleCallback(run,{timeout:250});else setTimeout(run,0);
       }
     }
@@ -155,6 +162,7 @@ function controller(root){
   function suspend(width,height,phase){
     const changed=pool.stats().live>0;
     if(changed)pool.dispose();
+    if(!suspended){warmGeneration++;window.invalidateMembership();latest=null;resources=[];lastWarmKey="";initialWarmKey="";}
     suspended=true;
     const geometryChanged=applyLayout(width,height),layout=lastLayout;
     const stats={...pool.stats(),...window.stats(),active:0,tracks:layout.visible.count,contributingTracks:layout.contributing.count,

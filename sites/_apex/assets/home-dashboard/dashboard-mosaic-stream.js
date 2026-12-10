@@ -229,6 +229,7 @@ export function planMosaicFrame(arrangement,layout,height,phase,{verticalGuard=0
 export function createMosaicWindow(arrangement){
   if(!arrangement?.cell||!arrangement?.warmRow)throw new TypeError("Mosaic arrangement required");
   let previous=new Map(),rowCache=new Map(),warm=null,descriptorBuilds=0;
+  let membershipKey=null,membership=null,membershipBuilds=0;
   function update(layout,height,phase,{verticalGuard=0}={}){
     if(!finitePositive(height)||!Number.isFinite(phase)||phase<0||!Number.isFinite(verticalGuard)||verticalGuard<0)
       throw new RangeError("Invalid mosaic window");
@@ -268,5 +269,23 @@ export function createMosaicWindow(arrangement){
     previous=next;rowCache=keepRows;
     return {visible,added,retained,retired,warm:{...warm,changed:warmChanged}};
   }
-  return Object.freeze({update,stats:()=>({active:previous.size,cachedRows:rowCache.size,descriptorBuilds})});
+  // Membership is discrete; positions and opacity remain analytic in paintTrack.
+  function updateMembership(layout,height,phase,{verticalGuard=0}={}){
+    if(!finitePositive(height)||!Number.isFinite(phase)||phase<0||!Number.isFinite(verticalGuard)||verticalGuard<0)
+      throw new RangeError("Invalid mosaic membership");
+    const rows=[];
+    for(let poolRow=0;poolRow<ROWS;poolRow++){
+      const row=rowIdentity(poolRow,phase),slot=row-phase;
+      const y=height/2+(slot-2.5)*layout.pitch-layout.square/2;
+      if(y+layout.square+verticalGuard>0&&y-verticalGuard<height&&slot>-1&&slot<6)rows.push(row);
+    }
+    const key=[layout.width,layout.mobile,height,verticalGuard,layout.contributing.first,layout.contributing.last,Math.floor(phase+6)+1,...rows].join(":");
+    if(key===membershipKey)return membership;
+    const frame=update(layout,height,phase,{verticalGuard});
+    membershipKey=key;membershipBuilds++;
+    membership=Object.freeze({visible:Object.freeze(frame.visible.map(({key,row,col,poolRow,icon})=>Object.freeze({key,row,col,poolRow,icon}))),warm:frame.warm});
+    return membership;
+  }
+  function invalidateMembership(){membershipKey=null;membership=null;}
+  return Object.freeze({update,updateMembership,invalidateMembership,stats:()=>({active:previous.size,cachedRows:rowCache.size,descriptorBuilds,membershipBuilds})});
 }

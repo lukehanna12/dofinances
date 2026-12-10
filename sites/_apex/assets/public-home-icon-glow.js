@@ -313,8 +313,11 @@ export function mountStudioIconGlow(root){
       if(navigable)for(const tile of root.querySelectorAll(".cta6-tile--icon"))ensureProjectLink(tile);
       syncLinks();return;
     }
-    const before=entries;
+    const before=entries,priorByTile=new Map(before.map(e=>[e.tile,e]));
     entries=[...root.querySelectorAll(".cta6-tile--icon")].map((tile,index)=>{
+      const prior=priorByTile.get(tile);
+      // Streamed tiles have stable palettes and percentage-based link geometry.
+      if(prior&&tile.hasAttribute("data-mosaic-key"))return prior;
       const img=tile.querySelector("img.cta6-icon");if(!img)return null;
       let layer=tile.querySelector(".studio-icon-glow");
       let glass=tile.querySelector(".studio-square-glow");
@@ -363,12 +366,13 @@ export function mountStudioIconGlow(root){
       set(tile,"--studio-icon-color-secondary",secondary);
       set(tile,"--studio-glow-gradient",iconGlowGradient(index%ICON_GLOW_FIELDS.length));
       ensureProjectLink(tile);
-      const previous=entries.find(e=>e.tile===tile);
+      const previous=priorByTile.get(tile);
       const surface=linearDecay?(previous?.surface||createSurfaceLight(tile,img,[primary,secondary],ICON_GLOW_FIELDS[index%ICON_GLOW_FIELDS.length],glowLinearRGB)):null;
       return {tile,img,layer,glass,surface};
     }).filter(Boolean);
-    for(const old of before)if(!entries.some(e=>e.tile===old.tile))disposeSurfaceLight(old.surface);
-    for(const tile of lightStates.keys())if(!entries.some(e=>e.tile===tile))lightStates.delete(tile);
+    const retained=new Set(entries.map(e=>e.tile));
+    for(const old of before)if(!retained.has(old.tile))disposeSurfaceLight(old.surface);
+    for(const tile of lightStates.keys())if(!retained.has(tile))lightStates.delete(tile);
     syncLinks();
   }
   // Module runs after the shared mosaic may have populated; observe only

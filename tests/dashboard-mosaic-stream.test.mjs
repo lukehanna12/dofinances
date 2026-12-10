@@ -174,3 +174,23 @@ test("Persistent viewport window matches the reference plan and does not generat
   for(const d of after.added)assert.equal(d.icon,q.cell(d.row,d.col).icon);
   assert.ok(w.stats().cachedRows<=8);
 });
+
+test("Discrete membership snapshots match full planner throughout movement and resize",()=>{
+  const a=createMosaicArrangement(ids),w=createMosaicWindow(a);
+  for(const mobile of [false,true])for(const width of [320,375,390,414,1280,3840])for(const height of [40,200,756,1000]){
+    const l=trackLayout(width,{mobile,opticalGuard:20});
+    let prior=null,priorKeys="",same=0;
+    for(let i=0;i<201;i++){
+      const phase=i*.037,actual=w.updateMembership(l,height,phase,{verticalGuard:20});
+      const expected=planMosaicFrame(a,l,height,phase,{verticalGuard:20});
+      assert.deepEqual(actual.visible.map(({key,...v})=>v),expected.visible.map(({x,y,size,alpha,...v})=>v));
+      const keys=JSON.stringify([actual.visible,actual.warm.key]);
+      if(keys===priorKeys&&actual===prior)same++;
+      prior=actual;priorKeys=keys;
+    }
+    assert.ok(same>100);
+  }
+  const l=trackLayout(390),before=w.updateMembership(l,800,.3);
+  assert.equal(w.updateMembership(l,800,.31),before);
+  w.invalidateMembership();assert.notEqual(w.updateMembership(l,800,.31),before);
+});

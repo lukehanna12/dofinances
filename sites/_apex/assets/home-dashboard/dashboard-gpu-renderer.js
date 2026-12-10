@@ -2538,7 +2538,7 @@ async function initialize(){
     const brandSlot=audit.homeCtaGlass?.brandSlot??-1;
     const brandIndex=tileCount+brandSlot,brandVisible=brandSlot>=0&&
       audit.homeCtaGlass?.brandGlyphGlass&&homeVisibleRuns(brandIndex,1).length>0;
-    const studioBrand=Boolean(studioEmission&&brandVisible&&tileCount&&!mosaicLayoutDirty);
+    const studioBrand=Boolean(studioEmission&&brandVisible&&(tileCount||streamLayout)&&!mosaicLayoutDirty);
     if(document.body.dataset.studioCanvas==="true")audit.canvasStudy={active:canvasStudy,backdrop:document.body.dataset.canvasBackdrop||"photo",target:document.body.dataset.canvasTarget||"action",sourceEntries:baseSourceEntries.length,drawnSquares:homeDrawCount};
     audit.homeDrawCull={submitted:homeDrawCount,transparent:tileCount-homeDrawCount,
       brandVisible:Boolean(brandVisible)};
@@ -2606,7 +2606,7 @@ async function initialize(){
     });
     pass.setPipeline(copyPipeline);pass.setBindGroup(0,copyGroup);
     pass.draw(3);
-    if((tileCount||document.body.dataset.studioCanvas==="true")&&!mosaicLayoutDirty){
+    if((tileCount||streamLayout||document.body.dataset.studioCanvas==="true")&&!mosaicLayoutDirty){
       pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);
       drawHomeRuns(pass,homeRuns);
       if(!canvasStudy)studioEmission?.draw(pass,"display");
@@ -2815,6 +2815,7 @@ async function initialize(){
       const stream=updateStreamingMosaic(root,innerWidth,audit.sceneCSSHeight,trackSeconds/TRACK_SECONDS*7,{suspended:true});
       if(stream?.changed){
         streamLayout=stream.layout;rebuildMosaicInstances({membershipOnly:true});
+        studioEmission?.sync([],sceneTop,physicalWidth/dpr,physicalHeight/dpr);
         audit.mosaicStream=stream.stats;root.dataset.gpuTileCount=String(tileCount);
       }
     }
