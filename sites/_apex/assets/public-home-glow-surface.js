@@ -122,7 +122,7 @@ function startOpticalInit(id){
   pendingInits.delete(id);
   measureSurfaceRadius(state);
   initInFlight=id;
-  opticalWorker.postMessage({kind:"init",id,segments:state.segments,colors:state.colors,field:state.field,size:state.desiredSize,radius:state.radius});
+  opticalWorker.postMessage({kind:"init",id,segments:state.segments,colors:state.colors,field:state.field,size:state.desiredSize,radius:state.radius,geometrySource:state.geometrySource});
 }
 function scheduleIdleInit(){
   if(!prewarmEnabled||idleInitQueued||!pendingInits.size)return;
@@ -204,6 +204,7 @@ function receiveOptical(event){
     state.meshAudit=m.mesh;state.perimeterStrength=m.perimeterStrength;
     state.ready=true;if(state.tile.dataset.studioSurfaceReady!=="true")state.tile.dataset.studioSurfaceReady="true";
     state.stats=m.stats;
+    if(m.meshCache)state.meshCache=m.meshCache;
     if(m.kind==="ready")queueFlush();
   }
 }
@@ -626,10 +627,33 @@ function writeFrame(state){
     noteEmissionFrame(state.canvas);
   }
 }
+// Streamed occurrences of the same authored icon may share immutable
+// geometry, but NEVER emission history, presentation pixels or worker IDs.
+// A bounded exact-key cache remains useful after a square retires.
+export function createOpticalMeshCache(maxBytes=24*1024*1024){
+  if(!Number.isFinite(maxBytes)||maxBytes<0)throw new RangeError("Optical mesh cache budget");
+  const meshes=new Map();let bytes=0,hits=0,builds=0;
+  function get(source,segments,radius,colors,field){
+    const key=JSON.stringify([source,radius,colors,field]);
+    const old=meshes.get(key);
+    if(old){meshes.delete(key);meshes.set(key,old);hits++;return old.mesh;}
+    const mesh=buildOpticalMesh(segments,radius,colors,field);
+    builds++;
+    const size=Object.values(mesh).reduce((n,v)=>n+(ArrayBuffer.isView(v)?v.byteLength:0),0);
+    if(size<=maxBytes){
+      while(bytes+size>maxBytes&&meshes.size){const k=meshes.keys().next().value;bytes-=meshes.get(k).size;meshes.delete(k);}
+      meshes.set(key,{mesh,size});bytes+=size;
+    }
+    return mesh;
+  }
+  return {get,stats:()=>({bytes,hits,builds,entries:meshes.size,maxBytes})};
+}
+const streamedMeshCache=createOpticalMeshCache();
 function prepareMesh(state,size,radius){
   const rebuilt=!state.vertices||(!state.maximum&&Math.abs(radius-state.geometryRadius)>.002);
   if(rebuilt){
-    Object.assign(state,buildOpticalMesh(state.segments,radius,state.colors,state.field));
+    Object.assign(state,state.geometrySource?streamedMeshCache.get(state.geometrySource,state.segments,radius,state.colors,state.field):
+      buildOpticalMesh(state.segments,radius,state.colors,state.field));
     state.geometryRadius=radius;state.values=new Float32Array(state.peak.length);state.uniformStrength=0;state.perimeterStrength=0;
     state.presentation=null;state.presentationUniform=null;state.saturated=false;state.requestedPower=0;
   }
@@ -647,6 +671,7 @@ export function createSurfaceLight(tile,img,palette,field,convert){
   tile.append(canvas);
   const worker=getOpticalWorker();
   const state={canvas,ctx,tile,segments:null,colors:palette.map(c=>rgb(c,convert)),field,ready:false,time:0,maximum:0,remote:!!worker,id:nextSurfaceId++};
+  if(tile.hasAttribute("data-mosaic-key"))state.geometrySource=new URL(img.getAttribute("src"),document.baseURI).href;
   surfaceStates.set(canvas,state);liveSurfaces.add(state);
   if(!resolutionQuery)watchSurfaceResolution();
   if(worker)remoteStates.set(state.id,state);
@@ -690,7 +715,8 @@ export function readSurfaceLight(canvas,{history=true}={}){
   if(history)requestHistory(s);
   const data=!s.remote&&history?sampleOpticalPresentation(s,s.size,true):s;
   return {values:data.values,peak:data.peak,rendered:data.rendered,perimeterStrength:s.perimeterStrength,size:s.size,time:s.time,maximum:s.maximum,bevel:{...s.bevelAudit},mesh:{...s.meshAudit},
-    backend:s.remote?"worker":"main-thread-fallback",stats:s.stats??null,resizeProof:s.resizeProof??null};
+    backend:s.remote?"worker":"main-thread-fallback",stats:s.stats??null,resizeProof:s.resizeProof??null,
+    ...(s.geometrySource?{meshCache:s.remote?s.meshCache:streamedMeshCache.stats()}:{})};
 }
 export function updateSurfaceLight(state,power,target,focus,now){
   if(!state)return false;
@@ -806,6 +832,7 @@ if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalSco
     const message={kind,id:state.id,size:state.size,maximum:state.maximum,time:state.time,perimeterStrength:state.perimeterStrength,bevel:state.bevelAudit,mesh:state.meshAudit,stats:state.stats??null};
     const transfers=[];
     if(resizeProof)message.resizeProof=resizeProof;
+    if(state.geometrySource)message.meshCache=streamedMeshCache.stats();
     if((pixels&&state.maximum)||state.audit){
       const frame=sampleOpticalPresentation(state,state.size,state.audit);
       if(pixels&&state.maximum){message.pixels=frame.pixels;transfers.push(message.pixels.buffer);}

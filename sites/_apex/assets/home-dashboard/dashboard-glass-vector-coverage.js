@@ -94,22 +94,24 @@ function paintCoverage(model,g,canvas){
 }
 export function createVectorCoverageAtlas(device,wake){
  const placeholder=device.createTexture({size:[1,1,1],format:"r8unorm",usage:GPUTextureUsage.TEXTURE_BINDING});
- let texture=null,view=placeholder.createView({dimension:"2d-array"}),side=0,uploads=0;
+ let texture=null,view=placeholder.createView({dimension:"2d-array"}),side=0,uploads=0,capacity=CAPACITY;
  const keys=new Map(),scratch=document.createElement("canvas");
- function ensure(size){
-  if(texture&&size<=side)return;
-  const old=texture,previous=side;side=Math.max(64,2**Math.ceil(Math.log2(size)));
-  texture=device.createTexture({label:"Native-pixel SVG final coverage",size:[side,side,CAPACITY],format:"r8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
-  if(old){const encoder=device.createCommandEncoder();encoder.copyTextureToTexture({texture:old},{texture},[previous,previous,CAPACITY]);device.queue.submit([encoder.finish()]);old.destroy();}
+ function ensure(size,slot){
+  if(texture&&size<=side&&slot<capacity)return;
+  const old=texture,previous=side,previousCapacity=capacity;
+  side=Math.max(side,64,2**Math.ceil(Math.log2(size)));
+  capacity=Math.min(device.limits.maxTextureArrayLayers,Math.max(capacity,2**Math.ceil(Math.log2(slot+1))));
+  texture=device.createTexture({label:"Native-pixel SVG final coverage",size:[side,side,capacity],format:"r8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
+  if(old){const encoder=device.createCommandEncoder();encoder.copyTextureToTexture({texture:old},{texture},[previous,previous,previousCapacity]);device.queue.submit([encoder.finish()]);old.destroy();}
   view=texture.createView({dimension:"2d-array"});
  }
  function sync(img,slot,bounds,ownerRect,dismiss,targetScale,entranceScale){
   const entry=requestVectorCoverage(img,wake);
-  if(entry?.status!=="ready"||slot<0||slot>=CAPACITY)return null;
+  if(entry?.status!=="ready"||slot<0||slot>=device.limits.maxTextureArrayLayers)return null;
   const g=coverageGeometry(bounds,ownerRect,dismiss,targetScale,entranceScale),size=Math.max(g.width,g.height);
   if(!Number.isFinite(size)||size>device.limits.maxTextureDimension2D)return null;
   try{
-   ensure(size);
+   ensure(size,slot);
    // Reuse unchanged raster across whole-pixel translations. Tolerance
    // of 1/256 physical px prevents float-noise churn.
    const q=v=>Math.round(v*256);
@@ -122,6 +124,6 @@ export function createVectorCoverageAtlas(device,wake){
    return {rect:g.rect,meta:[slot+1,g.width,g.height,0]};
   }catch(error){console.warn("SVG final coverage:",String(error));return null;}
  }
- return {get view(){return view;},get texture(){return texture;},sync,stats(){return {coverageMode:"canonical-svg-native-pixel",coverageUploads:uploads,coverageSide:side,coverageBytes:side*side*CAPACITY};},
+ return {get view(){return view;},get texture(){return texture;},sync,stats(){return {coverageMode:"canonical-svg-native-pixel",coverageUploads:uploads,coverageSide:side,coverageCapacity:capacity,coverageBytes:side*side*capacity};},
   dispose(){texture?.destroy();placeholder.destroy();keys.clear();scratch.width=scratch.height=0;}};
 }

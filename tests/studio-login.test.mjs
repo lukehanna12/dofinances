@@ -214,7 +214,8 @@ test("Sign-in preserves the opt-in exact WebGPU shader and supports native scrol
   assert.doesNotMatch(css,/--auth-glass-pointer-|circle 225px/);
   assert.match(renderer,/const AUTH_PANE_CAPACITY=32;/);
   assert.match(renderer,/function authPaneElements\(\)/);
-  assert.match(renderer,/const source=makeTileFloatData\(all,dpr,sceneTop\)/);
+  assert.match(renderer,/const source=membershipOnly\?new Float32Array\(all.length\*TILE_FLOATS\):makeTileFloatData\(all,dpr,sceneTop\)/);
+  assert.match(renderer,/source.set\(makeLayoutData\(cell,dpr,sceneTop\),p\)/);
   assert.match(renderer,/data\.set\(source\)/);
   assert.match(renderer,/interaction\.configure\(\[/);
   assert.match(renderer,/const panes=authPaneElements\(\);\s*const authAnimating=paintAuthPanes\(panes\)/);

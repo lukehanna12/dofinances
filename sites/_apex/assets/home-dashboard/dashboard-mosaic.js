@@ -6,6 +6,7 @@
 import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource}
   from "../public-projects-catalog.js";
 import {registerGlassSilhouette} from "./dashboard-glass-silhouette.js";
+import {streamingMosaicEnabled,mountStreamingMosaic} from "./dashboard-mosaic-lifecycle.js";
 
 // Preserve the fifteen remaining ORIGINAL 11x6 icon slots. Each slot receives the
 // corresponding project from the existing Home-specific ordering.
@@ -24,6 +25,7 @@ const centerGlass=new Set(["4:2","2:4","2:6","3:5","3:3","4:3"]);
 const entryGlassColumns=new Set([0,1,3,5,8,10]);
 export function mountDashboardMosaic(root=document.getElementById("cta6-mosaic")){
  if(!root||root.children.length||document.body.dataset.studioCanvas==="true")return;
+ if(streamingMosaicEnabled()){mountStreamingMosaic(root);return;}
   const cells=document.createDocumentFragment();
   for(let index=0;index<66;index++){
     const row=Math.floor(index/11);

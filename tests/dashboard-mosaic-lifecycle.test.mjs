@@ -1,0 +1,76 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createMosaicResourcePool,MOSAIC_OPTICAL_GUARD,streamingMosaicEnabled} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-lifecycle.js";
+import {createMosaicArrangement,createMosaicWindow,trackLayout,SQUARE_SIZE} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
+import {createInteractionController,TILE_FLOATS} from "../sites/_apex/assets/home-dashboard/dashboard-interaction.js";
+const ids=Array.from({length:15},(_,i)=>"p"+i);
+test("Streaming integration is explicitly opted into until production qualification",()=>{
+  assert.equal(streamingMosaicEnabled(""),false);
+  assert.equal(streamingMosaicEnabled("?mosaic-stream=1"),true);
+  assert.equal(streamingMosaicEnabled("?mosaic-stream=0"),false);
+  assert.ok(MOSAIC_OPTICAL_GUARD>SQUARE_SIZE*.15);
+});
+test("Live pool preserves object identity and never creates a warm-only or empty tile",()=>{
+  const a=createMosaicArrangement(ids),window=createMosaicWindow(a);
+  const attached=new Set(),retired=new Set();
+  const pool=createMosaicResourcePool({create:d=>({key:d.key,icon:d.icon}),attach:r=>attached.add(r),retire:r=>{attached.delete(r);retired.add(r);}});
+  const l=trackLayout(390,{opticalGuard:MOSAIC_OPTICAL_GUARD});
+  const first=window.update(l,800,.1,{verticalGuard:MOSAIC_OPTICAL_GUARD});
+  const initial=pool.reconcile(first.visible);
+  const before=new Map(initial.resources.map(r=>[r.key,r]));
+  for(let i=0;i<100;i++){
+    const frame=window.update(l,800,.1+i*.008,{verticalGuard:MOSAIC_OPTICAL_GUARD});
+    const current=pool.reconcile(frame.visible);
+    assert.equal(current.changed,false);
+    assert.ok(current.resources.every(r=>before.get(r.key)===r));
+    assert.equal(attached.size,frame.visible.length);
+    assert.ok(frame.warm.cells.every(q=>!current.resources.some(r=>r.key===q.row+":"+q.col)));
+  }
+  const resize=window.update(trackLayout(1280,{opticalGuard:MOSAIC_OPTICAL_GUARD}),800,.9,{verticalGuard:MOSAIC_OPTICAL_GUARD});
+  const expanded=pool.reconcile(resize.visible);
+  assert.ok(expanded.changed);
+  assert.ok(resize.retained.every(d=>expanded.resources.find(r=>r.key===d.key)===before.get(d.key)));
+  const next=window.update(l,800,1.01,{verticalGuard:MOSAIC_OPTICAL_GUARD});
+  const recycled=pool.reconcile(next.visible);
+  assert.ok(recycled.changed&&retired.size>0);
+  assert.equal(attached.size,next.visible.length);
+  assert.equal(pool.stats().created-pool.stats().retired,pool.stats().live);
+  pool.dispose();assert.equal(attached.size,0);
+});
+test("Spring state follows logical identity, not recycled index; no hover or press leaks to a new square",()=>{
+  const c=createInteractionController();
+  c.configure([[0,0,80,80],[100,0,80,80]],["a","b"]);
+  c.move(40,40);c.setPressed(true);for(let i=0;i<12;i++)c.advance(.025);
+  const before=c.snapshot()[0];assert.ok(before.hover>.9&&before.press>.9);
+  c.configure([[100,0,80,80],[0,0,80,80]],["b","a"]);
+  assert.equal(c.focusedTile,1);assert.equal(c.isPressed,true);
+  assert.deepEqual(c.snapshot()[1],before);
+  c.configure([[100,0,80,80],[0,0,80,80]],["b","new"]);
+  assert.equal(c.isPressed,false);assert.equal(c.snapshot()[1].hover,0);assert.equal(c.snapshot()[1].press,0);
+  assert.throws(()=>c.configure([[0,0,80,80],[100,0,80,80]],["same","same"]),TypeError);
+});
+test("Identical optical topology can be shared without sharing or changing per-square illumination",async()=>{
+ const {createOpticalMeshCache,buildOpticalMesh,renderSurfaceLight,sampleOpticalPresentation}=await import("../sites/_apex/assets/public-home-glow-surface.js");
+ const segments=[[.2,.5,.8,.5],[.5,.2,.5,.8]],colors=[[.5,.7,.9],[.9,.4,.7]],field=[50,50,90,80,70,40,75,70,50,60];
+ const cache=createOpticalMeshCache(24*1024*1024);
+ const first=cache.get("icon.svg?v=1",segments,.17,colors,field);
+ const second=cache.get("icon.svg?v=1",segments,.17,colors,field);
+ assert.equal(first,second);
+ assert.equal(cache.stats().builds,1);assert.equal(cache.stats().hits,1);
+ const reference=buildOpticalMesh(segments,.17,colors,field);
+ for(const k of ["vertices","triangles","pointIndices","materialData","peak","rimPeak"])assert.deepEqual(first[k],reference[k]);
+ const make=mesh=>({...mesh,ready:true,size:43,time:0,maximum:0,uniformStrength:0,values:new Float32Array(mesh.peak.length)});
+ const a=make(first),b=make(second),r=make(reference);
+ for(const [power,target,now] of [[.6,.6,100],[1,1,200],[.9,0,500],[.4,0,2000]]){
+   const focus={sourceX:.7,sourceY:.4,proximity:.8,freeRelease:target===0};
+   renderSurfaceLight(a,power,target,focus,now);
+   renderSurfaceLight(r,power,target,focus,now);
+   assert.deepEqual(sampleOpticalPresentation(a,43,true).rendered,sampleOpticalPresentation(r,43,true).rendered);
+   assert.equal(b.maximum,0);assert.ok(b.values.every(v=>v===0));
+ }
+ assert.notEqual(cache.get("icon.svg?v=1",segments,.18,colors,field),first);
+ assert.ok(cache.stats().bytes<=cache.stats().maxBytes);
+ const uncached=createOpticalMeshCache(0);
+ assert.notEqual(uncached.get("icon.svg?v=1",segments,.17,colors,field),uncached.get("icon.svg?v=1",segments,.17,colors,field));
+ assert.equal(uncached.stats().entries,0);
+});

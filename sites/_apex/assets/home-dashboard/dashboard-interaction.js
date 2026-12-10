@@ -15,7 +15,7 @@ const makeState=()=>({
 const spring=glassSpring;
 export function createInteractionController(){
   let bounds=[],state=[],inert=new Uint8Array(0),radii=[],
-    focus=-1,pressed=false,px=-1,py=-1,hasPointer=false;
+    focus=-1,pressed=false,px=-1,py=-1,hasPointer=false,identities=null;
   function hit(x,y){
     for(let i=bounds.length-1;i>=0;i--){
       if(inert[i])continue;
@@ -23,8 +23,12 @@ export function createInteractionController(){
     }
     return -1;
   }
-  function configure(rects){
+  function configure(rects,keys=null){
+    if(keys!==null&&(!Array.isArray(keys)||keys.length!==rects.length||new Set(keys).size!==keys.length))
+      throw new TypeError("Unique interaction identities required");
     const previous=state;
+    const oldFocus=identities?.[focus],oldPressed=pressed;
+    const byIdentity=identities&&keys?new Map(identities.map((key,i)=>[key,previous[i]])):null;
     inert=new Uint8Array(rects.length);
     bounds=rects.map(b=>{
       if(!Array.isArray(b)||b.length!==4||b.some(v=>!Number.isFinite(v)))
@@ -33,12 +37,15 @@ export function createInteractionController(){
     });
     radii=bounds.map(()=>[0,0,0,0]);
     state=bounds.map((b,i)=>{
-      const v=previous[i]||makeState();
-      if(!previous[i]){v.x=b[2]*.5;v.y=b[3]*.5;}
+      const prior=keys?(byIdentity?.get(keys[i])):previous[i];
+      const v=prior||makeState();
+      if(!prior){v.x=b[2]*.5;v.y=b[3]*.5;}
       return v;
     });
+    identities=keys?[...keys]:null;
     focus=hasPointer?hit(px,py):-1;
     if(focus<0)pressed=false;
+    else if(keys)pressed=oldPressed&&oldFocus===keys[focus];
   }
   // Update moving GPU hit regions without rebuilding the hover springs.
   function retargetRects(data,cornerInert=null){

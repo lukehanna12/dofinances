@@ -305,9 +305,10 @@ test("Notification-inspired dismissal is explicitly provisional and clears all s
   assert.match(renderer,/if\(trackRunning\)\s*trackSeconds\+=/);
   assert.match(renderer,/!reducedMotion\.matches&&\(trackResumeRequested\|\|/);
 
-  assert.match(renderer,/tileDismissProgress\(elapsedDismiss,trackRows\[i\],trackColumns\[i\]\)/);
+  assert.match(renderer,/const legacyCol=streamLayout\?Math.max\(0,Math.min\(10,col\+5\)\):col/);
+  assert.match(renderer,/tileDismissProgress\(elapsedDismiss,trackRows\[i\],legacyCol\)/);
   assert.match(renderer,/tileDismissScale\(dissolving\)/);
-  assert.match(renderer,/tileDismissDrift\(dissolving,trackRows\[i\],trackColumns\[i\],/);
+  assert.match(renderer,/tileDismissDrift\(dissolving,trackRows\[i\],legacyCol,/);
   assert.match(renderer,/\(shrink\.x\*intro\.scale\)\.toFixed\(5\)/);
   assert.match(renderer,/brightness\(0\) blur\("/);
   assert.match(renderer,/\(shrink\.y\*intro\.scale\)\.toFixed\(5\)/);

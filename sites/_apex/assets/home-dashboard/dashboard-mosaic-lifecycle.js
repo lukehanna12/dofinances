@@ -1,0 +1,153 @@
+// Live DOM membership adapter for the renderer-independent stream. The
+// existing production arrangement remains the default during qualification.
+import {createMosaicArrangement,createMosaicWindow,trackLayout,SQUARE_SIZE,SQUARE_GAP,TRACK_PITCH} from "./dashboard-mosaic-stream.js";
+import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource} from "../public-projects-catalog.js";
+import {registerGlassSilhouette} from "./dashboard-glass-silhouette.js";
+import {preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
+
+const projects=sortHomeProjectShowcase(PROJECT_SHOWCASE).filter(p=>publicProjectIconSource(p.slug));
+const iconIds=projects.map(p=>p.slug);
+const images=new Map(),pools=new WeakMap();
+// The original optical attachment extends 15% beyond either square edge.
+// Include the maximum dismissal expansion and a conservative 2 CSS px
+// raster fringe, even on fractional-density underlay attachments.
+export const MOSAIC_OPTICAL_GUARD=SQUARE_SIZE*(.15+.085/2)+3;
+export function streamingMosaicEnabled(search=globalThis.location?.search??""){
+  return new URLSearchParams(search).get("mosaic-stream")==="1";
+}
+export function createMosaicResourcePool({create,retire,attach}){
+  const live=new Map();
+  let created=0,retired=0,retained=0;
+  return {
+    reconcile(descriptors){
+      const wanted=new Set(descriptors.map(d=>d.key));
+      let changed=false;
+      for(const [key,resource] of live)if(!wanted.has(key)){
+        retire(resource);live.delete(key);retired++;changed=true;
+      }
+      for(const d of descriptors){
+        let resource=live.get(d.key);
+        if(!resource){resource=create(d);live.set(d.key,resource);created++;changed=true;}
+        else retained++;
+        attach(resource,d);
+      }
+      return {changed,resources:[...live.values()]};
+    },
+    dispose(){for(const resource of live.values()){retire(resource);retired++;}live.clear();},
+    stats:()=>({live:live.size,created,retired,retained})
+  };
+}
+function prepareIcon(slug){
+  if(!slug)return null;
+  if(!images.has(slug)){
+    const image=new Image();
+    image.decoding="async";
+    image.src=publicProjectIconSource(slug);
+    // Immutable SVG data and coverage models are shared by every occurrence.
+    const ready=Promise.allSettled([image.decode(),preloadVectorCoverage([image])]);
+    images.set(slug,{image,ready});
+  }
+  return images.get(slug);
+}
+function createTile(d){
+  const tile=document.createElement("div");
+  tile.className="cta6-tile "+(d.icon?"cta6-tile--icon":"cta6-tile--plain");
+  tile.dataset.mosaicKey=d.key;
+  tile.dataset.mosaicRow=String(d.row);
+  tile.dataset.mosaicPoolRow=String(d.poolRow);
+  tile.dataset.mosaicColumn=String(d.col);
+  // No entrance stagger when recycled: the track's zero-alpha wrap
+  // already defines its continuous entrance. Only the initial population
+  // uses the original global entrance clock.
+  tile.style.setProperty("--cta6-delay","0s");
+  tile.style.position="absolute";
+  tile.style.left=(1080/2+d.col*TRACK_PITCH-SQUARE_SIZE/2)+"px";
+  tile.style.top=(d.poolRow*TRACK_PITCH)+"px";
+  tile.style.width=SQUARE_SIZE+"px";tile.style.height=SQUARE_SIZE+"px";
+  if(d.icon){
+    tile.dataset.homeProjectIcon=d.icon;
+    // Stable palette by project, not changing live DOM order.
+    tile.dataset.mosaicIconIndex=String(iconIds.indexOf(d.icon));
+    const icon=document.createElement("img");
+    icon.className="cta6-icon";
+    icon.src=prepareIcon(d.icon).image.src;
+    icon.alt="";icon.width=24;icon.height=24;icon.decoding="async";icon.draggable=false;
+    registerGlassSilhouette(icon);
+    icon.setAttribute("aria-hidden","true");
+    tile.append(icon);
+  }
+  return tile;
+}
+function controller(root){
+  const arrangement=createMosaicArrangement(iconIds),window=createMosaicWindow(arrangement);
+  const pool=createMosaicResourcePool({
+    create:createTile,
+    retire:tile=>tile.remove(),
+    attach:tile=>{
+      if(tile.parentElement!==root){
+        if(root.dataset.gpuStatus==="ready")tile.classList.add("cta6-tile--webgpu");
+        root.append(tile);
+      }
+    }
+  });
+  let priorKey="",latest=null,lastLayout=null,suspended=false;
+  let prepared=0,warmRequests=0,initialWarmKey="";
+  function update(width,height,phase){
+    const key=width+":"+height;
+    if(!lastLayout||priorKey!==key){lastLayout=trackLayout(width,{opticalGuard:MOSAIC_OPTICAL_GUARD});priorKey=key;}
+    suspended=false;
+    const frame=window.update(lastLayout,height,phase,{verticalGuard:MOSAIC_OPTICAL_GUARD});
+    const {changed,resources}=pool.reconcile(frame.visible);
+    latest=frame;
+    const firstWarm=phase===0&&initialWarmKey!==key;
+    if(firstWarm)initialWarmKey=key;
+    if(frame.warm.changed||firstWarm){
+      // No DOM, interaction or optical surfaces are created for this row.
+      // Prefetch each unique upcoming asset once, off the frame's hot path.
+      const upcoming=firstWarm?[...frame.warm.cells,...arrangement.warmRow(6,lastLayout.contributing.first,lastLayout.contributing.last)]:frame.warm.cells;
+      const ids=[...new Set(upcoming.map(d=>d.icon).filter(Boolean))].filter(id=>!images.has(id));
+      if(ids.length){
+        warmRequests+=ids.length;
+        const run=()=>{if(suspended)return;for(const id of ids)if(!images.has(id)){prepareIcon(id);prepared++;}};
+        if(typeof requestIdleCallback==="function")requestIdleCallback(run,{timeout:250});else setTimeout(run,0);
+      }
+    }
+    const stats={...pool.stats(),...window.stats(),tracks:lastLayout.visible.count,contributingTracks:lastLayout.contributing.count,
+      visible:frame.visible.length,warmDescriptors:frame.warm.cells.length,assetCache:images.size,prepared,warmRequests,phase};
+    root.__mosaicStreamStats=stats;
+    return {changed,resources,layout:lastLayout,stats};
+  }
+  function suspend(width,height,phase){
+    const changed=pool.stats().live>0;
+    if(changed)pool.dispose();
+    suspended=true;
+    const layout=trackLayout(width,{opticalGuard:MOSAIC_OPTICAL_GUARD});
+    const stats={...pool.stats(),...window.stats(),active:0,tracks:layout.visible.count,contributingTracks:layout.contributing.count,
+      visible:0,warmDescriptors:0,assetCache:images.size,prepared,warmRequests,phase,suspended:true};
+    root.__mosaicStreamStats=stats;
+    return {changed,resources:[],layout,stats};
+  }
+  return {update,suspend,dispose:()=>pool.dispose(),get latest(){return latest;}};
+}
+export function mountStreamingMosaic(root){
+  if(!root||document.body.dataset.studioCanvas==="true")return null;
+  let state=pools.get(root);
+  if(!state){
+    root.replaceChildren();
+    root.dataset.mosaicStreaming="true";
+    // Keep the wordmark's original centered six-row layout carrier.
+    // Tiles are now sparse absolute children, not fixed grid cells.
+    root.style.height=(6*SQUARE_SIZE+5*SQUARE_GAP)+"px";
+    state=controller(root);pools.set(root,state);
+    const height=Math.max(1,innerHeight-(document.getElementById("global-menu")?.getBoundingClientRect().bottom||44));
+    if(document.body.dataset.publicRoute==="leaving"||location.pathname!=="/"&&!document.body.dataset.studioPreview)
+      state.suspend(innerWidth,height,0);
+    else state.update(innerWidth,height,0);
+  }
+  return state;
+}
+export function updateStreamingMosaic(root,width,height,phase,{suspended=false}={}){
+  if(!root?.hasAttribute("data-mosaic-streaming")||document.body.dataset.studioCanvas==="true")return null;
+  const state=pools.get(root);
+  return (suspended?state?.suspend(width,height,phase):state?.update(width,height,phase))??null;
+}

@@ -17,6 +17,8 @@
  * GAP Q: browser presentation/color/EDR not Apple's output pipeline.
  */
 import "./dashboard-mosaic.js";
+import {updateStreamingMosaic} from "./dashboard-mosaic-lifecycle.js";
+import {TRACK_PITCH,streamOpacity} from "./dashboard-mosaic-stream.js";
 import {rendererProfile} from "./dashboard-renderer-profile.js";
 import {rendererDesign} from "./dashboard-renderer-design.js";
 const {liveMosaicShader,materialLanes,makeStudioScreenClock,routeScreenLanes,prepareRouteScreenShader}=rendererDesign;
@@ -779,7 +781,7 @@ async function initialize(){
   let paneDetailViews=[],detailGroups=new Map(),authDetailEntries=null,routeLayerEntries=null;
   let trackTiles=[],trackIcons=[],trackIconBounds=[],trackRows=[],trackColumns=[],
     baseTileX=new Float32Array(0),baseTileY=new Float32Array(0),
-    pitchCSS=0,trackOpacity=new Float32Array(0),
+    pitchCSS=0,streamLayout=null,trackWorldRows=[],trackOpacity=new Float32Array(0),
     dismissProgress=new Float32Array(0),cornerInert=new Uint8Array(0);
   const uniform=new Float32Array(continuous?28:24);
   const authUniform=new Float32Array(continuous?28:24);
@@ -790,9 +792,17 @@ async function initialize(){
   const framePaneGeometry=new Map();
   const mosaicCanDefer=()=>Boolean(audit.track?.dismissed)&&dismissStart!==null&&
     restoreStart===null&&!trackResumeRequested&&routeOpticsActive();
+  const streamShouldSleep=()=>dismissStart!==null&&restoreStart===null&&!trackResumeRequested&&performance.now()-dismissStart>=DISMISS_MS;
   function storageBuffer(previous,size){
     // Geometry changes do not change the storage ABI or instance count.
     // Keep buffers and their capacity until the actual byte size changes.
+    // Reserve only the viewport's maximum contributing occupancy plus
+    // route lanes, not the logical world. Row turnover cannot reallocate
+    // buffers; resizing can reclaim excess capacity. Bind active bytes.
+    if(streamLayout){
+      const maximum=7*streamLayout.contributing.count+AUTH_PANE_CAPACITY;
+      size=Math.ceil(size/instanceCount)*Math.max(instanceCount,maximum);
+    }
     if(previous?.size===size)return previous;
     previous?.destroy();
     audit.storageBufferAllocations=(audit.storageBufferAllocations||0)+1;
@@ -1201,15 +1211,22 @@ async function initialize(){
     if(includeHome&&!mosaicLayoutDirty){
       const reserved=new Set(panes.map((owner,i)=>owner.querySelector("[data-glass-silhouette-source]")?i:-1));
       const free=Array.from({length:32},(_,i)=>31-i).filter(i=>!reserved.has(i));
+      if(streamLayout){
+        const required=trackIcons.filter(Boolean).length;
+        for(let i=32;i<device.limits.maxTextureArrayLayers&&free.length<required;i++)free.push(i);
+      }
       let j=0;
       for(let i=0;i<trackIcons.length;i++){
         const img=trackIcons[i],owner=trackTiles[i],relative=trackIconBounds[i];
         if(!img||!relative)continue;
-        const slot=free[j++],p=i*TILE_FLOATS,rect=Array.from(tileData.subarray(p,p+4));
+        const legacySlot=streamLayout?null:free[j++];
+        const p=i*TILE_FLOATS,rect=Array.from(tileData.subarray(p,p+4));
         const dismiss=dismissProgress[i],intro=glassEntrance(uniform[2],tileData[p+5]);
-        if(slot===undefined||dismiss>=1||trackOpacity[i]<=.001||!glassPaneIntersectsViewport(rect,physicalWidth,physicalHeight,0,physicalHeight,dismiss)){
+        if(dismiss>=1||trackOpacity[i]<=.001||!glassPaneIntersectsViewport(rect,physicalWidth,physicalHeight,0,physicalHeight,dismiss)){
           img.removeAttribute("data-glass-icon-owned");continue;
         }
+        const slot=streamLayout?free[j++]:legacySlot;
+        if(slot===undefined){img.removeAttribute("data-glass-icon-owned");if(streamLayout)throw Error("Visible mosaic coverage capacity exceeded");continue;}
         const bounds=relative.map((v,k)=>v*rect[2+(k%2)]);
         // The vertex shader's intro and dismissal scales determine exact
         // framebuffer coverage. Do not resample an old moving icon mask.
@@ -1313,7 +1330,9 @@ async function initialize(){
       // pipeline; the glass pipeline consumes only the composed capture.
       {binding:8,resource:projectRegionSceneView},
       {binding:9,resource:detail},{binding:10,resource:detailSampler},
-      {binding:11,resource:{buffer:reference&&referenceIconBuffer?referenceIconBuffer:iconBuffer}},...(!continuous?[{binding:12,resource:silhouetteAtlas.view},{binding:13,resource:silhouetteAtlas.hazeView}]:[]),
+      // Studio material lanes use arrayLength(silhouettes), so bind the
+      // exact active byte range, never the reusable storage capacity.
+      {binding:11,resource:{buffer:reference&&referenceIconBuffer?referenceIconBuffer:iconBuffer,size:iconData.byteLength}},...(!continuous?[{binding:12,resource:silhouetteAtlas.view},{binding:13,resource:silhouetteAtlas.hazeView}]:[]),
       {binding:14,resource:reference&&referenceBindingView?referenceBindingView:silhouetteAtlas.coverageView},
       ...(continuous?[{binding:15,resource:{buffer:continuous.buffer}},{binding:16,resource:reference&&referenceFieldBinding?referenceFieldBinding:continuous.fieldView}]:[])
     ];
@@ -2084,17 +2103,26 @@ async function initialize(){
       return;
     }
     mosaicLayoutDirty=false;
+    const stream=updateStreamingMosaic(root,innerWidth,viewport.height,trackSeconds/TRACK_SECONDS*7,{suspended:streamShouldSleep()});
+    streamLayout=stream?.layout??null;
+    rebuildMosaicInstances();
+  }
+  function rebuildMosaicInstances({membershipOnly=false}={}){
     audit.mosaicLayoutBuilds=(audit.mosaicLayoutBuilds||0)+1;
-    // Reset only compositor transforms for truthful baseline grid metrics.
-    // A resize synchronously reapplies track motion in the same GPU frame.
+    // True layout changes remeasure geometry. During a row turnover
+    // surviving nodes retain exact base geometry and compositor state.
+    const oldIndex=membershipOnly?new Map(trackTiles.map((tile,i)=>[tile,i])):new Map();
+    const oldData=tileData,oldX=baseTileX,oldY=baseTileY,oldBounds=trackIconBounds;
+    const oldTransforms=trackDOMTransforms,oldOpacities=trackDOMOpacities;
     const all=activeTiles();
-    for(const tile of all){tile.style.transform="";tile.style.opacity="";}
-    trackDOMTransforms=[];trackDOMOpacities=[];
-    const cells=[...root.querySelectorAll(".cta6-tile")];
+    for(const tile of all)if(!oldIndex.has(tile)){tile.style.transform="";tile.style.opacity="";}
+    trackDOMTransforms=all.map(tile=>oldTransforms[oldIndex.get(tile)]);
+    trackDOMOpacities=all.map(tile=>oldOpacities[oldIndex.get(tile)]);
+    const cells=streamLayout?[]:[...root.querySelectorAll(".cta6-tile")];
     const rowIndex=new Map(cells.map((cell,i)=>[cell,Math.floor(i/11)]));
     const columnIndex=new Map(cells.map((cell,i)=>[cell,i%11]));
     // offsetTop is invariant under CSS transform and entrance animations.
-    pitchCSS=cells[11]?.offsetTop-cells[0]?.offsetTop;
+    pitchCSS=streamLayout?TRACK_PITCH:cells[11]?.offsetTop-cells[0]?.offsetTop;
     if(document.body.dataset.studioCanvas==="true"&&!all.length)pitchCSS=0;
     else if(!(pitchCSS>0))throw new Error("Original six-row pitch unavailable");
     trackTiles=all;
@@ -2103,15 +2131,27 @@ async function initialize(){
     // bounds only on layout rebuild, not after every animated DOM write.
     trackIconBounds=all.map((cell,i)=>{
       const img=trackIcons[i];if(!img)return null;
+      if(oldIndex.has(cell))return oldBounds[oldIndex.get(cell)];
       const a=cell.getBoundingClientRect(),b=img.getBoundingClientRect();
       return a.width>0&&a.height>0?[(b.left-a.left)/a.width,(b.top-a.top)/a.height,b.width/a.width,b.height/a.height]:null;
     });
-    trackRows=all.map(cell=>rowIndex.get(cell));
-    trackColumns=all.map(cell=>columnIndex.get(cell));
-    if(trackRows.some(row=>row===undefined||row<0||row>6)||
-        trackColumns.some(column=>column===undefined||column<0||column>10))
-      throw new Error("Invalid seven-row, eleven-column moving glass geometry");
-    const source=makeTileFloatData(all,dpr,sceneTop);
+    trackRows=all.map(cell=>streamLayout?Number(cell.dataset.mosaicPoolRow):rowIndex.get(cell));
+    trackWorldRows=streamLayout?all.map(cell=>Number(cell.dataset.mosaicRow)):[];
+    trackColumns=all.map(cell=>streamLayout?Number(cell.dataset.mosaicColumn):columnIndex.get(cell));
+    if(trackRows.some(row=>!Number.isInteger(row)||row<0||row>6)||
+        trackColumns.some(column=>!Number.isInteger(column)||(!streamLayout&&(column<0||column>10))))
+      throw new Error("Invalid moving glass geometry");
+    const source=membershipOnly?new Float32Array(all.length*TILE_FLOATS):makeTileFloatData(all,dpr,sceneTop);
+    if(membershipOnly)all.forEach((cell,i)=>{
+      const previous=oldIndex.get(cell),p=i*TILE_FLOATS;
+      if(previous===undefined){source.set(makeLayoutData(cell,dpr,sceneTop),p);return;}
+      source.set(oldData.subarray(previous*TILE_FLOATS,(previous+1)*TILE_FLOATS),p);
+      source[p]=oldX[previous];source[p+1]=oldY[previous];
+    });
+    if(streamLayout){
+      audit.streamLayoutMeasurements=(audit.streamLayoutMeasurements||0)+all.filter(tile=>!oldIndex.has(tile)).length;
+      audit.streamGeometryReuses=(audit.streamGeometryReuses||0)+all.filter(tile=>oldIndex.has(tile)).length;
+    }
     instanceCount=all.length+AUTH_PANE_CAPACITY;
     const data=new Float32Array(instanceCount*TILE_FLOATS);
     data.set(source);
@@ -2123,9 +2163,17 @@ async function initialize(){
     cornerInert.fill(1,all.length);
     tileCount=all.length;audit.tiles=tileCount;
     interaction.configure([
-      ...all.map((_,i)=>Array.from(data.subarray(i*TILE_FLOATS,i*TILE_FLOATS+4))),
+      ...all.map((cell,i)=>{
+        const p=i*TILE_FLOATS,rect=Array.from(data.subarray(p,p+4));
+        if(streamLayout){
+          const prior=oldIndex.get(cell);
+          if(prior!==undefined)return Array.from(oldData.subarray(prior*TILE_FLOATS,prior*TILE_FLOATS+4));
+          rect[1]+=(trackWorldRows[i]-trackSeconds/TRACK_SECONDS*7-trackRows[i])*pitchCSS*dpr;
+        }
+        return rect;
+      }),
       ...Array.from({length:AUTH_PANE_CAPACITY},()=>[-100000,-100000,1,1])
-    ]);
+    ],streamLayout?[...all.map(cell=>cell.dataset.mosaicKey),...Array.from({length:AUTH_PANE_CAPACITY},(_,i)=>"route:"+i)]:null);
     interaction.writeTo(data);
     tileData=data;
     tintData=new Float32Array(instanceCount*4);
@@ -2133,7 +2181,7 @@ async function initialize(){
     regionData=new Float32Array(instanceCount*REGION_FLOATS);
     iconData=new Float32Array(instanceCount*GLASS_ICON_FLOATS*(rendererDesign.mosaic(document.body)?3:1));if(continuous)referenceIconData=new Float32Array(iconData.length);
     audit.sdfModes={
-      mode4:all.filter(t=>selectModeForNormalizedCorners([
+      mode4:all.filter((t,i)=>membershipOnly?data[i*TILE_FLOATS+7]===4:selectModeForNormalizedCorners([
         getComputedStyle(t).borderTopLeftRadius,
         getComputedStyle(t).borderTopRightRadius,
         getComputedStyle(t).borderBottomRightRadius,
@@ -2258,6 +2306,16 @@ async function initialize(){
     if(trackRunning)
       trackSeconds+=Math.max(0,Math.min(.05,deltaSeconds));
     const phase=phaseAtSeconds(trackSeconds);
+    const streamPhase=trackSeconds/TRACK_SECONDS*7;
+    if(streamLayout){
+      const stream=updateStreamingMosaic(root,physicalWidth/dpr,physicalHeight/dpr,streamPhase,{suspended:streamShouldSleep()});
+      if(stream){
+        streamLayout=stream.layout;
+        if(stream.changed){rebuildMosaicInstances({membershipOnly:true});audit.streamMembershipBuilds=(audit.streamMembershipBuilds||0)+1;}
+        audit.mosaicStream=stream.stats;
+        if(root.dataset.gpuTileCount!==String(tileCount))root.dataset.gpuTileCount=String(tileCount);
+      }
+    }
     const elapsedDismiss=restoreStart!==null
       ? Math.max(0,DISMISS_MS-(performance.now()-restoreStart))
       : dismissStart===null?-1:performance.now()-dismissStart;
@@ -2268,24 +2326,31 @@ async function initialize(){
     let fading=0;
     const proxyOnly=document.body.classList.contains("public-home")&&document.body.dataset.gpuScene==="ready";
     for(let i=0;i<trackTiles.length;i++){
-      const pos=trackPosition(trackRows[i],phase,trackColumns[i]);
+      const col=trackColumns[i];
+      const legacyCol=streamLayout?Math.max(0,Math.min(10,col+5)):col;
+      const span=streamLayout?Math.max(11,2*Math.max(Math.abs(streamLayout.visible.first),Math.abs(streamLayout.visible.last))+1):11;
+      const normalizedCol=streamLayout?Math.max(0,Math.min(span-1,col+(span-1)/2)):col;
+      const slot=streamLayout?trackWorldRows[i]-streamPhase:null;
+      const pos=streamLayout?{slot,deltaRows:slot-trackRows[i],opacity:1}:trackPosition(trackRows[i],phase,col);
       const dy=pos.deltaRows*pitchCSS;
       const dissolving=elapsedDismiss<0?0:
-        tileDismissProgress(elapsedDismiss,trackRows[i],trackColumns[i]);
+        tileDismissProgress(elapsedDismiss,trackRows[i],legacyCol);
       const p=i*TILE_FLOATS;
       const intro=glassEntrance(uniform[2],tileData[p+5]);
-      const drift=tileDismissDrift(dissolving,trackRows[i],trackColumns[i],
+      const drift=tileDismissDrift(dissolving,trackRows[i],legacyCol,
         baseTileX[i],tileData[p+2],physicalWidth,dpr);
       const shrink=tileDismissScale(dissolving);
       dismissProgress[i]=dissolving;
       tileData[i*TILE_FLOATS]=baseTileX[i]+drift.x*dpr;
       tileData[i*TILE_FLOATS+1]=baseTileY[i]+(dy+drift.y)*dpr;
-      const sideOpacity=trackSideOpacity(pos.slot,trackColumns[i]);
-      const combinedOpacity=pos.opacity*sideOpacity;
+      const sideOpacity=streamLayout?trackSideOpacity(Math.max(-1,Math.min(6,pos.slot)),legacyCol):trackSideOpacity(pos.slot,trackColumns[i]);
+      const combinedOpacity=streamLayout?streamOpacity(pos.slot,normalizedCol,span):pos.opacity*sideOpacity;
       trackOpacity[i]=combinedOpacity;
       // Only nearly imperceptible squares in the deep side corners stop
       // receiving cursor hits. Everywhere else, hover/press stays unchanged.
-      cornerInert[i]=sideOpacity<0.9999&&combinedOpacity<0.025?1:0;
+      cornerInert[i]=(streamLayout&&!glassPaneIntersectsViewport(
+        [tileData[p],tileData[p+1],tileData[p+2],tileData[p+3]],physicalWidth,physicalHeight,0,physicalHeight,dissolving))||
+        sideOpacity<0.9999&&combinedOpacity<0.025?1:0;
       // Actual DOM SVG icons and GPU glass share the same CPU frame.
       // The tile parent's opacity is the very same combined track opacity
       // the fragment shader uses. For WebGPU presentation the DOM mosaic
@@ -2327,7 +2392,7 @@ async function initialize(){
     interaction.retargetRects(tileData,cornerInert);
     audit.track={
       running:trackRunning,phase,elapsed:trackSeconds,
-      cycleSeconds:TRACK_SECONDS,pitchCSS,rows:7,columns:11,
+      cycleSeconds:TRACK_SECONDS,pitchCSS,rows:7,columns:streamLayout?streamLayout.visible.count:11,
       fadeContours:"upper convex, lower concave; permanent outward-bowed left/right",
       dismissal:"X-close local optical decoherence, provisional; no smoke or swipe",
       dismissElapsed:elapsedDismiss,dismissed:elapsedDismiss>=DISMISS_MS,
@@ -2342,7 +2407,11 @@ async function initialize(){
     const runs=[];
     let start=-1;
     for(let i=first;i<first+count;i++){
-      const p=i*TILE_FLOATS,visible=!(tileData[p+18]<=0||tileData[p+19]>=1);
+      const p=i*TILE_FLOATS;
+      const intersects=i>=tileCount||!streamLayout||glassPaneIntersectsViewport(
+        [tileData[p]-2*dpr,tileData[p+1]-2*dpr,tileData[p+2]+4*dpr,tileData[p+3]+4*dpr],
+        physicalWidth,physicalHeight,0,physicalHeight,tileData[p+19]);
+      const visible=!(tileData[p+18]<=0||tileData[p+19]>=1)&&intersects;
       if(visible&&start<0)start=i;
       if(!visible&&start>=0){runs.push([start,i-start]);start=-1;}
     }
@@ -2427,7 +2496,7 @@ async function initialize(){
     const authDt=Math.max(0,(now-lastAuthFrameTime)/1000);
     lastFrameTime=now;
     lastAuthFrameTime=now;
-    if(tileCount&&!mosaicLayoutDirty)paintTrack(dt);
+    if((tileCount||streamLayout)&&!mosaicLayoutDirty)paintTrack(dt);
     // The pane membership and stacking order cannot change during this
     // synchronous frame. Sample live geometry/styles as before, but reuse
     // one ordered DOM snapshot across all six consumers.
@@ -2741,6 +2810,13 @@ async function initialize(){
   function renderAuthOnly(){
     if(!authContext||!instanceCount||stopped)return false;
     if(!optics.ensure())return false;
+    if(streamLayout&&tileCount&&streamShouldSleep()){
+      const stream=updateStreamingMosaic(root,physicalWidth/dpr,physicalHeight/dpr,trackSeconds/TRACK_SECONDS*7,{suspended:true});
+      if(stream?.changed){
+        streamLayout=stream.layout;rebuildMosaicInstances({membershipOnly:true});
+        audit.mosaicStream=stream.stats;root.dataset.gpuTileCount=String(tileCount);
+      }
+    }
     const now=performance.now();
     const dt=Math.max(0,(now-lastAuthFrameTime)/1000);
     lastAuthFrameTime=now;

@@ -356,6 +356,7 @@ export function mountStudioIconGlow(root){
         }
         tile.append(layer);
       }
+      if(tile.hasAttribute("data-mosaic-icon-index"))index=Number(tile.dataset.mosaicIconIndex);
       const [primary,secondary]=ICON_GLOW_PALETTES[index%ICON_GLOW_PALETTES.length];
       set(tile,"--studio-icon-color",primary);
       set(tile,"--studio-icon-color-secondary",secondary);

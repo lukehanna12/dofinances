@@ -1,6 +1,6 @@
 # Viewport-aware deterministic mosaic: generation foundation
 
-Status: independently tested arrangement and viewport planner; **not wired into the deployed renderer**. Existing Home, Studio, authenticated Dashboard and optical qualification remain unchanged.
+Status: arrangement and viewport planner integrated into an **opt-in public Home renderer** (`?mosaic-stream=1`), locally qualified with real WebGPU. Default Home remains unchanged; mobile seam alignment is not active in this integration stage. The experimental path uses the qualified arrangement generator to exercise resource turnover.
 
 ## Contracts
 
@@ -18,6 +18,8 @@ Node tests: 230,400 logical positions, 74.938368% occupied, 33.355535% of occupi
 
 Run `node --test tests/dashboard-mosaic-stream.test.mjs` and `node scripts/benchmark-mosaic-stream.mjs`. The benchmark is intentionally descriptor-only, not DOM/GPU/frame-presentation timing.
 
-## Integration still required
+## Stage 1: live resource lifecycle
 
-The current renderer must not simply be switched to these descriptors. It assumes seven fixed rows and eleven fixed columns in DOM indexing, dismissal, material lanes, and interaction buffers; its icon coverage and continuous sample atlases assume 32 layers. Its icon glow worker creates surfaces and per-instance optical meshes; those must be recycled or shared by immutable identity/geometry, while individual emission history is reset only when the logical square retires. The prior fixed-mosaic and navigation tests also assert the old counts. Integrate the bounded live pool and readiness path with these real dependencies, preserve all existing optical/route behavior, replace fixed count assertions with stronger generated-layout contracts, and qualify actual browser frames before enabling on production. No invisible tile should receive interaction or material/coverage/emission work merely to maintain a warm descriptor; retain genuine support intersections and shared cached assets. Do not weaken or skip the existing CI gates.
+The opt-in renderer reconciles sparse nodes by logical row and column, retaining node and spring identity across resize and turnover. Its contributing window includes a conservative optical guard for icon emission, dismissal expansion and raster sampling. Warm rows are data-only; decoded project assets are prepared in idle callbacks and shared by identity. GPU storage is reserved for the viewport's contributing columns and the existing route lanes, and the shader sees the exact active range. Immutable optical meshes share a 24 MiB cache budget; per-occurrence illumination remains independent. Settled dismissal releases live squares and suspends generation, retaining only reusable assets and lightweight planning state. The coverage atlas can grow within device limits, with exact analytic fallback where the continuous sample cache cannot serve an occurrence.
+
+Local real-WebGPU fixture (`node scripts/verify-mosaic-stream-browser.mjs`): at phase zero, 390/1280/1920 CSS-pixel viewports contained 23/68/93 live squares, respectively, across 5/13/21 visible tracks. The fixture verifies planner membership, retained DOM identity, continuous logical row entry, no GPU storage reallocation during row turnover, retained geometry reuse, and zero live squares/draws after the actual dismissal event followed by restoration. It exercises the promoted landing attachment, not a fake renderer. It does not measure end-to-end frame rate or qualify physical mobile devices. The optical atlas growth beyond 32 layers and full navigation in streaming mode remain to be qualified. Existing default-path tests remain mandatory. Do not enable by default until hosted qualification and visual/performance checks pass.
