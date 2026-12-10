@@ -64,5 +64,6 @@ export function streamDismissProgress(ms,row,col,offset,count){
 export function streamDismissDrift(p,col,offset,count){
  if(!Number.isFinite(p)||!Number.isInteger(col)||![0,.5].includes(offset)||!Number.isInteger(count)||count<2)throw RangeError("Invalid streamed drift");
  const t=ease(clamp01(p)),x=Math.max(-1,Math.min(1,2*(col+offset)/(count-1)));
+ if(t===0)return {x:0,y:0};
  return {x:x*.9*t,y:-1.15*t};
 }

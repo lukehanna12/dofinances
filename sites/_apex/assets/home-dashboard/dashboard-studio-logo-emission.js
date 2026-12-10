@@ -154,7 +154,7 @@ export async function createStudioLogoEmission(device,displayFormat){
       if(!canvas.hasAttribute("data-studio-gpu-emission"))canvas.dataset.studioGpuEmission="";
     }
     for(const [canvas,e] of entries)if(!seen.has(canvas))release(canvas,e);
-    return {active:active.length,uploads};
+    return {active:active.length,allocated:entries.size,uploads};
   }
   function draw(pass,target){
     if(!active.length)return;

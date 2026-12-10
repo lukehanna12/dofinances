@@ -736,6 +736,11 @@ async function initialize(){
   let iconData=new Float32Array(0),iconBuffer=null,referenceIconData=new Float32Array(0),referenceIconBuffer=null;
   let referenceCoverage=null,referenceBindingView=null,referenceFieldBinding=null;
   const mosaicCoverageSlots=createMosaicCoverageSlots();
+  // Capture at document startup. Persistent navigation may remove the
+  // original query string; diagnostic capability must not change mid-route.
+  const mosaicSourceProof=OFFSCREEN_CI&&new URLSearchParams(location.search).has("glass-source-proof");
+  const mosaicRouteProof=mosaicSourceProof&&new URLSearchParams(location.search).has("mosaic-route-proof");
+  const mosaicClockProof=mosaicSourceProof&&new URLSearchParams(location.search).has("mosaic-clock-proof");
   const routeCompositeGlobalsBuffer=device.createBuffer({size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const homeCompositeGlobalsBuffer=continuous?device.createBuffer({size:112,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}):globalsBuffer;
   let routeCompositeBaseGroup=null,routeMenuGroup=null,routeCompositeEntries=null;
@@ -802,14 +807,14 @@ async function initialize(){
     // route lanes, not the logical world. Row turnover cannot reallocate
     // buffers; resizing can reclaim excess capacity. Bind active bytes.
     if(streamLayout){
-      const maximum=7*streamLayout.contributing.count+AUTH_PANE_CAPACITY;
+      const maximum=(tileCount===0&&streamShouldSleep()?0:7*streamLayout.contributing.count)+AUTH_PANE_CAPACITY;
       size=Math.ceil(size/instanceCount)*Math.max(instanceCount,maximum);
     }
     if(previous?.size===size)return previous;
     previous?.destroy();
     audit.storageBufferAllocations=(audit.storageBufferAllocations||0)+1;
     return device.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|
-      (OFFSCREEN_CI&&streamLayout&&new URLSearchParams(location.search).has("glass-source-proof")?GPUBufferUsage.COPY_SRC:0)});
+      (mosaicSourceProof&&streamLayout?GPUBufferUsage.COPY_SRC:0)});
   }
   let submittedRouteSize=null;
   const routeSizeKey=()=>routeMount?
@@ -1332,12 +1337,12 @@ async function initialize(){
     detailGroups.clear();routeCompositeDetailGroups.clear();routeLayerSources.clear();
     const entries=(buffer,source=sceneView,detail=emptyDetailView,reference=false,clockTexture=null)=>[
       {binding:0,resource:source},
-      {binding:1,resource:{buffer:tileBuffer}},
+      {binding:1,resource:{buffer:tileBuffer,size:tileData.byteLength}},
       {binding:2,resource:{buffer}},
-      {binding:3,resource:{buffer:tintTileBuffer}},
+      {binding:3,resource:{buffer:tintTileBuffer,size:tintData.byteLength}},
       {binding:4,resource:clockTexture?clockTexture.createView():(reference&&referenceGlyphTexture&&!(buffer===routeCompositeGlobalsBuffer&&routeGlyphSharesDisplay)?referenceGlyphTexture:glyphMaskTexture).createView()},
-      {binding:5,resource:{buffer:materialBuffer}},
-      {binding:6,resource:{buffer:regionBuffer}},
+      {binding:5,resource:{buffer:materialBuffer,size:materialData.byteLength}},
+      {binding:6,resource:{buffer:regionBuffer,size:regionData.byteLength}},
       // Source-only artwork binding 7 belongs exclusively to the capture
       // pipeline; the glass pipeline consumes only the composed capture.
       {binding:8,resource:projectRegionSceneView},
@@ -2210,6 +2215,9 @@ async function initialize(){
     writeStorage(regionBuffer,regionData);
     iconBuffer=storageBuffer(iconBuffer,Math.max(GLASS_ICON_FLOATS*4,iconData.byteLength));if(continuous)referenceIconBuffer=storageBuffer(referenceIconBuffer,Math.max(GLASS_ICON_FLOATS*4,iconData.byteLength));
     writeStorage(iconBuffer,iconData);
+    if(streamLayout)audit.streamStorage={
+      active:tileData.byteLength+tintData.byteLength+materialData.byteLength+regionData.byteLength+iconData.byteLength+(continuous?referenceIconData.byteLength:0),
+      allocated:tileBuffer.size+tintTileBuffer.size+materialBuffer.size+regionBuffer.size+iconBuffer.size+(referenceIconBuffer?.size||0)};
     lastTintKey="";
     syncTileTints(true);
     rebindGlassGroups();
@@ -2287,9 +2295,9 @@ async function initialize(){
     const artworkView=artworkAtlas.view;
     if(artworkView!==projectRegionAtlasView){projectRegionAtlasView=artworkView;projectRegionCaptureGroup=null;captureDependencies.invalidate();}
     if(!projectRegionCaptureGroup)projectRegionCaptureGroup=device.createBindGroup({layout:projectRegionCapturePipeline.getBindGroupLayout(0),entries:[
-      {binding:1,resource:{buffer:tileBuffer}},
+      {binding:1,resource:{buffer:tileBuffer,size:tileData.byteLength}},
       {binding:2,resource:{buffer:authGlobalsBuffer}},
-      {binding:6,resource:{buffer:regionBuffer}},
+      {binding:6,resource:{buffer:regionBuffer,size:regionData.byteLength}},
       {binding:7,resource:artworkView}
     ]});
     if(!captureDependencies.changed())return;
@@ -2555,6 +2563,7 @@ async function initialize(){
     audit.homeDrawCull={submitted:homeDrawCount,transparent:tileCount-homeDrawCount,
       brandVisible:Boolean(brandVisible)};
     const emission=studioEmission?.sync(trackTiles,sceneTop,physicalWidth/dpr,physicalHeight/dpr);
+    if(streamLayout&&emission)audit.streamEmission=emission;
     const liveComposite=homeCompositeActive||studioBrand;
     // Only the simultaneous lit-emission + tinted-CTA case needs a
     // second lower-layer update between the CTA and logo draws.
@@ -2677,9 +2686,11 @@ async function initialize(){
     // Draw only the route panes above the persistent homepage DOM. This is
     // the very same glassPipeline, bind group, per-pane tint and spring data
     // as the mosaic squares, not a second approximation or CSS overlay.
-    if((authContext||OFFSCREEN_CI&&glyphMaskOwner?.hasAttribute("data-project-detail-clock"))&&!routeOutlet?.hidden){
+    if((authContext||OFFSCREEN_CI&&(glyphMaskOwner?.hasAttribute("data-project-detail-clock")||mosaicRouteProof))&&!routeOutlet?.hidden){
       retainedRouteSnapshot=null;
-      if(OFFSCREEN_CI&&!offscreenRouteFrame)offscreenRouteFrame=device.createTexture({label:"CI real public route framebuffer",size:[physicalWidth,physicalAuthHeight,1],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+      if(OFFSCREEN_CI&&(!offscreenRouteFrame||offscreenRouteFrame.width!==physicalWidth||offscreenRouteFrame.height!==physicalAuthHeight)){
+        offscreenRouteFrame?.destroy();offscreenRouteFrame=device.createTexture({label:"CI real public route framebuffer",size:[physicalWidth,physicalAuthHeight,1],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+      }
       const authPass=encoder.beginRenderPass({
         colorAttachments:[{view:(OFFSCREEN_CI?offscreenRouteFrame:authContext.getCurrentTexture()).createView(),
           loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]
@@ -2827,7 +2838,7 @@ async function initialize(){
       const stream=updateStreamingMosaic(root,innerWidth,audit.sceneCSSHeight,trackSeconds/TRACK_SECONDS*7,{suspended:true});
       if(stream?.changed){
         streamLayout=stream.layout;rebuildMosaicInstances({membershipOnly:true});
-        studioEmission?.sync([],sceneTop,physicalWidth/dpr,physicalHeight/dpr);
+        if(studioEmission)audit.streamEmission=studioEmission.sync([],sceneTop,physicalWidth/dpr,physicalHeight/dpr);
         audit.mosaicStream=stream.stats;root.dataset.gpuTileCount=String(tileCount);
       }
     }
@@ -3195,7 +3206,85 @@ async function initialize(){
         return audit.frameCount;
       }
     }:{}),
-    ...(OFFSCREEN_CI&&new URLSearchParams(location.search).has("glass-source-proof")?{
+    ...(mosaicSourceProof?{
+      async seekMosaicPhaseForProof(phase){
+        if(!mosaicClockProof||!streamLayout||!trackRunning||!Number.isFinite(phase)||phase<0)throw Error("Explicit running mosaic clock proof required");
+        await device.queue.onSubmittedWorkDone();
+        trackSeconds=phase*TRACK_SECONDS/7;lastFrameTime=performance.now();
+        requestRender();return phase;
+      },
+      async mosaicCoverageProof(){
+        if(!streamLayout||!tileCount||!silhouetteAtlas.coverageTexture)throw Error("No live streaming coverage");
+        const bytes=tileCount*GLASS_ICON_FLOATS*4,keys=trackTiles.map(tile=>tile.dataset.mosaicKey);
+        const lanes=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+        let read=null;
+        try{
+          const enc=device.createCommandEncoder({label:"Streaming coverage instance lanes"});
+          enc.copyBufferToBuffer(iconBuffer,0,lanes,0,bytes);device.queue.submit([enc.finish()]);
+          await lanes.mapAsync(GPUMapMode.READ);
+          const values=new Float32Array(lanes.getMappedRange()),cells=[];
+          for(let i=0;i<keys.length;i++){
+            const p=i*GLASS_ICON_FLOATS,layer=values[p+16]-1;
+            if(layer>=0)cells.push({key:keys[i],layer,width:values[p+17],height:values[p+18],vector:values[p+19]});
+          }
+          const texture=silhouetteAtlas.coverageTexture,stride=Math.ceil(texture.width/256)*256,layerBytes=stride*texture.height;
+          if(cells.length){
+            read=device.createBuffer({size:cells.length*layerBytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+            const copy=device.createCommandEncoder({label:"Native SVG coverage layer proof"});
+            cells.forEach((c,i)=>copy.copyTextureToBuffer({texture,origin:[0,0,c.layer]},
+              {buffer:read,offset:i*layerBytes,bytesPerRow:stride,rowsPerImage:texture.height},[c.width,c.height,1]));
+            device.queue.submit([copy.finish()]);await read.mapAsync(GPUMapMode.READ);
+            const alpha=new Uint8Array(read.getMappedRange());
+            for(const [i,c] of cells.entries()){
+              let covered=0,partial=0;const packed=new Uint8Array(c.width*c.height);
+              for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const a=alpha[i*layerBytes+y*stride+x];packed[y*c.width+x]=a;if(a>0)covered++;if(a>0&&a<255)partial++;}
+              c.covered=covered;c.partial=partial;
+              c.digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",packed)),v=>v.toString(16).padStart(2,"0")).join("");
+            }
+          }
+          return {cells,capacity:texture.depthOrArrayLayers,high:cells.filter(c=>c.layer>=32)};
+        }finally{read?.destroy();lanes.destroy();}
+      },
+      async mosaicCullProof(){
+        if(!streamLayout||!tileCount||!reducedMotion.matches)throw Error("Stationary live mosaic required");
+        const count=tileCount,runs=homeVisibleRuns(0,count);
+        const proof=async(pipeline,group,width,height,targetFormat,bpp)=>{
+          const stride=Math.ceil(width*bpp/256)*256,length=stride*height;
+          const texture=device.createTexture({label:"Isolated culled/unconditional glass proof",size:[width,height],format:targetFormat,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+          const read=device.createBuffer({size:length*2,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+          try{
+            const enc=device.createCommandEncoder({label:"Same-frame unconditional versus culled square pixels"});
+            for(let mode=0;mode<2;mode++){
+              const pass=enc.beginRenderPass({colorAttachments:[{view:texture.createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
+              pass.setPipeline(pipeline);pass.setBindGroup(0,group);
+              if(mode)drawHomeRuns(pass,runs);else pass.draw(6,count,0,0);
+              pass.end();
+              enc.copyTextureToBuffer({texture},{buffer:read,offset:mode*length,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);
+            }
+            device.queue.submit([enc.finish()]);await read.mapAsync(GPUMapMode.READ);
+            const data=new Uint8Array(read.getMappedRange());let differences=0,nonzero=0;
+            for(let y=0;y<height;y++)for(let x=0;x<width*bpp;x++){
+              const i=y*stride+x;if(data[i]!==data[i+length])differences++;if(data[i])nonzero++;
+            }
+            return {width,height,bytes:width*height*bpp,differences,nonzero};
+          }finally{read.destroy();texture.destroy();}
+        };
+        const display=await proof(glassPipeline,glassGroup,physicalWidth,physicalHeight,format,4);
+        const reference=await proof(compositeGlassPipeline,compositeGlassGroup,sourceWidth,sourceHeight,"rgba16float",8);
+        return {instances:count,submitted:runs.reduce((n,r)=>n+r[1],0),display,reference};
+      },
+      async mosaicRoutePixelProof(){
+        if(!mosaicRouteProof||!offscreenRouteFrame||routeOutlet?.hidden)throw Error("No actual route attachment");
+        const width=offscreenRouteFrame.width,height=offscreenRouteFrame.height,stride=Math.ceil(width*4/256)*256;
+        const read=device.createBuffer({size:stride*height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+        try{
+          const enc=device.createCommandEncoder({label:"Persistent route fragment output"});
+          enc.copyTextureToBuffer({texture:offscreenRouteFrame},{buffer:read,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);device.queue.submit([enc.finish()]);
+          await read.mapAsync(GPUMapMode.READ);const bytes=new Uint8Array(read.getMappedRange());let coverage=0,partial=0;
+          for(let y=0;y<height;y++)for(let x=0;x<width;x++){const a=bytes[y*stride+x*4+3];if(a>0)coverage++;if(a>0&&a<255)partial++;}
+          return {width,height,coverage,partial};
+        }finally{read.destroy();}
+      },
       async mosaicGeometryProof(){
         if(!streamLayout||!tileCount)throw Error("No live streaming mosaic");
         const bytes=tileCount*TILE_FLOATS*4,keys=trackTiles.map(tile=>tile.dataset.mosaicKey);
