@@ -11,19 +11,32 @@ import {createMosaicArrangement,createMosaicWindow,streamFadeCount,streamFadeCol
 import {mosaicViewportLayout} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-lifecycle.js";
 import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource} from "../sites/_apex/assets/public-projects-catalog.js";
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const scenario=process.env.DOFINANCES_MOSAIC_CASE||"all";
+assert.ok(["all","lifecycle","wide","desktop","iphone","android","tablet","routes","login"].includes(scenario),"Unknown mosaic scenario");
+const covers=name=>scenario==="all"||scenario===name;
+const built=resolve(fileURLToPath(new URL("../dist/",import.meta.url)));
 const work=mkdtempSync(join(tmpdir(),"dof-mosaic-proof-"));
 const root=join(work,"apex"),profile=join(work,"profile");
 let chrome,socket,server;
-const mime={".html":"text/html; charset=utf-8",".css":"text/css",".js":"text/javascript",".mjs":"text/javascript",".json":"application/json",".wgsl":"text/plain",".svg":"image/svg+xml",".avif":"image/avif",".webp":"image/webp",".woff2":"font/woff2"};
+const mime={".html":"text/html; charset=utf-8",".css":"text/css",".js":"text/javascript",".mjs":"text/javascript",".json":"application/json",".wgsl":"text/plain",".svg":"image/svg+xml",".avif":"image/avif",".webp":"image/webp",".woff2":"font/woff2",".png":"image/png",".jpg":"image/jpeg",".wasm":"application/wasm"};
 try{
  cpSync(fileURLToPath(new URL("../sites/_apex",import.meta.url)),root,{recursive:true});
  promoteLanding(root);
  server=createServer((req,res)=>{
   const path=new URL(req.url,"http://127.0.0.1").pathname;
   if(path==="/favicon.ico"){res.writeHead(204);res.end();return;}
-  const file=resolve(root,"."+(path==="/"?"/index.html":path));
-  if(!file.startsWith(root+"/")){res.writeHead(403);res.end();return;}
-  try{const bytes=readFileSync(file);res.writeHead(200,{"Content-Type":mime[extname(file)]||"application/octet-stream","Cache-Control":"no-store"});res.end(bytes);}
+  // The source fixture serves the real persistent shell for registered
+  // routes and the exact built login assets only in the built scenario.
+  const direct=path==="/login"||path==="/projects"||/^\/projects\/[a-z0-9-]+$/.test(path);
+  let file=resolve(root,"."+((path==="/"||direct)?"/index.html":path));
+  if(path.startsWith("/project-artwork/"))file=join(root,"assets/project-art/terminal-scalars-liquid-symmetry.v2.webp");
+  if(!existsSync(file)&&scenario==="login"&&path.startsWith("/assets/"))file=resolve(built,"."+path);
+  if(!file.startsWith(root+"/")&&!file.startsWith(built+"/")){res.writeHead(403);res.end();return;}
+  try{
+    let bytes=readFileSync(file);
+    if(direct)bytes=Buffer.from(bytes.toString("utf8").replace('<body class="public-home"','<body data-public-route="leaving" data-direct-login="true" class="public-home"'));
+    res.writeHead(200,{"Content-Type":mime[extname(file)]||"application/octet-stream","Cache-Control":"no-store"});res.end(bytes);
+  }
   catch{res.writeHead(404);res.end("Not found");}
  });
  await new Promise((r,j)=>{server.once("error",j);server.listen(0,"127.0.0.1",r);});
@@ -48,11 +61,11 @@ try{
  const until=async(expr,label,timeout=90000)=>{const start=Date.now();while(Date.now()-start<timeout){try{if(await js(expr))return;}catch{}await wait(120);}throw Error("Timeout "+label+" "+JSON.stringify(await js('({url:location.href,audit:window.__dashboardWebGPU,root:document.querySelector("#cta6-mosaic")?.dataset})')).slice(0,9000));};
  const resize=async(width,height,{mobile=false,dpr=1}={})=>{
    await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:dpr,mobile});
-   await until('window.__dashboardWebGPU?.outputLattice?.width==='+Math.floor(width*dpr)+'&&window.__dashboardWebGPU?.resizePending!==true&&window.__dashboardWebGPU?.mosaicStream?.tracks>0',"resize "+width);
+   await until('innerWidth==='+width+'&&window.__dashboardWebGPU?.outputLattice?.width==='+Math.floor(width*dpr)+'&&window.__dashboardWebGPU?.resizePending!==true&&window.__dashboardWebGPU?.mosaicStream?.tracks>0',"resize "+width);
  };
  const snap=()=>js(`(()=>{
    const a=window.__dashboardWebGPU,r=document.querySelector("#cta6-mosaic");
-   return {width:innerWidth,height:a.sceneCSSHeight,audit:a.mosaicStream,tiles:a.tiles,draw:a.homeDrawCull,storage:a.storageBufferAllocations,
+   return {width:innerWidth,height:a.sceneCSSHeight,audit:a.mosaicStream,tiles:a.tiles,draw:a.homeDrawCull,storage:a.storageBufferAllocations,storageBytes:a.streamStorage,emission:a.streamEmission,
      build:a.streamMembershipBuilds||0,measurements:a.streamLayoutMeasurements||0,geometryReuse:a.streamGeometryReuses||0,ready:a.status,errors:a.errors,phase:a.track.elapsed,render:a.homeGpuCompletionMs,
      startup:a.startupTimings,coverage:a.glassSilhouettes?.coverageCapacity,
      cells:[...r.querySelectorAll(".cta6-tile")].map(n=>({key:n.dataset.mosaicKey,icon:n.dataset.homeProjectIcon||null,identity:n.__streamTestIdentity??=(++window.__streamTestSequence),surface:!!n.querySelector(".studio-surface-light"),rect:(()=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]})(),size:parseFloat(n.style.width),radius:parseFloat(getComputedStyle(n).borderTopLeftRadius),linkRadius:n.querySelector("[data-home-project-link]")?parseFloat(getComputedStyle(n.querySelector("[data-home-project-link]")).borderTopLeftRadius):null}))};
@@ -75,12 +88,18 @@ try{
    assert.ok(s.cells.every(c=>c.icon!==null||!c.surface));
  }
  await cmd("Page.enable");await cmd("Runtime.enable");
- await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
- await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:800,deviceScaleFactor:1,mobile:false});
- await cmd("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-stream=1"});
- await until('window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.mosaicStream',"startup");
- assert.equal(await js("window.__dashboardWebGPU.offscreenPixelProof[3]"),255);
- await js("window.__streamTestSequence=0");
+ const origin="http://127.0.0.1:"+server.address().port;
+ const query="?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-stream=1&mosaic-clock-proof=1&mosaic-route-proof=1";
+ async function homeStart(path="/",width=390,height=800){
+   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+   await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+   await cmd("Page.navigate",{url:origin+path+query});
+   await until('location.href==='+JSON.stringify(origin+path+query)+'&&window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.mosaicStream',"startup "+path);
+   assert.equal(await js("window.__dashboardWebGPU.offscreenPixelProof[3]"),255);
+   await js("window.__streamTestSequence=0");
+ }
+ if(covers("lifecycle")){
+ await homeStart();
  const narrow=await snap();verify(narrow);
  assert.ok(narrow.tiles<53&&narrow.draw.submitted<=narrow.tiles);
  console.log("NARROW "+JSON.stringify({...narrow,cells:undefined}));
@@ -102,7 +121,15 @@ try{
  for(const c of back.cells)assert.equal(c.identity,original.get(c.key).identity,"shrink/grow retained the same node");
  await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
  await js('window.dispatchEvent(new Event("resize"))');
- await until('window.__dashboardWebGPU?.mosaicStream?.phase>1.05',"actual motion crossed first wrap",150000);
+ // Exercise ordinary real motion first, then seek close to the row
+ // boundary in explicit proof mode. The actual clock must carry both
+ // sides of the wrap; never change the production track speed.
+ await until('window.__dashboardWebGPU?.mosaicStream?.phase>.015',"ordinary actual motion",90000);
+ const motionBefore=await snap();assert.ok(motionBefore.audit.phase>0&&motionBefore.audit.phase<1);
+ await js("window.__dashboardGpuControls.seekMosaicPhaseForProof(.94)");
+ await until('window.__dashboardWebGPU?.mosaicStream?.phase>=.94&&window.__dashboardWebGPU?.mosaicStream?.phase<1',"pre-wrap actual frame",90000);
+ const preWrap=await snap();verify(preWrap);
+ await until('window.__dashboardWebGPU?.mosaicStream?.phase>1.05',"actual motion crossed first wrap",90000);
  const moved=await snap();verify(moved);
  assert.ok(moved.cells.some(c=>Number(c.key.split(":")[0])>=7));
  assert.ok(moved.audit.created>back.audit.created&&moved.audit.retired>back.audit.retired);
@@ -117,6 +144,8 @@ try{
  const dormant=await snap();
  assert.equal(dormant.audit.live,0);assert.equal(dormant.draw.submitted,0);
  assert.equal(dormant.audit.created,dormant.audit.retired);
+ assert.equal(dormant.storageBytes.active,dormant.storageBytes.allocated,"Dormant buffers contain route lanes only");
+ assert.equal(dormant.emission?.allocated??0,0);
  assert.equal(dormant.audit.assetCache,moved.audit.assetCache);
  const oldBuilds=dormant.audit.descriptorBuilds;
  await js('window.dispatchEvent(new Event("resize"))');
@@ -126,6 +155,92 @@ try{
  await until('window.__dashboardWebGPU?.mosaicStream?.live>0&&!window.__dashboardWebGPU?.mosaicStream?.suspended',"reverse dismissal restores stream");
  verify(await snap());
  console.log("PASS: real promoted GPU, dynamic narrow/desktop/wide membership, retained identities, continuous logical rows, dormant release and restoration");
+ }
+
+ if(covers("wide")){
+   await homeStart("/",390,800);
+   await until('window.__dashboardWebGPU?.track?.introComplete',"stationary narrow optics");
+   const narrow=await snap();verify(narrow);
+   const initial=await js("window.__dashboardGpuControls.mosaicCoverageProof()");
+   await resize(1280,900);
+   await until('window.__dashboardWebGPU?.homeDrawCull?.transparent>0',"guard-only draw candidates");
+   const cull=await js("window.__dashboardGpuControls.mosaicCullProof()");
+   assert.ok(cull.instances>cull.submitted&&cull.submitted>0);
+   for(const receipt of [cull.display,cull.reference]){assert.ok(receipt.nonzero>0);assert.equal(receipt.differences,0,JSON.stringify(cull));}
+   console.log("CULL "+JSON.stringify(cull));
+   await resize(3840,900);
+   await until('window.__dashboardWebGPU?.glassSilhouettes?.coverageCapacity>=64&&window.__dashboardWebGPU?.glassSilhouettes?.homeIcons?.length>32',"expanded coverage");
+   const expanded=await snap();verify(expanded);
+   const coverage=await js("window.__dashboardGpuControls.mosaicCoverageProof()");
+   assert.ok(coverage.capacity>=64&&coverage.cells.length>32);
+   assert.equal(new Set(coverage.cells.map(c=>c.layer)).size,coverage.cells.length);
+   assert.ok(coverage.high.length>0);
+   const identities=new Map(expanded.cells.map(c=>[c.key,c]));
+   for(const c of coverage.cells){assert.ok(identities.get(c.key)?.icon);assert.ok(c.layer<coverage.capacity);}
+   for(const c of coverage.high){assert.ok(c.covered>0&&c.partial>0&&c.covered<c.width*c.height,JSON.stringify(c));}
+   await resize(390,800);
+   await until('window.__dashboardWebGPU?.glassSilhouettes?.coverageCapacity===32',"atlas contraction");
+   const after=await snap();verify(after);
+   const restored=await js("window.__dashboardGpuControls.mosaicCoverageProof()");
+   assert.equal(restored.capacity,32);
+   const byKey=cells=>Object.fromEntries(cells.map(c=>[c.key,[c.width,c.height,c.digest]]));
+   assert.deepEqual(byKey(restored.cells),byKey(initial.cells),"Narrow native SVG coverage bytes must survive growth and contraction");
+   console.log("EXPANDED "+JSON.stringify({width:expanded.width,instances:expanded.tiles,capacity:coverage.capacity,iconLayers:coverage.cells.length,highLayers:coverage.high.length,contracted:restored.capacity}));
+ }
+ if(covers("routes")){
+   await homeStart("/",390,800);
+   await until('window.__dashboardWebGPU?.track?.introComplete',"stationary navigation");
+   const documentId=await js('window.__mosaicDocumentIdentity=crypto.randomUUID()');
+   await js('document.querySelector(\'[data-public-target="/projects"]\').click()');
+   await until('location.pathname==="/projects"&&window.__dofPublicRouter?.state==="projects"&&document.querySelector(".public-projects-root.is-settled")&&window.__dashboardWebGPU?.mosaicStream?.suspended===true&&window.__dashboardWebGPU?.tiles===0',"real Projects route");
+   await until('window.__dashboardWebGPU?.offscreenRouteFrames>0',"actual gallery attachment");
+   const gallery=await js("window.__dashboardGpuControls.mosaicRoutePixelProof()");
+   assert.ok(gallery.coverage>0&&gallery.partial>0,JSON.stringify(gallery));
+   const dormant=await snap();assert.equal(dormant.cells.length,0);assert.equal(dormant.storageBytes.active,dormant.storageBytes.allocated);assert.equal(dormant.emission?.allocated??0,0);
+   await js('document.querySelector(".public-projects-back").click()');
+   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&window.__dashboardWebGPU?.mosaicStream?.live>0&&!window.__dashboardWebGPU?.mosaicStream?.suspended',"real Projects return");
+   verify(await snap());
+   assert.equal(await js("window.__mosaicDocumentIdentity"),documentId);
+   // Actual accessible shortcut routes through the original link listener.
+   const href=await js(`(()=>{
+     const a=[...document.querySelectorAll("[data-home-project-link]")].find(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n.parentElement);return !n.inert&&r.left>=0&&r.right<=innerWidth&&r.top>=44&&r.bottom<=innerHeight&&Number(s.opacity)>.1;});
+     if(!a)throw Error("No visible project shortcut");const href=a.dataset.projectHref;a.click();return href;
+   })()`);
+   await until('location.pathname==='+JSON.stringify(href)+'&&document.querySelector(".public-project-detail.is-settled")&&window.__dashboardWebGPU?.tiles===0&&window.__dashboardWebGPU?.projectGlass?.titleGlyphGlass',"actual shortcut detail");
+   await until('window.__dashboardWebGPU?.offscreenRouteFrames>0',"detail GPU attachment");
+   const title=await js("window.__dashboardGpuControls.routeTitlePixelProof()");
+   assert.ok(title.coverage>0&&title.partial>0,JSON.stringify(title));
+   await js('document.querySelector("[data-project-detail-back]").click()');
+   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&window.__dashboardWebGPU?.mosaicStream?.live>0',"shortcut returns directly home");
+   verify(await snap());assert.equal(await js("window.__mosaicDocumentIdentity"),documentId);
+   // Browser history must retain the same shell across repeated handoff.
+   await js("history.forward()");
+   await until('location.pathname==='+JSON.stringify(href)+'&&document.querySelector(".public-project-detail.is-settled")&&window.__dashboardWebGPU?.tiles===0',"browser forward");
+   await js("history.back()");
+   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&window.__dashboardWebGPU?.mosaicStream?.live>0',"browser back");
+   verify(await snap());assert.equal(await js("window.__mosaicDocumentIdentity"),documentId);
+   await homeStart("/projects",390,800);
+   await until('window.__dofPublicRouter?.state==="projects"&&window.__dashboardWebGPU?.mosaicStream?.suspended===true',"cold Projects entry");
+   const cold=await snap();assert.equal(cold.audit.created,0);assert.equal(cold.tiles,0);
+   console.log("ROUTES "+JSON.stringify({gallery,title,shortcut:href,coldTiles:cold.tiles}));
+ }
+ if(scenario==="login"){
+   assert.ok(existsSync(join(built,"assets/public-login-manifest.json")),"Exact login artifact required");
+   await homeStart("/",390,800);
+   await until('window.__dashboardWebGPU?.track?.introComplete',"stationary login navigation");
+   await js('document.querySelector(\'[data-public-target="/login"]\').click()');
+   await until('location.pathname==="/login"&&window.__dofPublicRouter?.state==="login"&&window.__dashboardWebGPU?.mosaicStream?.suspended===true&&window.__dashboardWebGPU?.tiles===0',"real built login");
+   await until('window.__dashboardWebGPU?.offscreenRouteFrames>0',"actual login attachment");
+   const login=await js("window.__dashboardGpuControls.mosaicRoutePixelProof()");
+   assert.ok(login.coverage>0&&login.partial>0,JSON.stringify(login));
+   await js("history.back()");
+   await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&window.__dashboardWebGPU?.mosaicStream?.live>0',"real login return");
+   verify(await snap());
+   await homeStart("/login",390,800);
+   await until('window.__dofPublicRouter?.state==="login"&&window.__dashboardWebGPU?.mosaicStream?.suspended===true',"cold login");
+   const cold=await snap();assert.equal(cold.audit.created,0);assert.equal(cold.tiles,0);
+   console.log("LOGIN "+JSON.stringify({login,coldTiles:cold.tiles}));
+ }
  // Device identity is deliberately independent of responsive/CDP mode.
  // Validate real uploaded WebGPU storage, not just the planner or CSS.
  const baseline=950/11,gap=13,pitch=baseline+gap;
@@ -192,18 +307,22 @@ try{
  // A desktop Chrome with a narrow viewport AND touch emulation must
  // still retain center-track geometry. Explicit platform CH is provided.
  const isMac=/Mac/i.test(applePlatform);
- await cold({width:375,height:800,ua:desktopUA,platform:applePlatform,touch:5,mobile:false,snap:false,
+ if(covers("desktop"))await cold({width:375,height:800,ua:desktopUA,platform:applePlatform,touch:5,mobile:false,snap:false,
    metadata:{platform:isMac?"macOS":"Linux",platformVersion:"1",architecture:"arm",model:"",mobile:false,bitness:"64",brands:[{brand:"Chromium",version:"158"}]}});
+ if(covers("iphone")){
  const phone=await cold({width:375,height:812,dpr:2,ua:"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",platform:"iPhone",touch:5,mobile:true,snap:true});
  await resize(414,896,{mobile:true,dpr:2});const grow=await geometry(414,true,true);
  const beforeResize=new Map(phone.cells.map(c=>[c.key,c.identity]));
  for(const c of grow.cells)if(beforeResize.has(c.key))assert.equal(c.identity,beforeResize.get(c.key));
  await resize(390,844,{mobile:true,dpr:2});await geometry(390,true,false);
  await resize(375,812,{mobile:true,dpr:2});await geometry(375,true,true);
- await cold({width:414,height:896,dpr:3,ua:"Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",platform:"Linux armv8l",touch:5,mobile:true,snap:true});
+ }
+ if(covers("android"))await cold({width:414,height:896,dpr:3,ua:"Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",platform:"Linux armv8l",touch:5,mobile:true,snap:true});
+ if(covers("tablet")){
  await cold({width:820,height:1100,ua:"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",platform:"MacIntel",touch:5,mobile:true,snap:true,emulatedMobile:false});
  await resize(1100,820,{mobile:false});await geometry(1100,true,false);
- console.log("PASS: device-specific first-frame geometry, both snap directions, unsnapped geometry, orientation resize, desktop touch emulation, exact GPU instance readback");
+ }
+ console.log("PASS: mosaic scenario "+scenario);
 
 }finally{
  try{socket?.close();}catch{}

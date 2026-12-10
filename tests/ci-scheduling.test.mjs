@@ -98,3 +98,10 @@ test("both production deployments require all pre-deploy gates and all live chec
  assert.ok(workflow.indexOf("name: dofinances-dist")<workflow.indexOf("run: bash scripts/ci/steps/package-studio.sh"));
  assert.match(workflow,/name: dofinances-studio-pages[\s\S]*?name: dofinances-studio-pages[\s\S]*?sha256sum -c dist\.tar\.sha256/);
 });
+
+test("Mosaic GPU coverage is independently scheduled without removing any device or route case",()=>{
+ for(const id of ["mosaic-stream","mosaic-wide","mosaic-desktop","mosaic-iphone","mosaic-android","mosaic-tablet","mosaic-routes","mosaic-login"])
+   assert.ok(localSuites.some(t=>t.id===id),id);
+ assert.equal(localSuites.find(t=>t.id==="mosaic-login").stage,"built");
+ assert.equal(localSuites.find(t=>t.id==="mosaic-stream").env.DOFINANCES_MOSAIC_CASE,"lifecycle");
+});

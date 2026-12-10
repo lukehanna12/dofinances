@@ -9,6 +9,14 @@ export const root=resolve(dirname(fileURLToPath(import.meta.url)),"../..");
 export const liveLanes=14;
 export const localLanes=3;
 const localOptions={
+ "verify-mosaic-stream-browser.mjs":{seconds:55,env:{DOFINANCES_MOSAIC_CASE:"lifecycle"}},
+ "verify-mosaic-wide-browser.mjs":{seconds:65},
+ "verify-mosaic-desktop-browser.mjs":{seconds:10},
+ "verify-mosaic-iphone-browser.mjs":{seconds:35},
+ "verify-mosaic-android-browser.mjs":{seconds:32},
+ "verify-mosaic-tablet-browser.mjs":{seconds:25},
+ "verify-mosaic-routes-browser.mjs":{seconds:55},
+ "verify-mosaic-login-browser.mjs":{stage:"built",seconds:40},
  "verify-readme-markdown-browser.mjs":{attempts:2,retry:"chrome-startup",seconds:17},
  "verify-collections-glass-browser.mjs":{seconds:7},
  "verify-dashboard-home-centering-browser.mjs":{seconds:25},
