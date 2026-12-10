@@ -201,11 +201,18 @@ try{
    await until('location.pathname==="/"&&window.__dofPublicRouter?.state==="home"&&window.__dashboardWebGPU?.mosaicStream?.live>0&&!window.__dashboardWebGPU?.mosaicStream?.suspended',"real Projects return");
    verify(await snap());
    assert.equal(await js("window.__mosaicDocumentIdentity"),documentId);
+   // Allow the real return barrier, post-popstate mutation delivery and
+   // restored icon/link preparation to complete. Use a wider viewport for
+   // the shortcut detail so the title proof has a meaningful attachment.
+   await resize(900,720);
+   const visibleShortcut=`(()=>[...document.querySelectorAll("[data-home-project-link]")].find(n=>{
+     const r=n.getBoundingClientRect(),s=getComputedStyle(n.parentElement);
+     return !n.inert&&n.tabIndex===0&&r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&r.top>=44&&r.bottom<=innerHeight&&Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)>=.025;
+   }))()`;
+   await until(visibleShortcut+"!=null","restored visible accessible project shortcut");
+   assert.ok(await js(`[...document.querySelectorAll("[data-home-project-link]")].every(n=>n.parentElement.dataset.mosaicInteractive==="true"||n.inert&&n.tabIndex===-1)`),"Invisible cores must not be keyboard focusable");
    // Actual accessible shortcut routes through the original link listener.
-   const href=await js(`(()=>{
-     const a=[...document.querySelectorAll("[data-home-project-link]")].find(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n.parentElement);return !n.inert&&r.left>=0&&r.right<=innerWidth&&r.top>=44&&r.bottom<=innerHeight&&Number(s.opacity)>.1;});
-     if(!a)throw Error("No visible project shortcut");const href=a.dataset.projectHref;a.click();return href;
-   })()`);
+   const href=await js(`(()=>{const a=${visibleShortcut};const href=a.dataset.projectHref;a.click();return href;})()`);
    await until('location.pathname==='+JSON.stringify(href)+'&&document.querySelector(".public-project-detail.is-settled")&&window.__dashboardWebGPU?.tiles===0&&window.__dashboardWebGPU?.projectGlass?.titleGlyphGlass',"actual shortcut detail");
    await until('window.__dashboardWebGPU?.offscreenRouteFrames>0',"detail GPU attachment");
    const title=await js("window.__dashboardGpuControls.routeTitlePixelProof()");
