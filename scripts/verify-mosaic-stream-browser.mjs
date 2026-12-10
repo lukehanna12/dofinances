@@ -54,7 +54,7 @@ try{
  chrome=spawn(binary,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--enable-unsafe-webgpu",...(process.platform==="linux"?["--use-webgpu-adapter=swiftshader","--use-angle=swiftshader","--enable-unsafe-swiftshader"]:[]),"--no-first-run","--remote-debugging-port=0","--window-size=1280,900","--user-data-dir="+profile,"about:blank"],{stdio:"ignore",detached:true});
  let port;
  for(let i=0;i<150;i++){if(existsSync(join(profile,"DevToolsActivePort"))){port=+readFileSync(join(profile,"DevToolsActivePort"),"utf8").split("\n")[0];break;}if(chrome.exitCode!==null)throw Error("CI_BROWSER_STARTUP: Chrome exited");await wait(100);}
- assert.ok(port,"CI_BROWSER_STARTUP: no DevTools port");
+ if(!port)throw Error("CI_BROWSER_STARTUP: no DevTools port");
  const tab=await fetch("http://127.0.0.1:"+port+"/json/new?about:blank",{method:"PUT"}).then(r=>r.json());
  socket=new WebSocket(tab.webSocketDebuggerUrl);
  await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});

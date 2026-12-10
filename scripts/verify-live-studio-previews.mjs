@@ -680,8 +680,12 @@ try{
     for(const [width,height,mobile] of [[1600,900,false],[1024,768,false],[768,900,false],[430,932,true],[390,844,true],[320,568,true],[844,390,true]]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
       await until("innerWidth==="+width,"Canvas audit viewport");await pause(180);
-      await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');await pause(280);
+      await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
+      // Fixed wall-clock pauses can expire before the presentation settles
+      // on a busy software GPU. Wait for the actual inspector transition.
+      await until('(()=>{const d=document.getElementById("studio-mosaic-drawer");return d.dataset.open==="true"&&!d.hasAttribute("data-inspector-animating")&&d.getAnimations().every(a=>a.playState!=="running")})()',"Text inspector presentation settled");
       await mouse("mouseMoved",2,2);
+      await evalJS("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
       const inspectorRead='(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("studio-mosaic-lab"),c=document.querySelector(".canvas-inspector-collapse"),o=document.querySelector(".canvas-inspector-popout"),e=document.querySelector(".canvas-inspector-expand"),r=d.getBoundingClientRect(),a=c.getBoundingClientRect(),b=o.getBoundingClientRect(),q=e.getBoundingClientRect(),cs=getComputedStyle(c),os=getComputedStyle(o);return {width:r.width,height:r.height,bottom:r.bottom,section:d.dataset.section,open:d.dataset.open,hidden:p.hidden,inert:p.inert,titles:p.querySelectorAll(".mosaic-toolbar h2").length,mirror:Math.abs(a.left-r.left-(r.right-b.right)),sameStyle:["width","height","borderRadius","backgroundColor","color","borderTopWidth","borderTopColor"].every(k=>cs[k]===os[k]),expandWidth:q.width,expandCenter:Math.abs(q.x+q.width/2-r.x-r.width/2),visibleButtons:[...d.querySelectorAll("button")].filter(n=>n.getClientRects().length).map(n=>n.className)}})()';
       const before=await evalJS(inspectorRead);assert.ok(before.open==="true"&&!before.hidden&&!before.inert&&before.titles===0&&before.mirror<.5&&before.sameStyle,JSON.stringify(before));
       const collapseTiming=await evalJS('(()=>{document.querySelector(".canvas-inspector-collapse").click();return document.getElementById("studio-mosaic-drawer").getAnimations()[0]?.effect.getTiming()})()');
@@ -690,7 +694,8 @@ try{
       const expandTiming=await evalJS('(()=>{document.querySelector(".canvas-inspector-expand").click();return document.getElementById("studio-mosaic-drawer").getAnimations()[0]?.effect.getTiming()})()');
       assert.equal(collapseTiming?.duration,240);assert.equal(expandTiming?.duration,240);assert.equal(collapseTiming?.easing,expandTiming?.easing);
       await until('!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Expansion finished");
-      const restored=await evalJS(inspectorRead);assert.ok(restored.width===before.width&&restored.height===before.height&&restored.section===before.section&&!restored.inert,JSON.stringify(restored));
+      await evalJS("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+      const restored=await evalJS(inspectorRead);assert.ok(restored.width===before.width&&restored.height===before.height&&restored.section===before.section&&!restored.inert,JSON.stringify({before,restored,width,height}));
       for(const key of ["text","tint","edge","optics","adaptive","backdrop"]){
         await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=document.querySelector("#canvas-tool-rail [data-section='+key+']");if(d.dataset.open!=="true"||d.dataset.section!=='+JSON.stringify(key)+')b.click()})()');await pause(280);
         const a=await evalJS(auditCanvas);
