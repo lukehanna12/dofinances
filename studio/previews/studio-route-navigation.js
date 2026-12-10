@@ -5,7 +5,7 @@ export function studioRouteURL(href,current){
  const base=new URL(current),target=new URL(href,base);
  if(target.origin!==base.origin)return target;
  for(const [key,value] of base.searchParams){
-  if(key==="mosaic-popout"||!(/^(?:webgpu-|glass-)/.test(key)||key==="release"))continue;
+  if(key==="mosaic-popout"||!(/^(?:webgpu-|glass-)/.test(key)||key==="release"||key==="mosaic-stream"))continue;
   if(!target.searchParams.has(key))target.searchParams.append(key,value);
  }
  return target;

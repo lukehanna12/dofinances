@@ -99,6 +99,9 @@ try{
     response.error?entry.fail(Error(JSON.stringify(response.error))):entry.ok(response.result);
   };
   const send=(method,params={})=>new Promise((ok,fail)=>{
+    if(method==="Page.navigate"&&/^https?:/.test(params.url)){
+      const url=new URL(params.url);url.searchParams.set("mosaic-stream","0");params={...params,url:url.href};
+    }
     const id=++seq;pending.set(id,{ok,fail});
     socket.send(JSON.stringify({id,method,params}));
   });

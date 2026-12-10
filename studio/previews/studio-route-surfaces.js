@@ -1,6 +1,7 @@
 // The document, sidebar and GPU device belong to the Studio shell. Only
 // the route-owned action group, controls and active optical variant change.
 import assets from "./studio-surface-assets.js";
+import {suspendStreamingMosaic} from "./home-dashboard/dashboard-mosaic-lifecycle.js";
 let homeGroup=null,homeTiles=null,github=null,topbarEditor=null;
 const css=new Map();
 const url=href=>new URL(href,location.href).href;
@@ -31,7 +32,9 @@ export async function changeStudioSurface(canvas){
  if(!old||!root)throw Error("Missing Studio shell");
  if(canvas){
   if(body.dataset.studioCanvas==="true")return;
-  homeGroup=old;homeTiles=document.createDocumentFragment();homeTiles.append(...root.childNodes);
+  homeGroup=old;
+  if(suspendStreamingMosaic(root))homeTiles=null;
+  else {homeTiles=document.createDocumentFragment();homeTiles.append(...root.childNodes);}
   github=document.getElementById("studio-custom-github-position");github?.remove();
   topbarEditor=document.getElementById("studio-topbar-editor");topbarEditor?.remove();
   setStyles(assets.homeCSS,false);setStyles(assets.canvasCSS,true);

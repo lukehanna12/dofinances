@@ -9,6 +9,8 @@ export const root=resolve(dirname(fileURLToPath(import.meta.url)),"../..");
 export const liveLanes=14;
 export const localLanes=3;
 const localOptions={
+ "verify-mosaic-studio-browser.mjs":{stage:"built-studio",seconds:60},
+ "verify-mosaic-default-optics-browser.mjs":{seconds:25},
  "verify-mosaic-stream-browser.mjs":{seconds:55,env:{DOFINANCES_MOSAIC_CASE:"lifecycle"}},
  "verify-mosaic-wide-browser.mjs":{seconds:65},
  "verify-mosaic-desktop-browser.mjs":{seconds:10},
@@ -32,6 +34,8 @@ const live=(id,target,seconds,options={})=>({id,stage:"live",script:"scripts/ver
 const offscreen={DOFINANCES_SMOKE_GPU_MODE:"offscreen"};
 const gpu=(id,target,seconds,attempts=2,env={})=>live(id,target,seconds,{attempts,env:{DOFINANCES_SMOKE_TARGET:target,...offscreen,...env}});
 export const liveSuites=[
+ // All default streaming checks are required after real deployment too.
+ ...[["mosaic-default-apex","default-optics","https://dofinances.com",30],["mosaic-default-apex-routes","routes","https://dofinances.com",45],["mosaic-default-studio","studio","https://stu.dofinances.com",65]].map(([id,scenario,origin,seconds])=>({id,stage:"live",script:"scripts/verify-mosaic-stream-browser.mjs",attempts:2,retry:"chrome-startup",seconds,env:{DOFINANCES_SMOKE_TARGET:"mosaic-default",DOFINANCES_MOSAIC_CASE:scenario,DOFINANCES_MOSAIC_ORIGIN:origin}})),
  {...gpu("template-header","template-header",35,2),retry:"chrome-startup"},
  live("template-header-cpu","template-header",20,{env:{DOFINANCES_SMOKE_TARGET:"template-header",DOFINANCES_SMOKE_NO_GPU:"1"}}),
  // Independently required scenarios on fresh runners; the unsharded
@@ -79,6 +83,6 @@ export function tasksFor(stage,index){
   if(!Number.isInteger(index)||index<0||index>=localLanes)throw Error("Invalid local lane");
   return schedule(localSuites.filter(t=>t.stage==="local"),localLanes)[index].tasks;
  }
- if(!["local","built"].includes(stage))throw Error("Unknown CI stage: "+stage);
+ if(!["local","built","built-studio"].includes(stage))throw Error("Unknown CI stage: "+stage);
  return localSuites.filter(t=>t.stage===stage);
 }

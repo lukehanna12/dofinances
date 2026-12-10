@@ -34,3 +34,6 @@ const tasks=["template-header","template-header-cpu"].map(id=>{
 const results=await runTasks(tasks);
 if(results.some(r=>r.status!==0))process.exitCode=1;
 JS
+
+# Independent default-streaming checks use the exact same Studio distribution.
+node scripts/ci/run.mjs built-studio

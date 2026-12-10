@@ -4,8 +4,9 @@ import {createMosaicResourcePool,mosaicViewportLayout,MOSAIC_OPTICAL_GUARD,strea
 import {createMosaicArrangement,createMosaicWindow,trackLayout,SQUARE_SIZE,streamFadeCount,streamFadeColumn,streamOpacity} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
 import {createInteractionController,TILE_FLOATS} from "../sites/_apex/assets/home-dashboard/dashboard-interaction.js";
 const ids=Array.from({length:15},(_,i)=>"p"+i);
-test("Streaming integration is explicitly opted into until production qualification",()=>{
-  assert.equal(streamingMosaicEnabled(""),false);
+test("Qualified streaming is default with explicit legacy rollback",()=>{
+  assert.equal(streamingMosaicEnabled(""),true);
+  assert.equal(streamingMosaicEnabled("?release=example"),true);
   assert.equal(streamingMosaicEnabled("?mosaic-stream=1"),true);
   assert.equal(streamingMosaicEnabled("?mosaic-stream=0"),false);
   assert.ok(MOSAIC_OPTICAL_GUARD>SQUARE_SIZE*.15);

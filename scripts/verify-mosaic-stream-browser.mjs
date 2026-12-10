@@ -12,7 +12,9 @@ import {mosaicViewportLayout} from "../sites/_apex/assets/home-dashboard/dashboa
 import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource} from "../sites/_apex/assets/public-projects-catalog.js";
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const scenario=process.env.DOFINANCES_MOSAIC_CASE||"all";
-assert.ok(["all","lifecycle","wide","desktop","iphone","android","tablet","routes","login"].includes(scenario),"Unknown mosaic scenario");
+const externalOrigin=process.env.DOFINANCES_MOSAIC_ORIGIN||"";
+const studio=scenario==="studio";
+assert.ok(["all","lifecycle","wide","desktop","iphone","android","tablet","routes","login","studio","default-optics"].includes(scenario),"Unknown mosaic scenario");
 const covers=name=>scenario==="all"||scenario===name;
 const built=resolve(fileURLToPath(new URL("../dist/",import.meta.url)));
 const work=mkdtempSync(join(tmpdir(),"dof-mosaic-proof-"));
@@ -20,26 +22,28 @@ const root=join(work,"apex"),profile=join(work,"profile");
 let chrome,socket,server;
 const mime={".html":"text/html; charset=utf-8",".css":"text/css",".js":"text/javascript",".mjs":"text/javascript",".json":"application/json",".wgsl":"text/plain",".svg":"image/svg+xml",".avif":"image/avif",".webp":"image/webp",".woff2":"font/woff2",".png":"image/png",".jpg":"image/jpeg",".wasm":"application/wasm"};
 try{
- cpSync(fileURLToPath(new URL("../sites/_apex",import.meta.url)),root,{recursive:true});
- promoteLanding(root);
+ if(!externalOrigin){
+ if(!studio){cpSync(fileURLToPath(new URL("../sites/_apex",import.meta.url)),root,{recursive:true});promoteLanding(root);}
+ else assert.ok(existsSync(join(built,"landing-page.html")),"Exact Studio package required");
  server=createServer((req,res)=>{
   const path=new URL(req.url,"http://127.0.0.1").pathname;
   if(path==="/favicon.ico"){res.writeHead(204);res.end();return;}
   // The source fixture serves the real persistent shell for registered
   // routes and the exact built login assets only in the built scenario.
   const direct=path==="/login"||path==="/projects"||/^\/projects\/[a-z0-9-]+$/.test(path);
-  let file=resolve(root,"."+((path==="/"||direct)?"/index.html":path));
-  if(path.startsWith("/project-artwork/"))file=join(root,"assets/project-art/terminal-scalars-liquid-symmetry.v2.webp");
+  let file=studio?resolve(built,"."+(["/landing-page","/canvas","/project-template","/themes"].includes(path)?path+".html":path)):resolve(root,"."+((path==="/"||direct)?"/index.html":path));
+  if(!studio&&path.startsWith("/project-artwork/"))file=join(root,"assets/project-art/terminal-scalars-liquid-symmetry.v3.webp");
   if(!existsSync(file)&&scenario==="login"&&path.startsWith("/assets/"))file=resolve(built,"."+path);
   if(!file.startsWith(root+"/")&&!file.startsWith(built+"/")){res.writeHead(403);res.end();return;}
   try{
     let bytes=readFileSync(file);
-    if(direct)bytes=Buffer.from(bytes.toString("utf8").replace('<body class="public-home"','<body data-public-route="leaving" data-direct-login="true" class="public-home"'));
+    if(direct&&!studio)bytes=Buffer.from(bytes.toString("utf8").replace('<body class="public-home"','<body data-public-route="leaving" data-direct-login="true" class="public-home"'));
     res.writeHead(200,{"Content-Type":mime[extname(file)]||"application/octet-stream","Cache-Control":"no-store"});res.end(bytes);
   }
   catch{res.writeHead(404);res.end("Not found");}
  });
  await new Promise((r,j)=>{server.once("error",j);server.listen(0,"127.0.0.1",r);});
+ }
  let binary=process.env.CHROME_BIN;
  for(const name of ["google-chrome-stable","google-chrome","chromium","chromium-browser"]){
    if(binary)break;try{binary=execFileSync("which",[name],{encoding:"utf8"}).trim();}catch{}
@@ -88,14 +92,15 @@ try{
    assert.ok(s.cells.every(c=>c.icon!==null||!c.surface));
  }
  await cmd("Page.enable");await cmd("Runtime.enable");
- const origin="http://127.0.0.1:"+server.address().port;
- const query="?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-stream=1&mosaic-clock-proof=1&mosaic-route-proof=1";
+ const origin=externalOrigin||"http://127.0.0.1:"+server.address().port;
+ const query="?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-clock-proof=1&mosaic-route-proof=1";
  async function homeStart(path="/",width=390,height=800){
    await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
    await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
    await cmd("Page.navigate",{url:origin+path+query});
    await until('location.href==='+JSON.stringify(origin+path+query)+'&&window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.mosaicStream',"startup "+path);
    assert.equal(await js("window.__dashboardWebGPU.offscreenPixelProof[3]"),255);
+   assert.equal(await js('document.querySelector("#cta6-mosaic").dataset.mosaicStreaming'),"true","Default path must stream without query opt-in");
    await js("window.__streamTestSequence=0");
  }
  if(covers("lifecycle")){
@@ -232,7 +237,7 @@ try{
    console.log("ROUTES "+JSON.stringify({gallery,title,shortcut:href,coldTiles:cold.tiles}));
  }
  if(scenario==="login"){
-   assert.ok(existsSync(join(built,"assets/public-login-manifest.json")),"Exact login artifact required");
+   if(!externalOrigin)assert.ok(existsSync(join(built,"assets/public-login-manifest.json")),"Exact login artifact required");
    await homeStart("/",390,800);
    await until('window.__dashboardWebGPU?.track?.introComplete',"stationary login navigation");
    await js('document.querySelector(\'[data-public-target="/login"]\').click()');
@@ -247,6 +252,51 @@ try{
    await until('window.__dofPublicRouter?.state==="login"&&window.__dashboardWebGPU?.mosaicStream?.suspended===true',"cold login");
    const cold=await snap();assert.equal(cold.audit.created,0);assert.equal(cold.tiles,0);
    console.log("LOGIN "+JSON.stringify({login,coldTiles:cold.tiles}));
+ }
+
+ // Check actual default optical workers and independent input/decay, not
+ // just arrangement receipts. The original complete catalog tests remain.
+ if(covers("default-optics")||studio){
+   await homeStart(studio?"/landing-page":"/",1280,900);
+   await until('window.__dashboardWebGPU?.track?.introComplete&&window.__dashboardWebGPU?.studioLogoBackdrop?.icons>0',"stationary default optical source");
+   await until('(()=>{const t=[...document.querySelectorAll(".cta6-tile--icon")];return t.length>1&&t.every(n=>n.dataset.studioSurfaceReady==="true"&&n.querySelector(".studio-surface-light")&&n.querySelector("img").complete)})()',"all current optical workers");
+   verify(await snap());
+   const points=await js(`(()=>[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{
+     const r=t.getBoundingClientRect(),s=getComputedStyle(t);const x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);
+     return {key:t.dataset.mosaicKey,x,y,width:r.width,eligible:r.left>20&&r.right<innerWidth-20&&r.top>75&&r.bottom<innerHeight-100&&Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)>.2&&hit?.closest(".dashboard-home")&&!hit?.closest("#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,button,a:not([data-home-project-link])")};
+   }).filter(t=>t.eligible))()`);
+   assert.ok(points.length>=2,JSON.stringify(points));
+   const p=points[0],state=()=>js(`(()=>{const t=document.querySelector('[data-mosaic-key='+JSON.stringify(${JSON.stringify(p.key)})+']');return {power:Number(t.style.getPropertyValue("--studio-icon-glow")),target:Number(t.style.getPropertyValue("--studio-glow-target")),time:t.__dofGlowSampleTime,others:[...document.querySelectorAll(".cta6-tile--icon")].filter(n=>n!==t&&Number(n.style.getPropertyValue("--studio-glow-target"))>0).length}})()`);
+   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:p.x,y:p.y});
+   await until(`Number(document.querySelector('[data-mosaic-key='+JSON.stringify(${JSON.stringify(p.key)})+']').style.getPropertyValue("--studio-icon-glow"))>.8`,"default icon illuminated");
+   const lit=await state();assert.equal(lit.others,0);
+   await until('window.__dashboardWebGPU?.studioLogoBackdrop?.activeEmission>0',"actual GPU emission contribution");
+   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:4,y:4});
+   await until(`Number(document.querySelector('[data-mosaic-key='+JSON.stringify(${JSON.stringify(p.key)})+']').style.getPropertyValue("--studio-glow-target"))===0`,"released default source");
+   const release=await state();await wait(250);const later=await state();
+   assert.ok(later.power<=release.power+.001&&later.target===0&&later.others===0,JSON.stringify({release,later}));
+   await until(`Number(document.querySelector('[data-mosaic-key='+JSON.stringify(${JSON.stringify(p.key)})+']').style.getPropertyValue("--studio-icon-glow"))===0`,"complete default optical release");
+   console.log("DEFAULT OPTICS "+JSON.stringify({surface:studio?"studio":"apex",points:points.length,lit,release,later}));
+ }
+ if(studio){
+   const identity=await js('window.__studioMosaicDocument=crypto.randomUUID()');
+   const assertDormant=async()=>{
+     const result=await js('({tiles:document.querySelectorAll("#cta6-mosaic .cta6-tile").length,rendered:window.__dashboardWebGPU?.tiles,errors:window.__dashboardWebGPU?.errors})');
+     assert.equal(result.tiles,0);assert.equal(result.rendered,0);assert.deepEqual(result.errors,[]);
+   };
+   await js('document.querySelector(\'#studio-preview-sidebar a[href="/canvas"]\').click()');
+   await until('location.pathname==="/canvas"&&document.body.dataset.studioCanvas==="true"&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.tiles===0&&!!document.querySelector("#canvas-viewport")',"Studio Canvas releases stream");
+   await assertDormant();
+   await js('document.querySelector(\'#studio-preview-sidebar a[href="/landing-page"]\').click()');
+   await until('location.pathname==="/landing-page"&&!document.body.dataset.studioCanvas&&document.body.dataset.studioSurfaceSwitching===undefined&&window.__dashboardWebGPU?.mosaicStream?.live>0&&window.__dashboardWebGPU?.tiles>0',"Studio restores stream");
+   verify(await snap());assert.equal(await js("window.__studioMosaicDocument"),identity);
+   await js('document.querySelector(\'#studio-preview-sidebar a[href="/project-template"]\').click()');
+   await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&window.__dashboardWebGPU?.tiles===0&&window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true',"Studio detail route retires stream");
+   await assertDormant();
+   await js('document.querySelector(\'#studio-preview-sidebar a[href="/landing-page"]\').click()');
+   await until('location.pathname==="/landing-page"&&window.__dashboardWebGPU?.mosaicStream?.live>0&&window.__dashboardWebGPU?.tiles>0',"Studio detail restores stream");
+   verify(await snap());assert.equal(await js("window.__studioMosaicDocument"),identity);
+   console.log("PASS: default Studio streaming, existing linked optics, Canvas and detail transitions, same document");
  }
  // Device identity is deliberately independent of responsive/CDP mode.
  // Validate real uploaded WebGPU storage, not just the planner or CSS.
@@ -304,7 +354,7 @@ try{
    await cmd("Network.setUserAgentOverride",{userAgent:ua,platform,...(metadata?{userAgentMetadata:metadata}:{})});
    await cmd("Emulation.setTouchEmulationEnabled",{enabled:touch>0,...(touch?{maxTouchPoints:touch}:{})});
    await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:dpr,mobile:emulatedMobile});
-   const url="http://127.0.0.1:"+server.address().port+"/?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-stream=1&cold="+encodeURIComponent(platform+width);
+   const url=origin+"/?webgpu-offscreen-ci=1&glass-source-proof=1&cold="+encodeURIComponent(platform+width);
    await cmd("Page.navigate",{url});
    await until('location.href==='+JSON.stringify(url)+'&&window.__dashboardWebGPU?.status==="ready"&&!!window.__dashboardWebGPU.firstMosaicGeometry',"cold device "+platform+width);
    assert.equal(await js("window.__dashboardWebGPU.offscreenPixelProof[3]"),255);

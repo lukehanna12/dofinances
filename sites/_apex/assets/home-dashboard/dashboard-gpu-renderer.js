@@ -270,7 +270,7 @@ const reducedMotion=typeof window.matchMedia==="function"
   : {matches:false};
 let activePointerId=null,lastFrameTime=performance.now(),lastAuthFrameTime=lastFrameTime;
 let trackSeconds=0,trackRunning=false,lastMotionSubmission=0;
-let dismissStart=document.body.dataset.publicRoute==="leaving"
+let dismissStart=document.body.dataset.publicRoute==="leaving"||root?.hasAttribute("data-mosaic-streaming")&&document.body.dataset.studioDetailRoute
   ? performance.now()-DISMISS_MS : null;
 let restoreStart=null;
 // The initial logo entrance is independent of the mosaic's normal entry.

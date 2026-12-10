@@ -82,6 +82,9 @@ try{
   m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);
  };
  const send=(method,params={})=>new Promise((ok,fail)=>{
+    if(method==="Page.navigate"&&/^https?:/.test(params.url)){
+      const url=new URL(params.url);url.searchParams.set("mosaic-stream","0");params={...params,url:url.href};
+    }
   const id=++seq;pending.set(id,{resolve:ok,reject:fail});
   socket.send(JSON.stringify({id,method,params}));
  });

@@ -1,5 +1,5 @@
 // Live DOM membership adapter for the renderer-independent stream. The
-// existing production arrangement remains the default during qualification.
+// qualified dynamic arrangement is the default; ?mosaic-stream=0 is rollback.
 import {createMosaicArrangement,createMosaicWindow,trackLayout,mobileDevice,SQUARE_SIZE} from "./dashboard-mosaic-stream.js";
 import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource} from "../public-projects-catalog.js";
 import {actualSceneViewport} from "./dashboard-renderer-layout.js";
@@ -23,7 +23,7 @@ export function mosaicViewportLayout(width,mobile=false){
   return Object.freeze({...trackLayout(width,{mobile,opticalGuard:guard}),guard});
 }
 export function streamingMosaicEnabled(search=globalThis.location?.search??""){
-  return new URLSearchParams(search).get("mosaic-stream")==="1";
+  return new URLSearchParams(search).get("mosaic-stream")!=="0";
 }
 export function createMosaicResourcePool({create,retire,attach}){
   const live=new Map();
@@ -192,7 +192,7 @@ export function mountStreamingMosaic(root){
     // Tiles are now sparse absolute children, not fixed grid cells.
     state=controller(root);pools.set(root,state);
     const {height}=actualSceneViewport();
-    if(document.body.dataset.publicRoute==="leaving"||location.pathname!=="/"&&!document.body.dataset.studioPreview)
+    if(document.body.dataset.publicRoute==="leaving"||document.body.dataset.studioDetailRoute||location.pathname!=="/"&&!document.body.dataset.studioPreview)
       state.suspend(innerWidth,height,0);
     else state.update(innerWidth,height,0);
   }
@@ -202,4 +202,13 @@ export function updateStreamingMosaic(root,width,height,phase,{suspended=false}=
   if(!root?.hasAttribute("data-mosaic-streaming")||document.body.dataset.studioCanvas==="true")return null;
   const state=pools.get(root);
   return (suspended?state?.suspend(width,height,phase):state?.update(width,height,phase))??null;
+}
+
+// Studio surface switches retain the shell, not hidden optical occurrences.
+// Suspend before detaching DOM or changing the active stylesheet.
+export function suspendStreamingMosaic(root){
+  const state=pools.get(root);
+  if(!state)return false;
+  state.suspend(innerWidth,actualSceneViewport().height,root.__mosaicStreamStats?.phase??0);
+  return true;
 }

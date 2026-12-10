@@ -54,6 +54,9 @@ try{
     response.error?item.reject(Error(JSON.stringify(response.error))):item.resolve(response.result);
   };
   const cmd=(method,params={})=>new Promise((resolve,reject)=>{
+    if(method==="Page.navigate"&&/^https?:/.test(params.url)){
+      const url=new URL(params.url);url.searchParams.set("mosaic-stream","0");params={...params,url:url.href};
+    }
     const id=++seq;pending.set(id,{resolve,reject});
     socket.send(JSON.stringify({id,method,params}));
   });

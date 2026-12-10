@@ -105,3 +105,10 @@ test("Mosaic GPU coverage is independently scheduled without removing any device
  assert.equal(localSuites.find(t=>t.id==="mosaic-login").stage,"built");
  assert.equal(localSuites.find(t=>t.id==="mosaic-stream").env.DOFINANCES_MOSAIC_CASE,"lifecycle");
 });
+
+test("Default streaming has mandatory local, exact-artifact and live deployment checks",()=>{
+ assert.ok(localSuites.some(t=>t.id==="mosaic-default-optics"&&t.stage==="local"));
+ assert.ok(tasksFor("built-studio").some(t=>t.id==="mosaic-studio"));
+ for(const id of ["mosaic-default-apex","mosaic-default-apex-routes","mosaic-default-studio"])
+  assert.ok(liveSuites.some(t=>t.id===id&&t.env.DOFINANCES_MOSAIC_ORIGIN));
+});
