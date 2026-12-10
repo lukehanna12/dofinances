@@ -1,0 +1,162 @@
+// Independent, signed-out apex benchmark. Never submit credentials or mutations.
+// Uses actual visible WebGPU canvases, not the offscreen proof configuration.
+import assert from "node:assert/strict";
+import {spawn,execFileSync} from "node:child_process";
+import {mkdtempSync,readFileSync,existsSync,rmSync,writeFileSync,mkdirSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+import {createHash} from "node:crypto";
+import {PROJECT_SHOWCASE,publicProjectHref} from "../sites/_apex/assets/public-projects-catalog.js";
+export const BASELINE="f05ba35119e78004ebae207fee31235879664361";
+export const routes=Object.freeze([{id:"home",path:"/",kind:"home"},{id:"projects",path:"/projects",kind:"gallery"},{id:"signin",path:"/login",kind:"auth",inputs:2},{id:"signup",path:"/login?mode=signup",kind:"auth",inputs:3},...PROJECT_SHOWCASE.map(p=>({id:p.slug,path:publicProjectHref(p),kind:"detail"}))]);
+export const profiles=Object.freeze({
+ desktop:{width:1280,height:900,deviceScaleFactor:1,mobile:false},
+ phone:{width:390,height:844,deviceScaleFactor:3,mobile:true},
+ tablet:{width:820,height:1100,deviceScaleFactor:2,mobile:true},
+ wide:{width:3840,height:2160,deviceScaleFactor:1,mobile:false}
+});
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const digest=b=>createHash("sha256").update(b).digest("hex");
+const percentile=(xs,p)=>{const a=[...xs].sort((a,b)=>a-b);return a.length?a[Math.max(0,Math.ceil(a.length*p)-1)]:null;};
+const metrics=values=>Object.fromEntries(values.metrics.map(x=>[x.name,x.value]));
+const source=String.raw`
+(()=>{
+ const b={submits:0,queue:null,paints:{},lcp:0,longTasks:[],errors:[],raf:[],cls:0};
+ Object.defineProperty(window,"__apexBench",{value:b});
+ const submit=GPUQueue.prototype.submit;
+ GPUQueue.prototype.submit=function(...args){const v=Reflect.apply(submit,this,args);b.queue=this;b.submits++;return v;};
+ const observe=(type,fn)=>{try{new PerformanceObserver(list=>list.getEntries().forEach(fn)).observe({type,buffered:true});}catch{}};
+ observe("paint",e=>b.paints[e.name]=e.startTime);
+ observe("largest-contentful-paint",e=>b.lcp=e.startTime);
+ observe("longtask",e=>b.longTasks.push(e.duration));
+ observe("layout-shift",e=>{if(!e.hadRecentInput)b.cls+=e.value;});
+ addEventListener("error",e=>{if(e.message)b.errors.push(e.message);});
+ addEventListener("unhandledrejection",e=>b.errors.push(String(e.reason)));
+ const ready=()=>{const a=window.__dashboardWebGPU;
+   if(a?.status==="ready"&&b.gpuReady===undefined)b.gpuReady=performance.now();
+   if(b.gpuReady===undefined&&a?.status!=="unavailable")requestAnimationFrame(ready);
+ };
+ requestAnimationFrame(ready);
+})()
+`;
+let chromePath=process.env.CHROME_BIN;
+for(const name of ["google-chrome-stable","google-chrome","chromium","chromium-browser"]){if(chromePath)break;try{chromePath=execFileSync("which",[name],{encoding:"utf8"}).trim();}catch{}}
+if(!chromePath&&existsSync("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))chromePath="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+async function browser(profileName,fn){
+ assert.ok(chromePath,"Chrome required");
+ const dir=mkdtempSync(join(tmpdir(),"apex-perf-")),p=profiles[profileName];
+ const chrome=spawn(chromePath,[...(process.env.DISPLAY?[]:["--headless=new"]),"--no-sandbox","--disable-dev-shm-usage","--enable-unsafe-webgpu",...(process.platform==="linux"?["--use-webgpu-adapter=swiftshader","--use-angle=swiftshader","--enable-unsafe-swiftshader"]:[]),"--disable-features=BackForwardCache","--no-first-run","--remote-debugging-port=0","--window-size="+Math.max(1280,p.width)+","+Math.max(940,p.height),"--user-data-dir="+dir,"about:blank"],{stdio:"ignore"});
+ let socket;
+ try{
+  let port;for(let i=0;i<200;i++){if(existsSync(join(dir,"DevToolsActivePort"))){port=Number(readFileSync(join(dir,"DevToolsActivePort"),"utf8").split("\n")[0]);break;}if(chrome.exitCode!==null)throw Error("CI_BROWSER_STARTUP: Chrome exited");await delay(100);}
+  if(!port)throw Error("CI_BROWSER_STARTUP: no DevTools port");
+  const tab=await fetch("http://127.0.0.1:"+port+"/json/new?about:blank",{method:"PUT"}).then(r=>r.json());
+  socket=new WebSocket(tab.webSocketDebuggerUrl);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});
+  let seq=0;const pending=new Map();let bytes=0,requests=0,failed=[];
+  socket.onmessage=event=>{const m=JSON.parse(event.data);
+   if(m.method==="Network.loadingFinished"){bytes+=m.params.encodedDataLength;requests++;}
+   if(m.method==="Network.responseReceived"&&m.params.response.status>=400)failed.push({status:m.params.response.status,url:m.params.response.url});
+   const q=pending.get(m.id);if(!q)return;pending.delete(m.id);clearTimeout(q.timer);m.error?q.reject(Error(JSON.stringify(m.error))):q.resolve(m.result);
+  };
+  const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},120000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params}));});
+  const js=async expression=>{const r=await cmd("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
+  await cmd("Page.enable");await cmd("Runtime.enable");await cmd("Network.enable");await cmd("Performance.enable");
+  await cmd("Page.addScriptToEvaluateOnNewDocument",{source});
+  await cmd("Emulation.setDeviceMetricsOverride",p);
+  if(p.mobile){
+   await cmd("Emulation.setUserAgentOverride",{userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",platform:"Linux armv8l",userAgentMetadata:{brands:[{brand:"Chromium",version:"145"}],fullVersion:"145.0.0.0",platform:"Android",platformVersion:"15",architecture:"arm",model:"Pixel 9",mobile:true}});
+   await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
+  }
+  const ua=await js("navigator.userAgent");
+  await fn({cmd,js,ua,resetNetwork(){bytes=0;requests=0;failed=[];},network:()=>({encodedBytes:bytes,requests,httpErrors:failed})});
+ }finally{
+  try{socket?.close();}catch{}chrome.kill("SIGTERM");
+  await new Promise(r=>{if(chrome.exitCode!==null)return r();const t=setTimeout(r,2000);chrome.once("exit",()=>{clearTimeout(t);r();});});
+  rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:150});
+ }
+}
+const readyCode=String.raw`
+async (route,profile,expected)=>{
+ const b=window.__apexBench,start=performance.now(),wait=ms=>new Promise(r=>setTimeout(r,ms));
+ if(!b)throw Error("Benchmark observation missing");
+ const eligible=()=>{
+   const a=window.__dashboardWebGPU;
+   if(a?.status==="fallback"||a?.status==="unavailable"||a?.errors?.length)throw Error(JSON.stringify(a));
+   if(a?.status!=="ready"||document.body?.dataset.gpuScene!=="ready"||document.querySelector("#cta6-mosaic")?.dataset.gpuPresentation!=="visible-canvas")return false;
+   if(a.activeOptics!==expected)throw Error("Unexpected optics "+a.activeOptics);
+   if(innerWidth!==profile.width||devicePixelRatio!==profile.deviceScaleFactor||a.mosaicStream?.mobile!==profile.mobile)throw Error("Wrong device lattice");
+   if(document.fonts.status!=="loaded"||!b.queue)return false;
+   if(route.kind==="home")return a.track?.introComplete&&a.mosaicStream?.live>0&&a.studioLogoBackdrop?.icons>0&&window.__dofPublicRouter?.state==="home";
+   if(document.body.dataset.authGpuScene!=="ready"||a.tiles!==0||!a.mosaicStream?.suspended)return false;
+   if(route.kind==="auth"){const card=document.querySelector("[data-auth-glass-card]");return card&&getComputedStyle(card).opacity==="1"&&document.querySelectorAll("[data-auth-glass-input]").length===route.inputs&&a.authGlass?.count>0;}
+   if(route.kind==="gallery")return !!document.querySelector(".public-projects-root.is-settled")&&document.querySelectorAll(".project-showcase-card").length===15&&a.projectGlass?.count>0;
+   const hero=document.querySelector("[data-project-detail-hero]"),img=hero?.querySelector(".project-showcase-photo");
+   return !!document.querySelector(".public-project-detail.is-settled")&&hero?.dataset.projectSlug===route.id&&img?.naturalWidth>0&&hero.classList.contains("is-photo-ready")&&Number(getComputedStyle(img).opacity)>.99&&a.projectGlass?.regions?.some(r=>r.slug===route.id&&r.artworkLayer>0&&r.artworkOpacity>.999)&&document.querySelector("[data-project-detail-clock]")?.hasAttribute("data-glass-text-ready");
+ };
+ while(!eligible()){if(performance.now()-start>90000)throw Error("Readiness timeout "+JSON.stringify({route,audit:window.__dashboardWebGPU,errors:b.errors}).slice(0,7000));await wait(30);}
+ await b.queue.onSubmittedWorkDone();
+ const a=window.__dashboardWebGPU,n=performance.getEntriesByType("navigation")[0],rs=performance.getEntriesByType("resource");
+ return {readyMs:performance.now(),gpuReadyMs:b.gpuReady,paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,resources:rs.length,resourceTransferBytes:rs.reduce((n,r)=>n+r.transferSize,0),resourceDecodedBytes:rs.reduce((n,r)=>n+r.decodedBodySize,0),startup:a.startupTimings,output:a.outputLattice,source:a.sourceLattice,optics:a.activeOptics,half:a.nativeHalfConversion,tiles:a.tiles,storage:a.streamStorage,errors:b.errors};
+}
+`;
+const workloadCode=String.raw`
+async route=>{
+ const b=window.__apexBench,a=window.__dashboardWebGPU,intervals=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(r));
+ const before={frames:a.frameCount,submits:b.submits,longTasks:b.longTasks.length,t:performance.now()};
+ let last=await raf();while(performance.now()-before.t<1000){const t=await raf();intervals.push(t-last);last=t;}
+ await b.queue.onSubmittedWorkDone();
+ const steady={elapsedMs:performance.now()-before.t,frames:a.frameCount-before.frames,submits:b.submits-before.submits,rafMs:intervals,longTasks:b.longTasks.slice(before.longTasks)};
+ const events=[];
+ async function sample(action){await b.queue.onSubmittedWorkDone();const start=performance.now(),frame=a.frameCount,submit=b.submits;action();
+  while(a.frameCount<=frame||b.submits<=submit){if(performance.now()-start>15000)throw Error("No rendered response "+route.id);await raf();}
+  const submitted=performance.now();await b.queue.onSubmittedWorkDone();events.push({submitMs:submitted-start,completeMs:performance.now()-start,frames:a.frameCount-frame});
+ }
+ if(route.kind==="home"){
+  const tile=[...document.querySelectorAll("[data-mosaic-key][data-home-project-icon]")].find(n=>{const r=n.getBoundingClientRect();return n.dataset.mosaicInteractive==="true"&&r.left>=0&&r.right<=innerWidth&&r.top>=44&&r.bottom<=innerHeight;});
+  if(!tile)throw Error("No visible mosaic icon");
+  const r=tile.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+  for(let i=0;i<3;i++){await sample(()=>window.dispatchEvent(new PointerEvent("pointermove",{clientX:x,clientY:y,pointerType:"mouse",bubbles:true})));await sample(()=>window.dispatchEvent(new PointerEvent("pointermove",{clientX:1,clientY:1,pointerType:"mouse",bubbles:true})));}
+ }else{
+  const scroll=document.getElementById("public-route-content"),max=Math.max(0,scroll.scrollHeight-scroll.clientHeight);
+  if(max>=12){for(const fraction of [.2,.4,.6,.8,.4,0])await sample(()=>{scroll.scrollTop=Math.min(max,Math.round(max*fraction));});}
+  else if(route.kind==="auth"){
+   const inputs=[...document.querySelectorAll("[data-auth-glass-input]")];for(let i=0;i<6;i++)await sample(()=>inputs[i%inputs.length].focus({preventScroll:true}));
+  }else throw Error("Route unexpectedly not scrollable");
+ }
+ return {steady,events,errors:b.errors,auditErrors:a.errors,finalFrames:a.frameCount,retained:a.retainedProject??null};
+}
+`;
+async function runOne(context,origin,route,profileName,trial,cache,expected){
+ const {cmd,js}=context,p=profiles[profileName],url=origin+route.path;
+ context.resetNetwork();
+ const start=await cmd("Page.navigate",{url});assert.ok(!start.errorText,start.errorText);
+ // Wait for this exact document, not the last page or its GPU state.
+ const time=Date.now();while(true){try{if(await js("location.href==="+JSON.stringify(url)+"&&!!window.__apexBench&&!!document.body"))break;}catch{}if(Date.now()-time>30000)throw Error("Navigation failed "+url);await delay(75);}
+ const startup=await js("("+readyCode+")("+JSON.stringify(route)+","+JSON.stringify(p)+","+JSON.stringify(expected)+")");
+ assert.ok(Number.isFinite(startup.gpuReadyMs)&&startup.readyMs>=startup.gpuReadyMs);
+ const network=context.network(),m0=metrics(await cmd("Performance.getMetrics"));
+ const work=await js("("+workloadCode+")("+JSON.stringify(route)+")"),m1=metrics(await cmd("Performance.getMetrics"));
+ assert.deepEqual(work.auditErrors,[]);assert.ok(work.events.length>=3);
+ const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,work,
+   summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs,rafP50Ms:percentile(work.steady.rafMs,.5),rafP95Ms:percentile(work.steady.rafMs,.95),completedFramesPerSecond:work.steady.frames*1000/work.steady.elapsedMs,interactionP50Ms:percentile(work.events.map(x=>x.completeMs),.5),interactionP95Ms:percentile(work.events.map(x=>x.completeMs),.95),scriptMs:(m1.ScriptDuration-m0.ScriptDuration)*1000,taskMs:(m1.TaskDuration-m0.TaskDuration)*1000,layoutMs:(m1.LayoutDuration-m0.LayoutDuration)*1000,heapBytes:m1.JSHeapUsedSize,networkBytes:network.encodedBytes}};
+ console.log("APEX_PERF "+JSON.stringify({...values,work:{...work,steady:{...work.steady,rafMs:undefined}}}));
+ return values;
+}
+async function main(){
+ const profile=process.env.APEX_PERF_PROFILE||"desktop",origin=(process.env.APEX_PERF_ORIGIN||"https://dofinances.com").replace(/\/$/,""),expected=process.env.APEX_PERF_OPTICS||"home",lane=Number(process.env.APEX_PERF_LANE||0),lanes=Number(process.env.APEX_PERF_LANES||1),repeats=Number(process.env.APEX_PERF_REPEATS||3);
+ assert.ok(profiles[profile]&&Number.isInteger(lane)&&lane>=0&&lane<lanes&&Number.isInteger(repeats)&&repeats>=1);
+ assert.ok(origin==="https://dofinances.com"||/^http:\/\/127\.0\.0\.1:\d+$/.test(origin),"Apex only");
+ const selected=routes.filter((r,i)=>i%lanes===lane&&(!process.env.APEX_PERF_ROUTE||r.id===process.env.APEX_PERF_ROUTE));
+ assert.ok(selected.length,"Empty route shard");
+ const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-performance.json");
+ mkdirSync(resolve(out,".."),{recursive:true});
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,profile,lane,lanes,repeats,expected,platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
+ try{
+  for(const route of selected)for(let trial=0;trial<repeats;trial++){
+   try{await browser(profile,async ctx=>{for(const cache of ["cold","warm"]){results.push(await runOne(ctx,origin,route,profile,trial,cache,expected));flush();}});}
+   catch(error){failures.push({route:route.id,trial,error:String(error.stack||error)});console.error("APEX_PERF_FAILURE "+JSON.stringify(failures.at(-1)));flush();}
+  }
+ }finally{flush();}
+ assert.equal(failures.length,0,JSON.stringify(failures));assert.equal(results.length,selected.length*repeats*2);
+}
+if(process.argv[1]?.endsWith("benchmark-apex-performance.mjs"))await main();
