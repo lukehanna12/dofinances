@@ -213,7 +213,7 @@ try{
    assert.ok(await js(`[...document.querySelectorAll("[data-home-project-link]")].every(n=>n.parentElement.dataset.mosaicInteractive==="true"||n.inert&&n.tabIndex===-1)`),"Invisible cores must not be keyboard focusable");
    // Actual accessible shortcut routes through the original link listener.
    const href=await js(`(()=>{const a=${visibleShortcut};const href=a.dataset.projectHref;a.click();return href;})()`);
-   await until('location.pathname==='+JSON.stringify(href)+'&&document.querySelector(".public-project-detail.is-settled")&&window.__dashboardWebGPU?.tiles===0&&window.__dashboardWebGPU?.projectGlass?.titleGlyphGlass',"actual shortcut detail");
+   await until('location.pathname==='+JSON.stringify(href)+'&&document.querySelector(".public-project-detail.is-settled")&&window.__dashboardWebGPU?.tiles===0&&window.__dashboardWebGPU?.projectTitleMask?.owner==="route-heading"&&window.__dashboardWebGPU?.projectTitleMask?.coverage>0',"actual shortcut detail");
    await until('window.__dashboardWebGPU?.offscreenRouteFrames>0',"detail GPU attachment");
    const title=await js("window.__dashboardGpuControls.routeTitlePixelProof()");
    assert.ok(title.coverage>0&&title.partial>0,JSON.stringify(title));
