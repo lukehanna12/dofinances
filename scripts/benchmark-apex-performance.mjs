@@ -9,6 +9,7 @@ import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {createHash} from "node:crypto";
 import {PROJECT_SHOWCASE,publicProjectHref} from "../sites/_apex/assets/public-projects-catalog.js";
+import {serveApex} from "./apex-performance-fixture.mjs";
 export const BASELINE="f05ba35119e78004ebae207fee31235879664361";
 export const routes=Object.freeze([{id:"home",path:"/",kind:"home"},{id:"projects",path:"/projects",kind:"gallery"},{id:"signin",path:"/login",kind:"auth",inputs:2},{id:"signup",path:"/login?mode=signup",kind:"auth",inputs:3},...PROJECT_SHOWCASE.map(p=>({id:p.slug,path:publicProjectHref(p),kind:"detail"}))]);
 export const profiles=Object.freeze({
@@ -103,7 +104,7 @@ async (route,profile,expected,presentation)=>{
  while(!eligible()){if(performance.now()-start>90000)throw Error("Readiness timeout "+JSON.stringify({route,audit:window.__dashboardWebGPU,errors:b.errors}).slice(0,7000));await wait(30);}
  await b.queue.onSubmittedWorkDone();
  const a=window.__dashboardWebGPU,n=performance.getEntriesByType("navigation")[0],rs=performance.getEntriesByType("resource"),readyMs=performance.now();
- return {readyMs,gpuReadyMs:b.gpuReady??readyMs,paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,resources:rs.length,resourceTransferBytes:rs.reduce((n,r)=>n+r.transferSize,0),resourceDecodedBytes:rs.reduce((n,r)=>n+r.decodedBodySize,0),startup:a.startupTimings,output:a.outputLattice,source:a.sourceLattice,optics:a.activeOptics,presentation,glassRenderer:a.glassRenderer,half:a.nativeHalfConversion,tiles:a.tiles,storage:a.streamStorage,errors:b.errors};
+ return {readyMs,gpuReadyMs:b.gpuReady??readyMs,paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,resources:rs.length,resourceTransferBytes:rs.reduce((n,r)=>n+r.transferSize,0),resourceDecodedBytes:rs.reduce((n,r)=>n+r.decodedBodySize,0),startup:a.startupTimings,output:a.outputLattice,source:a.sourceLattice,optics:a.activeOptics,lp26:a.apexLP26??null,presentation,glassRenderer:a.glassRenderer,half:a.nativeHalfConversion,tiles:a.tiles,storage:a.streamStorage,errors:b.errors};
 }
 `;
 const workloadCode=String.raw`
@@ -140,6 +141,7 @@ async route=>{
 async function runOne(context,origin,route,profileName,trial,cache,expected){
  const {cmd,js}=context,p=profiles[profileName],presentation=process.env.APEX_PERF_PRESENTATION||"offscreen",target=new URL(origin+route.path);
  if(presentation==="offscreen"){target.searchParams.set("webgpu-offscreen-ci","1");target.searchParams.set("glass-source-proof","1");target.searchParams.set("mosaic-route-proof","1");}
+ if(expected==="lp26"&&process.env.APEX_PERF_KERNEL)target.searchParams.set("apex-lp26-kernel",process.env.APEX_PERF_KERNEL);
  const url=target.href,prior=await js("window.__apexBench?.nonce??null");
  context.resetNetwork();
  const start=await cmd("Page.navigate",{url});assert.ok(!start.errorText,start.errorText);
@@ -164,15 +166,21 @@ async function main(){
  assert.ok(origin==="https://dofinances.com"||/^http:\/\/127\.0\.0\.1:\d+$/.test(origin),"Apex only");
  const selected=routes.filter((r,i)=>i%lanes===lane&&(!process.env.APEX_PERF_ROUTE||r.id===process.env.APEX_PERF_ROUTE));
  assert.ok(selected.length,"Empty route shard");
- const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-performance.json");
+ const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-performance.json"),paired=!!process.env.APEX_PERF_PAIR_DIR;
+ let fixtures=[];
+ if(paired){const root=resolve(process.env.APEX_PERF_PAIR_DIR);fixtures=await Promise.all([serveApex(join(root,"baseline"),join(root,"artwork")),serveApex(join(root,"candidate"),join(root,"artwork"))]);}
  mkdirSync(resolve(out,".."),{recursive:true});
- const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,profile,lane,lanes,repeats,expected,platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,profile,lane,lanes,repeats,expected,paired,platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
  try{
   for(const route of selected)for(let trial=0;trial<repeats;trial++){
-   try{await browser(profile,async ctx=>{for(const cache of ["cold","warm"]){results.push(await runOne(ctx,origin,route,profile,trial,cache,expected));flush();}});}
-   catch(error){failures.push({route:route.id,trial,error:String(error.stack||error)});console.error("APEX_PERF_FAILURE "+JSON.stringify(failures.at(-1)));flush();}
+   const variants=paired?(trial%2?[1,0]:[0,1]):[0];
+   for(const variant of variants){
+    const selectedOrigin=paired?fixtures[variant].origin:origin,selectedOptics=paired?(variant?"lp26":"home"):expected;
+    try{await browser(profile,async ctx=>{for(const cache of ["cold","warm"]){const result=await runOne(ctx,selectedOrigin,route,profile,trial,cache,selectedOptics);result.variant=paired?(variant?"candidate":"baseline"):selectedOptics;results.push(result);flush();}});}
+    catch(error){failures.push({route:route.id,trial,variant:paired?(variant?"candidate":"baseline"):selectedOptics,error:String(error.stack||error)});console.error("APEX_PERF_FAILURE "+JSON.stringify(failures.at(-1)).slice(0,5000));flush();}
+   }
   }
- }finally{flush();}
- assert.equal(failures.length,0,JSON.stringify(failures));assert.equal(results.length,selected.length*repeats*2);
+ }finally{flush();await Promise.all(fixtures.map(f=>f.close()));}
+ assert.equal(failures.length,0,JSON.stringify(failures.map(f=>({...f,error:f.error.slice(0,500)}))));assert.equal(results.length,selected.length*repeats*2*(paired?2:1));
 }
 if(process.argv[1]?.endsWith("benchmark-apex-performance.mjs"))await main();

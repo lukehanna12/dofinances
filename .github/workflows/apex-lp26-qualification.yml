@@ -1,0 +1,126 @@
+name: Isolated apex LP26 paired qualification
+on:
+  push:
+    branches: [apex-lp26-qualification]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: apex-lp26-paired-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  artifacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          ref: f05ba35119e78004ebae207fee31235879664361
+          path: baseline-repo
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@lukehanna12'
+      - name: Verify pinned dependency and exact login build
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npm install --prefix studio/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
+          node scripts/verify-lp26-dependency.mjs
+          npm install --no-audit --no-fund
+          npm run check
+          npm run build
+          node scripts/package-lp26-browser.mjs dist
+          node scripts/package-public-login-route.mjs
+          bash scripts/ci/steps/verify-login-dist.sh
+      - name: Construct matched complete apex artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/apex-pair"
+          cp -a dist baseline-repo/dist
+          (cd baseline-repo && bash scripts/ci/steps/package-apex.sh)
+          bash scripts/ci/steps/package-apex.sh
+          node scripts/package-apex-lp26.mjs sites/_apex
+          cp -a baseline-repo/sites/_apex "$RUNNER_TEMP/apex-pair/baseline"
+          cp -a sites/_apex "$RUNNER_TEMP/apex-pair/candidate"
+          # The authenticated application is byte-identical.
+          diff -qr "$RUNNER_TEMP/apex-pair/baseline/app" "$RUNNER_TEMP/apex-pair/candidate/app"
+          node scripts/apex-performance-fixture.mjs "$RUNNER_TEMP/apex-pair/artwork"
+          tar -cf "$RUNNER_TEMP/apex-pair.tar" -C "$RUNNER_TEMP/apex-pair" .
+          (cd "$RUNNER_TEMP" && sha256sum apex-pair.tar > apex-pair.tar.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apex-pair
+          path: |
+            ${{ runner.temp }}/apex-pair.tar
+            ${{ runner.temp }}/apex-pair.tar.sha256
+          if-no-files-found: error
+          retention-days: 10
+  paired:
+    needs: artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+        lane: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: apex-pair
+          path: ${{ runner.temp }}/apex-pair-archive
+      - name: Verify and unpack immutable benchmark artifacts
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/apex-pair-archive"
+          sha256sum -c apex-pair.tar.sha256
+          mkdir -p "$RUNNER_TEMP/apex-pair"
+          tar -xf apex-pair.tar -C "$RUNNER_TEMP/apex-pair"
+      - name: Alternate exact baseline and package-linked candidate
+        env:
+          APEX_PERF_PROFILE: ${{ matrix.profile }}
+          APEX_PERF_LANE: ${{ matrix.lane }}
+          APEX_PERF_LANES: '6'
+          APEX_PERF_REPEATS: '3'
+          APEX_PERF_OUTPUT: perf/paired.json
+          APEX_PERF_PRESENTATION: offscreen
+          APEX_PERF_KERNEL: general
+        run: APEX_PERF_PAIR_DIR="$RUNNER_TEMP/apex-pair" node scripts/benchmark-apex-performance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-paired-${{ matrix.profile }}-${{ matrix.lane }}
+          path: perf/paired.json
+          if-no-files-found: error
+          retention-days: 30
+  report:
+    needs: paired
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apex-paired-*
+          path: perf
+      - name: Reject missing cells or measured primary regressions
+        run: node scripts/report-apex-performance.mjs perf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-paired-report
+          path: apex-paired-report.json
+          if-no-files-found: error
+          retention-days: 30
