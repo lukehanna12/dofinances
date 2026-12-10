@@ -18,7 +18,7 @@
  */
 import "./dashboard-mosaic.js";
 import {updateStreamingMosaic} from "./dashboard-mosaic-lifecycle.js";
-import {createMosaicCoverageSlots} from "./dashboard-mosaic-resources.js";
+import {createMosaicCoverageSlots,mosaicCoreContributes} from "./dashboard-mosaic-resources.js";
 import {streamOpacity,streamFadeCount,streamFadeColumn,streamSideOpacity} from "./dashboard-mosaic-stream.js";
 import {rendererProfile} from "./dashboard-renderer-profile.js";
 import {rendererDesign} from "./dashboard-renderer-design.js";
@@ -2343,7 +2343,7 @@ async function initialize(){
       restoreStart=null;
       trackResumeRequested=false;
     }
-    let fading=0;
+    let fading=0,linksChanged=false;
     const proxyOnly=document.body.classList.contains("public-home")&&document.body.dataset.gpuScene==="ready";
     const span=streamLayout?streamFadeCount(streamLayout):11;
     for(let i=0;i<trackTiles.length;i++){
@@ -2406,11 +2406,19 @@ async function initialize(){
           tileData[p+2],physicalWidth,physicalHeight,dpr,currentHomeAperture());
         const alpha=(glyphAlpha*intro.alpha).toFixed(5);
         if(tileStyle.getPropertyValue("--public-icon-spatial-alpha")!==alpha)tileStyle.setProperty("--public-icon-spatial-alpha",alpha);
+        if(streamLayout){
+          const tile=trackTiles[i],available=mosaicCoreContributes(
+            [tileData[p],tileData[p+1],tileData[p+2],tileData[p+3]],physicalWidth,physicalHeight,
+            combinedOpacity*tileDismissIconOpacity(dissolving)*glyphAlpha*intro.alpha,shrink.x*intro.scale,shrink.y*intro.scale);
+          const value=String(available);
+          if(tile.dataset.mosaicInteractive!==value){tile.dataset.mosaicInteractive=value;linksChanged=true;}
+        }
       }
       if(combinedOpacity<.9999)fading++;
     }
     // Hover targets follow the moving glass instead of static grid slots.
     interaction.retargetRects(tileData,cornerInert);
+    if(linksChanged)window.dispatchEvent(new Event("dofinances:mosaic-links-changed"));
     audit.track={
       running:trackRunning,phase,elapsed:trackSeconds,
       cycleSeconds:TRACK_SECONDS,pitchCSS,rows:7,columns:streamLayout?streamLayout.visible.count:11,
@@ -3125,6 +3133,7 @@ async function initialize(){
   window.addEventListener("dofinances:logo-oval-change",requestRender);
   if(studioLogoSampling(document.body))window.addEventListener("dofinances:studio-emission-frame",requestRender);
   window.addEventListener("dofinances:public-route-mounted",requestRender);
+  window.addEventListener("dofinances:mosaic-asset-ready",requestRender);
   document.addEventListener("load",event=>{if(event.target?.localName==="img")requestRender();},true);
   document.fonts?.ready.then(()=>{sourcePainter.invalidate();requestRender();});
   const materialObserver=new MutationObserver(()=>requestRender());

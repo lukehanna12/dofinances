@@ -82,7 +82,11 @@ function createTile(d){
     tile.dataset.mosaicIconIndex=String(iconIds.indexOf(d.icon));
     const icon=document.createElement("img");
     icon.className="cta6-icon";
-    icon.src=prepareIcon(d.icon).image.src;
+    const ready=()=>{if(tile.isConnected)window.dispatchEvent(new Event("dofinances:mosaic-asset-ready"));};
+    icon.addEventListener("load",ready,{once:true});
+    const asset=prepareIcon(d.icon);
+    icon.src=asset.image.src;
+    asset.ready.then(()=>{if(asset.status==="ready")ready();});
     icon.alt="";icon.width=24;icon.height=24;icon.decoding="async";icon.draggable=false;
     registerGlassSilhouette(icon);
     icon.setAttribute("aria-hidden","true");

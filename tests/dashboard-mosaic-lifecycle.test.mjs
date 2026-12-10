@@ -115,3 +115,13 @@ test("Stream dismissal retains original eleven-column transfer, then extends sym
   assert.ok(Math.abs(a.x+b.x)<1e-12);assert.equal(a.y,b.y);
  }
 });
+
+test("Only actually contributing shortcut cores are eligible for keyboard navigation",async()=>{
+ const {mosaicCoreContributes}=await import("../sites/_apex/assets/home-dashboard/dashboard-mosaic-resources.js");
+ assert.ok(mosaicCoreContributes([10,10,80,80],390,800,.5));
+ assert.ok(!mosaicCoreContributes([-80,10,80,80],390,800,.5));
+ assert.ok(!mosaicCoreContributes([-65,10,80,80],390,800,.5));
+ assert.ok(mosaicCoreContributes([-60,10,80,80],390,800,.5));
+ assert.ok(!mosaicCoreContributes([10,10,80,80],390,800,.024));
+ assert.ok(!mosaicCoreContributes([10,-80,80,80],390,800,.5));
+});

@@ -26,3 +26,12 @@ export function createMosaicCoverageSlots(){
  }
  return {reconcile,clear:()=>{assigned=new Map();}};
 }
+
+// Keyboard and native shortcut eligibility uses the actual visible core,
+// not the larger optical guard. The rounded-corner hit remains DOM-owned.
+export function mosaicCoreContributes(rect,width,height,alpha,scaleX=1,scaleY=1){
+ const [x,y,w,h]=rect;
+ if(!(alpha>=.025&&w>0&&h>0&&width>0&&height>0&&scaleX>0&&scaleY>0))return false;
+ const hw=.3*w*scaleX,hh=.3*h*scaleY,cx=x+w/2,cy=y+h/2;
+ return cx+hw>0&&cx-hw<width&&cy+hh>0&&cy-hh<height;
+}

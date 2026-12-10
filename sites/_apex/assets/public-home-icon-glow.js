@@ -208,6 +208,7 @@ export function mountStudioIconGlow(root){
   const home=()=>preview==="landing-page"?document.body.dataset.studioCanvas!=="true"&&!document.body.dataset.studioDetailRoute&&document.getElementById("public-route-content")?.hidden:(!document.body.dataset.publicRoute?.includes("leaving")&&
     (location.pathname.replace(/\/+$/,"")||"/")==="/"&&document.getElementById("public-route-content")?.hidden);
   const linksAvailable=()=>home()&&root.dataset.glassStartup!=="pending"&&root.dataset.glassStartup!=="unavailable";
+  const mosaicLinkContributes=tile=>!tile?.hasAttribute("data-mosaic-key")||tile.dataset.mosaicInteractive==="true";
   function coreHit(tile,x,y){
     const rect=tile.getBoundingClientRect(),s=getComputedStyle(tile);
     const alpha=Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1);
@@ -216,7 +217,7 @@ export function mountStudioIconGlow(root){
   }
   function activateLink(link,event){
     // Native modifier clicks retain their ordinary new-tab behavior.
-    if(!linksAvailable()){event.preventDefault();return;}
+    if(!linksAvailable()||!mosaicLinkContributes(link.parentElement)){event.preventDefault();return;}
     if(event.detail!==0){
       const accepted=gesture?.link===link&&gesture.released&&!gesture.cancelled&&
         coreHit(link.parentElement,event.clientX,event.clientY);
@@ -261,7 +262,7 @@ export function mountStudioIconGlow(root){
       if(link.getAttribute("href")!==link.dataset.projectHref)link.href=link.dataset.projectHref;
       if(link.hasAttribute("role"))link.removeAttribute("role");
     }
-    const available=linksAvailable();
+    const available=linksAvailable()&&mosaicLinkContributes(tile);
     if(link.tabIndex!==(available?0:-1))link.tabIndex=available?0:-1;
     if(link.inert===available)link.inert=!available;
     // A one-pixel border surrounds the tile's absolute containing block.
@@ -289,8 +290,9 @@ export function mountStudioIconGlow(root){
     if(available){if(root.hasAttribute("aria-hidden"))root.removeAttribute("aria-hidden");}
     else if(root.getAttribute("aria-hidden")!=="true")root.setAttribute("aria-hidden","true");
     for(const link of root.querySelectorAll("[data-home-project-link]")){
-      if(link.inert===available)link.inert=!available;
-      if(link.tabIndex!==(available?0:-1))link.tabIndex=available?0:-1;
+      const eligible=available&&mosaicLinkContributes(link.parentElement);
+      if(link.inert===eligible)link.inert=!eligible;
+      if(link.tabIndex!==(eligible?0:-1))link.tabIndex=eligible?0:-1;
     }
   }
   const set=(tile,name,value)=>{if(tile.style.getPropertyValue(name)!==value)tile.style.setProperty(name,value);};
@@ -574,6 +576,7 @@ export function mountStudioIconGlow(root){
     setOpticalPrewarmEnabled(true);refresh(true);syncLinks();
   });
   window.addEventListener("dofinances:glass-startup",()=>{syncLinks();});
+  window.addEventListener("dofinances:mosaic-links-changed",syncLinks);
   window.addEventListener("dofinances:studio-surface-changed",()=>{setOpticalPrewarmEnabled(home());gesture=null;leave();refresh();});
   window.addEventListener("popstate",()=>{
     if(home()){setOpticalPrewarmEnabled(true);if(!entries.length)refresh(true);}
