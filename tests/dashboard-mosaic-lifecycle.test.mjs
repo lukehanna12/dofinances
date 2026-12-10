@@ -78,7 +78,7 @@ test("Identical optical topology can be shared without sharing or changing per-s
 test("Mobile optical guard follows scaled geometry; mirrored tracks have identical fades",()=>{
   for(const width of [375,390,414,820,1100,1920,3840])for(const mobile of [true,false]){
     const layout=mosaicViewportLayout(width,mobile);
-    assert.equal(layout.guard,layout.square*(.15+.085/2)+3);
+    assert.equal(layout.guard,layout.square*(1.3*1.085-1)/2+1.15+3);
     if(!mobile)assert.equal(layout.guard,MOSAIC_OPTICAL_GUARD);
     const count=streamFadeCount(layout);
     assert.equal(count%2,mobile?0:1);
@@ -88,4 +88,30 @@ test("Mobile optical guard follows scaled geometry; mirrored tracks have identic
       for(const slot of [-1,-.5,0,2.5,5,5.5,6])assert.ok(Math.abs(streamOpacity(slot,a,count)-streamOpacity(slot,b,count))<1e-14);
     }
   }
+});
+
+test("Stable per-occurrence coverage slots survive reorder, retirement, route reservation and contraction",async()=>{
+ const {createMosaicCoverageSlots}=await import("../sites/_apex/assets/home-dashboard/dashboard-mosaic-resources.js");
+ const allocator=createMosaicCoverageSlots(),keys=Array.from({length:54},(_,i)=>"cell:"+i);
+ const first=allocator.reconcile(keys,new Set(),256);
+ assert.equal(new Set(first.values()).size,54);
+ const reordered=allocator.reconcile([...keys].reverse(),new Set(),256);
+ for(const key of keys)assert.equal(first.get(key),reordered.get(key));
+ const reserve=new Set([0,2,4,6]),overlap=allocator.reconcile(keys,reserve,256);
+ for(const key of keys){assert.ok(!reserve.has(overlap.get(key)));if(!reserve.has(first.get(key)))assert.equal(first.get(key),overlap.get(key));}
+ const remaining=keys.slice(45),small=allocator.reconcile(remaining,new Set(),256);
+ assert.ok([...small.values()].every(i=>i<32));assert.equal(new Set(small.values()).size,remaining.length);
+ assert.throws(()=>allocator.reconcile(keys,new Set(),32),RangeError);
+});
+test("Stream dismissal retains original eleven-column transfer, then extends symmetrically to wide and even lattices",async()=>{
+ const {tileDismissProgress,tileDismissDrift,streamDismissProgress,streamDismissDrift}=await import("../sites/_apex/assets/home-dashboard/dashboard-public-dismiss.js");
+ for(let r=0;r<7;r++)for(let c=-5;c<=5;c++)for(const ms of [0,12,100,200,440]){
+  const p=streamDismissProgress(ms,r,c,0,11);
+  assert.equal(p,tileDismissProgress(ms,r,c+5));
+  assert.deepEqual(streamDismissDrift(p,c,0,11),tileDismissDrift(p,r,c+5,0,80,1080));
+ }
+ for(const [count,offset] of [[12,.5],[40,.5],[41,0]])for(let c=-Math.floor(count/2);c<Math.floor(count/2);c++){
+  const a=streamDismissDrift(.5,c,offset,count),b=streamDismissDrift(.5,-c-2*offset,offset,count);
+  assert.ok(Math.abs(a.x+b.x)<1e-12);assert.equal(a.y,b.y);
+ }
 });

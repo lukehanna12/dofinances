@@ -50,3 +50,19 @@ export function tileDismissBlur(p){
   if(!Number.isFinite(p))throw new RangeError("Invalid progress");
   return 1.4*ease(clamp01(p));
 }
+
+// Streamed tracks have signed world columns and a possibly even mobile
+// fade domain. Keep the original transfer on the eleven-column desktop;
+// no clamped edge columns share a phase merely because the view is wide.
+export function streamDismissProgress(ms,row,col,offset,count){
+ if(!Number.isFinite(ms)||!Number.isInteger(row)||row<0||row>6||!Number.isInteger(col)||
+    ![0,.5].includes(offset)||!Number.isInteger(count)||count<2)throw RangeError("Invalid streamed dismissal");
+ const index=col+offset+(count-1)/2;
+ const delay=(((row*7+Math.round(index)*3)%5+5)%5)*3;
+ return clamp01((ms-delay)/(DISMISS_MS-delay));
+}
+export function streamDismissDrift(p,col,offset,count){
+ if(!Number.isFinite(p)||!Number.isInteger(col)||![0,.5].includes(offset)||!Number.isInteger(count)||count<2)throw RangeError("Invalid streamed drift");
+ const t=ease(clamp01(p)),x=Math.max(-1,Math.min(1,2*(col+offset)/(count-1)));
+ return {x:x*.9*t,y:-1.15*t};
+}

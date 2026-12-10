@@ -12,11 +12,14 @@ const images=new Map(),pools=new WeakMap();
 // The original optical attachment extends 15% beyond either square edge.
 // Include the maximum dismissal expansion and a conservative 2 CSS px
 // raster fringe, even on fractional-density underlay attachments.
-export const MOSAIC_OPTICAL_GUARD=SQUARE_SIZE*(.15+.085/2)+3;
+// Full emission attachment is 1.3 square widths, transformed by the
+// maximum 1.085 dismissal bloom; include drift and raster support.
+export const mosaicOpticalGuard=square=>square*(1.3*1.085-1)/2+1.15+3;
+export const MOSAIC_OPTICAL_GUARD=mosaicOpticalGuard(SQUARE_SIZE);
 export function mosaicViewportLayout(width,mobile=false){
   const base=trackLayout(width,{mobile});
   // Scale the optical support with the actual square, not the viewport.
-  const guard=base.square*(.15+.085/2)+3;
+  const guard=mosaicOpticalGuard(base.square);
   return Object.freeze({...trackLayout(width,{mobile,opticalGuard:guard}),guard});
 }
 export function streamingMosaicEnabled(search=globalThis.location?.search??""){
@@ -53,7 +56,9 @@ function prepareIcon(slug){
     image.src=publicProjectIconSource(slug);
     // Immutable SVG data and coverage models are shared by every occurrence.
     const entry={image,status:"pending",ready:null};
-    entry.ready=Promise.all([image.decode(),preloadVectorCoverage([image])]).then(()=>{entry.status="ready";},()=>{entry.status="failed";});
+    entry.ready=Promise.all([image.decode(),preloadVectorCoverage([image])]).then(([,coverage])=>{
+      entry.status=coverage.every(r=>r.status==="fulfilled")?"ready":"failed";
+    },()=>{entry.status="failed";});
     images.set(slug,entry);
   }
   return images.get(slug);

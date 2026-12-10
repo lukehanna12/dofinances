@@ -190,7 +190,7 @@ export function createGlassSilhouetteAtlas(device,wake=()=>{},options={}){
   return {lanes:[...bounds,layer+1,hazeOnly?-haze:clamp(next[0]),word,clamp(opacity),...material.rgb,material.opacity,...(coverage?.rect||[0,0,0,0]),...(coverage?.meta||[0,0,0,0])],
    animating:next[0]!==target||next[1]!==0||hazeMoving,bounds,vectorCoverage:Boolean(coverage),hover:hazeOnly?0:clamp(next[0]),haze,tint:material.name,tintOpacity:material.opacity};
  }
- return {get view(){return view;},get hazeView(){return hazeView;},get coverageView(){return coverageAtlas.view;},get coverageTexture(){return coverageAtlas.texture;},begin,sync,
+ return {get view(){return view;},get hazeView(){return hazeView;},get coverageView(){return coverageAtlas.view;},get coverageTexture(){return coverageAtlas.texture;},begin,sync,trimCoverage:maxSlot=>coverageAtlas.trim(maxSlot),
   stats(){return {uploads,layers:slots.size,capacity,maskContent:vectorOnly?0:MASK_INNER,maskSize:vectorOnly?0:MASK_SIZE,format:vectorOnly?null:"rg8unorm",
    hazeContent:vectorOnly?0:HAZE_INNER,hazeSize:vectorOnly?0:HAZE_SIZE,hazeFormat:vectorOnly?null:"r8unorm",atlasBytes:vectorOnly?0:silhouetteAtlasBytes(capacity),...coverageAtlas.stats()};},
   dispose(){coverageAtlas.dispose();for(const img of owned)img.removeAttribute("data-glass-icon-owned");owned.clear();texture?.destroy();hazeTexture?.destroy();placeholder.destroy();hazePlaceholder.destroy();slots.clear();}};

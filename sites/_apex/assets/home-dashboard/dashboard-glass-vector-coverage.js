@@ -43,21 +43,32 @@ export function parseSilhouetteSVG(text){
  if(!ops.length)throw Error("Empty SVG silhouette");
  return {viewBox:vb,ops};
 }
-function requestVectorCoverage(img,wake){
+function requestVectorCoverage(img,wake,retry=false){
  const src=img.currentSrc||img.src;if(!src)return null;
  let entry=assets.get(src);
+ // Only explicit asset preparation may retry a transient fetch failure.
+ // Rendering frames never start repeated failing requests.
+ if(entry?.status==="failed"&&retry){assets.delete(src);entry=null;}
  if(!entry){
-  entry={status:"pending",model:null};assets.set(src,entry);
+  entry={status:"pending",model:null,wakes:new Set()};assets.set(src,entry);
   entry.ready=fetch(src,{credentials:"same-origin"}).then(r=>{if(!r.ok)throw Error("SVG fetch failed");return r.text();})
-   .then(text=>{entry.model=parseSilhouetteSVG(text);entry.status="ready";})
-   .catch(error=>{entry.status="unsupported";entry.error=String(error);})
-   .finally(wake);
+   .then(text=>{
+    try{entry.model=parseSilhouetteSVG(text);entry.status="ready";}
+    catch(error){entry.status="unsupported";entry.error=String(error);}
+   },error=>{entry.status="failed";entry.error=String(error);})
+   .finally(()=>{for(const callback of entry.wakes)callback();entry.wakes.clear();});
  }
+ if(wake&&entry.status==="pending")entry.wakes.add(wake);
  return entry;
 }
-// Decode the canonical vector geometry in parallel with GPU compilation.
+// Resolve explicit results for each asset, preserving all-settled startup.
 export function preloadVectorCoverage(images){
- return Promise.allSettled(images.map(img=>requestVectorCoverage(img,()=>{})?.ready));
+ return Promise.allSettled(images.map(async img=>{
+  const entry=requestVectorCoverage(img,null,true);
+  await entry?.ready;
+  if(entry?.status!=="ready")throw Error(entry?.error||"SVG source unavailable");
+  return entry.model;
+ }));
 }
 // Match vsGlass owner translation and dismissal scale. Keep the actual
 // fractional framebuffer pixel phase rather than stretching a cached bitmap.
@@ -124,6 +135,19 @@ export function createVectorCoverageAtlas(device,wake){
    return {rect:g.rect,meta:[slot+1,g.width,g.height,0]};
   }catch(error){console.warn("SVG final coverage:",String(error));return null;}
  }
- return {get view(){return view;},get texture(){return texture;},sync,stats(){return {coverageMode:"canonical-svg-native-pixel",coverageUploads:uploads,coverageSide:side,coverageCapacity:capacity,coverageBytes:side*side*capacity};},
+ // Shrink only on a substantial contraction; retain all still-addressable
+ // native pixels, including fractional-phase keys. No resampling.
+ function trim(maxSlot){
+  if(!texture||capacity<=CAPACITY)return false;
+  const target=Math.max(CAPACITY,2**Math.ceil(Math.log2(Math.max(1,maxSlot+1))));
+  if(target>capacity/2)return false;
+  const old=texture;capacity=target;
+  texture=device.createTexture({label:"Contract native SVG coverage",size:[side,side,capacity],format:"r8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
+  const encoder=device.createCommandEncoder();
+  encoder.copyTextureToTexture({texture:old},{texture},[side,side,capacity]);device.queue.submit([encoder.finish()]);old.destroy();
+  for(const key of keys.keys())if(key>=capacity)keys.delete(key);
+  view=texture.createView({dimension:"2d-array"});return true;
+ }
+ return {get view(){return view;},get texture(){return texture;},sync,trim,stats(){return {coverageMode:"canonical-svg-native-pixel",coverageUploads:uploads,coverageSide:side,coverageCapacity:capacity,coverageBytes:side*side*capacity};},
   dispose(){texture?.destroy();placeholder.destroy();keys.clear();scratch.width=scratch.height=0;}};
 }

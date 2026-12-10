@@ -18,6 +18,7 @@
  */
 import "./dashboard-mosaic.js";
 import {updateStreamingMosaic} from "./dashboard-mosaic-lifecycle.js";
+import {createMosaicCoverageSlots} from "./dashboard-mosaic-resources.js";
 import {streamOpacity,streamFadeCount,streamFadeColumn,streamSideOpacity} from "./dashboard-mosaic-stream.js";
 import {rendererProfile} from "./dashboard-renderer-profile.js";
 import {rendererDesign} from "./dashboard-renderer-design.js";
@@ -52,7 +53,7 @@ import {localGlassFixture,notifyGlassStartup,reportGlassUnavailable,readGlassSou
 import {createGlassSilhouetteAtlas,projectIconHazeProgress,GLASS_ICON_FLOATS} from "./dashboard-glass-silhouette.js";
 import {continuousRequested,loadContinuousGlass,specializeContinuousGlass,preloadContinuousSources} from "./dashboard-glass-continuous.js";
 import {CLOCK_TEXT_PROFILE,clockTextMaterialLanes,resolveClockTint,rasterClockText,rasterClockAlpha,clockInkWidth,measureClockInkRight} from "./dashboard-glass-text.js";
-import {DISMISS_MS,clockEntryDismissElapsed,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur} from "./dashboard-public-dismiss.js";
+import {DISMISS_MS,clockEntryDismissElapsed,tileDismissProgress,tileDismissIconOpacity,tileDismissScale,tileDismissDrift,tileDismissBlur,streamDismissProgress,streamDismissDrift} from "./dashboard-public-dismiss.js";
 
 // Layer zero is the live mosaic. Layer one samples its completed GPU
 // composite. A layer never samples the texture it is writing.
@@ -734,6 +735,7 @@ async function initialize(){
   const silhouetteAtlas=createGlassSilhouetteAtlas(device,requestRender,continuous?{vectorOnly:true,hasVector:img=>Boolean(continuous.indexFor(img))}:{});
   let iconData=new Float32Array(0),iconBuffer=null,referenceIconData=new Float32Array(0),referenceIconBuffer=null;
   let referenceCoverage=null,referenceBindingView=null,referenceFieldBinding=null;
+  const mosaicCoverageSlots=createMosaicCoverageSlots();
   const routeCompositeGlobalsBuffer=device.createBuffer({size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const homeCompositeGlobalsBuffer=continuous?device.createBuffer({size:112,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}):globalsBuffer;
   let routeCompositeBaseGroup=null,routeMenuGroup=null,routeCompositeEntries=null;
@@ -1209,13 +1211,16 @@ async function initialize(){
     // Home uses the SAME silhouette lanes and vector controls as Projects.
     // Assign disjoint coverage slots during the route handoff: all sixteen
     // canonical home shapes fit alongside the sixteen project card shapes.
+    const reserved=new Set(panes.map((owner,i)=>owner.querySelector("[data-glass-silhouette-source]")?i:-1));
+    let maximumCoverageSlot=Math.max(-1,...reserved);
     if(includeHome&&!mosaicLayoutDirty){
-      const reserved=new Set(panes.map((owner,i)=>owner.querySelector("[data-glass-silhouette-source]")?i:-1));
       const free=Array.from({length:32},(_,i)=>31-i).filter(i=>!reserved.has(i));
-      if(streamLayout){
-        const required=trackIcons.filter(Boolean).length;
-        for(let i=32;i<device.limits.maxTextureArrayLayers&&free.length<required;i++)free.push(i);
-      }
+      const eligible=i=>{
+        if(!trackIcons[i]||!trackIconBounds[i]||dismissProgress[i]>=1||trackOpacity[i]<=.001)return false;
+        const p=i*TILE_FLOATS;
+        return glassPaneIntersectsViewport(Array.from(tileData.subarray(p,p+4)),physicalWidth,physicalHeight,0,physicalHeight,dismissProgress[i]);
+      };
+      const slots=streamLayout?mosaicCoverageSlots.reconcile(trackTiles.filter((_,i)=>eligible(i)).map(tile=>tile.dataset.mosaicKey),reserved,device.limits.maxTextureArrayLayers):null;
       let j=0;
       for(let i=0;i<trackIcons.length;i++){
         const img=trackIcons[i],owner=trackTiles[i],relative=trackIconBounds[i];
@@ -1226,8 +1231,9 @@ async function initialize(){
         if(dismiss>=1||trackOpacity[i]<=.001||!glassPaneIntersectsViewport(rect,physicalWidth,physicalHeight,0,physicalHeight,dismiss)){
           img.removeAttribute("data-glass-icon-owned");continue;
         }
-        const slot=streamLayout?free[j++]:legacySlot;
+        const slot=streamLayout?slots.get(owner.dataset.mosaicKey):legacySlot;
         if(slot===undefined){img.removeAttribute("data-glass-icon-owned");if(streamLayout)throw Error("Visible mosaic coverage capacity exceeded");continue;}
+        maximumCoverageSlot=Math.max(maximumCoverageSlot,slot);
         const bounds=relative.map((v,k)=>v*rect[2+(k%2)]);
         // The vertex shader's intro and dismissal scales determine exact
         // framebuffer coverage. Do not resample an old moving icon mask.
@@ -1250,6 +1256,11 @@ async function initialize(){
         }
         homeIcons.push({slug:owner.dataset.homeProjectIcon,squareRect:rect,bounds:icon.bounds,tint:icon.tint,tintOpacity:icon.tintOpacity,vectorCoverage:icon.vectorCoverage,continuousVector:continuous?Boolean(lanes[19]):false});
       }
+    }
+    if(streamLayout){
+      if(!includeHome||mosaicLayoutDirty)mosaicCoverageSlots.clear();
+      silhouetteAtlas.trimCoverage(maximumCoverageSlot);
+      if(separateReference)referenceCoverage.trim(maximumCoverageSlot);
     }
     if(continuous){
       // Grow once, before binding any dispatch to the exact sample cache.
@@ -2334,12 +2345,13 @@ async function initialize(){
       const slot=streamLayout?trackWorldRows[i]-streamPhase:null;
       const pos=streamLayout?{slot,deltaRows:slot-trackRows[i],opacity:1}:trackPosition(trackRows[i],phase,col);
       const dy=pos.deltaRows*pitchCSS;
-      const dissolving=elapsedDismiss<0?0:
+      const dissolving=elapsedDismiss<0?0:streamLayout?
+        streamDismissProgress(elapsedDismiss,trackRows[i],col,streamLayout.offset,span):
         tileDismissProgress(elapsedDismiss,trackRows[i],legacyCol);
       const p=i*TILE_FLOATS;
       const intro=glassEntrance(uniform[2],tileData[p+5]);
-      const drift=tileDismissDrift(dissolving,trackRows[i],legacyCol,
-        baseTileX[i],tileData[p+2],physicalWidth,dpr);
+      const drift=streamLayout?streamDismissDrift(dissolving,col,streamLayout.offset,span):
+        tileDismissDrift(dissolving,trackRows[i],legacyCol,baseTileX[i],tileData[p+2],physicalWidth,dpr);
       const shrink=tileDismissScale(dissolving);
       dismissProgress[i]=dissolving;
       tileData[i*TILE_FLOATS]=baseTileX[i]+drift.x*dpr;
