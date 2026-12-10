@@ -194,3 +194,16 @@ test("Discrete membership snapshots match full planner throughout movement and r
   assert.equal(w.updateMembership(l,800,.31),before);
   w.invalidateMembership();assert.notEqual(w.updateMembership(l,800,.31),before);
 });
+
+test("Randomized palettes keep every adjacent block disjoint, including negative and chunk boundaries",()=>{
+  for(const count of [12,15,19])for(const seed of [0,1,0xffffffff]){
+    const catalog=Array.from({length:count},(_,i)=>"p"+i);
+    const p=createMosaicArrangement(catalog,{seed,maxCachedBlocks:64});
+    for(let r=-12;r<=12;r++)for(let c=-12;c<=12;c++){
+      const icons=new Set(p.block(r,c).filter(q=>q?.icon).map(q=>q.icon));
+      for(const [dy,dx] of [[0,1],[1,0],[1,1],[1,-1]])
+        for(const q of p.block(r+dy,c+dx))if(q?.icon)assert.ok(!icons.has(q.icon));
+    }
+    assert.ok(p.stats().rawCachedBlocks<=128);
+  }
+});

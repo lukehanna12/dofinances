@@ -121,10 +121,20 @@ export function createMosaicArrangement(iconIds,{seed=STREAM_SEED,maxCachedBlock
   const groupCount=iconIds.length>=15?5:4;
   const shuffled=shuffle([...iconIds].sort(),seed),groups=Array.from({length:groupCount},()=>[]);
   shuffled.forEach((id,i)=>groups[i%groupCount].push(id));
-  const cache=new Map();
-  let evaluations=0,hits=0;
-  function makeBlock(br,bc){
-    evaluations++;
+  const cache=new Map(),rawCache=new Map(),rawLimit=maxCachedBlocks?Math.max(32,maxCachedBlocks*2):0;
+  let evaluations=0,hits=0,rawEvaluations=0,rawHits=0;
+  // Keyed sign changes on independent axis walks. Every axial step is
+  // ±1 or ±2 mod five, including across chunk boundaries. Hence adjacent
+  // blocks (including diagonals) have disjoint palettes.
+  function groupFor(br,bc){
+    if(groupCount===4)return 2*mod(br,2)+mod(bc,2);
+    const walk=(k,step,domain)=>mod(k,5)*step*(mosaicHash(Math.floor(k/5),0,domain,seed)&1?1:-1);
+    return mod(walk(br,2,20)+walk(bc,1,21),5);
+  }
+  function rawBlock(br,bc){
+    const key=br+":"+bc;
+    if(rawCache.has(key)){const b=rawCache.get(key);rawCache.delete(key);rawCache.set(key,b);rawHits++;return b;}
+    rawEvaluations++;
     const candidates=[],cells=Array(9).fill(null);
     for(let r=0;r<3;r++)for(let c=0;c<3;c++){
       const row=br*3+r,col=bc*3+c;
@@ -142,9 +152,40 @@ export function createMosaicArrangement(iconIds,{seed=STREAM_SEED,maxCachedBlock
     // Four parity classes or a five-color oblique lattice. The closest
     // distinct blocks sharing any icon class are separated by at least
     // one entire block along an axis: min Chebyshev distance = 4 cells.
-    const group=groupCount===5?mod(bc+2*br,5):2*mod(br,2)+mod(bc,2);
+    const group=groupFor(br,bc);
     const palette=shuffle(groups[group],mosaicHash(br,bc,4,seed));
     chosen.forEach((q,i)=>cells[q.index]=Object.freeze({row:q.row,col:q.col,icon:palette[i]}));
+    const value={cells:Object.freeze(cells),group,palette,chosen};
+    if(rawLimit){rawCache.set(key,value);if(rawCache.size>rawLimit)rawCache.delete(rawCache.keys().next().value);}
+    return value;
+  }
+  function makeBlock(br,bc){
+    evaluations++;
+    const base=rawBlock(br,bc);
+    // Keep even checkerboard blocks fixed. Each odd block can independently
+    // optimize up to six identity permutations against nearby fixed blocks.
+    // No recursive dependency or traversal-order-dependent assignment.
+    if(iconIds.length!==15||mod(br+bc,2)===0||!base.chosen.length)return base.cells;
+    const nearby=[];
+    for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+      if(mod(dx+dy,2)!==1||groupFor(br+dy,bc+dx)!==base.group)continue;
+      for(const q of rawBlock(br+dy,bc+dx).cells)if(q?.icon)nearby.push(q);
+    }
+    const p=base.palette;
+    const permutations=[[p[0],p[1],p[2]],[p[0],p[2],p[1]],[p[1],p[0],p[2]],[p[1],p[2],p[0]],[p[2],p[0],p[1]],[p[2],p[1],p[0]]];
+    let best=permutations[0],bestScore=-1;
+    for(const perm of permutations){
+      let minimum=144,total=0;
+      base.chosen.forEach((q,i)=>{
+        let d=144;
+        for(const other of nearby)if(other.icon===perm[i])d=Math.min(d,(other.row-q.row)**2+(other.col-q.col)**2);
+        minimum=Math.min(minimum,d);total+=d;
+      });
+      const score=minimum*1000+total;
+      if(score>bestScore){best=perm;bestScore=score;}
+    }
+    const cells=[...base.cells];
+    base.chosen.forEach((q,i)=>cells[q.index]=Object.freeze({row:q.row,col:q.col,icon:best[i]}));
     return Object.freeze(cells);
   }
   function block(br,bc){
@@ -169,7 +210,7 @@ export function createMosaicArrangement(iconIds,{seed=STREAM_SEED,maxCachedBlock
     for(let col=first;col<=last;col++){const q=cell(row,col);if(q)out.push(q);}
     return out;
   }
-  return Object.freeze({cell,block,warmRow,stats:()=>({cachedBlocks:cache.size,evaluations,hits,groupCount,iconCount:iconIds.length})});
+  return Object.freeze({cell,block,warmRow,stats:()=>({cachedBlocks:cache.size,rawCachedBlocks:rawCache.size,rawEvaluations,rawHits,evaluations,hits,groupCount,iconCount:iconIds.length})});
 }
 export function rowIdentity(slot,phase){
   if(!integer(slot)||slot<0||slot>=ROWS||!Number.isFinite(phase)||phase<0)throw new RangeError("Invalid track phase");
