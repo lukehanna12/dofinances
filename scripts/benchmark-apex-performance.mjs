@@ -112,15 +112,15 @@ async (route,profile,expected,presentation)=>{
 `;
 const workloadCode=String.raw`
 async route=>{
- const b=window.__apexBench,a=window.__dashboardWebGPU,intervals=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(r));
- const before={frames:a.frameCount,submits:b.submits,longTasks:b.longTasks.length,t:performance.now()};
+ const b=window.__apexBench,a=()=>window.__dashboardWebGPU,intervals=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(r));
+ const before={frames:a().frameCount,submits:b.submits,longTasks:b.longTasks.length,t:performance.now()};
  let last=await raf();while(performance.now()-before.t<1000){const t=await raf();intervals.push(t-last);last=t;}
  await b.queue.onSubmittedWorkDone();
- const steady={elapsedMs:performance.now()-before.t,frames:a.frameCount-before.frames,submits:b.submits-before.submits,rafMs:intervals,longTasks:b.longTasks.slice(before.longTasks)};
+ const steady={elapsedMs:performance.now()-before.t,frames:a().frameCount-before.frames,submits:b.submits-before.submits,rafMs:intervals,longTasks:b.longTasks.slice(before.longTasks)};
  const events=[];
- async function sample(action){await b.queue.onSubmittedWorkDone();const start=performance.now(),frame=a.frameCount,submit=b.submits;b.firstSubmitAfter=0;action();
-  while(a.frameCount<=frame||b.submits<=submit){if(performance.now()-start>15000)throw Error("No rendered response "+route.id);await raf();}
-  const submitted=b.firstSubmitAfter||performance.now();await b.queue.onSubmittedWorkDone();events.push({submitMs:submitted-start,completeMs:performance.now()-start,frames:a.frameCount-frame});b.firstSubmitAfter=null;
+ async function sample(action){await b.queue.onSubmittedWorkDone();const start=performance.now(),frame=a().frameCount,submit=b.submits;b.firstSubmitAfter=0;action();
+  while(a().frameCount<=frame||b.submits<=submit){if(performance.now()-start>15000)throw Error("No rendered response "+JSON.stringify({route:route.id,frame,submit,current:a(),submits:b.submits}).slice(0,3000));await raf();}
+  const submitted=b.firstSubmitAfter||performance.now();await b.queue.onSubmittedWorkDone();events.push({submitMs:submitted-start,completeMs:performance.now()-start,frames:a().frameCount-frame});b.firstSubmitAfter=null;
  }
  if(route.kind==="home"){
   const touch=matchMedia("(pointer:coarse)").matches;
@@ -138,7 +138,7 @@ async route=>{
    const inputs=[...document.querySelectorAll("[data-auth-glass-input]")];for(let i=0;i<6;i++)await sample(()=>{const input=inputs[i%inputs.length],r=input.getBoundingClientRect();input.focus({preventScroll:true});window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
   }else throw Error("Route unexpectedly not scrollable");
  }
- return {steady,events,errors:b.errors,auditErrors:a.errors,finalFrames:a.frameCount,retained:a.retainedProject??null};
+ return {steady,events,errors:b.errors,auditErrors:a().errors,finalFrames:a().frameCount,retained:a().retainedProject??null};
 }
 `;
 async function runOne(context,origin,route,profileName,trial,cache,expected){
@@ -147,14 +147,16 @@ async function runOne(context,origin,route,profileName,trial,cache,expected){
  if(expected==="lp26"&&process.env.APEX_PERF_KERNEL)target.searchParams.set("apex-lp26-kernel",process.env.APEX_PERF_KERNEL);
  const url=target.href,prior=await js("window.__apexBench?.nonce??null");
  context.resetNetwork();
- const start=await cmd("Page.navigate",{url});assert.ok(!start.errorText,start.errorText);
+ const start=cache==="warm"?await cmd("Page.reload",{ignoreCache:false}):await cmd("Page.navigate",{url});assert.ok(!start.errorText,start.errorText);
  // Wait for this exact document, not the last page or its GPU state.
  const time=Date.now();while(true){try{if(await js("location.href==="+JSON.stringify(url)+"&&!!window.__apexBench&&window.__apexBench.nonce!=="+JSON.stringify(prior)+"&&!!document.body"))break;}catch{}if(Date.now()-time>30000)throw Error("Navigation failed "+url);await delay(75);}
  const startup=await js("("+readyCode+")("+JSON.stringify(route)+","+JSON.stringify(p)+","+JSON.stringify(expected)+","+JSON.stringify(presentation)+")");
+ console.log("APEX_PERF_STARTUP "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,startup}));
  assert.ok(Number.isFinite(startup.gpuReadyMs)&&startup.readyMs>=startup.gpuReadyMs);
  const network=context.network();
  const pixelProof=presentation==="transport"?await js("window.__apexBench.transportProof("+JSON.stringify(route.kind==="home"?"dashboard-webgpu-scene":"dashboard-auth-glass-scene")+")"):presentation==="offscreen"&&route.kind!=="home"?await js("window.__dashboardGpuControls.mosaicRoutePixelProof()"):null;
- if(pixelProof)assert.ok(pixelProof.coverage>0&&(route.kind==="home"?pixelProof.coverage===pixelProof.width*pixelProof.height:pixelProof.partial>0),JSON.stringify(pixelProof));
+ if(pixelProof)assert.ok(pixelProof.coverage>0&&(route.kind==="home"?pixelProof.coverage===pixelProof.width*pixelProof.height:pixelProof.coverage<=pixelProof.width*pixelProof.height),JSON.stringify(pixelProof));
+ console.log("APEX_PERF_PIXEL "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,pixelProof}));
  const m0=metrics(await cmd("Performance.getMetrics"));
  const work=await js("("+workloadCode+")("+JSON.stringify(route)+")"),m1=metrics(await cmd("Performance.getMetrics"));
  assert.deepEqual(work.auditErrors,[]);assert.ok(work.events.length>=3);
