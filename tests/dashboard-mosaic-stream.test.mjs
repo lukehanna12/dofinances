@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SQUARE_SIZE,SQUARE_GAP,TRACK_PITCH,ROWS,mobileDevice,trackLayout,occupied,createMosaicArrangement,createMosaicWindow,rowIdentity,streamOpacity,planMosaicFrame} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
+import {SQUARE_SIZE,SQUARE_GAP,MOBILE_EDGE_GAP_FRACTION,TRACK_PITCH,ROWS,mobileDevice,trackLayout,occupied,createMosaicArrangement,createMosaicWindow,rowIdentity,streamOpacity,planMosaicFrame} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
 import {trackPosition,trackSideOpacity} from "../sites/_apex/assets/home-dashboard/dashboard-track.js";
 const ids=Array.from({length:15},(_,i)=>"project-"+i);
 const near=(a,b,e=1e-9)=>assert.ok(Math.abs(a-b)<=e,JSON.stringify({a,b,e}));
@@ -23,7 +23,7 @@ test("Mobile classification is independent of viewport and generic touch emulati
     {userAgent:"Mozilla/5.0 (SMART-TV; Linux; Tizen 8.0)"}
   ])assert.equal(mobileDevice(nav),false,JSON.stringify(nav));
 });
-test("Baseline geometry, exact mobile seam snapping, no snap for desktop",()=>{
+test("Baseline geometry, exact 75% mobile edge gutters, no snap for desktop",()=>{
   near(SQUARE_SIZE,950/11);near(SQUARE_GAP,13);
   for(const w of [320,360,375,390,393,414,430,768,820,1024,1280,1920,3840,7680]){
     const d=trackLayout(w),m=trackLayout(w,{mobile:true});
@@ -32,17 +32,25 @@ test("Baseline geometry, exact mobile seam snapping, no snap for desktop",()=>{
     assert.ok(m.scale>=.9&&m.scale<=1.1);
     near(m.square/m.gap,SQUARE_SIZE/SQUARE_GAP);
     assert.equal(m.visible.count%2,0);
-    if(m.snapped){near(w/(2*m.pitch),Math.round(w/(2*m.pitch)));assert.ok(m.visible.count===Math.round(w/m.pitch));}
+    if(m.snapped){
+      const tracks=2*Math.round(w/(2*TRACK_PITCH));
+      assert.equal(m.visible.count,tracks);
+      near(m.centerX(m.visible.first)-m.square/2,MOBILE_EDGE_GAP_FRACTION*m.gap);
+      near(w-m.centerX(m.visible.last)-m.square/2,MOBILE_EDGE_GAP_FRACTION*m.gap);
+    }
     else near(m.scale,1);
   }
   for(const n of [1,2,3,4,6,10]){
     for(const sign of [-1,1]){
       const width=2*(n*TRACK_PITCH+sign*(SQUARE_GAP/2+SQUARE_SIZE*.06));
       const p=trackLayout(width,{mobile:true});
-      if(Math.abs(width/(2*n*TRACK_PITCH)-1)<=.1){
+      const expectedScale=width/(2*n*TRACK_PITCH+.5*SQUARE_GAP);
+      if(Math.abs(expectedScale-1)<=.1){
         assert.equal(p.snapped,true);
         assert.equal(p.edgeCut,sign<0?"outer":"inner");
-        near(p.pitch,width/(2*n));assert.equal(p.visible.count,2*n);
+        near(p.scale,expectedScale);assert.equal(p.visible.count,2*n);
+        near(p.centerX(p.visible.first)-p.square/2,.75*p.gap);
+        near(width-p.centerX(p.visible.last)-p.square/2,.75*p.gap);
       }else assert.equal(p.snapped,false);
       const outside=trackLayout(2*(n*TRACK_PITCH+sign*(SQUARE_GAP/2+SQUARE_SIZE*.101)),{mobile:true});
       assert.equal(outside.snapped,false);

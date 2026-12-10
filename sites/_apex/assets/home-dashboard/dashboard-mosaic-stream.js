@@ -3,6 +3,7 @@
 // a viewport merely chooses which of those coordinates to materialize.
 export const SQUARE_SIZE=(1080-10*13)/11;
 export const SQUARE_GAP=13;
+export const MOBILE_EDGE_GAP_FRACTION=.75;
 export const TRACK_PITCH=SQUARE_SIZE+SQUARE_GAP;
 export const OCCUPANCY=.75;
 export const ICON_FRACTION=1/3;
@@ -61,14 +62,16 @@ export function trackLayout(width,{mobile=false,opticalGuard=0}={}){
   if(!finitePositive(width)||!Number.isFinite(opticalGuard)||opticalGuard<0)throw new RangeError("Invalid viewport or guard");
   const half=width/2;
   let scale=1,snapped=false,edgeCut=null;
-  // Mobile centers are at +/- half a pitch. A seam is n pitches away
-  // from center. Snap only if a boundary actually cuts a square's
-  // inner/outer 10%; when already in a gap no resizing is necessary.
+  // Mobile centers are at +/- half a pitch. Retain the original
+  // inner/outer 10% trigger measured against the unscaled lattice.
+  // After snapping, each edge includes 75% of the scaled gutter
+  // beyond the outermost full square, instead of half the gutter.
+  // When already in a gap no resizing is necessary.
   if(mobile){
     const n=Math.round(half/TRACK_PITCH);
     if(n>=1){
       const delta=half-n*TRACK_PITCH,edge=Math.abs(delta)-SQUARE_GAP/2;
-      const candidate=half/(n*TRACK_PITCH);
+      const candidate=half/(n*TRACK_PITCH+(MOBILE_EDGE_GAP_FRACTION-.5)*SQUARE_GAP);
       if(edge>1e-9&&edge<=SQUARE_SIZE*.1+1e-9&&candidate>=.9&&candidate<=1.1){
         scale=candidate;snapped=true;edgeCut=delta>0?"inner":"outer";
       }
