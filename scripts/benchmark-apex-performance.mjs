@@ -42,6 +42,7 @@ const source=String.raw`
  requestAnimationFrame(ready);
 })()
 `;
+const transportSource="\n// Only replace the unsupported Linux display transport. All real shaders,\n// native route-only/retained paths, material buffers, and scheduling run\n// with the original production flags. No fake WebGPU device or pixels.\n(()=>{\n const contexts=new Map(),get=HTMLCanvasElement.prototype.getContext;\n HTMLCanvasElement.prototype.getContext=function(type,...args){\n   if(type!==\"webgpu\")return Reflect.apply(get,this,[type,...args]);\n   if(contexts.has(this))return contexts.get(this);\n   const canvas=this;let cfg=null,texture=null;\n   const release=()=>{texture?.destroy();texture=null;};\n   const context={\n     canvas,\n     configure(options){release();cfg={...options};},\n     unconfigure(){release();cfg=null;},\n     getCurrentTexture(){\n       if(!cfg)throw Error(\"Unconfigured benchmark GPU transport\");\n       const width=Math.max(1,canvas.width),height=Math.max(1,canvas.height);\n       if(!texture||texture.width!==width||texture.height!==height){\n         release();texture=cfg.device.createTexture({label:\"Benchmark real render attachment \"+canvas.id,\n          size:[width,height,1],format:cfg.format,usage:(cfg.usage??GPUTextureUsage.RENDER_ATTACHMENT)|GPUTextureUsage.COPY_SRC});\n       }\n       return texture;\n     },\n     async proof(){\n       if(!texture||!cfg)throw Error(\"Unrendered transport attachment \"+canvas.id);\n       const t=texture,device=cfg.device,width=t.width,height=t.height,stride=Math.ceil(width*4/256)*256;\n       const read=device.createBuffer({size:stride*height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});\n       try{\n         const enc=device.createCommandEncoder();enc.copyTextureToBuffer({texture:t},{buffer:read,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);device.queue.submit([enc.finish()]);\n         await read.mapAsync(GPUMapMode.READ);const data=new Uint8Array(read.getMappedRange()),packed=new Uint8Array(width*height*4);let coverage=0,partial=0;\n         for(let y=0;y<height;y++){packed.set(data.subarray(y*stride,y*stride+width*4),y*width*4);for(let x=0;x<width;x++){const a=data[y*stride+x*4+3];coverage+=a>0;partial+=a>0&&a<255;}}\n         const sha=Array.from(new Uint8Array(await crypto.subtle.digest(\"SHA-256\",packed)),v=>v.toString(16).padStart(2,\"0\")).join(\"\");\n         return {width,height,coverage,partial,sha,format:cfg.format};\n       }finally{read.destroy();}\n     }\n   };contexts.set(canvas,context);return context;\n };\n window.__apexBench.transportProof=id=>{\n   const context=contexts.get(document.getElementById(id));if(!context)throw Error(\"Missing real GPU texture \"+id);return context.proof();\n };\n})()\n";
 let chromePath=process.env.CHROME_BIN;
 for(const name of ["google-chrome-stable","google-chrome","chromium","chromium-browser"]){if(chromePath)break;try{chromePath=execFileSync("which",[name],{encoding:"utf8"}).trim();}catch{}}
 if(!chromePath&&existsSync("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))chromePath="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -64,7 +65,9 @@ async function browser(profileName,fn){
   const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},120000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params}));});
   const js=async expression=>{const r=await cmd("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   await cmd("Page.enable");await cmd("Runtime.enable");await cmd("Network.enable");await cmd("Performance.enable");
-  await cmd("Page.addScriptToEvaluateOnNewDocument",{source});
+  const presentation=process.env.APEX_PERF_PRESENTATION||"offscreen";
+  assert.ok(["offscreen","transport","visible"].includes(presentation));
+  await cmd("Page.addScriptToEvaluateOnNewDocument",{source:source+(presentation==="transport"?"\n;"+transportSource:"")});
   await cmd("Emulation.setDeviceMetricsOverride",p);
   if(p.mobile){
    await cmd("Emulation.setUserAgentOverride",{userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",platform:"Linux armv8l",userAgentMetadata:{brands:[{brand:"Chromium",version:"145"}],fullVersion:"145.0.0.0",platform:"Android",platformVersion:"15",architecture:"arm",model:"Pixel 9",mobile:true}});
@@ -150,8 +153,8 @@ async function runOne(context,origin,route,profileName,trial,cache,expected){
  const startup=await js("("+readyCode+")("+JSON.stringify(route)+","+JSON.stringify(p)+","+JSON.stringify(expected)+","+JSON.stringify(presentation)+")");
  assert.ok(Number.isFinite(startup.gpuReadyMs)&&startup.readyMs>=startup.gpuReadyMs);
  const network=context.network();
- const pixelProof=presentation==="offscreen"&&route.kind!=="home"?await js("window.__dashboardGpuControls.mosaicRoutePixelProof()"):null;
- if(pixelProof)assert.ok(pixelProof.coverage>0&&pixelProof.partial>0,JSON.stringify(pixelProof));
+ const pixelProof=presentation==="transport"?await js("window.__apexBench.transportProof("+JSON.stringify(route.kind==="home"?"dashboard-webgpu-scene":"dashboard-auth-glass-scene")+")"):presentation==="offscreen"&&route.kind!=="home"?await js("window.__dashboardGpuControls.mosaicRoutePixelProof()"):null;
+ if(pixelProof)assert.ok(pixelProof.coverage>0&&(route.kind==="home"?pixelProof.coverage===pixelProof.width*pixelProof.height:pixelProof.partial>0),JSON.stringify(pixelProof));
  const m0=metrics(await cmd("Performance.getMetrics"));
  const work=await js("("+workloadCode+")("+JSON.stringify(route)+")"),m1=metrics(await cmd("Performance.getMetrics"));
  assert.deepEqual(work.auditErrors,[]);assert.ok(work.events.length>=3);
