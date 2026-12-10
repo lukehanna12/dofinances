@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SQUARE_SIZE,SQUARE_GAP,MOBILE_EDGE_GAP_FRACTION,TRACK_PITCH,ROWS,mobileDevice,trackLayout,occupied,createMosaicArrangement,createMosaicWindow,rowIdentity,streamOpacity,planMosaicFrame} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
+import {SQUARE_SIZE,SQUARE_GAP,MOBILE_EDGE_GAP_FRACTION,TRACK_PITCH,ROWS,OCCUPANCY,mobileDevice,trackLayout,occupied,createMosaicArrangement,createMosaicWindow,rowIdentity,streamOpacity,planMosaicFrame} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
 import {trackPosition,trackSideOpacity} from "../sites/_apex/assets/home-dashboard/dashboard-track.js";
 const ids=Array.from({length:15},(_,i)=>"project-"+i);
 const near=(a,b,e=1e-9)=>assert.ok(Math.abs(a-b)<=e,JSON.stringify({a,b,e}));
@@ -70,7 +70,8 @@ test("Viewport range is exact, symmetric and independent of width history",()=>{
     }
   }
 });
-test("Independent 75% square hash and constrained one-third icon quota",()=>{
+test("Independent 70% square hash and constrained one-third icon quota",()=>{
+  assert.equal(OCCUPANCY,.70);
   const p=createMosaicArrangement(ids,{maxCachedBlocks:16});
   let n=0,iconCount=0,cellCount=0,adjacent=0,adjacentBoth=0,quotaError=0;
   const frequencies=new Map(ids.map(id=>[id,0]));
@@ -84,9 +85,9 @@ test("Independent 75% square hash and constrained one-third icon quota",()=>{
     for(let r=0;r<3;r++)for(let c=0;c<2;c++){adjacent++;if(b[3*r+c]&&b[3*r+c+1])adjacentBoth++;}
   }
   const squareRate=cellCount/n,iconRate=iconCount/cellCount;
-  assert.ok(Math.abs(squareRate-.75)<.004,JSON.stringify({squareRate}));
+  assert.ok(Math.abs(squareRate-.70)<.004,JSON.stringify({squareRate}));
   assert.ok(Math.abs(iconRate-1/3)<.004,JSON.stringify({iconRate}));
-  assert.ok(Math.abs(adjacentBoth/adjacent-.75**2)<.006);
+  assert.ok(Math.abs(adjacentBoth/adjacent-.70**2)<.006);
   assert.ok(quotaError/(160**2)<.25);
   for(const [id,freq] of frequencies)assert.ok(Math.abs(freq/iconCount-1/15)<.005,JSON.stringify({id,freq,iconCount}));
   assert.ok(p.stats().cachedBlocks<=16);

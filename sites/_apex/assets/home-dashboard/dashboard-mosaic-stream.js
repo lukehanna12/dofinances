@@ -5,7 +5,7 @@ export const SQUARE_SIZE=(1080-10*13)/11;
 export const SQUARE_GAP=13;
 export const MOBILE_EDGE_GAP_FRACTION=.75;
 export const TRACK_PITCH=SQUARE_SIZE+SQUARE_GAP;
-export const OCCUPANCY=.75;
+export const OCCUPANCY=.70;
 export const ICON_FRACTION=1/3;
 export const BLOCK_SIZE=3;
 export const STREAM_SEED=0xd0f1a6ce;
@@ -32,7 +32,7 @@ export function mosaicHash(row,col,domain=0,seed=STREAM_SEED){
     Math.imul(domain,0x9e3779b9));
 }
 export function occupied(row,col,seed=STREAM_SEED){
-  return mosaicHash(row,col,1,seed)<0xc0000000;
+  return mosaicHash(row,col,1,seed)<Math.floor(OCCUPANCY*U32);
 }
 // Device classification is not a media query. iPadOS desktop UA is the
 // sole desktop-platform exception, identified by multitouch. Reject TV
