@@ -40,6 +40,19 @@ const source=String.raw`
  GPUQueue.prototype.submit=function(...args){const v=Reflect.apply(submit,this,args);b.queue=this;b.submits++;b.lastSubmitMs=performance.now();if(b.firstSubmitAfter===0)b.firstSubmitAfter=b.lastSubmitMs;
    const transition=b.transition;
    if(transition&&transition.observeSubmission)transition.observeSubmission(this,b.lastSubmitMs);
+   // Fence the actual first rendered response, not every later command
+   // queued while the benchmark's requestAnimationFrame callback waited.
+   // Ignore source-only submissions earlier in the same synchronous turn.
+   const input=b.interaction;
+   if(input&&!input.accepted){
+     const submitted=b.lastSubmitMs,serial=b.submits;
+     const completion=this.onSubmittedWorkDone().then(()=>performance.now());
+     queueMicrotask(()=>{
+       if(input!==b.interaction||input.accepted||serial!==b.submits||window.__dashboardWebGPU?.frameCount<=input.frame)return;
+       input.accepted=true;input.submitted=submitted;
+       completion.then(t=>{input.completed=t;});
+     });
+   }
    return v;};
  const observe=(type,fn)=>{try{new PerformanceObserver(list=>list.getEntries().forEach(fn)).observe({type,buffered:true});}catch{}};
  observe("paint",e=>b.paints[e.name]=e.startTime);
@@ -132,9 +145,17 @@ async (route,workload="standard")=>{
  await b.queue.onSubmittedWorkDone();
  const steady={elapsedMs:performance.now()-before.t,frames:a().frameCount-before.frames,submits:b.submits-before.submits,rafMs:intervals,longTasks:b.longTasks.slice(before.longTasks)};
  const events=[];
- async function sample(action){await b.queue.onSubmittedWorkDone();const start=performance.now(),frame=a().frameCount,submit=b.submits;b.firstSubmitAfter=0;action();
-  while(a().frameCount<=frame||b.submits<=submit){if(performance.now()-start>15000)throw Error("No rendered response "+JSON.stringify({route:route.id,frame,submit,current:a(),submits:b.submits}).slice(0,3000));await raf();}
-  const submitted=b.firstSubmitAfter||performance.now();await b.queue.onSubmittedWorkDone();events.push({submitMs:submitted-start,completeMs:performance.now()-start,frames:a().frameCount-frame});b.firstSubmitAfter=null;
+ async function sample(action){
+  await b.queue.onSubmittedWorkDone();const start=performance.now(),frame=a().frameCount,submit=b.submits;
+  const input={frame,accepted:false,submitted:null,completed:null};b.interaction=input;b.firstSubmitAfter=0;
+  try{
+   action();
+   while(input.completed===null){if(performance.now()-start>15000)throw Error("No rendered response "+JSON.stringify({route:route.id,frame,submit,current:a(),submits:b.submits}).slice(0,3000));await raf();}
+   // Preserve the historical late-fence observation separately. It is
+   // diagnostic only; completeMs now measures the first actual frame.
+   await b.queue.onSubmittedWorkDone();
+   events.push({submitMs:input.submitted-start,completeMs:input.completed-start,lateFenceMs:performance.now()-start,frames:a().frameCount-frame});
+  }finally{b.interaction=null;b.firstSubmitAfter=null;}
  }
  if(route.kind==="home"){
   const touch=matchMedia("(pointer:coarse)").matches;
@@ -202,7 +223,7 @@ export async function runOne(context,origin,route,profileName,trial,cache,expect
  }
  assert.deepEqual(work.auditErrors,[]);assert.ok(work.events.length>=3);
  const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,work,pixelProof,gpuTiming,
-   summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs,gpuPassMsPerFrame:gpuTiming?gpuTiming.totalGpuPassMs/gpuTiming.renderedFrames:null,rafP50Ms:percentile(work.steady.rafMs,.5),rafP95Ms:percentile(work.steady.rafMs,.95),completedFramesPerSecond:route.kind==="home"&&work.steady.frames>=3?work.steady.frames*1000/work.steady.elapsedMs:null,interactionP50Ms:percentile(work.events.map(x=>x.completeMs),.5),interactionP95Ms:percentile(work.events.map(x=>x.completeMs),.95),scriptMs:(m1.ScriptDuration-m0.ScriptDuration)*1000,taskMs:(m1.TaskDuration-m0.TaskDuration)*1000,layoutMs:(m1.LayoutDuration-m0.LayoutDuration)*1000,heapBytes:m1.JSHeapUsedSize,networkBytes:network.encodedBytes}};
+   summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs,lateFenceP95Ms:percentile(work.events.map(x=>x.lateFenceMs),.95),gpuPassMsPerFrame:gpuTiming?gpuTiming.totalGpuPassMs/gpuTiming.renderedFrames:null,rafP50Ms:percentile(work.steady.rafMs,.5),rafP95Ms:percentile(work.steady.rafMs,.95),completedFramesPerSecond:route.kind==="home"&&work.steady.frames>=3?work.steady.frames*1000/work.steady.elapsedMs:null,interactionP50Ms:percentile(work.events.map(x=>x.completeMs),.5),interactionP95Ms:percentile(work.events.map(x=>x.completeMs),.95),scriptMs:(m1.ScriptDuration-m0.ScriptDuration)*1000,taskMs:(m1.TaskDuration-m0.TaskDuration)*1000,layoutMs:(m1.LayoutDuration-m0.LayoutDuration)*1000,heapBytes:m1.JSHeapUsedSize,networkBytes:network.encodedBytes}};
  console.log("APEX_PERF "+JSON.stringify({...values,work:{...work,steady:{...work.steady,rafMs:undefined}}}));
  return values;
 }
@@ -216,7 +237,7 @@ async function main(){
  let fixtures=[];
  if(paired){const root=resolve(process.env.APEX_PERF_PAIR_DIR);fixtures=await Promise.all([serveApex(join(root,"baseline"),join(root,"artwork")),serveApex(join(root,"candidate"),join(root,"artwork"))]);}
  mkdirSync(resolve(out,".."),{recursive:true});
- const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,lane,lanes,repeats,expected,paired,workload:process.env.APEX_PERF_WORKLOAD||"standard",measurementScope:process.env.APEX_PERF_MODE==="startup"?"startup-only":"full",platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,lane,lanes,repeats,expected,paired,workload:process.env.APEX_PERF_WORKLOAD||"standard",measurementScope:process.env.APEX_PERF_MODE==="startup"?"startup-only":"full",interactionClock:"first-rendered-submission-fence-v1",platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
  try{
   for(const route of selected)for(let trial=0;trial<repeats;trial++){
    const variants=paired?(trial%2?[1,0]:[0,1]):[0];
