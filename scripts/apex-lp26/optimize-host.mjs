@@ -4,11 +4,13 @@
  */
 import {readFileSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
+import {addAuthCache} from "./auth-cache-host.mjs";
 const once=(s,a,b)=>{
  if(s.split(a).length!==2)throw Error("Apex LP26 host contract changed: "+a.slice(0,140));
  return s.replace(a,()=>b);
 };
 export function specializeApexLink(source,variant){
+ if(variant==="rgb-hybrid-cache")variant="rgb-hybrid";
  if(!["rgb-hybrid-form","rgb-form-stencil","rgb-hybrid-stencil","rgb-direct-stencil","rgb-hybrid","rgb-joint-route-direct","rgb-joint-emission","rgb-joint-retain-card","rgb-card-cull","rgb-dims","rgb-endpoints","rgb-dims-endpoints","rgb-direct","rgb-matrix","rgb-direct-matrix","rgb-unroll","rgb-clip-retain","rgb-retain","rgb-apex-only","rgb-fetch","rgb-fetch-occlusion","rgb-packed","rgb-specialized","rgb-joint","rgb-joint-exact","rgb-specialized-stable","rgb-joint-stable","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant))return source;
  // Only the package's qualified full-coverage/opaque RGB path is used.
  // All host samples come from alpha-one wallpaper or its composited,
@@ -247,7 +249,7 @@ export function specializeApexLink(source,variant){
   source=once(source,"let dropdown=profile.optics.x>1.5 && profile.optics.x<2.5;","let dropdown=!apexSimpleMaterial && profile.optics.x>1.5 && profile.optics.x<2.5;");
   source=once(source,"let clockText=profile.optics.x>2.5;","let clockText=!apexSimpleMaterial && profile.optics.x>2.5;");
  }
- if(["rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(variant))source+="\n// APEX_ROUTE_DIRECT_PIPELINE\n";
+ if(["rgb-hybrid","rgb-hybrid-cache","rgb-hybrid-stencil","rgb-hybrid-form"].includes(variant))source+="\n// APEX_ROUTE_DIRECT_PIPELINE\n";
  if(["rgb-hybrid-stencil","rgb-hybrid-form"].includes(variant))source+="\n// APEX_STENCIL_CARD_PIPELINE\n";
  if(variant==="rgb-hybrid-form")source+="\n// APEX_SPECIAL_FORM_PIPELINE\n";
  if(variant==="rgb-form-stencil"){
@@ -402,10 +404,10 @@ export function optimizeApexHost(root){
  // only scissored redraw of changed instances may replace full redraw.
  s=once(s,'  const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";',`  const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";
   const apexKernel=new URLSearchParams(location.search).get("apex-lp26-kernel");
-  const apexRetainVariant=["rgb-retain","rgb-clip-retain","rgb-joint-retain-card","rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel);
+  const apexRetainVariant=["rgb-retain","rgb-clip-retain","rgb-joint-retain-card","rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-cache","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel);
   let apexNativeClip=apexKernel==="rgb-clip-retain";
   const apexClipProof=apexNativeClip&&new URLSearchParams(location.search).has("apex-clip-proof");
-  const apexJointEmissionProof=["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel)&&new URLSearchParams(location.search).has("apex-joint-emission-proof");
+  const apexJointEmissionProof=["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-cache","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel)&&new URLSearchParams(location.search).has("apex-joint-emission-proof");
   let apexJointEmissionPending=false,apexJointEmissionFailed=false;const apexJointEmissionReceipts=[];
   let apexClipFailed=false,apexClipPending=false,apexClockProofEntries=null;const apexClipReceipts=[];
   const apexRetainProof=apexRetainVariant&&new URLSearchParams(location.search).has("apex-retain-proof");
@@ -450,7 +452,7 @@ export function optimizeApexHost(root){
  // card. Draw the original card shader over the complement of these
  // even-pixel rectangles; all upper panes retain the original draw.
  s=once(s,'  function renderRetainedProject(encoder,plan){',`  function apexCardPlan(){
-    if(!["rgb-card-cull","rgb-joint-retain-card","rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(audit.apexLP26?.kernelVariant)||tileCount!==0||!audit.authGlass||audit.authGlass.opacity!==1||
+    if(!["rgb-card-cull","rgb-joint-retain-card","rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-cache","rgb-hybrid-stencil","rgb-hybrid-form"].includes(audit.apexLP26?.kernelVariant)||tileCount!==0||!audit.authGlass||audit.authGlass.opacity!==1||
       authUsesCompositor()||!authCanvasFixed()||authUniform[11]!==0||authUniform[19]!==0||routeActiveLayers.length||
       routeSourceEntries.some(a=>a.length)||dropdownSlots.some((v,i)=>v&&tileData[i*TILE_FLOATS+18]>0)||
       activeRoutePaneCount<2||tileData[18]!==1||tileData[19]!==0)return null;
@@ -756,7 +758,7 @@ export function optimizeApexHost(root){
  // In the admitted non-CTA case, combine the two identical source
  // emissions into the already-open dual-target pass. The distinct
  // late-CTA case continues to use both original draws.
- s=once(s,'    if(jointHome){\n      const both=',`    const jointEmission=jointHome&&!apexJointEmissionFailed&&["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel)&&studioBrand&&!homeCompositeActive&&!canvasStudy&&Boolean(emission.active)&&studioEmission?.hasJoint;
+ s=once(s,'    if(jointHome){\n      const both=',`    const jointEmission=jointHome&&!apexJointEmissionFailed&&["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-cache","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel)&&studioBrand&&!homeCompositeActive&&!canvasStudy&&Boolean(emission.active)&&studioEmission?.hasJoint;
     if(jointHome){
       const both=`);
  s=once(s,'      both.end();\n      audit.apexJointFrames=',`      if(jointEmission){studioEmission.draw(both,"joint");audit.apexJointEmissionFrames=(audit.apexJointEmissionFrames||0)+1;}
@@ -997,6 +999,7 @@ export function optimizeApexHost(root){
  s=once(s,'const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",colorAttachments:', 'const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",...(mode&&plan.stencil?{depthStencilAttachment:stencilAttachment()}:{}),colorAttachments:');
  s=once(s,'if(mode)apexDrawCard(pass,plan);else withGeneralRouteProof','if(mode){if(plan.stencil)drawApexStencil(pass,plan);else apexDrawCard(pass,plan);}else withGeneralRouteProof');
  s=once(s,'    scene?.destroy();compositeScene?.destroy();','    apexStencilTexture?.destroy();scene?.destroy();compositeScene?.destroy();');
+ s=addAuthCache(s,once);
  writeFileSync(renderer,s);
 
  const emissionPath=join(assets,"home-dashboard/dashboard-studio-logo-emission.js");
@@ -1011,7 +1014,7 @@ export function optimizeApexHost(root){
 @fragment fn fs(v:V)->@location(0) vec4<f32>{return emissionColor(v);}
 struct DualEmission{@location(0) display:vec4<f32>,@location(1) underlay:vec4<f32>}
 @fragment fn fsJoint(v:V)->DualEmission{let c=emissionColor(v);return DualEmission(c,c);}`);
- clipSource=once(clipSource,'  const [display,underlay]=await Promise.all([make(displayFormat),make("rgba16float")]);',`  const wantJoint=["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(new URLSearchParams(location.search).get("apex-lp26-kernel"));
+ clipSource=once(clipSource,'  const [display,underlay]=await Promise.all([make(displayFormat),make("rgba16float")]);',`  const wantJoint=["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-cache","rgb-hybrid-stencil","rgb-hybrid-form"].includes(new URLSearchParams(location.search).get("apex-lp26-kernel"));
   const [display,underlay,joint]=await Promise.all([make(displayFormat),make("rgba16float"),wantJoint?device.createRenderPipelineAsync({label:"Exact dual-target authored emission",layout:pipelineLayout,
     vertex:{module:shader,entryPoint:"vs"},fragment:{module:shader,entryPoint:"fsJoint",targets:[{format:displayFormat,blend:screenEmissionBlend},{format:"rgba16float",blend:screenEmissionBlend}]},primitive:{topology:"triangle-list"}}):null]);`);
  clipSource=once(clipSource,'pass.setPipeline(target==="underlay"?underlay:display);','pass.setPipeline(target==="joint"?joint:target==="underlay"?underlay:display);');

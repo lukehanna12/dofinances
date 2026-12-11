@@ -3,7 +3,7 @@
 // enters the controlled comparison. This server is loopback-only.
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
-import {readFileSync,existsSync,statSync,writeFileSync,mkdirSync} from "node:fs";
+import {readFileSync,existsSync,statSync,writeFileSync,mkdirSync,readdirSync} from "node:fs";
 import {resolve,join,extname} from "node:path";
 import {createHash} from "node:crypto";
 import {PROJECT_SHOWCASE,publicProjectArtworkSource,projectFromPublicLocation} from "../sites/_apex/assets/public-projects-catalog.js";
@@ -23,6 +23,19 @@ export async function captureArtwork(output){
  }
  writeFileSync(join(output,"manifest.json"),JSON.stringify(index,null,2)+"\n");return index;
 }
+// Exact path+content tree digest. This includes the real HTML, shader,
+ // scripts and assets served in each paired run, not just a package tag.
+export function treeDigest(root){
+ const rows=[];
+ const visit=(dir,prefix="")=>{
+  for(const name of readdirSync(dir).sort()){
+   const file=join(dir,name),relative=prefix+name;
+   if(statSync(file).isDirectory())visit(file,relative+"/");
+   else rows.push([relative,hash(readFileSync(file))]);
+  }
+ };
+ visit(root);return hash(JSON.stringify(rows));
+}
 export async function serveApex(root,artwork){
  root=resolve(root);artwork=resolve(artwork);
  const images=JSON.parse(readFileSync(join(artwork,"manifest.json"),"utf8"));
@@ -41,6 +54,6 @@ export async function serveApex(root,artwork){
   }catch(error){res.writeHead(500);res.end("Local artifact fixture failed");}
  });
  await new Promise((ok,fail)=>{server.once("error",fail);server.listen(0,"127.0.0.1",ok);});
- return {origin:"http://127.0.0.1:"+server.address().port,close:()=>new Promise(r=>server.close(r))};
+ return {origin:"http://127.0.0.1:"+server.address().port,artifactSHA256:treeDigest(root),artworkSHA256:treeDigest(artwork),close:()=>new Promise(r=>server.close(r))};
 }
 if(process.argv[1]?.endsWith("apex-performance-fixture.mjs"))console.log(JSON.stringify(await captureArtwork(process.argv[2])));

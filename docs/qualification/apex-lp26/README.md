@@ -57,3 +57,16 @@ The experimental rgb-hybrid candidate preserves the exact dual-output Home shade
 - hybrid-hardware-report: independent dynamic gate and stationary gate pass; release remains NOT ADMITTED. Full same-artifact three-pair performance/transition sweeps, remaining authentication improvement, wide/tablet and real-device validation, clean production-only packaging, and deployment remain outstanding.
 
 Manifest now explicitly records compressed bytes and uncompressedBytes. All compressed and decompressed SHA256 values were reverified; historical receipts were not rewritten.
+
+## Authentication exact retained controls
+
+The opt-in rgb-hybrid-cache candidate extends the prior hybrid. The card stays on the original exact LP26 route shader; unchanged disjoint child panes retain unblended rgba32float fragment values. Changed panes draw directly to the original display; only controls with matching complete dependency keys refresh the cache. An unchanged idle form can copy its exact completed display. No reduced precision, sampling or blend change. The cache has a 64 MiB raw texture limit, requires settled fixed authentication without active source layers or dismissal, invalidates on scene, atlas, geometry, material, interaction and source changes, and releases its textures when leaving authentication. Optional cache pipelines share the linked route module and compile asynchronously after actual auth entry. The captured variant identity survives SPA URL changes.
+
+Earlier candidate receipts remain diagnostic (not interchangeable with final artifact):
+- integer-LOD route specialization: stationary/dynamic parity but performance regression; discarded.
+- first unblended-cache pilot: 24 exact phone sign-in frames, actual control reuse; cold/warm GPU timing near parity on sign-in and sign-up.
+- full final-frame retention, then selective direct draw: exact targeted frames, but initial GPU pass results excluded transfer cost. Do not cite those as total GPU time.
+- retained display as a render blit: exact output, but the full-screen blit regressed sign-up. Rejected.
+- timestamped transfers: empty compute timestamp markers returned all zero-duration transfer readings. Replaced with actual one-workgroup GPU markers, timestamping the interval between marker passes. All retained copies in the measured pilot had positive durations. The original wall-time workload remains uninstrumented.
+- cache6-phone-auth (3 pairs per route/cache, 24 samples): phone sign-in cold/warm GPU median 9.76 -> 8.92 / 10.60 -> 9.76 ms; sign-up 7.26 -> 2.02 / 8.67 -> 3.00 ms, including timestamped transfers. Mixed startup and interaction results remain. cache7 adds asynchronous pipeline preparation and shares the route module; its separate three-pair diagnostic also shows GPU wins, with mixed end-to-end latency.
+- Every final receipt must identify the exact artifact tree and shared artwork digests; the gate rejects mixed artifacts, missing independent general-reference proofs or unmeasured copies. The frozen navigation-safe final candidate SHA256 is 5110f2756451b86e6ebd6d66fc64f79b3a788b7fbd6c0f92f12c36ff0f2222b0. It is NOT production-admitted. Existing release gates remain intact.

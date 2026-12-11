@@ -12,7 +12,7 @@ const selected=routes.filter(r=>!process.env.APEX_PERF_ROUTE||r.id===process.env
 const variants=(process.env.APEX_PARITY_VARIANTS||"opaque,rgb-packed").split(",");
 const fixture=await serveApex(join(root,"candidate"),join(root,"artwork"));
 const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-lp26-parity.json");
-const flush=()=>writeFileSync(out,JSON.stringify({profile,variants,results,failures},null,2)+"\n");
+const flush=()=>writeFileSync(out,JSON.stringify({artifactSHA256:fixture.artifactSHA256,artworkSHA256:fixture.artworkSHA256,profile,variants,results,failures},null,2)+"\n");
 try{
  await browser(profile,async({cmd,js})=>{
   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});

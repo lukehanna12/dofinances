@@ -1,5 +1,138 @@
 [
   {
+    "file": "cache-phone-auth.json.gz",
+    "sha256": "6956b5ebc62030d25925da2ce99165ee4df9f830fc2634eaaa0cd2ef3f69cb6f",
+    "uncompressedSHA256": "55e7addb6cfbd2b4245d9ceb43305c5f28c6f6f5dade737e9c723318e02e0dfd",
+    "bytes": 14787,
+    "uncompressedBytes": 166787
+  },
+  {
+    "file": "cache-proof-phone-signin.json.gz",
+    "sha256": "04717bd9dd4571b25a5ac210986fce384470605e091c6b53ef6bf9e8de66c704",
+    "uncompressedSHA256": "a33966d41f6c1879219b5cbf303586cf5e6e20dacca69a81b475cc1f67774fd6",
+    "bytes": 779,
+    "uncompressedBytes": 7108
+  },
+  {
+    "file": "cache2-phone-auth.json.gz",
+    "sha256": "f185527526e3b75011a6c268962a84bd7f7ace609de6834ba7d43a684adfd380",
+    "uncompressedSHA256": "d9237f0061123d61dd1aaedf0e161d89e154e737cc22d12c8cb8ba24e7e48e05",
+    "bytes": 12212,
+    "uncompressedBytes": 133215
+  },
+  {
+    "file": "cache2-proof-phone-signup.json.gz",
+    "sha256": "d2ca952d9de00bdecc095a05df99ddca123f998cd68f644ee192efbc229ace00",
+    "uncompressedSHA256": "d6f2fac4a1126461c43d26cf706a1bd3f2053fd7b8408f0cbdbd119d50e5c07e",
+    "bytes": 841,
+    "uncompressedBytes": 7713
+  },
+  {
+    "file": "cache3-phone-auth.json.gz",
+    "sha256": "d94b28d38c734bb88e9a23502a07edc6a11daa5d14b3d11ff3eb274db720ea6d",
+    "uncompressedSHA256": "bcf4e3379d95bd4909c0b4afd3a3715a891fa03229fa55bd43d940b138471da9",
+    "bytes": 11709,
+    "uncompressedBytes": 126508
+  },
+  {
+    "file": "cache3-proof-phone-signin.json.gz",
+    "sha256": "d074319a3c7c3a807305ad5b5459d62b4e8ebe363982e8b3fee4b2ff6070b38c",
+    "uncompressedSHA256": "91777056bd2a54311f7eb87b3a56a8daf3c9c738906c7e60f6962b0233ab5d3a",
+    "bytes": 851,
+    "uncompressedBytes": 8765
+  },
+  {
+    "file": "cache4-proof-phone-signup.json.gz",
+    "sha256": "b5c828c87adbf639490331c2913d37686ea45b9107eb02f5fdead82e7e084905",
+    "uncompressedSHA256": "6171f2ce16d2b5b29a8e8c6a245df3d90be76d7fb0b23cf41a8861e95628f60f",
+    "bytes": 882,
+    "uncompressedBytes": 8763
+  },
+  {
+    "file": "cache5-phone-auth.json.gz",
+    "sha256": "2bb381cb6bf5fbdeef8b923bcd20124e2aa7f7cb29b966d7bcb950ac8c4724ac",
+    "uncompressedSHA256": "d51c4f50dea88c6fbc9d43879acae0fc374a1630232b26e8e8155e57735b3b62",
+    "bytes": 35507,
+    "uncompressedBytes": 442024
+  },
+  {
+    "file": "cache5-proof-desktop-signin.json.gz",
+    "sha256": "0325365bd14c0d1902db92171bb81a1c66d5667604b67382c562d31951c74ade",
+    "uncompressedSHA256": "1b108f551beb84c9f3cd4a816beb365569453f6d38704134ce7f169634100dad",
+    "bytes": 824,
+    "uncompressedBytes": 8697
+  },
+  {
+    "file": "cache5-proof-desktop-signup.json.gz",
+    "sha256": "f0556e587c8aa7e71719540509ecd1f7532c82862908d4c16c3931b0370544b4",
+    "uncompressedSHA256": "9e231f1d01bc346bd2579fab86c2d87265522b6b504f17011d72b8d0b3fcb5b3",
+    "bytes": 839,
+    "uncompressedBytes": 8697
+  },
+  {
+    "file": "cache5-proof-idle-phone-signup.json.gz",
+    "sha256": "5347407e680dbd01d4c9cd3d2de2c6b8430fbbfe1051d606b9083e8a641faf27",
+    "uncompressedSHA256": "fa18714a02d101153b2808e2f2ab6b49e8622e912f27a5d29f7b3fa99db2a88b",
+    "bytes": 842,
+    "uncompressedBytes": 8721
+  },
+  {
+    "file": "cache5-proof-phone-signin.json.gz",
+    "sha256": "d31c59c0f036a0bc567e3ad46f93264b9fa1c3706751516d0839733edace4327",
+    "uncompressedSHA256": "088af0da1ef47e976703b4e5bdba66e04b8d18d78bc7b1ce065dad92d06a5645",
+    "bytes": 838,
+    "uncompressedBytes": 8769
+  },
+  {
+    "file": "cache5-proof-phone-signup.json.gz",
+    "sha256": "4e9fed00ec29ec026940e5fa7bb82fc1e2dcf629f079da1e519ea00f7fc38acc",
+    "uncompressedSHA256": "7dff975503946cc82ffd6069389775f5a686e3e20e1b4542438b45a6067903cb",
+    "bytes": 873,
+    "uncompressedBytes": 8769
+  },
+  {
+    "file": "cache6-phone-auth.json.gz",
+    "sha256": "fdafe5ab023d9cabcacecc19840330d730b00cf0c060bcdb1d62b534d1bc6f60",
+    "uncompressedSHA256": "b43b4ea706a83d661213c4db23d2a9ca84285aab40179be19a40a9debc51fe96",
+    "bytes": 35763,
+    "uncompressedBytes": 443888
+  },
+  {
+    "file": "cache6-phone-signup-timed.json.gz",
+    "sha256": "2460b6714436b00151511c01ea15c240b33531f59ecfb5067ac5ca31dca38a62",
+    "uncompressedSHA256": "aed78925112ffc3cea400d91d9eb0400de542e0d0e345ddcb3170146e4e6688a",
+    "bytes": 7336,
+    "uncompressedBytes": 70133
+  },
+  {
+    "file": "cache6-phone-signup.json.gz",
+    "sha256": "68f35fff49d40235ada932d35e4eb55c9e0ea15610adb773282d112e1cf418f9",
+    "uncompressedSHA256": "17f6a6cb562c8d378bdd16a73fa283ee99f0dd709738ceea490bfd4177630e3d",
+    "bytes": 6518,
+    "uncompressedBytes": 81555
+  },
+  {
+    "file": "cache6-proof-idle-phone-signup.json.gz",
+    "sha256": "67a0fbafaaf773d0672875bc09ca2b8301a016402724c3fa305fd5033241fd04",
+    "uncompressedSHA256": "4ceab01e21bfaf7bab054d504cdf97d3e976c73219dafce68e91c316d917fd12",
+    "bytes": 959,
+    "uncompressedBytes": 8896
+  },
+  {
+    "file": "cache7-phone-auth.json.gz",
+    "sha256": "8b2ec1269ce0dee4ba62b96a404680cc50a533aa548221ab5889e7b008210881",
+    "uncompressedSHA256": "baba94e28dd13bb7bdc55f72dc58d10cf8ef213276eabe913c75d3d1216a2cf8",
+    "bytes": 36392,
+    "uncompressedBytes": 453802
+  },
+  {
+    "file": "cache7-proof-phone-signin.json.gz",
+    "sha256": "b722365af56632406c8f9c9369e3d073da20d0504af4ad9456d857a46284821f",
+    "uncompressedSHA256": "e8b4c47dd3185ec7c97f0559588fbf0126dc780760b257c5babeb3645be78bf0",
+    "bytes": 956,
+    "uncompressedBytes": 8944
+  },
+  {
     "file": "card-phone-signin.json.gz",
     "sha256": "4e05eab1d1b9f3ae49de336791cbc164b6a18c736ff694bec7763c2da0badabf",
     "uncompressedSHA256": "57cd256a79c83772bc855ffcb18cfc2872239d9be216ff5334cbadda363b83c6",
@@ -327,6 +460,20 @@
     "uncompressedSHA256": "8b91bfc179d513c27b4f3e772fc17174ecbec3a35684fb92c3a9ae467d5ebd74",
     "bytes": 9598,
     "uncompressedBytes": 101400
+  },
+  {
+    "file": "mip-phone-auth.json.gz",
+    "sha256": "b2d4bc1c7ef6950b8b5c65c5d9112ef5bc1c50cd1f21a881956042174775d845",
+    "uncompressedSHA256": "c32210f5dbc00e34a1b42085184cf900f6aab8ccd9a421b59190ed5dc7f58866",
+    "bytes": 12516,
+    "uncompressedBytes": 137516
+  },
+  {
+    "file": "mip-proof-phone-signin.json.gz",
+    "sha256": "02b8c1c0767749215d5d04309197ca092f62d0e183160407634bb4d9615a0c4c",
+    "uncompressedSHA256": "afad7dd9a804aaf38ea0e6b597babe4b0c5cae0f64db12999ecf06157d87fd39",
+    "bytes": 748,
+    "uncompressedBytes": 5474
   },
   {
     "file": "occlusion-desktop.json.gz",

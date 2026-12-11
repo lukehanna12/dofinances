@@ -23,7 +23,7 @@ try{await browser(profile,async({cmd,js})=>{
  }
  const result=await js(`(async()=>{await window.__apexBench.queue.onSubmittedWorkDone();await new Promise(r=>setTimeout(r,300));const a=window.__dashboardWebGPU;return {kernel:a.apexLP26?.kernelVariant,packageVersion:a.apexLP26?.version,proof:a.apexJointEmissionProof??null,frames:a.apexJointEmissionFrames??0,errors:a.errors,adapter:window.__apexBench.adapter}})()`);
  result.samples=samples;
- writeFileSync(resolve(process.env.APEX_PERF_OUTPUT),JSON.stringify({...result,profile,route:"home"},null,2)+"\n");
+ writeFileSync(resolve(process.env.APEX_PERF_OUTPUT),JSON.stringify({...result,artifactSHA256:f.artifactSHA256,artworkSHA256:f.artworkSHA256,profile,route:"home"},null,2)+"\n");
  console.log(JSON.stringify({frames:result.frames,count:result.proof?.receipts.length,failed:result.proof?.failed,first:result.proof?.receipts[0],errors:result.errors}));
  assert.equal(result.kernel,kernel);assert.ok(result.adapter?.vendor==="apple"&&!result.adapter.isFallbackAdapter);assert.deepEqual(result.errors,[]);assert.ok(result.proof?.reference==="general"&&!result.proof.failed&&result.proof.receipts.length>=24);assert.ok(result.proof.receipts.every(r=>r.active>0&&r.differences===0&&r.nonzero>0));
 });}finally{await f.close();}

@@ -150,7 +150,7 @@ async function main(){
  const fixtures=await Promise.all(["baseline","candidate"].map(name=>serveApex(join(root,name),join(root,"artwork"))));
  const records=[],failures=[],startups=[];
  mkdirSync(resolve(out,".."),{recursive:true});
- const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,profile,select,repeats,records,failures,startups},null,2)+"\n");
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,select,repeats,records,failures,startups},null,2)+"\n");
  try{
   for(let trial=0;trial<repeats;trial++)for(const i of (trial%2?[1,0]:[0,1])){
    const expected=i?"lp26":"home";

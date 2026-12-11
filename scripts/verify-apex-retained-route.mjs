@@ -31,7 +31,7 @@ try{
    const a=window.__dashboardWebGPU;
    return {packageVersion:a.apexLP26?.version,kernel:a.apexLP26?.kernelVariant,proof:a.apexRetainedProof,stats:a.projectRetained,admission:a.apexRetainAdmission,authOnlyFrames:a.authOnlyFrames,projectGlass:a.projectGlass?.scrollGeometry,errors:a.errors,adapter:window.__apexBench.adapter};
   })()`);
-  writeFileSync(out,JSON.stringify({...result,profile,route:"projects"},null,2)+"\n");
+  writeFileSync(out,JSON.stringify({...result,artifactSHA256:fixture.artifactSHA256,artworkSHA256:fixture.artworkSHA256,profile,route:"projects"},null,2)+"\n");
   console.log(JSON.stringify(result));
   assert.equal(result.kernel,kernel);
   assert.ok(result.adapter?.vendor==="apple"&&!result.adapter.isFallbackAdapter);
