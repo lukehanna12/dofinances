@@ -38,3 +38,6 @@ These remain isolated, opt-in package variants. No release admission.
 - The report now rejects mixed or missing package identity, non-native timing, missing dynamic parity, and excludes targeted hover runs from the standard route timing matrix. New dynamic-proof receipts identify route, profile and package; earlier proofs did not record all those fields and are only diagnostic evidence.
 
 The candidate still needs a faster LP26 optical implementation, full same-artifact dynamic qualification, repeated matched route/transition timing and a clean production package. Production is unchanged.
+
+- rgb-unroll: preserve subtraction/branch order while making the three distribution indices explicit. Desktop and phone stationary Home tests were exact, but desktop cold/warm GPU pass time was 5.401/6.392 -> 7.450/8.420 ms. Rejected for promotion.
+- transition-clip-desktop-auth: one matched desktop pilot (12 records), all six directed navigation actions completed, positive feedback clock and candidate package/kernel identity present. All six candidate settled times were lower; two feedback times were higher. This is not full transition qualification.

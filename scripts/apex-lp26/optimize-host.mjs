@@ -9,7 +9,7 @@ const once=(s,a,b)=>{
  return s.replace(a,()=>b);
 };
 export function specializeApexLink(source,variant){
- if(!["rgb-clip-retain","rgb-retain","rgb-apex-only","rgb-fetch","rgb-fetch-occlusion","rgb-packed","rgb-specialized","rgb-joint","rgb-joint-exact","rgb-specialized-stable","rgb-joint-stable","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant))return source;
+ if(!["rgb-unroll","rgb-clip-retain","rgb-retain","rgb-apex-only","rgb-fetch","rgb-fetch-occlusion","rgb-packed","rgb-specialized","rgb-joint","rgb-joint-exact","rgb-specialized-stable","rgb-joint-stable","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant))return source;
  // Only the package's qualified full-coverage/opaque RGB path is used.
  // All host samples come from alpha-one wallpaper or its composited,
  // nonnegative RGBA16F mip chain. The proof checks actual source bytes.
@@ -112,6 +112,14 @@ export function specializeApexLink(source,variant){
   // interpolation is identity. Keep the original blend for fractional LOD.
   if(!stable)source=once(source,"return mix(levelBilinear(uv,lo),levelBilinear(uv,hi),fract(chosen));","let a=levelBilinear(uv,lo);let f=fract(chosen);if(f==0.0||lo==hi){return a;}return mix(a,levelBilinear(uv,hi),f);");
   if(!stable)source=once(source,"return mix(projectRegionCaptureLevel(uv,lo),projectRegionCaptureLevel(uv,hi),fract(chosen));","let a=projectRegionCaptureLevel(uv,lo);let f=fract(chosen);if(f==0.0||lo==hi){return a;}return mix(a,projectRegionCaptureLevel(uv,hi),f);");
+ }
+ if(variant==="rgb-unroll"){
+  // Preserve each branch and each subtraction in its original order;
+  // expose the three known constant indices to the shader compiler.
+  const loop="var w=weights.x;for(var i=0u;i<3u;i++){let a=weights[i+1u];if(a!=0.0){let lo=distances[i];let hi=distances[i+1u];if(hi==lo){w-=a*select(0.0,1.0,d>lo);}else{w-=a*lpAir_sat((d-lo)/(hi-lo));}}}return w;";
+  const component=["x","y","z","w"];
+  const unrolled="var w=weights.x;"+[0,1,2].map(i=>"{let a=weights."+component[i+1]+";if(a!=0.0){let lo=distances."+component[i]+";let hi=distances."+component[i+1]+";if(hi==lo){w-=a*select(0.0,1.0,d>lo);}else{w-=a*lpAir_sat((d-lo)/(hi-lo));}}}").join("")+"return w;";
+  source=once(source,loop,unrolled);
  }
  if(variant==="rgb-apex-only"){
   // Apex region tags never select Studio exposure, native-window bindings,
