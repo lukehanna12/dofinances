@@ -125,7 +125,7 @@ async (route,profile,expected,presentation)=>{
 }
 `;
 const workloadCode=String.raw`
-async route=>{
+async (route,workload="standard")=>{
  const b=window.__apexBench,a=()=>window.__dashboardWebGPU,intervals=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(r));
  const before={frames:a().frameCount,submits:b.submits,longTasks:b.longTasks.length,t:performance.now()};
  let last=await raf();while(performance.now()-before.t<1000||(route.kind==="home"&&a().frameCount-before.frames<3&&performance.now()-before.t<30000)){const t=await raf();intervals.push(t-last);last=t;}
@@ -147,7 +147,15 @@ async route=>{
   }
  }else{
   const scroll=document.getElementById("public-route-content"),max=Math.max(0,scroll.scrollHeight-scroll.clientHeight);
-  if(max>=12){for(const fraction of [.2,.4,.6,.8,.4,0])await sample(()=>{scroll.scrollTop=Math.min(max,Math.round(max*fraction));});}
+  if(route.kind==="gallery"&&workload==="gallery-hover"){
+   const targets=[...document.querySelectorAll(".project-showcase-card")].map(n=>n.getBoundingClientRect()).filter(r=>r.top>=80&&r.bottom<innerHeight-10);
+   if(!targets.length)throw Error("No visible card for hover workload");
+   for(let i=0;i<3;i++){
+    const r=targets[i%targets.length];
+    await sample(()=>window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width*.5,clientY:r.y+r.height*.45,pointerType:"mouse",bubbles:true})));
+    await sample(()=>window.dispatchEvent(new PointerEvent("pointermove",{clientX:1,clientY:1,pointerType:"mouse",bubbles:true})));
+   }
+  }else if(max>=12){for(const fraction of [.2,.4,.6,.8,.4,0])await sample(()=>{scroll.scrollTop=Math.min(max,Math.round(max*fraction));});}
   else if(route.kind==="auth"){
    const inputs=[...document.querySelectorAll("[data-auth-glass-input]")];for(let i=0;i<6;i++)await sample(()=>{const input=inputs[i%inputs.length],r=input.getBoundingClientRect();input.focus({preventScroll:true});window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
   }else{
@@ -156,7 +164,7 @@ async route=>{
    for(let i=0;i<6;i++)await sample(()=>{const n=controls[i%controls.length],r=n.getBoundingClientRect();window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
   }
  }
- return {steady,events,errors:b.errors,auditErrors:a().errors,finalFrames:a().frameCount,retained:a().retainedProject??null};
+ return {steady,events,errors:b.errors,auditErrors:a().errors,finalFrames:a().frameCount,retained:a().projectRetained??null};
 }
 `;
 export async function runOne(context,origin,route,profileName,trial,cache,expected){
@@ -183,11 +191,11 @@ export async function runOne(context,origin,route,profileName,trial,cache,expect
  if(pixelProof)assert.ok(pixelProof.coverage>0&&(route.kind==="home"?pixelProof.coverage===pixelProof.width*pixelProof.height:pixelProof.coverage<=pixelProof.width*pixelProof.height),JSON.stringify(pixelProof));
  console.log("APEX_PERF_PIXEL "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,pixelProof}));
  const m0=metrics(await cmd("Performance.getMetrics"));
- const work=await js("("+workloadCode+")("+JSON.stringify(route)+")"),m1=metrics(await cmd("Performance.getMetrics"));
+ const work=await js("("+workloadCode+")("+JSON.stringify(route)+","+JSON.stringify(process.env.APEX_PERF_WORKLOAD||"standard")+")"),m1=metrics(await cmd("Performance.getMetrics"));
  let gpuTiming=null;
  if(process.env.APEX_PERF_GPU_TIMESTAMPS==="1"){
    await js("window.__apexBench.startGpuTiming()");
-   const diagnostic=await js("("+workloadCode+")("+JSON.stringify(route)+")");
+   const diagnostic=await js("("+workloadCode+")("+JSON.stringify(route)+","+JSON.stringify(process.env.APEX_PERF_WORKLOAD||"standard")+")");
    gpuTiming=await js("window.__apexBench.finishGpuTiming()");
    assert.ok(diagnostic.finalFrames>work.finalFrames,"Diagnostic must render new frames");
    assert.ok(!gpuTiming.truncated&&gpuTiming.renderedFrames>0&&gpuTiming.totalGpuPassMs>0,JSON.stringify({route:route.id,renderedFrames:gpuTiming.renderedFrames,ms:gpuTiming.totalGpuPassMs,truncated:gpuTiming.truncated}));
@@ -208,7 +216,7 @@ async function main(){
  let fixtures=[];
  if(paired){const root=resolve(process.env.APEX_PERF_PAIR_DIR);fixtures=await Promise.all([serveApex(join(root,"baseline"),join(root,"artwork")),serveApex(join(root,"candidate"),join(root,"artwork"))]);}
  mkdirSync(resolve(out,".."),{recursive:true});
- const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,profile,lane,lanes,repeats,expected,paired,measurementScope:process.env.APEX_PERF_MODE==="startup"?"startup-only":"full",platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,profile,lane,lanes,repeats,expected,paired,workload:process.env.APEX_PERF_WORKLOAD||"standard",measurementScope:process.env.APEX_PERF_MODE==="startup"?"startup-only":"full",platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
  try{
   for(const route of selected)for(let trial=0;trial<repeats;trial++){
    const variants=paired?(trial%2?[1,0]:[0,1]):[0];

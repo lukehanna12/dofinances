@@ -26,3 +26,15 @@ The original split candidate failed visible Home/gallery startup on the unfilter
 Tokenless verify and reset document startup was measured independently on both profiles with eight baseline/candidate cold/warm samples per profile and no execution failures. Neither credential submission nor account mutation occurred.
 
 The strict report additionally rejects missing or mismatched transition-kernel identity. The initial transition sweep predates this field and cannot be used for admission. The full desktop/phone sweeps used the baseline renderer geometry path on both sides; continuous mode was not qualified (continuous icon catalog startup fallback).
+
+## Dynamic retention and source-clipping experiments
+
+These remain isolated, opt-in package variants. No release admission.
+
+- rgb-fetch(-occlusion): four desktop stationary attachment comparisons exact, but Home/gallery GPU timing regressed.
+- rgb-apex-only: removing otherwise unreachable Studio branches changed 9 Home and 2 BootScript phone-profile bytes. Rejected.
+- rgb-retain: guarded, fixed, settled gallery dirty-region redraw with same-submission comparison against full redraw. 24 frames per profile, 374,753,280 display bytes, zero differences. Exits on geometry/source changes, active dropdowns, dismissal or incompatible render conditions. In one paired hover pilot, desktop GPU pass means across cold/warm were 2.951 -> 1.616 ms; phone 6.295 -> 5.879 ms. Interaction P95 was mixed or worse. This is a distinct hover workload and does not qualify the normal scroll benchmark.
+- rgb-clip-retain: retained gallery plus guarded disjoint source scissors for all visible Home clock consumers. Source mip lattice and final display draws are preserved. 24 moving, non-emitting frames per profile, 374,753,280 display bytes, zero differences. Authored optical glow and transition states have not been qualified. Home GPU timing still regressed on both profiles; rejected for promotion.
+- The report now rejects mixed or missing package identity, non-native timing, missing dynamic parity, and excludes targeted hover runs from the standard route timing matrix. New dynamic-proof receipts identify route, profile and package; earlier proofs did not record all those fields and are only diagnostic evidence.
+
+The candidate still needs a faster LP26 optical implementation, full same-artifact dynamic qualification, repeated matched route/transition timing and a clean production package. Production is unchanged.

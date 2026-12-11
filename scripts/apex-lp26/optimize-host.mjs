@@ -9,7 +9,7 @@ const once=(s,a,b)=>{
  return s.replace(a,()=>b);
 };
 export function specializeApexLink(source,variant){
- if(!["rgb-packed","rgb-specialized","rgb-joint","rgb-joint-exact","rgb-specialized-stable","rgb-joint-stable","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant))return source;
+ if(!["rgb-clip-retain","rgb-retain","rgb-apex-only","rgb-fetch","rgb-fetch-occlusion","rgb-packed","rgb-specialized","rgb-joint","rgb-joint-exact","rgb-specialized-stable","rgb-joint-stable","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant))return source;
  // Only the package's qualified full-coverage/opaque RGB path is used.
  // All host samples come from alpha-one wallpaper or its composited,
  // nonnegative RGBA16F mip chain. The proof checks actual source bytes.
@@ -113,7 +113,30 @@ export function specializeApexLink(source,variant){
   if(!stable)source=once(source,"return mix(levelBilinear(uv,lo),levelBilinear(uv,hi),fract(chosen));","let a=levelBilinear(uv,lo);let f=fract(chosen);if(f==0.0||lo==hi){return a;}return mix(a,levelBilinear(uv,hi),f);");
   if(!stable)source=once(source,"return mix(projectRegionCaptureLevel(uv,lo),projectRegionCaptureLevel(uv,hi),fract(chosen));","let a=projectRegionCaptureLevel(uv,lo);let f=fract(chosen);if(f==0.0||lo==hi){return a;}return mix(a,projectRegionCaptureLevel(uv,hi),f);");
  }
- if(["rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant)){
+ if(variant==="rgb-apex-only"){
+  // Apex region tags never select Studio exposure, native-window bindings,
+  // or canvas clocks. Eliminate these branches without touching the AIR
+  // evaluator, the query construction arithmetic, or interpolation.
+  source=once(source,"let lod=select(z+lpSourceBias,studioBlur(z+lpSourceBias),lpSourceCanvas);","let lod=z+lpSourceBias;");
+  source=once(source," if(lpSourceCanvas){c=vec4<f32>(studioExposure(c.rgb),c.a);}","");
+  source=once(source," if(windowTag>2.5){q=lpWindowQuery(windowTag,signed,normal,uv,extent,scale*max(windowScale,.0001));}","");
+  source=once(source," if(windowTag>2.5){return c;}","");
+  source=once(source," if(canvas){q.lens.x*=studioValue(5u,1.0);q.lens.y*=max(.05,studioValue(6u,1.0));}","");
+  source=once(source," if(canvas){q.bleedParameters.x*=studioValue(5u,1.0);q.bleedParameters.y*=max(.05,studioValue(6u,1.0));}","");
+  source=once(source,"lpSourceCanvas=canvas;lpSourceRaw=rawArtwork&&!canvas;","lpSourceCanvas=false;lpSourceRaw=rawArtwork;");
+  source=once(source,"let w=select(1.0,max(.05,studioValue(1u,1.0)),canvas);","let w=1.0;");
+  source=once(source," if(canvas){a=clamp(studioValue(0u,1.0)*pow(a,studioValue(2u,1.0))*studioCurve(9u,-signed/(scale*.75*w)),0.0,1.0);}","");
+ }
+ if(["rgb-fetch","rgb-fetch-occlusion"].includes(variant)){
+  // The admitted opaque source is finite and nonnegative. The original
+  // interpolation at an integral LOD is exactly the lower texel blend.
+  // Isolate this optimization from every previous arithmetic experiment.
+  source=once(source,"return mix(levelBilinear(uv,lo),levelBilinear(uv,hi),fract(chosen));",
+   "let a=levelBilinear(uv,lo);let f=fract(chosen);if(f==0.0||lo==hi){return a;}return mix(a,levelBilinear(uv,hi),f);");
+  source=once(source,"return mix(projectRegionCaptureLevel(uv,lo),projectRegionCaptureLevel(uv,hi),fract(chosen));",
+   "let a=projectRegionCaptureLevel(uv,lo);let f=fract(chosen);if(f==0.0||lo==hi){return a;}return mix(a,projectRegionCaptureLevel(uv,hi),f);");
+ }
+ if(["rgb-fetch-occlusion","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant)){
   // A fully opaque original artwork sample overwrites the optical face
   // before all foreground silhouettes, seams and dismissal. Compute that
   // exact existing sample first; do not shade an invisible lower surface.
@@ -259,6 +282,149 @@ export function optimizeApexHost(root){
         }finally{apexBatchMips=savedBatch;[glassPipeline,compositeGlassPipeline]=saved;retainedRouteSnapshot=null;rebindGlassGroups();}
       },
       async seekMosaicPhaseForProof(phase){`);
+ // Conservative retained route experiment. Same shader and source textures;
+ // only scissored redraw of changed instances may replace full redraw.
+ s=once(s,'  const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";',`  const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";
+  const apexKernel=new URLSearchParams(location.search).get("apex-lp26-kernel");
+  const apexRetainVariant=["rgb-retain","rgb-clip-retain"].includes(apexKernel);
+  let apexNativeClip=apexKernel==="rgb-clip-retain";
+  const apexClipProof=apexNativeClip&&new URLSearchParams(location.search).has("apex-clip-proof");
+  let apexClipFailed=false,apexClipPending=false,apexClockProofEntries=null;const apexClipReceipts=[];
+  const apexRetainProof=apexRetainVariant&&new URLSearchParams(location.search).has("apex-retain-proof");
+  let apexRetainFailed=false,apexRetainPending=false;
+  const apexRetainReceipts=[];
+  function compareRetainedRoute(encoder,plan){
+    if(!apexRetainProof||apexRetainFailed||apexRetainPending||plan.full||apexRetainReceipts.length>=24)return;
+    apexRetainPending=true;
+    const width=physicalWidth,height=physicalAuthHeight,stride=Math.ceil(width*4/256)*256,length=stride*height;
+    const full=device.createTexture({label:"Independent full route redraw proof",size:[width,height,1],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+    const read=device.createBuffer({size:length*2,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const pass=encoder.beginRenderPass({label:"Independent full route redraw proof",colorAttachments:[{view:full.createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
+    drawRoutePanes(pass);pass.end();
+    encoder.copyTextureToBuffer({texture:retainedRoute},{buffer:read,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);
+    encoder.copyTextureToBuffer({texture:full},{buffer:read,offset:length,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);
+    // renderAuthOnly submits synchronously before this microtask maps.
+    const frame=audit.frameCount,dirty=plan.area||0,rects=plan.rects.length;
+    queueMicrotask(async()=>{
+      try{
+        await read.mapAsync(GPUMapMode.READ);const bytes=new Uint8Array(read.getMappedRange());let differences=0,nonzero=0;
+        for(let y=0;y<height;y++)for(let x=0;x<width*4;x++){const i=y*stride+x;differences+=bytes[i]!==bytes[i+length];nonzero+=bytes[i+length]!==0;}
+        apexRetainReceipts.push({frame,dirty,rects,width,height,bytes:width*height*4,differences,nonzero});
+        if(differences||!nonzero)apexRetainFailed=true;
+      }catch(error){apexRetainFailed=true;apexRetainReceipts.push({error:String(error)});}
+      finally{read.destroy();full.destroy();apexRetainPending=false;audit.apexRetainedProof={failed:apexRetainFailed,receipts:[...apexRetainReceipts]};if(apexRetainFailed){retainedRouteSnapshot=null;requestRender();}}
+    });
+  }`);
+ s=once(s,"  function retainedProjectPlan(panes){\n    const project=fixedProjectRoot();",`  function retainedProjectPlan(panes){
+    const project=fixedProjectRoot();
+    if(apexRetainProof)audit.apexRetainAdmission={enabled:retainRouteEnabled,variant:apexRetainVariant,failed:apexRetainFailed,project:!!project,grid:!!project?.querySelector(".project-showcase-grid"),className:project?.className,layers:routeActiveLayers.length,sourceEntries:routeSourceEntries.map(a=>a.length),offset:authUniform[11],translation:authUniform[19],tileCount,activeRoutePaneCount,panes:panes.length,compositor:authUsesCompositor(),dropdown:dropdownSlots.some(Boolean),tags:panes.map((_,i)=>tileData[(tileCount+i)*TILE_FLOATS+5]),dismiss:panes.map((_,i)=>tileData[(tileCount+i)*TILE_FLOATS+19])};`);
+ s=once(s,'if(!retainRouteEnabled||!continuous||dpr<.5||dpr>4||!project||!project.querySelector(".project-showcase-grid")||',`if(!retainRouteEnabled||(!continuous&&(!apexRetainVariant||apexRetainFailed))||dpr<.5||dpr>4||!project||!project.querySelector(".project-showcase-grid")||`);
+ s=once(s,'    const globals=[audit.sceneBuilds,glyphMaskKey,...authUniform.slice(0,2),...authUniform.slice(3,8),...authUniform.slice(11)].join("|");',`    // In the analytical renderer, explicitly invalidate on any actual source
+    // upload/capture. An unchanged atlas view alone cannot prove unchanged bytes.
+    if(apexRetainVariant&&(tileCount!==0||activeRoutePaneCount!==panes.length||authUsesCompositor()||dropdownSlots.some((v,i)=>v&&tileData[(tileCount+i)*TILE_FLOATS+18]>0)||panes.some((_,i)=>tileData[(tileCount+i)*TILE_FLOATS+5]>=0))){retainedRouteSnapshot=null;return null;}
+    const sourceEpoch=apexRetainVariant?[projectRegionCaptureFrames,audit.glassSilhouettes?.uploads,audit.glassSilhouettes?.coverageUploads,glyphMaskGeometryKey]:[];
+    const globals=[audit.sceneBuilds,glyphMaskKey,...sourceEpoch,...authUniform.slice(0,2),...authUniform.slice(3,8),...authUniform.slice(11)].join("|");`);
+ s=once(s,'coverage:silhouetteAtlas.coverageView,field:continuous?.fieldView,glyph:glyphMaskTexture};','coverage:silhouetteAtlas.coverageView,field:continuous?.fieldView,glyph:glyphMaskTexture,source:projectRegionSceneView,backdrop:sceneView};');
+ s=once(s,'prior.coverage!==next.coverage||prior.field!==next.field||prior.glyph!==next.glyph||','prior.coverage!==next.coverage||prior.field!==next.field||prior.glyph!==next.glyph||prior.source!==next.source||prior.backdrop!==next.backdrop||');
+ s=once(s,'if(!plan.full&&!plan.rects.length){retainedStats.unchangedFrames++;','if(!plan.full&&!plan.rects.length){compareRetainedRoute(encoder,plan);retainedStats.unchangedFrames++;');
+ s=once(s,'    encoder.copyTextureToTexture({texture:retainedRoute},{texture:authContext.getCurrentTexture()},[physicalWidth,physicalAuthHeight,1]);','    compareRetainedRoute(encoder,plan);\n    encoder.copyTextureToTexture({texture:retainedRoute},{texture:authContext.getCurrentTexture()},[physicalWidth,physicalAuthHeight,1]);');
+ // The LP26 clock is the only consumer of the completed lower layer
+ // whenever the Home CTAs have zero tint and no extra clocks are present.
+ // Its two displacement envelopes are <=60/64 CSS points. Both actual
+ // destination glyph producers normalize their normals to length <=1;
+ // LOD bias 2 + bleed log2(8) = 5, so levels 0..7 conservatively cover
+ // every trilinear footprint and both derivative quads. Keep dimensions
+ // and the exact mip producer. Only skip unobservable source fragments.
+ s=once(s,'    if(rendererProfile.createTemplateTopbar){templateTopbarEntries=entries;templateTopbar?.invalidate();}',`    if(apexClipProof)apexClockProofEntries=entries;
+    if(rendererProfile.createTemplateTopbar){templateTopbarEntries=entries;templateTopbar?.invalidate();}`);
+ s=once(s,'    if(extraClocks.size)studioClip=null;',`    const clockClipContract=(slot,screen)=>{
+      if(slot<0||screen?.format!=="rgba32float")return false;
+      const p=slot*TILE_FLOATS,m=slot*MATERIAL_FLOATS,r=slot*REGION_FLOATS;
+      return tileData[p+19]===0&&tileData[p+5]===-8&&materialData[m]===3&&materialData[m+1]===-60&&materialData[m+2]===6&&materialData[m+3]===2&&regionData[r+6]===0&&regionData[r+19]<=1.5;
+    };
+    const apexConsumers=[[brandIndex,studioScreenBrand],...(actionVisible?[[actionIndex,studioClock]]:[]),...[...extraClocks.values()].filter(c=>homeVisibleRuns(tileCount+c.receipt.slot,1).length).map(c=>[tileCount+c.receipt.slot,c])];
+    const apexClipCandidate=apexNativeClip&&!apexClipFailed&&(!fullStudioUnderlay||apexClipProof)&&dismissStart===null&&restoreStart===null&&!continuous&&studioBrand&&!homeCompositeActive&&!canvasStudy&&
+      !routeActiveLayers.length&&compositeScene&&uniform[7]<=0&&uniform[11]===0&&uniform[19]===0&&
+      compositeScene.width===physicalWidth&&compositeScene.height===physicalHeight&&apexConsumers.every(([slot,screen])=>clockClipContract(slot,screen));
+    let nativeClipRects=null;
+    if(apexClipCandidate){
+      const clips=apexConsumers.map(([slot])=>studioEmission.clip({rect:Array.from(tileData.subarray(slot*TILE_FLOATS,slot*TILE_FLOATS+4)),dismiss:0,dpr,viewport:[physicalWidth,physicalHeight],source:[compositeScene.width,compositeScene.height],nativeLattice:true}));
+      if(clips.every(Boolean)){
+        // Split the rectangle union into disjoint, even-pixel strips.
+        // A source fragment must not be blended twice at intersections.
+        const xs=[...new Set(clips.flatMap(r=>[r[0],r[0]+r[2]]))].sort((a,b)=>a-b);
+        const rects=[];
+        for(let i=1;i<xs.length;i++){
+          const x=xs[i-1],w=xs[i]-x;
+          const ys=clips.filter(r=>r[0]<=x&&r[0]+r[2]>=x+w).map(r=>[r[1],r[1]+r[3]]).sort((a,b)=>a[0]-b[0]);
+          const merged=[];
+          for(const y of ys){const last=merged.at(-1);if(last&&y[0]<=last[1])last[1]=Math.max(last[1],y[1]);else merged.push(y);}
+          for(const [top,bottom] of merged)rects.push([x,top,w,bottom-top]);
+        }
+        if(rects.reduce((n,r)=>n+r[2]*r[3],0)<physicalWidth*physicalHeight*.9)nativeClipRects=rects;
+      }
+    }
+    if(apexClipProof)audit.apexClipAdmission={candidate:apexClipCandidate,consumers:apexConsumers.map(([slot,screen])=>({slot,format:screen?.format,tile:Array.from(tileData.subarray(slot*TILE_FLOATS,(slot+1)*TILE_FLOATS)),material:Array.from(materialData.subarray(slot*MATERIAL_FLOATS,(slot+1)*MATERIAL_FLOATS)),region:Array.from(regionData.subarray(slot*REGION_FLOATS,(slot+1)*REGION_FLOATS)),contract:clockClipContract(slot,screen)})),rects:nativeClipRects};
+    if(extraClocks.size)studioClip=null;`);
+ s=once(s,'source:[compositeScene.width,compositeScene.height]});\n      if(!other)studioClip=null;', 'source:[compositeScene.width,compositeScene.height],nativeLattice:apexClipCandidate});\n      if(!other)studioClip=null;');
+ s=once(s,'    if(liveComposite&&compositeScene&&homeCapsuleGroup){',`    if(nativeClipRects)audit.apexNativeClipFrames=(audit.apexNativeClipFrames||0)+1;
+    if(liveComposite&&compositeScene&&homeCapsuleGroup){`);
+ s=once(s,'      if(studioClip)underlay.setScissorRect(...studioClip);',`      if(nativeClipRects){
+        for(const rect of nativeClipRects){
+          underlay.setScissorRect(...rect);
+          if(tileCount&&!mosaicLayoutDirty){underlay.setPipeline(compositeGlassPipeline);underlay.setBindGroup(0,compositeGlassGroup);drawHomeRuns(underlay, homeRuns);}
+          if(studioBrand && !homeCompositeActive && !canvasStudy)studioEmission.draw(underlay,"underlay");
+        }
+      }
+      if(studioClip)underlay.setScissorRect(...studioClip);`);
+ s=once(s,'      if(tileCount&&!mosaicLayoutDirty){\n        underlay.setPipeline(compositeGlassPipeline);','      if(!nativeClipRects&&tileCount&&!mosaicLayoutDirty){\n        underlay.setPipeline(compositeGlassPipeline);');
+ s=once(s,'      if(studioBrand&&!homeCompositeActive&&!canvasStudy)studioEmission.draw(underlay,"underlay");','      if(!nativeClipRects&&studioBrand&&!homeCompositeActive&&!canvasStudy)studioEmission.draw(underlay,"underlay");');
+ s=once(s,'    renderRouteDropdownBackdrop(encoder,panes);\n    const displayView=',`    if(apexClipProof&&nativeClipRects)compareApexClippedFrame(encoder,{homeRuns,brandIndex,actionVisible,actionIndex,studioClip:nativeClipRects});
+    renderRouteDropdownBackdrop(encoder,panes);
+    const displayView=`);
+ // Compare two complete color attachments in the same GPU submission.
+ // Both use the real live square buffers and source textures. Full
+ // reference mips are independently produced, not copied from the clip.
+ s=once(s,'  function render(){',`  function compareApexClippedFrame(encoder,{homeRuns,brandIndex,actionVisible,actionIndex,studioClip}){
+    if(!audit.track?.introComplete||!apexClockProofEntries||apexClipPending||apexClipFailed||apexClipReceipts.length>=24)return;
+    apexClipPending=true;
+    const width=physicalWidth,height=physicalHeight,stride=Math.ceil(width*4/256)*256,length=stride*height;
+    const full=rgba16Texture(device,width,height);
+    const groups=[];
+    for(let level=1;level<full.mipLevelCount;level++)groups.push(device.createBindGroup({layout:mipPipeline.getBindGroupLayout(0),entries:[
+      {binding:0,resource:full.createView({baseMipLevel:level-1,mipLevelCount:1})},{binding:1,resource:full.createView({baseMipLevel:level,mipLevelCount:1})}]}));
+    const under=encoder.beginRenderPass({label:"Independent unculled LP26 reference",colorAttachments:[{view:full.createView({baseMipLevel:0,mipLevelCount:1}),loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
+    under.setPipeline(compositeBackdropPipeline);under.setBindGroup(0,compositeBackdropGroup);under.draw(3);
+    under.setPipeline(compositeGlassPipeline);under.setBindGroup(0,compositeGlassGroup);drawHomeRuns(under,homeRuns);
+    studioEmission.draw(under,"underlay");under.end();mipStudioLowerLayer(encoder,full,groups);
+    const view=full.createView(),layout=glassPipeline.getBindGroupLayout(0);
+    const fullBrand=device.createBindGroup({layout,entries:apexClockProofEntries(globalsBuffer,view)});
+    const fullAction=actionVisible?device.createBindGroup({layout,entries:apexClockProofEntries(globalsBuffer,view,emptyDetailView,false,studioClock.texture)}):null;
+    const target=device.createTexture({label:"Exact full Home output comparison",size:[width,height,1],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+    const read=device.createBuffer({size:length*2,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    for(let mode=0;mode<2;mode++){
+      const pass=encoder.beginRenderPass({colorAttachments:[{view:target.createView(),loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
+      pass.setPipeline(copyPipeline);pass.setBindGroup(0,copyGroup);pass.draw(3);
+      pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);drawHomeRuns(pass,homeRuns);
+      studioEmission.draw(pass,"display");
+      pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);drawHomeRuns(pass,homeVisibleRuns(tileCount, audit.homeCtaGlass.count));
+      pass.setPipeline(glassPipeline);pass.setBindGroup(0,mode?fullBrand:homeCapsuleGroup);pass.draw(6,1,0,brandIndex);
+      for(const [owner,clock] of extraClocks){const slot=tileCount+clock.receipt.slot,group=mode?device.createBindGroup({layout,entries:apexClockProofEntries(globalsBuffer,view,emptyDetailView,false,clock.texture)}):extraGroups.get(owner)?.composite;if(group&&homeVisibleRuns(slot,1).length){pass.setBindGroup(0,group);pass.draw(6,1,0,slot);}}
+      if(actionVisible){pass.setBindGroup(0,mode?fullAction:studioClockCompositeGroup);pass.draw(6,1,0,actionIndex);}
+      pass.end();encoder.copyTextureToBuffer({texture:target},{buffer:read,offset:mode*length,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);
+    }
+    const frame=audit.frameCount,phase=audit.mosaicStream?.phase,clip=[...studioClip],glows=audit.streamEmission?.active||0;
+    queueMicrotask(async()=>{
+      try{
+        await read.mapAsync(GPUMapMode.READ);const bytes=new Uint8Array(read.getMappedRange());let differences=0,nonzero=0;
+        for(let y=0;y<height;y++)for(let x=0;x<width*4;x++){const i=y*stride+x;differences+=bytes[i]!==bytes[i+length];nonzero+=bytes[i+length]!==0;}
+        apexClipReceipts.push({frame,phase,clip,glows,width,height,bytes:width*height*4,differences,nonzero});
+        if(differences||!nonzero)apexClipFailed=true;
+      }catch(error){apexClipFailed=true;apexClipReceipts.push({error:String(error)});}
+      finally{read.destroy();target.destroy();full.destroy();apexClipPending=false;audit.apexClipProof={failed:apexClipFailed,receipts:[...apexClipReceipts]};if(apexClipFailed)requestRender();}
+    });
+  }
+  function render(){`);
  // Candidate-only MRT. No joint render on a distinct lattice, split
  // reference resources, or a continuous renderer.
  s=once(s,'  let baseGlassSource="",initialOpticsLinked=false;',`  let baseGlassSource="",initialOpticsLinked=false;
@@ -389,6 +555,13 @@ export function optimizeApexHost(root){
   engine={rebuild,render,renderAuthOnly,flushResize,dispose,device,ensureOptics:optics.ensure,canReuseStaticAuthBackdrop};`);
  writeFileSync(renderer,s);
 
+ const emissionPath=join(assets,"home-dashboard/dashboard-studio-logo-emission.js");
+ let clipSource=readFileSync(emissionPath,"utf8");
+ clipSource=once(clipSource,"studioLogoUnderlayClip({rect,dismiss,dpr,viewport,source})","studioLogoUnderlayClip({rect,dismiss,dpr,viewport,source,nativeLattice=false})");
+ clipSource=once(clipSource,"if([sw*dpr/(2*vw),sh*dpr/(2*vh)].some(v=>v<.99||v>1.01))return null;","if(nativeLattice?(sw!==vw||sh!==vh):[sw*dpr/(2*vw),sh*dpr/(2*vh)].some(v=>v<.99||v>1.01))return null;");
+ clipSource=once(clipSource,"const pad=68*dpr+4;","const pad=nativeLattice?70*dpr+8:68*dpr+4;");
+ clipSource=once(clipSource,"...input.viewport,...input.source];","...input.viewport,...input.source,Boolean(input.nativeLattice)];");
+ writeFileSync(emissionPath,clipSource);
  const entry=join(assets,"public-projects-entry.js");
  s=readFileSync(entry,"utf8");
  s=once(s,`const preparedArtwork=new Map();`,`const preparedArtwork=new Map();

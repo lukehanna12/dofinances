@@ -103,7 +103,7 @@ async ({from,to,action})=>{
      if(settled()&&firstComplete!==null){
        await b.queue.onSubmittedWorkDone();
        const sorted=intervals.slice().sort((x,y)=>x-y),p=n=>sorted.length?sorted[Math.max(0,Math.ceil(n*sorted.length)-1)]:null;
-       return {from:from.id,to:to.id,action,method,preparationMs,firstFeedbackMs:firstFeedback,firstDestinationMountMs:firstMount,firstDestinationSubmitMs:firstSubmit,firstDestinationCompleteMs:firstComplete,settledMs:now()-start,frameP50Ms:p(.5),frameP95Ms:p(.95),frameP99Ms:p(.99),maxFrameMs:p(1),rafIntervals:intervals,renderedFrames:a.frameCount-frame,submissions:b.submits-submits,documentIdentity:doc,optics:a.activeOptics,kernel:a.apexLP26?.kernelVariant??null};
+       return {from:from.id,to:to.id,action,method,preparationMs,firstFeedbackMs:firstFeedback,firstDestinationMountMs:firstMount,firstDestinationSubmitMs:firstSubmit,firstDestinationCompleteMs:firstComplete,settledMs:now()-start,frameP50Ms:p(.5),frameP95Ms:p(.95),frameP99Ms:p(.99),maxFrameMs:p(1),rafIntervals:intervals,renderedFrames:a.frameCount-frame,submissions:b.submits-submits,documentIdentity:doc,optics:a.activeOptics,kernel:a.apexLP26?.kernelVariant??null,packageVersion:a.apexLP26?.version??null,packageCommit:a.apexLP26?.sourceCommit??null};
      }
      if(now()-start>20000)throw Error("Transition timeout "+JSON.stringify({from:from.id,to:to.id,action,state:state(),eligible:eligible(),firstFeedback,firstMount,firstSubmit,firstComplete,router:route(),audit:a}).slice(0,4500));
    }
