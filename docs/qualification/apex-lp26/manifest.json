@@ -1,5 +1,17 @@
 [
   {
+    "file": "document-desktop.json.gz",
+    "sha256": "e05f41715ccc1c9e74489133cdb8e939f20d1add862477231d3bc11192c49ca3",
+    "uncompressedSHA256": "5343e7159978c1821b35acf6becbe186068a6ed864bde03f1554d971aac96b3c",
+    "bytes": 7884
+  },
+  {
+    "file": "document-phone.json.gz",
+    "sha256": "baaa23bad13c1eefea7b990e55a30b7ebf4f95a1500e4c64181a2842711fc56d",
+    "uncompressedSHA256": "a8dd65325f561a645731ce5be082953d5b3575b7e4aa45136eccdd34c7f699a3",
+    "bytes": 7855
+  },
+  {
     "file": "full-desktop.json.gz",
     "sha256": "71779fa74006321772e19fad0cd6d80a3d986c2bbf775291c3a3a435dff15117",
     "uncompressedSHA256": "1c6fb2addc1a8569874c157d9f2a811bc8cb4a39bb1b09d1764bdfe97cbda85f",
@@ -13,9 +25,9 @@
   },
   {
     "file": "hardware-report.json.gz",
-    "sha256": "0d6e9087975b79bebd48b7364b11e87c2aca2f4b99606a039757f98eb72fb978",
-    "uncompressedSHA256": "9a1985e0211d815f8db2e98666fd47ed0785cd78633c3a071b46068b9b9825d2",
-    "bytes": 544172
+    "sha256": "de3d38398d2182da3e3929705e5dc86a6ff6a288389e100ee5e00917635c48ff",
+    "uncompressedSHA256": "9f54f3649f323d694fe6c5b73aca657a42ba85f525a2360723fcb2c18e938e06",
+    "bytes": 544242
   },
   {
     "file": "joint-desktop-home.json.gz",
@@ -108,6 +120,30 @@
     "bytes": 131438
   },
   {
+    "file": "parity-guarded-desktop-home.json.gz",
+    "sha256": "1b214ae40c1f1bb9aa7810483ec6c502a1ccf25482ffb36e4b8d7359e564109b",
+    "uncompressedSHA256": "4f0cb876794c1ce1bbf2419e980c74003eaeb8a5ba5df54cc1ccb506734d749c",
+    "bytes": 7526
+  },
+  {
+    "file": "parity-guarded-desktop-signin.json.gz",
+    "sha256": "f12082adc2bbd5552bd0f3b3acf97a2a1604231c3f5d535ced9fdc50a092e581",
+    "uncompressedSHA256": "f36e1337f1cc5976473ddf4ada6097d64685a7e3f45936c1e9f4bf9af82855d7",
+    "bytes": 5042
+  },
+  {
+    "file": "parity-guarded-phone-home.json.gz",
+    "sha256": "882c90d0de413e5260e17372b9aaeb2a583bfae1305b8fd4d1ea9e11ea1bbad2",
+    "uncompressedSHA256": "670d9e2041dbad2459e0454051fea49bfec9b34fcbc49704ae2f1df90e0a9178",
+    "bytes": 8024
+  },
+  {
+    "file": "parity-guarded-phone-signin.json.gz",
+    "sha256": "488821df5f7ab4300fd80d70c1c013f48d9fb55c36082faa640f1f8862cecb07",
+    "uncompressedSHA256": "e4cf695243ac82383a36e9dc256788bfb8e758ee81d71fb9ae7c3be0dada60b4",
+    "bytes": 5284
+  },
+  {
     "file": "parity-home.json.gz",
     "sha256": "f80c61214369ab97d1f5735a43a5e2b1445c4e84aec7a595c31bed9545e54b8c",
     "uncompressedSHA256": "b9bc8ca01d617afd8f22878e68cc447352d2122c20d3a3fd86501024278b43f5",
@@ -178,6 +214,12 @@
     "sha256": "dbb643f68db6d521192a43f162414f7cc43937562c66809eff117651ee539dec",
     "uncompressedSHA256": "08f96b14713c8354c7dacbaf8d543abf7e08dc3715ee8ad32b157c33abdb3722",
     "bytes": 579521
+  },
+  {
+    "file": "split-phone.json.gz",
+    "sha256": "5a4273dd22dc813241ea99386eab11b8f6d519b037d18f060a4d1fcb2c30df23",
+    "uncompressedSHA256": "ef19bf24c7a264b3ee9354c80282f948b961be08b22df18f09a87df127f12ffd",
+    "bytes": 596724
   },
   {
     "file": "transition-auth-pilot.json.gz",

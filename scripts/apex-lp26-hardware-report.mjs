@@ -47,8 +47,10 @@ const candidateKernels=[...new Set(perf.flatMap(r=>r.results.filter(s=>s.variant
 const exactCoverage=parityCells.filter(r=>r.variant===candidateKernels[0]&&r.ok);
 const exactPass=candidateKernels.length===1&&["desktop","phone"].every(p=>routes.every(r=>exactCoverage.some(c=>c.profile===p&&c.route===r.id)));
 const failures=receipts.flatMap(r=>r.failures||[]);
-const admitted=exactPass&&complete(pCells)&&complete(tCells)&&!pRegression.length&&!tRegression.length&&!failures.length;
-const summary={admitted,package:perf.flatMap(r=>r.results).find(r=>r.variant==="candidate")?.startup.lp26?.version,candidateKernels,performanceSamples:perf.reduce((s,r)=>s+r.results.length,0),transitionSamples:transition.reduce((s,r)=>s+r.records.length,0),performanceCells:pCells.length,transitionCells:tCells.length,completePerformance:complete(pCells),completeTransitions:complete(tCells),performanceRegressions:pRegression.length,transitionRegressions:tRegression.length,parity,exactPass,failures};
+const transitionKernels=[...new Set(transition.flatMap(r=>r.records.filter(s=>s.variant==="candidate").map(s=>s.kernel)))];
+const sameKernel=transitionKernels.length===1&&transitionKernels[0]===candidateKernels[0]&&typeof candidateKernels[0]==="string";
+const admitted=exactPass&&sameKernel&&complete(pCells)&&complete(tCells)&&!pRegression.length&&!tRegression.length&&!failures.length;
+const summary={admitted,package:perf.flatMap(r=>r.results).find(r=>r.variant==="candidate")?.startup.lp26?.version,candidateKernels,transitionKernels,sameKernel,performanceSamples:perf.reduce((s,r)=>s+r.results.length,0),transitionSamples:transition.reduce((s,r)=>s+r.records.length,0),performanceCells:pCells.length,transitionCells:tCells.length,completePerformance:complete(pCells),completeTransitions:complete(tCells),performanceRegressions:pRegression.length,transitionRegressions:tRegression.length,parity,exactPass,failures};
 writeFileSync(output,JSON.stringify({summary,performance:pCells,transitions:tCells,performanceRegressions:pRegression,transitionRegressions:tRegression},null,2)+"\n");
 console.log(JSON.stringify(summary,null,2));
 if(process.env.APEX_REQUIRE_ADMISSION==="1")assert.ok(admitted,"Apex LP26 release not admitted");

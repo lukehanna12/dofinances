@@ -18,3 +18,11 @@ Measurements used an Apple M2 GPU, Chrome 158, with hardware WebGPU, native f16 
 Compressed JSON preserves raw receipts. Manifest records compressed and original SHA256. Decompress with gzip -dc. No production integration, no claim of equality to legacy optics, and no claim of dynamic-animation byte equivalence. The exact-output reference for optimization is the unoptimized LP26 candidate.
 
 Remaining: remove rejected experiments from any proposed production package; optimize GPU execution (particularly desktop Home/gallery and mobile auth); repeat all route and transition measurements with the same final artifact and positive feedback clock; prove dynamic parity and complete the release gate before deployment. Account verification/reset tokenless startup is separate from the 19 glass screens.
+
+## Additional rejected variant and document coverage
+
+The original split candidate failed visible Home/gallery startup on the unfilterable current-pixel glyph texture. Changing its shared layout to unfilterable-float for that binding and restricting specialized draws to mosaic indices restored stationary sign-in equality, but Home stationary byte equality failed on both profiles. This corrected experiment is also rejected; its source changes were reverted and four parity-guarded receipts preserve the negative results. The original split-phone timing receipt is included.
+
+Tokenless verify and reset document startup was measured independently on both profiles with eight baseline/candidate cold/warm samples per profile and no execution failures. Neither credential submission nor account mutation occurred.
+
+The strict report additionally rejects missing or mismatched transition-kernel identity. The initial transition sweep predates this field and cannot be used for admission. The full desktop/phone sweeps used the baseline renderer geometry path on both sides; continuous mode was not qualified (continuous icon catalog startup fallback).
