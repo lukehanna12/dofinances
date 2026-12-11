@@ -1,350 +1,688 @@
 [
   {
+    "file": "card-phone-signin.json.gz",
+    "sha256": "4e05eab1d1b9f3ae49de336791cbc164b6a18c736ff694bec7763c2da0badabf",
+    "uncompressedSHA256": "57cd256a79c83772bc855ffcb18cfc2872239d9be216ff5334cbadda363b83c6",
+    "bytes": 6908,
+    "uncompressedBytes": 65978
+  },
+  {
+    "file": "card-proof-phone-signin-v2.json.gz",
+    "sha256": "a0ddef0c165e0bba61f4e160c9511291c83bbb75b20c481c455e3b77b6bde308",
+    "uncompressedSHA256": "19054855a294a43d3a11d23150f091fac289b6001cdfa4dc351239d6518e6d31",
+    "bytes": 672,
+    "uncompressedBytes": 2886
+  },
+  {
+    "file": "card-proof-phone-signin.json.gz",
+    "sha256": "78625370d8ea0c8402933616fad0f5792b54e6d55b2c7e6ed92ae4e474b3ae25",
+    "uncompressedSHA256": "a8f7a0fbbc5ffac60d77ba1d6bdbed53eb09fa39b2300141569dce2111ed6f87",
+    "bytes": 679,
+    "uncompressedBytes": 3056
+  },
+  {
+    "file": "card-proof-phone-signup.json.gz",
+    "sha256": "b335c26a23054c6454c9de9cb296bd8f77c9d1d1a3a57263c2a2e6ea89c1c85b",
+    "uncompressedSHA256": "32af1d72b57a842e6b171b60417447082f1c7398a62f590b64c7001ab2cb6fd0",
+    "bytes": 681,
+    "uncompressedBytes": 3055
+  },
+  {
     "file": "clip-desktop.json.gz",
     "sha256": "2e33b3616cd55d4b6ef2b26456f4459e25af8eb6d416525dc7948a0df87870bf",
     "uncompressedSHA256": "00b423ed943212f26dcfb32401e7a67bbd78735bd0097f28821b7fde986e98f7",
-    "bytes": 9617
+    "bytes": 9617,
+    "uncompressedBytes": 101364
   },
   {
     "file": "clip-phone.json.gz",
     "sha256": "d029c17b07847f463470c57f4d1d917eeba11bbcb78ece960eeafaeb102dbac2",
     "uncompressedSHA256": "2752ed1d99f84f0b873cf7f7fcac0b8457692fc2445a205c4b1caa378e5785ee",
-    "bytes": 9657
+    "bytes": 9657,
+    "uncompressedBytes": 101613
   },
   {
     "file": "clip-proof-desktop.json.gz",
     "sha256": "36924f266eb13d0d18befacc3a4897aca09f7093030ebbb342f4c12171993fb3",
     "uncompressedSHA256": "5211517cf5783ead242d56aeda3c4843d071c695d56c80320d056cf881e42e63",
-    "bytes": 2025
+    "bytes": 2025,
+    "uncompressedBytes": 23451
   },
   {
     "file": "clip-proof-phone.json.gz",
     "sha256": "be1c2d4f52c174d98d19b9ec3f99d3755b95fafae8449b266835d9ae849fc0ef",
     "uncompressedSHA256": "d2e6e48a0c0239c575f9c9f5642f96fb216a4f97bee5b2f82363af2ae8b06293",
-    "bytes": 1905
+    "bytes": 1905,
+    "uncompressedBytes": 19831
+  },
+  {
+    "file": "dims-desktop.json.gz",
+    "sha256": "d9f981d5dea155f4c61bb69b52b82921afe0f29f28692058bb4473840a9a5bf7",
+    "uncompressedSHA256": "b342ab167ae6427b59e2d50332de3f16d31e63d216de522f89eac3b92d1f45bf",
+    "bytes": 9710,
+    "uncompressedBytes": 102109
   },
   {
     "file": "document-desktop.json.gz",
     "sha256": "e05f41715ccc1c9e74489133cdb8e939f20d1add862477231d3bc11192c49ca3",
     "uncompressedSHA256": "5343e7159978c1821b35acf6becbe186068a6ed864bde03f1554d971aac96b3c",
-    "bytes": 7884
+    "bytes": 959,
+    "uncompressedBytes": 7884
   },
   {
     "file": "document-phone.json.gz",
     "sha256": "baaa23bad13c1eefea7b990e55a30b7ebf4f95a1500e4c64181a2842711fc56d",
     "uncompressedSHA256": "a8dd65325f561a645731ce5be082953d5b3575b7e4aa45136eccdd34c7f699a3",
-    "bytes": 7855
+    "bytes": 969,
+    "uncompressedBytes": 7855
   },
   {
     "file": "fetch-desktop.json.gz",
     "sha256": "a9a478940d1260d659ede1557621c0d578af339ba9c21ace2e855144e02782aa",
     "uncompressedSHA256": "46ec98b13467fd4b0b6fce733d2c0a7c888a65b95bc710cd4a0fe7de33be0367",
-    "bytes": 17489
+    "bytes": 17489,
+    "uncompressedBytes": 204212
+  },
+  {
+    "file": "form-proof-phone-signin.json.gz",
+    "sha256": "e523c014424a094c327ed4611db7d610b24c7702a0c72aa4978eec74271bd9b9",
+    "uncompressedSHA256": "3b3a372bb2824c1dfa7d933e13dd09bd15072d9a76b9d13e5258f6b4ea03681b",
+    "bytes": 687,
+    "uncompressedBytes": 2246
   },
   {
     "file": "full-desktop.json.gz",
     "sha256": "71779fa74006321772e19fad0cd6d80a3d986c2bbf775291c3a3a435dff15117",
     "uncompressedSHA256": "1c6fb2addc1a8569874c157d9f2a811bc8cb4a39bb1b09d1764bdfe97cbda85f",
-    "bytes": 415861
+    "bytes": 22334,
+    "uncompressedBytes": 415861
   },
   {
     "file": "full-phone.json.gz",
     "sha256": "6815f723737002aa6c8815d28944101aee3d2c6c7c36484188848bc75d0d303e",
     "uncompressedSHA256": "494c1146ed3b5cfda08dd4c9b96ab0e1786f52ecb2b9be2b679f20224d6556e1",
-    "bytes": 401968
+    "bytes": 21969,
+    "uncompressedBytes": 401968
   },
   {
     "file": "hardware-report.json.gz",
     "sha256": "de3d38398d2182da3e3929705e5dc86a6ff6a288389e100ee5e00917635c48ff",
     "uncompressedSHA256": "9f54f3649f323d694fe6c5b73aca657a42ba85f525a2360723fcb2c18e938e06",
-    "bytes": 544242
+    "bytes": 41046,
+    "uncompressedBytes": 544242
+  },
+  {
+    "file": "hybrid-hardware-report.json.gz",
+    "sha256": "924bb8646a18b6dbee4e7631b8706b7edf7d99fe48f86d50eb57c7572f3b156d",
+    "uncompressedSHA256": "e3569c298d22e7d40fe9c589c50dd99748cc4b83061a53176f42e1c12b2fbf7b",
+    "bytes": 5620,
+    "uncompressedBytes": 271519
+  },
+  {
+    "file": "hybrid-phone-routes.json.gz",
+    "sha256": "a7d9077892697ca2d2b2d264358e5362904e9bf7563734ea0813f83865d4a814",
+    "uncompressedSHA256": "4678d10988f590b81d301b13d08b65d89c4eb5003ea1c8b5d41c6a0e890810d5",
+    "bytes": 15988,
+    "uncompressedBytes": 185458
+  },
+  {
+    "file": "hybrid-proof-desktop-home.json.gz",
+    "sha256": "81c8c9d7876f36cfcb327290603af64310724a3a2499aadd96af54d76437f615",
+    "uncompressedSHA256": "d07061b8ba98751cf663362856e9cd731496cb56684e9f319c9bfa4e239053ef",
+    "bytes": 1473,
+    "uncompressedBytes": 17468
+  },
+  {
+    "file": "hybrid-proof-desktop-projects-final.json.gz",
+    "sha256": "b8f60c991978e5d901dff5864b8a5e3e8635fde93119984f403e5d59252502af",
+    "uncompressedSHA256": "fc45c0432cad9b5a24120ce05b4fcb9f0fabcbd33cc970cf8fb148e3fba8c90a",
+    "bytes": 1061,
+    "uncompressedBytes": 7638
+  },
+  {
+    "file": "hybrid-proof-desktop-projects.json.gz",
+    "sha256": "81c20262abb95f014c35b9f6cc727d34ae9faf241b22d6a4da9cb88e8b12e898",
+    "uncompressedSHA256": "aeb5a88a5c477fc098d38855f865c9c9e9ea5159ca61b0f3a3468a0919085819",
+    "bytes": 1067,
+    "uncompressedBytes": 7629
+  },
+  {
+    "file": "hybrid-proof-desktop-signin.json.gz",
+    "sha256": "3d468d4bdd18af0804484d757ffc99e13d83cb1ccefd9899b8f2eaa83d993124",
+    "uncompressedSHA256": "e5a05843504e17ea9d76be06c87711cfb48748156ddefc8eedab6d817f4eb055",
+    "bytes": 745,
+    "uncompressedBytes": 5403
+  },
+  {
+    "file": "hybrid-proof-desktop-signup.json.gz",
+    "sha256": "bbca6fdf7767f1ae505ee9d82d60b10b32bcff46f460bbea266179fc4a96e349",
+    "uncompressedSHA256": "a2692561a70ad643e631100142e38a1d22e9e51981c1870429b4b6dbc5ab01b4",
+    "bytes": 741,
+    "uncompressedBytes": 5404
+  },
+  {
+    "file": "hybrid-proof-phone-home.json.gz",
+    "sha256": "2636b825b8dacc494d3742a547b7ad5e0a243eeeb800900cf44cf79cd84c4320",
+    "uncompressedSHA256": "289d84c23c50cb251f392b5c13884710025c7a0495b7d784c34887dd110ba36c",
+    "bytes": 1421,
+    "uncompressedBytes": 17181
+  },
+  {
+    "file": "hybrid-proof-phone-projects.json.gz",
+    "sha256": "a1d4807039b56df8ab3af2639dcbe8b14120531156ccc2096225850e1c76a20f",
+    "uncompressedSHA256": "7291447809207a0a42e9e181ff28fdfdabc2ca29eed4fd8f9019b51c7ab95c6d",
+    "bytes": 1057,
+    "uncompressedBytes": 7701
+  },
+  {
+    "file": "hybrid-proof-phone-signin.json.gz",
+    "sha256": "6fcfcd67174831bbd1432d054cf2523fede54a05cadd78b40e8e662316a9dc0b",
+    "uncompressedSHA256": "267d4e0308dd3de55dd82019c6a199706a1036f0bf48f19e8bc6f7f4dd170e4f",
+    "bytes": 749,
+    "uncompressedBytes": 5476
+  },
+  {
+    "file": "hybrid-proof-phone-signup.json.gz",
+    "sha256": "7d95d23e1dff7b11f3485f2f22fec0253a6e9c2e980196f94ff50a51ebab5b55",
+    "uncompressedSHA256": "fdeb3a1f5b0044644e1283009432f243cbbc66d455568cf3a9c0e205a97d79c0",
+    "bytes": 774,
+    "uncompressedBytes": 5475
   },
   {
     "file": "joint-desktop-home.json.gz",
     "sha256": "59793199dbf2f3442e0dc4b9ab39103e2023cee87f8244b81245f633326c385c",
     "uncompressedSHA256": "b64edd98115a4e331be8479266037b6bfd4d0f13610454e9775b9ef29629aab4",
-    "bytes": 114085
+    "bytes": 12038,
+    "uncompressedBytes": 114085
   },
   {
     "file": "joint-desktop-projects.json.gz",
     "sha256": "45c6c912694027c1d36e5310405861fcc2cff6956447e2bcbb3ee471ecd25721",
     "uncompressedSHA256": "c5326c488f96ba4b27275bc30b7b992872d00c9dda6490844f7c17a6b037dcf2",
-    "bytes": 38965
+    "bytes": 4390,
+    "uncompressedBytes": 38965
   },
   {
     "file": "joint-desktop-signin.json.gz",
     "sha256": "424387c0002a20470497f1138cd8de64d22a56208cb7b9c7826bf258ad5e30c9",
     "uncompressedSHA256": "92af56c5b0d773968530e2db520809a2f264957cb142645617a98e3b7be0b97b",
-    "bytes": 82895
+    "bytes": 8161,
+    "uncompressedBytes": 82895
   },
   {
     "file": "joint-desktop-signup.json.gz",
     "sha256": "84b950c592a9cd259c22982f4f672229bc961ce46cea498d67e852be3d14c833",
     "uncompressedSHA256": "2bcddc6d7d38f0a9203fefb199c453bbfc743d39a9ff2afee8e2bffbbc94365d",
-    "bytes": 87884
+    "bytes": 8486,
+    "uncompressedBytes": 87884
   },
   {
     "file": "joint-desktop-terminal-scalars.json.gz",
     "sha256": "e16cdff629e02794663bd70dcfc43aeb12c06ef167ccc567d6ddbf0be3776b02",
     "uncompressedSHA256": "b257836489e382a6b6f198f2c1cd0c792a36ef0c3112a5fcceacc363e49b17f4",
-    "bytes": 181509
+    "bytes": 16249,
+    "uncompressedBytes": 181509
+  },
+  {
+    "file": "joint-emission-desktop-home.json.gz",
+    "sha256": "c2ab260b27f773db328ba0ec81084efba6b036f0656e1d21adc88eaba23e43f6",
+    "uncompressedSHA256": "77b9f43366be0264f4ce6dc82b660397bf873740b24912a6e2cb3c49ca0bc3c7",
+    "bytes": 9650,
+    "uncompressedBytes": 101571
+  },
+  {
+    "file": "joint-emission-phone-home.json.gz",
+    "sha256": "1ba50bb03cb31a5c48ea52fe31a50534fcea226484496fa249f3695a5857196c",
+    "uncompressedSHA256": "61e117885da4b83947951e7ebcfb63fbf1fc3dc502eec91306aa32f958639ea0",
+    "bytes": 8216,
+    "uncompressedBytes": 81463
+  },
+  {
+    "file": "joint-emission-proof-desktop-v2.json.gz",
+    "sha256": "41fefb1bc82cf765553cb4d297e49a28262f1d563f6b064fd7d8e8a0ba0cb57c",
+    "uncompressedSHA256": "b2c2edf05d6d08337076866a876998f701bb383fd1a253ad7bd864abe78a6d7a",
+    "bytes": 1512,
+    "uncompressedBytes": 18084
+  },
+  {
+    "file": "joint-emission-proof-desktop.json.gz",
+    "sha256": "169718a1cfa1c55db4678599a6e539ae44e7406e2cedef77e75dce74c784d3ee",
+    "uncompressedSHA256": "d7854a12db2bf5c8944017cd4e816e6b8e5d331cada66654419823815dfb6ce5",
+    "bytes": 532,
+    "uncompressedBytes": 1226
+  },
+  {
+    "file": "joint-emission-proof-phone.json.gz",
+    "sha256": "6a389cff94f8eb76cababd92ad9363449dabba7b403833f804d05d7f7aedef97",
+    "uncompressedSHA256": "2b3e6bf6fed67cc10f4a7272296331707b0e78b512ab7c15bf7a837f56781600",
+    "bytes": 1418,
+    "uncompressedBytes": 17166
   },
   {
     "file": "joint-phone-home.json.gz",
     "sha256": "34d16582395f8eb3b34afead89541367dcd10aa4b4941cf3a86cbf49030ef635",
     "uncompressedSHA256": "e0c84e34b366541eab44de750bf4c1cd709de033f4927a4963c1c63c248fe5c4",
-    "bytes": 100622
+    "bytes": 9533,
+    "uncompressedBytes": 100622
   },
   {
     "file": "joint-phone-projects.json.gz",
     "sha256": "301e9e6b775fb0982ba6f3dbbc8294d0f0e458436748b627b38a6f5a760c55af",
     "uncompressedSHA256": "125cc88f89fef51cf25a2e09b99e33009637b01ea48f4fe2b4fd088746878b80",
-    "bytes": 53678
+    "bytes": 5422,
+    "uncompressedBytes": 53678
   },
   {
     "file": "joint-phone-signin.json.gz",
     "sha256": "5f1623b49baf46eee5446101d44c62dd5759d74886ec4a249a775ed0b808375f",
     "uncompressedSHA256": "e5a4a741cc84e82b4ccef4fcf70288db2c8d8021a1366790d7ad51146a7f6281",
-    "bytes": 83558
+    "bytes": 8293,
+    "uncompressedBytes": 83558
   },
   {
     "file": "joint-phone-signup.json.gz",
     "sha256": "07082f7d617870cda92d945b798e245edd0daadce2a26cb5fbe65fa592e0b366",
     "uncompressedSHA256": "7c8ccee3b8dfec7d230f6893e7b078d28ca273ec040538ad0f83e5a8a3bf53d3",
-    "bytes": 70794
+    "bytes": 7089,
+    "uncompressedBytes": 70794
   },
   {
     "file": "joint-phone-terminal-scalars.json.gz",
     "sha256": "9dc264acdad14d04c73eb7f11541947a39a90dc34497f19e0a64b9ef20031456",
     "uncompressedSHA256": "c76c353c77897e57b4b011c748b0d899cb4aff1296c1f86d323242deed4f6fed",
-    "bytes": 192001
+    "bytes": 17099,
+    "uncompressedBytes": 192001
+  },
+  {
+    "file": "jrc-desktop-home.json.gz",
+    "sha256": "efc480d72356b989cd142088ade0e10ec7d74fc95f867fb68956f2e1079fa583",
+    "uncompressedSHA256": "ed1d20345d19e5688760e76c52302017fc69634033bd6a9ef4fb54d40964c16d",
+    "bytes": 10427,
+    "uncompressedBytes": 111963
+  },
+  {
+    "file": "matched-desktop-home.json.gz",
+    "sha256": "dd7da66fb0ea91db417dac678d47b7372168ee25c101c194b26eba45e4e746b2",
+    "uncompressedSHA256": "fde3a371aef5165b7ed5f32f6a543ba2f55bd709480898e191940c1c80ba875b",
+    "bytes": 8649,
+    "uncompressedBytes": 105929
+  },
+  {
+    "file": "matched-phone-home.json.gz",
+    "sha256": "fb8a39cb8ee4f93ee315c5a32dd1fafeca0117511546b8e3783c7f3bb70761bb",
+    "uncompressedSHA256": "f9885a21bca7836760366c5f1c5a2e1554eed93bef6df67f67a096eb92d8f680",
+    "bytes": 8769,
+    "uncompressedBytes": 105953
+  },
+  {
+    "file": "matched-phone-signin.json.gz",
+    "sha256": "d23e4bfcda68bf1660813c1868a9beaf250f93003dc1d3816867f349d5bac7ab",
+    "uncompressedSHA256": "98101fdbee9ca8a53a56d84d4ddcd03e218c0afe989fa2c5e3d770aef4ce9b67",
+    "bytes": 6047,
+    "uncompressedBytes": 69662
+  },
+  {
+    "file": "matrix-desktop.json.gz",
+    "sha256": "79eb68f4a14c95255942f20ba66f8c7a77947240890d3694e07760a73e3718cb",
+    "uncompressedSHA256": "8b91bfc179d513c27b4f3e772fc17174ecbec3a35684fb92c3a9ae467d5ebd74",
+    "bytes": 9598,
+    "uncompressedBytes": 101400
   },
   {
     "file": "occlusion-desktop.json.gz",
     "sha256": "75e46d7c645ae8453a7548b1b2d4ab14f89b106138dfa70e507d06c554888d77",
     "uncompressedSHA256": "32f78984a3ea3145d1dee662bca61921f75d05ccec808b96b2749add2b1153c1",
-    "bytes": 658279
+    "bytes": 56143,
+    "uncompressedBytes": 658279
   },
   {
     "file": "occlusion-phone.json.gz",
     "sha256": "b69cac04b2cd807403a5f1d36b29d85990d2392a4a557e12f5bcbba5c855d45f",
     "uncompressedSHA256": "88e5fa7a608c91407cce642b4d4c1a1340ab0bbb95a83b7c5b2ac1fa1739faac",
-    "bytes": 635968
+    "bytes": 52964,
+    "uncompressedBytes": 635968
   },
   {
     "file": "optimized-desktop.json.gz",
     "sha256": "78b173c132ad6a6049c28146bfd7f8807eb8301f2f7d413172003691ccba14a3",
     "uncompressedSHA256": "3fae502500d70e800ae07d448d1b7c86f8df873bf3109b9cd9ef033a287fb63f",
-    "bytes": 2982293
+    "bytes": 245071,
+    "uncompressedBytes": 2982293
   },
   {
     "file": "optimized-phone.json.gz",
     "sha256": "6efa0002d963ee2caad46f3a051c1c7c764dd38e6f6c74f539ec38d3874c8a85",
     "uncompressedSHA256": "e1222240c949a55f6ff8a0b47ad8c4f82ac60a5e1f3608593051199473161964",
-    "bytes": 3133752
+    "bytes": 255746,
+    "uncompressedBytes": 3133752
   },
   {
     "file": "parity-apex-only-phone-bootscript.json.gz",
     "sha256": "da5e3dcc8e5dfad880675f0bf784501b83c1096304780a3231bbcecf58db4144",
     "uncompressedSHA256": "d8b5f7cb4187b54906f24c224d59e6ce5d0f0a59cda6b7cd0b7c9f4f8ee1b10a",
-    "bytes": 1002
+    "bytes": 1002,
+    "uncompressedBytes": 7940
   },
   {
     "file": "parity-apex-only-phone-home.json.gz",
     "sha256": "39e53e76945c557af71fae54424c3214a2198f16fe16fc42c9bca0f90644a7fd",
     "uncompressedSHA256": "fdbb47f053099e1a32d7f9c73aecc2194bfee14581e6b89317edabecc57153a5",
-    "bytes": 990
+    "bytes": 990,
+    "uncompressedBytes": 7969
   },
   {
     "file": "parity-apex-only-phone-signin.json.gz",
     "sha256": "05b509188a985f4bf3b1f5d925c5ecd93b20119ee17fa713dbad379df4cd182c",
     "uncompressedSHA256": "05a14b94d8e5ccce222cf6772bd81563d8d1f7706c486e956a60f39d3a13cfbf",
-    "bytes": 906
+    "bytes": 906,
+    "uncompressedBytes": 5275
   },
   {
     "file": "parity-desktop.json.gz",
     "sha256": "ea398e2a895751b38b8b356e0579cf69ebcedb39d15c7ac708477aefb7a90358",
     "uncompressedSHA256": "78acc936627929e672a387696c6f74dc9e3c8bc02efc6d5704801fa215e42108",
-    "bytes": 131438
+    "bytes": 2448,
+    "uncompressedBytes": 131438
+  },
+  {
+    "file": "parity-dims-control-phone-home.json.gz",
+    "sha256": "90fcc5cf35c799fb5167c2af73d9ac3787e64ff9557a8dc37dc2943d5d7191be",
+    "uncompressedSHA256": "64ed5dbd36b5be8754004f7493802c2beab124a8fa42fb77bf68eb0b0ff177ad",
+    "bytes": 1172,
+    "uncompressedBytes": 23722
+  },
+  {
+    "file": "parity-direct-desktop-home.json.gz",
+    "sha256": "984df38e38bc8786cab455b6b02078c7bcc88ed19ccea0c8ed6c0d36c678fc86",
+    "uncompressedSHA256": "67911d38543b7296fb37ed1e2d82455aa276225720e1bd6d675483cde3cd67f2",
+    "bytes": 1131,
+    "uncompressedBytes": 22260
+  },
+  {
+    "file": "parity-direct-phone-bootscript.json.gz",
+    "sha256": "b22a2254a1307b6631f2abd4a68ae7ba28ef030e67e6547c6d1177064db7cda2",
+    "uncompressedSHA256": "42f375a4dcaee4bfb6120aec4f7c9cfc7163e3c6c1c9dc57b8112bb63aa17271",
+    "bytes": 1172,
+    "uncompressedBytes": 23647
+  },
+  {
+    "file": "parity-direct-phone-home.json.gz",
+    "sha256": "38315bd5a93a273dd93d38113bff72926449014cbce35c63af3495f926a08c1c",
+    "uncompressedSHA256": "13c92137f8a4e2f0be5647104e4874f6104f202f690ffb899426aab507f54302",
+    "bytes": 1174,
+    "uncompressedBytes": 23736
+  },
+  {
+    "file": "parity-direct-phone-signin.json.gz",
+    "sha256": "bc571870a77e2f170ff4ffe74c3c7dcf98ee7eb40bf51c76dc26605c0c4e587a",
+    "uncompressedSHA256": "e8192052d60081c1319fb9e2c1de0768f03250159dbf7631bb8db298b0125e4b",
+    "bytes": 1039,
+    "uncompressedBytes": 15655
+  },
+  {
+    "file": "parity-endpoints-phone-home.json.gz",
+    "sha256": "5b75d2a2f0403906b7421e5b392403e9e2902f15d193a7313f8ae6a78f07da69",
+    "uncompressedSHA256": "e70e041773ae8c0d220e5fb705c933b35c438db7a3c4aced23ca375482da2d7a",
+    "bytes": 1174,
+    "uncompressedBytes": 23742
   },
   {
     "file": "parity-fetch-desktop-home.json.gz",
     "sha256": "13306030f61373ed61addc0afb66f5cf7ef7964d5d43462c5877e57c0ecd6f8a",
     "uncompressedSHA256": "b85395c3140e6f22e1371d6813974955af564440e708a29a53a1d0c03356dd7c",
-    "bytes": 1057
+    "bytes": 1057,
+    "uncompressedBytes": 14878
   },
   {
     "file": "parity-fetch-desktop-signin.json.gz",
     "sha256": "cd4a15467165a9e337f7e5ce59fd6d8cbf5a35bb322fccee1a1cfbcdcf239e6e",
     "uncompressedSHA256": "5883dda477c30f167ef5d779b854b74d236a423598123127988d5dab4725a294",
-    "bytes": 973
+    "bytes": 973,
+    "uncompressedBytes": 9988
   },
   {
     "file": "parity-guarded-desktop-home.json.gz",
     "sha256": "1b214ae40c1f1bb9aa7810483ec6c502a1ccf25482ffb36e4b8d7359e564109b",
     "uncompressedSHA256": "4f0cb876794c1ce1bbf2419e980c74003eaeb8a5ba5df54cc1ccb506734d749c",
-    "bytes": 7526
+    "bytes": 1030,
+    "uncompressedBytes": 7526
   },
   {
     "file": "parity-guarded-desktop-signin.json.gz",
     "sha256": "f12082adc2bbd5552bd0f3b3acf97a2a1604231c3f5d535ced9fdc50a092e581",
     "uncompressedSHA256": "f36e1337f1cc5976473ddf4ada6097d64685a7e3f45936c1e9f4bf9af82855d7",
-    "bytes": 5042
+    "bytes": 899,
+    "uncompressedBytes": 5042
   },
   {
     "file": "parity-guarded-phone-home.json.gz",
     "sha256": "882c90d0de413e5260e17372b9aaeb2a583bfae1305b8fd4d1ea9e11ea1bbad2",
     "uncompressedSHA256": "670d9e2041dbad2459e0454051fea49bfec9b34fcbc49704ae2f1df90e0a9178",
-    "bytes": 8024
+    "bytes": 1062,
+    "uncompressedBytes": 8024
   },
   {
     "file": "parity-guarded-phone-signin.json.gz",
     "sha256": "488821df5f7ab4300fd80d70c1c013f48d9fb55c36082faa640f1f8862cecb07",
     "uncompressedSHA256": "e4cf695243ac82383a36e9dc256788bfb8e758ee81d71fb9ae7c3be0dada60b4",
-    "bytes": 5284
+    "bytes": 909,
+    "uncompressedBytes": 5284
   },
   {
     "file": "parity-home.json.gz",
     "sha256": "f80c61214369ab97d1f5735a43a5e2b1445c4e84aec7a595c31bed9545e54b8c",
     "uncompressedSHA256": "b9bc8ca01d617afd8f22878e68cc447352d2122c20d3a3fd86501024278b43f5",
-    "bytes": 4318
+    "bytes": 758,
+    "uncompressedBytes": 4318
+  },
+  {
+    "file": "parity-hybrid-desktop.json.gz",
+    "sha256": "a6d045b5e1156803b6726f82462aee2b5d41a1e47afcb3234a6c021dd7eec985",
+    "uncompressedSHA256": "1f85e2435f0638a77eaad69abf2b3162eb37a1c8062a4b35b890d071785375fd",
+    "bytes": 2483,
+    "uncompressedBytes": 132521
+  },
+  {
+    "file": "parity-hybrid-phone-home.json.gz",
+    "sha256": "c04e8f1eb58a37bc3b40159c8fd3a1f6fdb1aca0f52da0549710cf29dc43d7de",
+    "uncompressedSHA256": "1d4f12ad4c7b0af235097a77299c24e2719ef8485009e6f890902e361db31499",
+    "bytes": 981,
+    "uncompressedBytes": 7959
+  },
+  {
+    "file": "parity-hybrid-phone.json.gz",
+    "sha256": "63c5296be6125bb242b85f2974bccb152b88a4369377d23e54e23c81683c1171",
+    "uncompressedSHA256": "e560add7d6455306f219f2011ac5cf21d003ff5df5539961191590e0b2d1321b",
+    "bytes": 2599,
+    "uncompressedBytes": 141063
   },
   {
     "file": "parity-joint-desktop.json.gz",
     "sha256": "0dfde42c18982479532414241424fe3a50a759b986bdabce1745c75b6d7e8a0c",
     "uncompressedSHA256": "045c4465992a6cb0c3386e781ff1eac7865c7caf0ba73b9c9b1dd3f4957fc723",
-    "bytes": 131893
+    "bytes": 2468,
+    "uncompressedBytes": 131893
   },
   {
     "file": "parity-joint-home.json.gz",
     "sha256": "9e3b9586eca550398d8d0ff15e7daee4f90da3665716451f4a3aec90b5560a90",
     "uncompressedSHA256": "db305af4c7df944449d9685a5f5f7fe5fe92b0868f152d02e890cd9f12b989fa",
-    "bytes": 14804
+    "bytes": 1046,
+    "uncompressedBytes": 14804
   },
   {
     "file": "parity-joint-phone.json.gz",
     "sha256": "fe06e2c248eab6d2c0498703d0b07598704fa887c7898191d1dcbaab5f960fa9",
     "uncompressedSHA256": "b9dba3d18df3e9bbfcde878c9b157358214a3fcd6d3f3f5b24ca3c4c843c3b2f",
-    "bytes": 140443
+    "bytes": 2607,
+    "uncompressedBytes": 140443
+  },
+  {
+    "file": "parity-jrc-desktop-home.json.gz",
+    "sha256": "18fe0ebf081dbfd7609437cbe447ea8afbc4a86c6e0dd267fee6253394adc92d",
+    "uncompressedSHA256": "ff71348e015437ca888bcc4c69db1726daffddfdaaa6f5a66892bc4eb2620a48",
+    "bytes": 969,
+    "uncompressedBytes": 7502
   },
   {
     "file": "parity-occlusion-desktop.json.gz",
     "sha256": "1b0c4816aba6d26a9d5e20450891cb40a016e2eb3a63e12fa5c0a7c057d379c6",
     "uncompressedSHA256": "5b23bd8756f22213ae91ba43c3baca84650c8a67dc47687b937cf6198653512f",
-    "bytes": 132283
+    "bytes": 2479,
+    "uncompressedBytes": 132283
   },
   {
     "file": "parity-occlusion-phone.json.gz",
     "sha256": "5dd7a2b6c3f4705b7ca10b9106fd15c677fda7bcfca6ba96012bf0a56a9dbd0d",
     "uncompressedSHA256": "474d8716d720093649b1b2f15adbefaca97c3699714910fb980a8177f3f75e33",
-    "bytes": 140825
+    "bytes": 2556,
+    "uncompressedBytes": 140825
   },
   {
     "file": "parity-phone.json.gz",
     "sha256": "af7ffac0e83026b842e70475d78db2390f27cfb1b6aaeac14ba6d72215e218e5",
     "uncompressedSHA256": "dd899e73ae0281e4218bdc3ef77ed1975b18db4fc566dfa5ac1e6e989451bc8a",
-    "bytes": 139980
+    "bytes": 2557,
+    "uncompressedBytes": 139980
+  },
+  {
+    "file": "parity-route-direct-phone-home.json.gz",
+    "sha256": "6959ed765752bc7cc81b7e4177488c9ccae9b5796bd214f6d0f182f5db70a304",
+    "uncompressedSHA256": "8cdb3cfbab28dce9caa605302bdc0426d8ae4f0adaf1b4b950ff2a434528f4db",
+    "bytes": 1101,
+    "uncompressedBytes": 15897
   },
   {
     "file": "parity-split-desktop.json.gz",
     "sha256": "fbc7485e2dd83b9de92eb3e83798e83fa825303ffa6cf09fc36069adeca1f469",
     "uncompressedSHA256": "abda24cd6b6e04af69bed305ce7c39738fa2c863c541821265ad624b33734272",
-    "bytes": 132494
+    "bytes": 2565,
+    "uncompressedBytes": 132494
   },
   {
     "file": "parity-split-home.json.gz",
     "sha256": "6b40b254dd9a29b0968a104930800a89c14cc444357dd2f1f24fbb09ade7a901",
     "uncompressedSHA256": "55cc348bd56a190b78ed3d7933cb5e8f2a8808f636d617c36356e6c5a560c959",
-    "bytes": 7467
+    "bytes": 961,
+    "uncompressedBytes": 7467
   },
   {
     "file": "parity-split-phone.json.gz",
     "sha256": "d74fae7212c16bac7b561a5d886b3a97f4dbf78d0b513277a2971408e272a6d5",
     "uncompressedSHA256": "db2659f771fdf50df476b10e23dd10022e84c2b2bfdfd54004eface97c2bca50",
-    "bytes": 141038
+    "bytes": 2615,
+    "uncompressedBytes": 141038
   },
   {
     "file": "parity-unroll-desktop-home.json.gz",
     "sha256": "1de8945f8eb69973a1d6bf1f1d65f3f72c174fbde3a4663b135377273e607a44",
     "uncompressedSHA256": "c0adea036c28cde3038058db0db3beafd2c83db5ed6bfd203f217253be1f338a",
-    "bytes": 959
+    "bytes": 959,
+    "uncompressedBytes": 7469
   },
   {
     "file": "parity-unroll-phone-home.json.gz",
     "sha256": "147fca4b5b7f7c0e3dd274a7539ed07a2764b0927245cd74e763763ee80e65d0",
     "uncompressedSHA256": "b611c7a296b31872d78e851a3db67c3d6faf1c90dd87560c0ddf3869b9b9ef4f",
-    "bytes": 975
+    "bytes": 975,
+    "uncompressedBytes": 7959
   },
   {
     "file": "parity-variant-discriminator.json.gz",
     "sha256": "5db7eae81c5b8b12725437309d8bfc7802a8aba71484cd70a5e89fc7f90db9b7",
     "uncompressedSHA256": "7e531b4774563010ac65d576c248f05c7342a4f6cef6cbf925649d85efe8d824",
-    "bytes": 23594
+    "bytes": 1186,
+    "uncompressedBytes": 23594
   },
   {
     "file": "retain-hover-desktop.json.gz",
     "sha256": "ea1d40fc65c729dfa92cf2d2f3b138c1c8aa292162996f5c9ad3661b08c6da40",
     "uncompressedSHA256": "3af1d7f7212fc06ce9b8e7898d8993b67fcad659d72ba660b00ad01018f761db",
-    "bytes": 5935
+    "bytes": 5935,
+    "uncompressedBytes": 56163
   },
   {
     "file": "retain-hover-phone.json.gz",
     "sha256": "a3e7a2b7c3d915abc802b86a8032e7d79d54bed66666eeeaaa543a400acab3d4",
     "uncompressedSHA256": "2ca56141b6e4ea69465f7ee8e543aa943ef0c515b1f30ebcbd91a945a46cb4b8",
-    "bytes": 5964
+    "bytes": 5964,
+    "uncompressedBytes": 56097
   },
   {
     "file": "retain-proof-desktop.json.gz",
     "sha256": "847a0bd74282a917d78fccfbb22cea8e7d0ec0c2c477d1597a5e8ca25bf01b1c",
     "uncompressedSHA256": "10c031a7d97f9704696f9f355e4cf35d23e379e965060b0db005a898f5af2a5b",
-    "bytes": 986
+    "bytes": 986,
+    "uncompressedBytes": 7497
   },
   {
     "file": "retain-proof-phone.json.gz",
     "sha256": "66e689b461b62fc1237627d93145fd1301ff7b14a8dd6ac926373a47c247617b",
     "uncompressedSHA256": "704e85e81684adf78dfc06b398ee6d872844b3003a6f90039345fd68df88a9e6",
-    "bytes": 978
+    "bytes": 978,
+    "uncompressedBytes": 7571
   },
   {
     "file": "split-desktop.json.gz",
     "sha256": "dbb643f68db6d521192a43f162414f7cc43937562c66809eff117651ee539dec",
     "uncompressedSHA256": "08f96b14713c8354c7dacbaf8d543abf7e08dc3715ee8ad32b157c33abdb3722",
-    "bytes": 579521
+    "bytes": 46489,
+    "uncompressedBytes": 579521
   },
   {
     "file": "split-phone.json.gz",
     "sha256": "5a4273dd22dc813241ea99386eab11b8f6d519b037d18f060a4d1fcb2c30df23",
     "uncompressedSHA256": "ef19bf24c7a264b3ee9354c80282f948b961be08b22df18f09a87df127f12ffd",
-    "bytes": 596724
+    "bytes": 48070,
+    "uncompressedBytes": 596724
+  },
+  {
+    "file": "stencil-phone-auth.json.gz",
+    "sha256": "b2e01d8ddc46d8d220896fd06099d796690cd8f08f7e1a1edc62b5e60873ae69",
+    "uncompressedSHA256": "017ff7af5d02081b2c728578abdc6219bab54a16959ee78f804b574b6f31b07c",
+    "bytes": 12426,
+    "uncompressedBytes": 138025
+  },
+  {
+    "file": "stencil-proof-phone-signin.json.gz",
+    "sha256": "ba589652c451468479fa89f5629c666d84ee63ddd1124dd2f7450f618b14546f",
+    "uncompressedSHA256": "f2f16084b39545148513be57aa4716aa27f6da44d939720b934a6b01503e84ba",
+    "bytes": 761,
+    "uncompressedBytes": 5499
   },
   {
     "file": "transition-auth-pilot.json.gz",
     "sha256": "37793548f6fb59f91e2754f235e7f9b8cef097a6374ad673c0c30f1539cdd315",
     "uncompressedSHA256": "8f8b8fa4214b9ea286b5322d597c1dbcc04da9d4a139e4bce54627a788d9d6e0",
-    "bytes": 118207
+    "bytes": 10485,
+    "uncompressedBytes": 118207
   },
   {
     "file": "transition-clip-desktop-auth.json.gz",
     "sha256": "c58158e5ccac57a0cd81243bc8b01660d76eb04d29fefae2d4ace7f5e5e23a33",
     "uncompressedSHA256": "3565fb4fdfc8e706db1583a81a556bcf92dec9a5a37a24def535daf6c7ff7e5c",
-    "bytes": 13101
+    "bytes": 13101,
+    "uncompressedBytes": 152423
   },
   {
     "file": "transitions-desktop.json.gz",
     "sha256": "3da147c37eaa44efd7c8ad231db5efd07a6ef065b9fc09316c399140fb9e5ef3",
     "uncompressedSHA256": "7715464ea8c03e305a37ffcb1c7b0b4e409e2ed788c90627799b2a6ae6b10647",
-    "bytes": 8498831
+    "bytes": 630985,
+    "uncompressedBytes": 8498831
   },
   {
     "file": "transitions-phone.json.gz",
     "sha256": "3f1c5a06fe6e5bb7c20320828bf88ec8f3e2adea6e50ac02daba2db02ee3acd9",
     "uncompressedSHA256": "50b275a5ded97da18695f9bf9ebe768b0ea2279f78be4e9aa3176a62faeeafe9",
-    "bytes": 7347337
+    "bytes": 541209,
+    "uncompressedBytes": 7347337
   },
   {
     "file": "unroll-desktop.json.gz",
     "sha256": "d19e376f2e663f041acd5998cefedc7907f6bc86c7fa3437874edee0d85f171b",
     "uncompressedSHA256": "759d53692114bdce8f6caa909b0eb889a1c6ad805bbb859d46256ff1325a96a4",
-    "bytes": 9645
+    "bytes": 9645,
+    "uncompressedBytes": 102031
   }
 ]

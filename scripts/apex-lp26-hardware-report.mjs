@@ -6,7 +6,7 @@ import {routes} from "./benchmark-apex-performance.mjs";
 const [output,...files]=process.argv.slice(2);
 assert.ok(output&&files.length,"Supply output and exact receipt files");
 const receipts=files.map(f=>JSON.parse(readFileSync(f,"utf8")));
-const perf=receipts.filter(r=>r.paired&&r.measurementScope==="full"&&(!r.workload||r.workload==="standard")),transition=receipts.filter(r=>Array.isArray(r.records)),proof=receipts.filter(r=>Array.isArray(r.variants));
+const perf=receipts.filter(r=>r.paired&&r.measurementScope==="full"&&(!r.workload||r.workload==="standard")),transition=receipts.filter(r=>Array.isArray(r.records)&&r.records.some(s=>typeof s.from==="string"&&typeof s.to==="string"&&typeof s.action==="string")),proof=receipts.filter(r=>Array.isArray(r.variants));
 const metrics=["readyMs","gpuReadyMs","gpuPassMsPerFrame","rafP95Ms","interactionP50Ms","interactionP95Ms","completedFramesPerSecond"];
 const tMetrics=["firstFeedbackMs","firstDestinationCompleteMs","settledMs","frameP95Ms","frameP99Ms"];
 const median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?(b[Math.floor((b.length-1)/2)]+b[Math.ceil((b.length-1)/2)])/2:null;};
@@ -56,9 +56,12 @@ const native=adapter=>adapter?.vendor==="apple"&&adapter?.isFallbackAdapter===fa
 const nativePerformance=perf.length>0&&perf.every(r=>r.results.every(s=>native(s.startup.adapter)&&s.startup.presentation==="visible"));
 const nativeTransitions=transition.length>0&&transition.every(r=>r.records.every(s=>native(s.adapter)));
 const dynamic=receipts.filter(r=>r.proof&&Array.isArray(r.proof.receipts));
-const dynamicPass=candidateKernels.length===1&&["desktop","phone"].every(profile=>["home","projects"].every(route=>dynamic.some(r=>r.profile===profile&&r.route===route&&r.kernel===candidateKernels[0]&&r.packageVersion===candidatePackages[0]&&native(r.adapter)&&!r.proof.failed&&r.proof.receipts.length>=24&&r.proof.receipts.every(p=>p.bytes>0&&p.differences===0&&p.nonzero>0))));
+const dynamicCells=["desktop","phone"].flatMap(profile=>["home","projects","signin","signup"].map(route=>({
+ profile,route,passed:candidateKernels.length===1&&dynamic.some(r=>r.profile===profile&&r.route===route&&r.kernel===candidateKernels[0]&&r.packageVersion===candidatePackages[0]&&native(r.adapter)&&!r.errors?.length&&r.proof.reference==="general"&&!r.proof.failed&&new Set(r.proof.receipts.map(p=>p.frame)).size>=24&&r.proof.receipts.every(p=>p.bytes>0&&p.differences===0&&p.nonzero>0&&(route==="home"?p.active>0:route==="projects"?p.rects>0:p.removed>0)))
+})));
+const dynamicPass=dynamicCells.every(c=>c.passed);
 const admitted=exactPass&&sameKernel&&samePackage&&nativePerformance&&nativeTransitions&&dynamicPass&&complete(pCells)&&complete(tCells)&&!pRegression.length&&!tRegression.length&&!failures.length;
-const summary={admitted,package:perf.flatMap(r=>r.results).find(r=>r.variant==="candidate")?.startup.lp26?.version,candidateKernels,transitionKernels,sameKernel,candidatePackages,transitionPackages,samePackage,nativePerformance,nativeTransitions,dynamicPass,performanceSamples:perf.reduce((s,r)=>s+r.results.length,0),transitionSamples:transition.reduce((s,r)=>s+r.records.length,0),performanceCells:pCells.length,transitionCells:tCells.length,completePerformance:complete(pCells),completeTransitions:complete(tCells),performanceRegressions:pRegression.length,transitionRegressions:tRegression.length,parity,exactPass,failures};
+const summary={admitted,package:perf.flatMap(r=>r.results).find(r=>r.variant==="candidate")?.startup.lp26?.version,candidateKernels,transitionKernels,sameKernel,candidatePackages,transitionPackages,samePackage,nativePerformance,nativeTransitions,dynamicPass,dynamicCells,performanceSamples:perf.reduce((s,r)=>s+r.results.length,0),transitionSamples:transition.reduce((s,r)=>s+r.records.length,0),performanceCells:pCells.length,transitionCells:tCells.length,completePerformance:complete(pCells),completeTransitions:complete(tCells),performanceRegressions:pRegression.length,transitionRegressions:tRegression.length,parity,exactPass,failures};
 writeFileSync(output,JSON.stringify({summary,performance:pCells,transitions:tCells,performanceRegressions:pRegression,transitionRegressions:tRegression},null,2)+"\n");
 console.log(JSON.stringify(summary,null,2));
 if(process.env.APEX_REQUIRE_ADMISSION==="1")assert.ok(admitted,"Apex LP26 release not admitted");

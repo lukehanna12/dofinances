@@ -41,3 +41,19 @@ The candidate still needs a faster LP26 optical implementation, full same-artifa
 
 - rgb-unroll: preserve subtraction/branch order while making the three distribution indices explicit. Desktop and phone stationary Home tests were exact, but desktop cold/warm GPU pass time was 5.401/6.392 -> 7.450/8.420 ms. Rejected for promotion.
 - transition-clip-desktop-auth: one matched desktop pilot (12 records), all six directed navigation actions completed, positive feedback clock and candidate package/kernel identity present. All six candidate settled times were lower; two feedback times were higher. This is not full transition qualification.
+
+## Hybrid breakthrough and remaining release blockers
+
+The experimental rgb-hybrid candidate preserves the exact dual-output Home shader in its own module, links route-specific texture dispatch in a separate module, and adds guarded gallery retention and covered-card scissoring. Home's emission now shares the square pass when its optical dependency permits; independent blending and quantization remain intact. The tinted CTA case retains separate passes. The package pin remains q.366.
+
+- parity-hybrid-desktop/phone: 38/38 settled comparisons against general LP26, 1,566,519,080 bytes, zero differences.
+- hybrid-proof-* (use desktop-projects-final for the dirty-only gate): 192 distinct frames over eight screen/profile combinations, 2,498,246,976 bytes, zero differences against independently linked general LP26. Includes active Home glow and full composite mip chains, actual gallery dirty redraw, and covered sign-in/sign-up card fragments. The initial desktop gallery receipt included one zero-dirty frame; its replacement verifies 24 nonempty dirty frames. These are targeted dynamic proofs, not all transition states.
+- joint-emission-desktop-home / phone-home: one paired cold/warm pilot on the predecessor with the same Home shader and emission strategy. Mean GPU pass time 6.295 -> 5.506 ms desktop, 10.380 -> 8.572 ms phone layout. Desktop interaction P95 improved in both cells; phone mixed. Do not count these as final hybrid timings.
+- hybrid-phone-routes: one paired standard pilot, Projects 7.170 -> 5.539 ms mean GPU pass time; sign-in 7.654 -> 9.317 ms; sign-up 6.215 -> 8.672 ms. Gallery P95 mixed. Authentication remains a blocker.
+- stencil-phone-auth and stencil-proof-phone-signin: experimental exact coverage stencil passed 24 phone sign-in comparisons, but sign-in and sign-up GPU averages still regressed (7.576 -> 8.289 and 6.680 -> 7.989 ms). Other stencil proofs outstanding.
+- form-proof-phone-signin: reject form specialization, one byte changed on the fifth dynamic frame.
+- Direct source dispatch in a shared module and endpoint shortcuts each introduced seven phone Home intermediate bytes of difference; matrix and dimensions experiments were not timing wins. Preserve negative receipts, do not promote variants.
+- matched-*: same-browser frozen diagnostic timings, not route/transition benchmark admission. The report excludes these from its transition matrix.
+- hybrid-hardware-report: independent dynamic gate and stationary gate pass; release remains NOT ADMITTED. Full same-artifact three-pair performance/transition sweeps, remaining authentication improvement, wide/tablet and real-device validation, clean production-only packaging, and deployment remain outstanding.
+
+Manifest now explicitly records compressed bytes and uncompressedBytes. All compressed and decompressed SHA256 values were reverified; historical receipts were not rewritten.

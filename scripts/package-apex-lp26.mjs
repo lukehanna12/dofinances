@@ -23,6 +23,7 @@ export async function packageApexLP26(output){
  })));
  const clock=api.nativeClockGlassProfile("settled");
  const variants={general:api.linkPortableFragmentKernels(air,appearance,{optimize:true}),opaque:api.linkPortableFragmentKernels(air,appearance,{optimize:true,opaqueOnly:true}),"rgb-packed":api.linkPortableFragmentKernels(air,appearance,{optimize:true,opaqueOnly:true,opaqueRgbSource:true,packedAppearance:true})};
+ for(const name of ["rgb-hybrid-form","rgb-form-stencil","rgb-hybrid-stencil","rgb-direct-stencil","rgb-hybrid","rgb-joint-route-direct","rgb-joint-emission","rgb-joint-retain-card","rgb-card-cull","rgb-dims","rgb-endpoints","rgb-dims-endpoints","rgb-direct","rgb-matrix","rgb-direct-matrix"])variants[name]=variants["rgb-packed"];
  variants["rgb-unroll"]=variants["rgb-packed"];
  variants["rgb-clip-retain"]=variants["rgb-packed"];
  variants["rgb-retain"]=variants["rgb-packed"];

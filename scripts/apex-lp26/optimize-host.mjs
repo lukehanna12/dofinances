@@ -9,7 +9,7 @@ const once=(s,a,b)=>{
  return s.replace(a,()=>b);
 };
 export function specializeApexLink(source,variant){
- if(!["rgb-unroll","rgb-clip-retain","rgb-retain","rgb-apex-only","rgb-fetch","rgb-fetch-occlusion","rgb-packed","rgb-specialized","rgb-joint","rgb-joint-exact","rgb-specialized-stable","rgb-joint-stable","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant))return source;
+ if(!["rgb-hybrid-form","rgb-form-stencil","rgb-hybrid-stencil","rgb-direct-stencil","rgb-hybrid","rgb-joint-route-direct","rgb-joint-emission","rgb-joint-retain-card","rgb-card-cull","rgb-dims","rgb-endpoints","rgb-dims-endpoints","rgb-direct","rgb-matrix","rgb-direct-matrix","rgb-unroll","rgb-clip-retain","rgb-retain","rgb-apex-only","rgb-fetch","rgb-fetch-occlusion","rgb-packed","rgb-specialized","rgb-joint","rgb-joint-exact","rgb-specialized-stable","rgb-joint-stable","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant))return source;
  // Only the package's qualified full-coverage/opaque RGB path is used.
  // All host samples come from alpha-one wallpaper or its composited,
  // nonnegative RGBA16F mip chain. The proof checks actual source bytes.
@@ -113,6 +113,57 @@ export function specializeApexLink(source,variant){
   if(!stable)source=once(source,"return mix(levelBilinear(uv,lo),levelBilinear(uv,hi),fract(chosen));","let a=levelBilinear(uv,lo);let f=fract(chosen);if(f==0.0||lo==hi){return a;}return mix(a,levelBilinear(uv,hi),f);");
   if(!stable)source=once(source,"return mix(projectRegionCaptureLevel(uv,lo),projectRegionCaptureLevel(uv,hi),fract(chosen));","let a=projectRegionCaptureLevel(uv,lo);let f=fract(chosen);if(f==0.0||lo==hi){return a;}return mix(a,projectRegionCaptureLevel(uv,hi),f);");
  }
+ if(["rgb-dims","rgb-dims-endpoints"].includes(variant)){
+  // WebGPU mip dimensions are floor(base / 2^level), clamped to one.
+  // Avoid a dynamic texture metadata lookup on every source sample.
+  for(const texture of ["backdrop","projectRegionBackdrop"]){
+   const a="let dims=vec2<i32>(textureDimensions("+texture+",level));";
+   const b="let dims=max(vec2<i32>(1),vec2<i32>(textureDimensions("+texture+",0))>>vec2<u32>(u32(level)));";
+   source=once(source,a,b);
+  }
+ }
+ if(["rgb-endpoints","rgb-dims-endpoints"].includes(variant)){
+  // The clamped envelope endpoints admit exact finite results without
+  // sqrt/division. Preserve negative zero by multiplying the input by 0.
+  source=once(source,"let t=lpAir_sat(-d/h);let v=1.0-t;return a*v*v/(1.0+sqrt(t*(2.0-t)));",
+   "let t=lpAir_sat(-d/h);if(t==1.0){return a*0.0;}if(t==0.0){return a;}let v=1.0-t;return a*v*v/(1.0+sqrt(t*(2.0-t)));");
+ }
+ if(["rgb-direct","rgb-direct-matrix","rgb-joint-route-direct","rgb-direct-stencil","rgb-form-stencil"].includes(variant)){
+  // Route the identical package evaluator through concrete texture sources.
+  // The source-density bias and interpolation remain unchanged; avoid
+  // carrying mutable private source selection through every texture read.
+  const extract=(str,name)=>{
+   const start=str.indexOf("fn "+name+"(");
+   if(start<0)throw Error("Missing "+name);
+   const open=str.indexOf("{",start);let depth=1,end=open+1;
+   while(depth&&end<str.length){if(str[end]==="{")depth++;if(str[end]==="}")depth--;end++;}
+   if(depth)throw Error("Unbalanced "+name);
+   return str.slice(start,end);
+  };
+  const original=extract(source,"lpAir_evaluateOpaqueRgbSource");
+  const concrete=(name,sample)=>{
+   let fn=once(original,"lpAir_evaluateOpaqueRgbSource(q:lpAir_Query)",name+"(q:lpAir_Query,bias:f32)");
+   return fn.replace(/lpAir_sampleAir\(([^,]+),([^,]+),q\.flags\.y\)/g,(_,uv,lod)=>sample+"("+uv+","+lod+"+bias)");
+  };
+  const variants=[concrete("lpApexBackdrop","mipSample"),concrete("lpApexRaw","projectRegionCaptureSample")];
+  source=once(source,original,original+"\n"+variants.join("\n")+
+   "\nfn lpApexDispatch(q:lpAir_Query)->lpAir_Result{if(lpSourceCanvas"+(variant==="rgb-joint-route-direct"?"||state.fit.w<=0.0":"")+"){return lpAir_evaluateOpaqueRgbSource(q);}if(lpSourceRaw){return lpApexRaw(q,lpSourceBias);}return lpApexBackdrop(q,lpSourceBias);}");
+  // Keep the package's generic route for canvas and all original operands.
+  for(const name of ["lpThemeSurface","lpThemeClockBase","composeGlassSilhouette"]){
+   const f=extract(source,name);
+   source=once(source,f,once(f,"lpAir_evaluateOpaqueRgbSource(q)","lpApexDispatch(q)"));
+  }
+ }
+ if(["rgb-matrix","rgb-direct-matrix"].includes(variant)){
+  const original=` var rows:array<vec4<f32>,4>;var bias:vec4<f32>;
+ for(var i=0u;i<4u;i++){
+  let k=i*5u;
+  rows[i]=vec4<f32>(select(lpClockMatrix0[k],lpClockMatrix1[k],which==1u),select(lpClockMatrix0[k+1u],lpClockMatrix1[k+1u],which==1u),select(lpClockMatrix0[k+2u],lpClockMatrix1[k+2u],which==1u),select(lpClockMatrix0[k+3u],lpClockMatrix1[k+3u],which==1u));
+  bias[i]=select(lpClockMatrix0[k+4u],lpClockMatrix1[k+4u],which==1u);
+ }`;
+  const sel=k=>"select(lpClockMatrix0["+k+"u],lpClockMatrix1["+k+"u],which==1u)";
+  source=once(source,original," let rows=array<vec4<f32>,4>("+[0,5,10,15].map(k=>"vec4<f32>("+[0,1,2,3].map(i=>sel(k+i)).join(",")+")").join(",")+");\n let bias=vec4<f32>("+[4,9,14,19].map(sel).join(",")+");");
+ }
  if(variant==="rgb-unroll"){
   // Preserve each branch and each subtraction in its original order;
   // expose the three known constant indices to the shader compiler.
@@ -176,7 +227,7 @@ export function specializeApexLink(source,variant){
   if(paintWeight==1.0){color=artPaint.rgb;}else{
   if(clockText){`);
  }
- if(["rgb-joint","rgb-joint-exact","rgb-joint-stable","rgb-joint-occlusion","rgb-split"].includes(variant)){
+ if(["rgb-hybrid-form","rgb-hybrid-stencil","rgb-hybrid","rgb-joint-route-direct","rgb-joint-emission","rgb-joint-retain-card","rgb-joint","rgb-joint-exact","rgb-joint-stable","rgb-joint-occlusion","rgb-split"].includes(variant)){
   // Each identical square invocation writes both original attachment
   // formats. Independent blend/quantization still happens in hardware.
   source=once(source,"@fragment\nfn fsGlass(in:GlassOut)->@location(0) vec4<f32>{","fn apexGlassColor(in:GlassOut)->vec4<f32>{");
@@ -196,6 +247,63 @@ export function specializeApexLink(source,variant){
   source=once(source,"let dropdown=profile.optics.x>1.5 && profile.optics.x<2.5;","let dropdown=!apexSimpleMaterial && profile.optics.x>1.5 && profile.optics.x<2.5;");
   source=once(source,"let clockText=profile.optics.x>2.5;","let clockText=!apexSimpleMaterial && profile.optics.x>2.5;");
  }
+ if(["rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(variant))source+="\n// APEX_ROUTE_DIRECT_PIPELINE\n";
+ if(["rgb-hybrid-stencil","rgb-hybrid-form"].includes(variant))source+="\n// APEX_STENCIL_CARD_PIPELINE\n";
+ if(variant==="rgb-hybrid-form")source+="\n// APEX_SPECIAL_FORM_PIPELINE\n";
+ if(variant==="rgb-form-stencil"){
+  // This module is used only for the admitted ordinary form pass, not
+  // Home, detail, route captures or transition frames. Keep the exact
+  // concrete-source math and remove unreachable material families.
+  const extract=(str,name)=>{
+   const start=str.indexOf("fn "+name+"(");if(start<0)throw Error("Missing "+name);
+   const open=str.indexOf("{",start);let depth=1,end=open+1;
+   while(depth&&end<str.length){if(str[end]==="{")depth++;if(str[end]==="}")depth--;end++;}
+   if(depth)throw Error("Unbalanced "+name);return str.slice(start,end);
+  };
+  const branch=(str,condition,keep)=>{
+   const start=str.indexOf("if("+condition+"){");if(start<0)throw Error("Missing form branch "+condition);
+   const open=str.indexOf("{",start);let depth=1,end=open+1;
+   while(depth&&end<str.length){if(str[end]==="{")depth++;if(str[end]==="}")depth--;end++;}
+   const body=str.slice(open+1,end-1);let finish=end;
+   if(str.slice(end,end+5)==="else{"){depth=1;finish=end+5;while(depth&&finish<str.length){if(str[finish]==="{")depth++;if(str[finish]==="}")depth--;finish++;}}
+   return str.slice(0,start)+(keep?"{"+body+"}":"")+str.slice(finish);
+  };
+  const f=extract(source,"fsGlass");
+  let g=once(f,"let split=region.params.x>0.0 && in.local.y>=tile.rect.w-region.params.x;","let split=false;");
+  g=once(g,"let dropdown=profile.optics.x>1.5 && profile.optics.x<2.5;","let dropdown=false;");
+  g=once(g,"let clockText=profile.optics.x>2.5;","let clockText=false;");
+  g=once(g,"let authPane=tile.properties.y<0.0;","let authPane=true;");
+  g=once(g,"let routePane=authPane && state.fit.w>0.0;","let routePane=true;");
+  g=g.replaceAll("region.face2.w>2.5","false").replaceAll("region.face2.w>1.5","false");
+  source=once(source,f,g);
+  const optical=extract(source,"lpApexBackdrop");
+  let form=once(optical,"lpApexBackdrop(q:lpAir_Query,bias:f32)","lpApexForm(q:lpAir_Query,bias:f32)");
+  form=branch(form,"q.holding.y==1.0",true);
+  for(const c of ["q.flags.z==1.0&&q.bleedParameters.w!=0.0","q.holding.z>0.0","q.output.z>0.0"])form=branch(form,c,false);
+  form=branch(form,"q.opacity.z!=0.0",true);
+  source=once(source,optical,optical+"\n"+form);
+  const surface=extract(source,"lpThemeSurface");
+  let simple=branch(surface,"windowTag>2.5",false);
+  simple=branch(simple,"windowTag>2.5",false);
+  simple=once(simple,"lpApexDispatch(q)","lpApexForm(q,lpSourceBias)");
+  source=once(source,surface,simple);
+ }
+ if(["rgb-direct-stencil","rgb-form-stencil"].includes(variant))source+=`
+@fragment fn fsApexMask(in:GlassOut)->@location(0) vec4<f32>{
+ let tile=tiles[in.tileIndex];let dimensions=tile.rect.zw;
+ var field:vec3<f32>;
+ if(tile.properties.w==6.0){field=cssCapsuleSDF(in.local,dimensions);}
+ else if(tile.properties.w==4.0){field=mode4SDF(in.local,dimensions,tile.properties.x);}
+ else{field=mode5SDF(in.local,dimensions,tile.cornerRadii);}
+ let nativeWidth=max(nativeHalf1(fwidth(field.x)),nativeHalf1(0.0001));
+ let signedRatio=nativeHalf1(-field.x/nativeWidth);
+ // A deep opaque interior is deliberately stricter than the source's
+ // 0.5 ratio coverage saturation. No antialias or transition pixels enter.
+ if(signedRatio<4.0||tile.properties.y>=0.0||tile.properties.y==-8.0||tile.motion.z!=1.0||tile.motion.w!=0.0){discard;}
+ return vec4<f32>(0.0);
+}
+`;
+
  return source;
 }
 
@@ -294,15 +402,17 @@ export function optimizeApexHost(root){
  // only scissored redraw of changed instances may replace full redraw.
  s=once(s,'  const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";',`  const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";
   const apexKernel=new URLSearchParams(location.search).get("apex-lp26-kernel");
-  const apexRetainVariant=["rgb-retain","rgb-clip-retain"].includes(apexKernel);
+  const apexRetainVariant=["rgb-retain","rgb-clip-retain","rgb-joint-retain-card","rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel);
   let apexNativeClip=apexKernel==="rgb-clip-retain";
   const apexClipProof=apexNativeClip&&new URLSearchParams(location.search).has("apex-clip-proof");
+  const apexJointEmissionProof=["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel)&&new URLSearchParams(location.search).has("apex-joint-emission-proof");
+  let apexJointEmissionPending=false,apexJointEmissionFailed=false;const apexJointEmissionReceipts=[];
   let apexClipFailed=false,apexClipPending=false,apexClockProofEntries=null;const apexClipReceipts=[];
   const apexRetainProof=apexRetainVariant&&new URLSearchParams(location.search).has("apex-retain-proof");
   let apexRetainFailed=false,apexRetainPending=false;
   const apexRetainReceipts=[];
   function compareRetainedRoute(encoder,plan){
-    if(!apexRetainProof||apexRetainFailed||apexRetainPending||plan.full||apexRetainReceipts.length>=24)return;
+    if(!apexRetainProof||apexRetainFailed||apexRetainPending||plan.full||!plan.rects.length||apexRetainReceipts.length>=24)return;
     apexRetainPending=true;
     const width=physicalWidth,height=physicalAuthHeight,stride=Math.ceil(width*4/256)*256,length=stride*height;
     const full=device.createTexture({label:"Independent full route redraw proof",size:[width,height,1],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
@@ -336,6 +446,83 @@ export function optimizeApexHost(root){
  s=once(s,'prior.coverage!==next.coverage||prior.field!==next.field||prior.glyph!==next.glyph||','prior.coverage!==next.coverage||prior.field!==next.field||prior.glyph!==next.glyph||prior.source!==next.source||prior.backdrop!==next.backdrop||');
  s=once(s,'if(!plan.full&&!plan.rects.length){retainedStats.unchangedFrames++;','if(!plan.full&&!plan.rects.length){compareRetainedRoute(encoder,plan);retainedStats.unchangedFrames++;');
  s=once(s,'    encoder.copyTextureToTexture({texture:retainedRoute},{texture:authContext.getCurrentTexture()},[physicalWidth,physicalAuthHeight,1]);','    compareRetainedRoute(encoder,plan);\n    encoder.copyTextureToTexture({texture:retainedRoute},{texture:authContext.getCurrentTexture()},[physicalWidth,physicalAuthHeight,1]);');
+ // Only settled, fully opaque child interiors can hide the form
+ // card. Draw the original card shader over the complement of these
+ // even-pixel rectangles; all upper panes retain the original draw.
+ s=once(s,'  function renderRetainedProject(encoder,plan){',`  function apexCardPlan(){
+    if(!["rgb-card-cull","rgb-joint-retain-card","rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(audit.apexLP26?.kernelVariant)||tileCount!==0||!audit.authGlass||audit.authGlass.opacity!==1||
+      authUsesCompositor()||!authCanvasFixed()||authUniform[11]!==0||authUniform[19]!==0||routeActiveLayers.length||
+      routeSourceEntries.some(a=>a.length)||dropdownSlots.some((v,i)=>v&&tileData[i*TILE_FLOATS+18]>0)||
+      activeRoutePaneCount<2||tileData[18]!==1||tileData[19]!==0)return null;
+    const W=physicalWidth,H=physicalAuthHeight;
+    const evenUp=x=>Math.ceil(x/2)*2,evenDown=x=>Math.floor(x/2)*2;
+    const x0=Math.max(0,evenDown(tileData[0]-4)),y0=Math.max(0,evenDown(tileData[1]-4));
+    const x1=Math.min(W,evenUp(tileData[0]+tileData[2]+4)),y1=Math.min(H,evenUp(tileData[1]+tileData[3]+4));
+    if(x1<=x0||y1<=y0)return null;
+    const holes=[];
+    for(let i=1;i<activeRoutePaneCount;i++){
+      const p=i*TILE_FLOATS;
+      const [x,y,w,h,r,tag,blur,mode]=tileData.subarray(p,p+8);
+      if(![x,y,w,h,r,tag,blur,mode].every(Number.isFinite)||w<=0||h<=0||tag>=0||tag===-8||
+        tileData[p+18]!==1||tileData[p+19]!==0||materialData[i*MATERIAL_FLOATS]>1||paneDetailViews[i])continue;
+      // At >= k + guard from the long ends, all rounded corner
+      // evaluations reduce to the straight side. Cover only the deep
+      // central rectangle (including a conservative 8px AA guard).
+      const radius=mode===6?Math.min(w,h)*.5:mode===4?Math.abs(r)*1.528665:mode===5?Math.max(...Array.from(tileData.subarray(p+8,p+12),Math.abs))*1.528665:Infinity;
+      const gx=w>=h?radius+8:8,gy=w>=h?8:radius+8;
+      const l=Math.max(x0,evenUp(x+gx)),t=Math.max(y0,evenUp(y+gy));
+      const rr=Math.min(x1,evenDown(x+w-gx)),bb=Math.min(y1,evenDown(y+h-gy));
+      if(rr>l&&bb>t)holes.push([l,t,rr,bb]);
+    }
+    if(!holes.length)return null;
+    const ys=[...new Set([y0,y1,...holes.flatMap(r=>[r[1],r[3]])])].sort((a,b)=>a-b);
+    const rects=[];
+    for(let j=1;j<ys.length;j++){
+      const y=ys[j-1],bottom=ys[j];
+      const spans=holes.filter(r=>r[1]<=y&&r[3]>=bottom).map(r=>[r[0],r[2]]).sort((a,b)=>a[0]-b[0]);
+      let x=x0;
+      for(const [l,r] of spans){if(l>x)rects.push([x,y,l-x,bottom-y]);x=Math.max(x,r);}
+      if(x<x1)rects.push([x,y,x1-x,bottom-y]);
+    }
+    const area=rects.reduce((n,r)=>n+r[2]*r[3],0),total=(x1-x0)*(y1-y0);
+    if(area>=total*.90||rects.length>48)return null;
+    return {rects,removed:total-area,total};
+  }
+  function apexDrawCard(pass,plan){
+    pass.setPipeline(glassPipeline);pass.setBindGroup(0,authGlassGroup);
+    for(const r of plan.rects){pass.setScissorRect(...r);pass.draw(6,1,0,0);}
+    pass.setScissorRect(0,0,physicalWidth,physicalAuthHeight);
+    pass.draw(6,activeRoutePaneCount-1,0,1);
+  }
+  let apexCardPending=false,apexCardFailed=false;const apexCardReceipts=[];
+  function compareApexCard(encoder,plan){
+    if(!sourceDiagnostics.has("apex-card-proof")||apexCardPending||apexCardFailed||apexCardReceipts.length>=24)return;
+    apexCardPending=true;
+    const width=physicalWidth,height=physicalAuthHeight,stride=Math.ceil(width*4/256)*256,length=stride*height;
+    const target=device.createTexture({size:[width,height],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+    const read=device.createBuffer({size:length*2,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    for(let mode=0;mode<2;mode++){
+      const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",colorAttachments:[{view:target.createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
+      if(mode)apexDrawCard(pass,plan);else{pass.setPipeline(glassPipeline);pass.setBindGroup(0,authGlassGroup);pass.draw(6,activeRoutePaneCount,0,0);}
+      pass.end();encoder.copyTextureToBuffer({texture:target},{buffer:read,offset:length*mode,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);
+    }
+    const frame=audit.frameCount,removed=plan.removed,total=plan.total;
+    queueMicrotask(async()=>{
+      try{await read.mapAsync(GPUMapMode.READ);const data=new Uint8Array(read.getMappedRange());let differences=0,nonzero=0;
+        for(let y=0;y<height;y++)for(let x=0;x<width*4;x++){const i=y*stride+x;differences+=data[i]!==data[i+length];nonzero+=data[i]!==0;}
+        apexCardReceipts.push({frame,removed,total,bytes:width*height*4,differences,nonzero});
+        if(differences||!nonzero)apexCardFailed=true;
+      }catch(error){apexCardFailed=true;apexCardReceipts.push({error:String(error)});}
+      finally{read.destroy();target.destroy();apexCardPending=false;audit.apexCardProof={failed:apexCardFailed,receipts:[...apexCardReceipts]};if(apexCardFailed)requestRender();}
+    });
+  }
+  function drawApexCardOrFull(pass,encoder){
+    const plan=apexCardFailed?null:apexCardPlan();
+    if(!plan){drawApexRange(pass,glassPipeline,authGlassGroup,tileCount,activeRoutePaneCount);return null;}
+    apexDrawCard(pass,plan);audit.apexCardCull={frames:(audit.apexCardCull?.frames||0)+1,removed:plan.removed,total:plan.total,rects:plan.rects.length};
+    return plan;
+  }
+  function renderRetainedProject(encoder,plan){`);
  // The LP26 clock is the only consumer of the completed lower layer
  // whenever the Home CTAs have zero tint and no extra clocks are present.
  // Its two displacement envelopes are <=60/64 CSS points. Both actual
@@ -343,7 +530,7 @@ export function optimizeApexHost(root){
  // LOD bias 2 + bleed log2(8) = 5, so levels 0..7 conservatively cover
  // every trilinear footprint and both derivative quads. Keep dimensions
  // and the exact mip producer. Only skip unobservable source fragments.
- s=once(s,'    if(rendererProfile.createTemplateTopbar){templateTopbarEntries=entries;templateTopbar?.invalidate();}',`    if(apexClipProof)apexClockProofEntries=entries;
+ s=once(s,'    if(rendererProfile.createTemplateTopbar){templateTopbarEntries=entries;templateTopbar?.invalidate();}',`    if(apexClipProof||apexJointEmissionProof)apexClockProofEntries=entries;
     if(rendererProfile.createTemplateTopbar){templateTopbarEntries=entries;templateTopbar?.invalidate();}`);
  s=once(s,'    if(extraClocks.size)studioClip=null;',`    const clockClipContract=(slot,screen)=>{
       if(slot<0||screen?.format!=="rgba32float")return false;
@@ -536,6 +723,10 @@ export function optimizeApexHost(root){
  s=once(s,'drawHomeRuns(pass,homeVisibleRuns(tileCount,audit.homeCtaGlass.count),glassPipeline,homeCompositeActive?homeCapsuleGroup:glassGroup);','drawHomeRuns(pass,homeVisibleRuns(tileCount,audit.homeCtaGlass.count),glassPipeline,homeCompositeActive?homeCapsuleGroup:glassGroup);\n        pass.setPipeline(glassPipeline);');
  s=once(s,'else authPass.draw(6,activeRoutePaneCount,0,tileCount);','else drawApexRange(authPass,glassPipeline,authGlassGroup,tileCount,activeRoutePaneCount);');
  s=once(s,'else pass.draw(6,activeRoutePaneCount,0,tileCount);','else drawApexRange(pass,glassPipeline,authGlassGroup,tileCount,activeRoutePaneCount);');
+ s=once(s,'      else drawApexRange(authPass,glassPipeline,authGlassGroup,tileCount,activeRoutePaneCount);\n      authPass.end();',`      else {const plan=drawApexCardOrFull(authPass,encoder);authPass.end();if(plan)compareApexCard(encoder,plan);}
+      if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))authPass.end();`);
+ s=once(s,'      else drawApexRange(pass,glassPipeline,authGlassGroup,tileCount,activeRoutePaneCount);\n      pass.end();',`      else {const plan=drawApexCardOrFull(pass,encoder);pass.end();if(plan)compareApexCard(encoder,plan);}
+      if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))pass.end();`);
  // Proof uses the same fully linked pipeline layout and dispatch.
  s=once(s,'const next=createGlassPipelinePair(device,module,format);','const split=apexSplitLayout(source,!!continuous),next=createGlassPipelinePair(device,module,format,split);');
  s=once(s,'...createApexJointPair(module,source,next.glassBlend,!!continuous)]);','...createApexJointPair(module,source,next.glassBlend,!!continuous,split),...apexSimplePair(module,next.glassBlend,split,source.includes("fn fsApexJointGlass("))]);');
@@ -561,6 +752,251 @@ export function optimizeApexHost(root){
       !audit.resizePending&&authUniform[11]===0;
   }
   engine={rebuild,render,renderAuthOnly,flushResize,dispose,device,ensureOptics:optics.ensure,canReuseStaticAuthBackdrop};`);
+ // Both attachments use the same source emission shader and blend.
+ // In the admitted non-CTA case, combine the two identical source
+ // emissions into the already-open dual-target pass. The distinct
+ // late-CTA case continues to use both original draws.
+ s=once(s,'    if(jointHome){\n      const both=',`    const jointEmission=jointHome&&!apexJointEmissionFailed&&["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel)&&studioBrand&&!homeCompositeActive&&!canvasStudy&&Boolean(emission.active)&&studioEmission?.hasJoint;
+    if(jointHome){
+      const both=`);
+ s=once(s,'      both.end();\n      audit.apexJointFrames=',`      if(jointEmission){studioEmission.draw(both,"joint");audit.apexJointEmissionFrames=(audit.apexJointEmissionFrames||0)+1;}
+      both.end();
+      audit.apexJointFrames=`);
+ s=once(s,'if(!jointHome||studioBrand&&!homeCompositeActive&&!canvasStudy&&Boolean(emission.active)){','if(!jointHome||!jointEmission&&studioBrand&&!homeCompositeActive&&!canvasStudy&&Boolean(emission.active)){');
+ s=once(s,'      if(!canvasStudy)studioEmission?.draw(pass,"display");','      if(!canvasStudy&&!jointEmission)studioEmission?.draw(pass,"display");');
+ // Same-submission dual versus independent emission render. Compare
+ // actual completed composite mips and independently rebuilt displays
+ // including the unchanged clock draws. Do not admit non-emitting frames.
+ s=once(s,'    renderRouteDropdownBackdrop(encoder,panes);\n    const pass=encoder.beginRenderPass({',`    if(apexJointEmissionProof&&jointEmission)compareApexJointEmission(encoder,{homeRuns,brandIndex,actionVisible,actionIndex,emission});
+    renderRouteDropdownBackdrop(encoder,panes);
+    const pass=encoder.beginRenderPass({`);
+ s=once(s,'  function compareApexClippedFrame(encoder,',`  function compareApexJointEmission(encoder,{homeRuns,brandIndex,actionVisible,actionIndex,emission}){
+    if(!audit.track?.introComplete||!apexClockProofEntries||apexJointEmissionPending||apexJointEmissionFailed||apexJointEmissionReceipts.length>=24)return;
+    apexJointEmissionPending=true;
+    const W=physicalWidth,H=physicalHeight,stride=Math.ceil(W*4/256)*256,displayBytes=stride*H;
+    const full=rgba16Texture(device,W,H),dummy=rgba16Texture(device,W,H),target=device.createTexture({size:[W,H],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+    const mips=[];let length=displayBytes;
+    for(let level=0;level<full.mipLevelCount;level++){
+      const width=Math.max(1,W>>level),height=Math.max(1,H>>level),pitch=Math.ceil(width*8/256)*256;
+      mips.push({level,width,height,pitch,offset:length});length+=pitch*height;
+    }
+    const read=device.createBuffer({size:length*2,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const groups=[];
+    for(let level=1;level<full.mipLevelCount;level++)groups.push(device.createBindGroup({layout:mipPipeline.getBindGroupLayout(0),entries:[{binding:0,resource:full.createView({baseMipLevel:level-1,mipLevelCount:1})},{binding:1,resource:full.createView({baseMipLevel:level,mipLevelCount:1})}]}));
+    const attachment=(t,level=0)=>({view:t.createView({baseMipLevel:level,mipLevelCount:1}),loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"});
+    const under=encoder.beginRenderPass({colorAttachments:[attachment(full)]});
+    under.setPipeline(compositeBackdropPipeline);under.setBindGroup(0,compositeBackdropGroup);under.draw(3);
+    under.setPipeline(compositeGlassPipeline);under.setBindGroup(0,compositeGlassGroup);drawHomeRuns(under, homeRuns);
+    studioEmission.draw(under,"underlay");under.end();mipStudioLowerLayer(encoder,full,groups);
+    const fullView=full.createView(),layout=glassPipeline.getBindGroupLayout(0);
+    const bind=texture=>device.createBindGroup({layout,entries:apexClockProofEntries(globalsBuffer,fullView,emptyDetailView,false,texture)});
+    const brand=bind(null),action=actionVisible?bind(studioClock.texture):null;
+    const extras=new Map([...extraClocks].map(([owner,c])=>[owner,bind(c.texture)]));
+    for(let mode=0;mode<2;mode++){
+      const isDual=mode===1;
+      if(isDual){
+        const both=encoder.beginRenderPass({colorAttachments:[attachment(target),attachment(dummy)]});
+        both.setPipeline(jointCopyPipeline);both.setBindGroup(0,jointCopyGroup);both.draw(3);
+        both.setPipeline(jointGlassPipeline);both.setBindGroup(0,jointGlassGroup);drawHomeRuns(both, homeRuns);
+        studioEmission.draw(both,"joint");both.end();
+      }
+      const pass=encoder.beginRenderPass({colorAttachments:[{...attachment(target),loadOp:isDual?"load":"clear"}]});
+      if(!isDual){
+        pass.setPipeline(copyPipeline);pass.setBindGroup(0,copyGroup);pass.draw(3);
+        pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);drawHomeRuns(pass, homeRuns);
+        studioEmission.draw(pass,"display");
+      }
+      pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);drawHomeRuns(pass,homeVisibleRuns(tileCount, audit.homeCtaGlass.count));
+      pass.setPipeline(glassPipeline);pass.setBindGroup(0,isDual?homeCapsuleGroup:brand);pass.draw(6,1,0,brandIndex);
+      for(const [owner,clock] of extraClocks){const slot=tileCount+clock.receipt.slot,group=isDual?extraGroups.get(owner)?.composite:extras.get(owner);if(group&&homeVisibleRuns(slot,1).length){pass.setBindGroup(0,group);pass.draw(6,1,0,slot);}}
+      if(actionVisible){pass.setBindGroup(0,isDual?studioClockCompositeGroup:action);pass.draw(6,1,0,actionIndex);}
+      pass.end();encoder.copyTextureToBuffer({texture:target},{buffer:read,offset:mode*length,bytesPerRow:stride,rowsPerImage:H},[W,H,1]);
+      for(const m of mips)encoder.copyTextureToBuffer({texture:isDual?compositeScene:full,mipLevel:m.level},{buffer:read,offset:mode*length+m.offset,bytesPerRow:m.pitch,rowsPerImage:m.height},[m.width,m.height,1]);
+    }
+    const frame=audit.frameCount,active=emission.active,phase=audit.track?.phase;
+    queueMicrotask(async()=>{
+      try{await read.mapAsync(GPUMapMode.READ);const data=new Uint8Array(read.getMappedRange());let differences=0,nonzero=0,bytes=0;
+        const attachments=[{name:"display",width:W,height:H,pitch:stride,offset:0,bpp:4},...mips.map(m=>({...m,name:"composite."+m.level,bpp:8}))];
+        const detail={};
+        for(const a of attachments){let diff=0;for(let y=0;y<a.height;y++)for(let x=0;x<a.width*a.bpp;x++){const i=a.offset+y*a.pitch+x;diff+=data[i]!==data[i+length];nonzero+=data[i]!==0;}detail[a.name]=diff;differences+=diff;bytes+=a.width*a.height*a.bpp;}
+        apexJointEmissionReceipts.push({frame,phase,active,bytes,differences,nonzero,detail});
+        if(differences||!nonzero)apexJointEmissionFailed=true;
+      }catch(error){apexJointEmissionFailed=true;apexJointEmissionReceipts.push({error:String(error)});}
+      finally{read.destroy();target.destroy();full.destroy();dummy.destroy();apexJointEmissionPending=false;audit.apexJointEmissionProof={failed:apexJointEmissionFailed,receipts:[...apexJointEmissionReceipts]};if(apexJointEmissionFailed)requestRender();}
+    });
+  }
+  function compareApexClippedFrame(encoder,`);
+ // Same-document frozen GPU timing discriminator. This is not a
+ // release benchmark: exact source parity, visible startup and input
+ // response remain separate gates.
+ s=once(s,'      async seekMosaicPhaseForProof(phase){',`      async apexLP26KernelTiming(names,trials=3){
+        if(!OFFSCREEN_CI||!opticalAuditPaused||!reducedMotion.matches||!window.__apexBench?.startGpuTiming)throw Error("Frozen native timing proof required");
+        const saved=[glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline],savedBatch=apexBatchMips;
+        const pairs=new Map(),records=[];
+        try{
+          for(const name of names){
+            const source=name==="legacy"?baseGlassSource:await rendererProfile.linkVariant(baseGlassSource,{device,continuous:!!continuous,audit:{}},name);
+            const module=device.createShaderModule({label:"Matched-state "+name,code:source});await compileCheck(module,"Matched-state "+name);
+            const split=apexSplitLayout(source,!!continuous),next=createGlassPipelinePair(device,module,format,split);
+            const pair=await Promise.all([next.glassPipeline,next.compositeGlassPipeline,...createApexJointPair(module,source,next.glassBlend,!!continuous,split),...apexSimplePair(module,next.glassBlend,split,source.includes("fn fsApexJointGlass("))]);
+            pairs.set(name,pair);
+          }
+          for(let trial=0;trial<trials;trial++){
+            const order=trial%2?[...names].reverse():names;
+            for(const name of order){
+              [glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline]=pairs.get(name);
+              apexBatchMips=name!=="legacy";retainedRouteSnapshot=null;rebindGlassGroups();
+              render();await device.queue.onSubmittedWorkDone();
+              await window.__apexBench.startGpuTiming();
+              const before=audit.frameCount,joint=audit.apexJointFrames||0;
+              for(let i=0;i<6;i++){render();await device.queue.onSubmittedWorkDone();}
+              const result=await window.__apexBench.finishGpuTiming();
+              if(result.renderedFrames!==6||result.truncated||audit.frameCount-before!==6)throw Error("Unexpected extra frames");
+              records.push({name,trial,msPerFrame:result.totalGpuPassMs/6,jointFrames:(audit.apexJointFrames||0)-joint,passes:result.passes});
+            }
+          }
+          return {route:location.pathname,packageVersion:audit.apexLP26?.version,records,errors:audit.errors};
+        }finally{apexBatchMips=savedBatch;[glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline]=saved;retainedRouteSnapshot=null;rebindGlassGroups();}
+      },
+      async seekMosaicPhaseForProof(phase){`);
+ // Separate route shader modules isolate compiler arithmetic from the
+ // exact Home module. Bind groups are created against their own pipeline
+ // layouts; preserve the same material/storage/source ABI.
+ s=once(s,'  async function createPublicPipelines(candidate){',`  async function createApexRoutePair(source,continuous){
+    if(continuous||!source.includes("APEX_ROUTE_DIRECT_PIPELINE"))return [null,null];
+    const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"rgb-direct");
+    const module=device.createShaderModule({label:"Independent LP26 route source specialization",code});
+    const pair=createGlassPipelinePair(device,module,format);
+    const [g,c]=await Promise.all([pair.glassPipeline,pair.compositeGlassPipeline,compileCheck(module,"Independent route optics")]);
+    return [g,c];
+  }
+  async function createPublicPipelines(candidate){`);
+ s=once(s,'  const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline};',`  const routePair=createApexRoutePair(glassSource,!!candidate);
+  const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline:routePair.then(p=>p[0]),routeDirectCompositePipeline:routePair.then(p=>p[1])};`);
+ s=once(s,'let {glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline}=pipelines;',`let {glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline,routeDirectCompositePipeline}=pipelines;
+  const routePipeline=()=>routeDirectPipeline||glassPipeline,routeUnderlayPipeline=()=>routeDirectCompositePipeline||compositeGlassPipeline;`);
+ s=once(s,'    authGlassGroup=device.createBindGroup({\n      layout:glassPipeline.getBindGroupLayout(0),entries:entries(authGlobalsBuffer)','    authGlassGroup=device.createBindGroup({\n      layout:routePipeline().getBindGroupLayout(0),entries:entries(authGlobalsBuffer)');
+ s=once(s,'routeCompositeBaseGroup=device.createBindGroup({layout:compositeGlassPipeline.getBindGroupLayout(0),','routeCompositeBaseGroup=device.createBindGroup({layout:routeUnderlayPipeline().getBindGroupLayout(0),');
+ s=once(s,'routeMenuGroup=compositeSceneView?device.createBindGroup({layout:glassPipeline.getBindGroupLayout(0),','routeMenuGroup=compositeSceneView?device.createBindGroup({layout:routePipeline().getBindGroupLayout(0),');
+ s=once(s,'const pipeline=underlay?compositeGlassPipeline:glassPipeline;','const pipeline=underlay?routeUnderlayPipeline():routePipeline();');
+ s=s.replaceAll('setPipeline(glassPipeline);pass.setBindGroup(0,authGlassGroup)','setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup)');
+ s=s.replaceAll('setPipeline(glassPipeline);authPass.setBindGroup(0,authGlassGroup)','setPipeline(routePipeline());authPass.setBindGroup(0,authGlassGroup)');
+ s=s.replaceAll('drawApexRange(pass,glassPipeline,authGlassGroup','drawApexRange(pass,routePipeline(),authGlassGroup');
+ // The two independent proof hooks compile and swap all actual pipelines.
+ s=s.replaceAll('[glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline]','[glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline,routeDirectCompositePipeline]');
+ s=s.replaceAll('...apexSimplePair(module,next.glassBlend,split,source.includes("fn fsApexJointGlass("))])','...apexSimplePair(module,next.glassBlend,split,source.includes("fn fsApexJointGlass(")),...(await createApexRoutePair(source,!!continuous))])');
+ // Optional independent GENERAL package reference for dynamic proofs.
+ // It is compiled only in explicit proof sessions, never timing or
+ // normal pages. Use the actual current source/mask/instance buffers.
+ s=once(s,'  async function createPublicPipelines(candidate){',`  async function createApexGeneralProofPair(continuous){
+    const q=new URLSearchParams(location.search);
+    if(continuous||!q.has("apex-general-reference")||!["apex-joint-emission-proof","apex-retain-proof","apex-card-proof"].some(k=>q.has(k)))return [null,null];
+    const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"general");
+    const module=device.createShaderModule({label:"Independent general LP26 proof",code});
+    const pair=createGlassPipelinePair(device,module,format);
+    const [g,c]=await Promise.all([pair.glassPipeline,pair.compositeGlassPipeline,compileCheck(module,"General LP26 proof")]);
+    return [g,c];
+  }
+  async function createPublicPipelines(candidate){`);
+ s=once(s,'  const routePair=createApexRoutePair(glassSource,!!candidate);','  const routePair=createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);');
+ s=once(s,'routeDirectCompositePipeline:routePair.then(p=>p[1])};','routeDirectCompositePipeline:routePair.then(p=>p[1]),apexGeneralProofPipeline:generalProofPair.then(p=>p[0]),apexGeneralProofComposite:generalProofPair.then(p=>p[1])};');
+ s=once(s,'  const routePipeline=()=>routeDirectPipeline||glassPipeline,routeUnderlayPipeline=()=>routeDirectCompositePipeline||compositeGlassPipeline;',`  const routePipeline=()=>routeDirectPipeline||glassPipeline,routeUnderlayPipeline=()=>routeDirectCompositePipeline||compositeGlassPipeline;
+  const {apexGeneralProofPipeline,apexGeneralProofComposite}=pipelines;
+  function withGeneralRouteProof(draw){
+    if(!apexGeneralProofPipeline)return draw();
+    const save=[routeDirectPipeline,routeDirectCompositePipeline];
+    try{routeDirectPipeline=apexGeneralProofPipeline;routeDirectCompositePipeline=apexGeneralProofComposite;rebindGlassGroups();return draw();}
+    finally{[routeDirectPipeline,routeDirectCompositePipeline]=save;rebindGlassGroups();}
+  }`);
+ s=once(s,'    drawRoutePanes(pass);pass.end();\n    encoder.copyTextureToBuffer({texture:retainedRoute}', '    withGeneralRouteProof(()=>drawRoutePanes(pass));pass.end();\n    encoder.copyTextureToBuffer({texture:retainedRoute}');
+ s=once(s,'if(mode)apexDrawCard(pass,plan);else{pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);pass.draw(6,activeRoutePaneCount,0,0);}','if(mode)apexDrawCard(pass,plan);else withGeneralRouteProof(()=>{pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);pass.draw(6,activeRoutePaneCount,0,0);});');
+ s=once(s,'audit.apexRetainedProof={failed:apexRetainFailed,receipts:', 'audit.apexRetainedProof={reference:apexGeneralProofPipeline?"general":"same-kernel",failed:apexRetainFailed,receipts:');
+ s=once(s,'audit.apexCardProof={failed:apexCardFailed,receipts:', 'audit.apexCardProof={reference:apexGeneralProofPipeline?"general":"same-kernel",failed:apexCardFailed,receipts:');
+ // Home general comparison uses independently linked pipeline layouts.
+ s=once(s,'    const under=encoder.beginRenderPass({colorAttachments:[attachment(full)]});',`    const referenceGlass=apexGeneralProofPipeline||glassPipeline,referenceComposite=apexGeneralProofComposite||compositeGlassPipeline;
+    const referenceBase=device.createBindGroup({layout:referenceGlass.getBindGroupLayout(0),entries:apexClockProofEntries(globalsBuffer,sceneView)});
+    const referenceUnder=device.createBindGroup({layout:referenceComposite.getBindGroupLayout(0),entries:apexClockProofEntries(homeCompositeGlobalsBuffer,sceneView,emptyDetailView,!!continuous)});
+    const under=encoder.beginRenderPass({colorAttachments:[attachment(full)]});`);
+ s=once(s,'    under.setPipeline(compositeGlassPipeline);under.setBindGroup(0,compositeGlassGroup);drawHomeRuns(under, homeRuns);','    under.setPipeline(referenceComposite);under.setBindGroup(0,referenceUnder);drawHomeRuns(under, homeRuns);');
+ s=once(s,'const fullView=full.createView(),layout=glassPipeline.getBindGroupLayout(0);','const fullView=full.createView(),layout=referenceGlass.getBindGroupLayout(0);');
+ s=once(s,'        pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);drawHomeRuns(pass, homeRuns);\n        studioEmission.draw(pass,"display");','        pass.setPipeline(referenceGlass);pass.setBindGroup(0,referenceBase);drawHomeRuns(pass, homeRuns);\n        studioEmission.draw(pass,"display");');
+ s=once(s,'      pass.setPipeline(glassPipeline);pass.setBindGroup(0,glassGroup);drawHomeRuns(pass,homeVisibleRuns(tileCount, audit.homeCtaGlass.count));\n      pass.setPipeline(glassPipeline);pass.setBindGroup(0,isDual?homeCapsuleGroup:brand);','      pass.setPipeline(isDual?glassPipeline:referenceGlass);pass.setBindGroup(0,isDual?glassGroup:referenceBase);drawHomeRuns(pass,homeVisibleRuns(tileCount, audit.homeCtaGlass.count));\n      pass.setBindGroup(0,isDual?homeCapsuleGroup:brand);');
+ s=once(s,'audit.apexJointEmissionProof={failed:apexJointEmissionFailed,receipts:', 'audit.apexJointEmissionProof={reference:apexGeneralProofPipeline?"general":"same-kernel",failed:apexJointEmissionFailed,receipts:');
+ // Coverage-only stencil prepass, then the original optical shader.
+ // Stencil memory is transient; store nothing. Keep separate exact
+ // optical pipelines for the card and upper panes, and only admit fully
+ // settled ordinary form surfaces (no source layering or dismissal).
+ s=once(s,'  async function createApexGeneralProofPair(continuous){',`  async function createApexStencilPair(source,continuous){
+    if(continuous||!source.includes("APEX_STENCIL_CARD_PIPELINE"))return null;
+    const form=source.includes("APEX_SPECIAL_FORM_PIPELINE");
+    const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},form?"rgb-form-stencil":"rgb-direct-stencil");
+    const module=device.createShaderModule({label:"Original LP26 optics with exact covered-card stencil",code});
+    const blend={color:{srcFactor:"src-alpha",dstFactor:"one-minus-src-alpha",operation:"add"},alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha",operation:"add"}};
+    const make=(entry,compare,passOp,writeMask)=>device.createRenderPipelineAsync({
+      label:"Covered-card "+entry+" "+compare,layout:"auto",vertex:{module,entryPoint:"vsGlass"},
+      fragment:{module,entryPoint:entry,targets:[{format,blend,writeMask}]},primitive:{topology:"triangle-list"},
+      depthStencil:{format:"stencil8",stencilFront:{compare,passOp},stencilBack:{compare,passOp},stencilReadMask:255,stencilWriteMask:entry==="fsApexMask"?255:0}
+    });
+    const [mask,card,upper]=await Promise.all([make("fsApexMask","always","replace",0),make("fsGlass","equal","keep",GPUColorWrite.ALL),make("fsGlass","always","keep",GPUColorWrite.ALL),compileCheck(module,"Covered-card stencil")]);
+    return {mask,card,upper,form};
+  }
+  async function createApexGeneralProofPair(continuous){`);
+ s=once(s,'apexGeneralProofComposite:generalProofPair.then(p=>p[1])};','apexGeneralProofComposite:generalProofPair.then(p=>p[1]),apexStencilPipelines:createApexStencilPair(glassSource,!!candidate)};');
+ s=once(s,'const {apexGeneralProofPipeline,apexGeneralProofComposite}=pipelines;',`const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+  let apexStencilTexture=null,apexStencilGroups=null,apexStencilEntries=null;
+  function stencilAttachment(){
+    if(!apexStencilTexture||apexStencilTexture.width!==physicalWidth||apexStencilTexture.height!==physicalAuthHeight){
+      apexStencilTexture?.destroy();apexStencilTexture=device.createTexture({label:"Transient covered-card stencil",size:[physicalWidth,physicalAuthHeight],format:"stencil8",usage:GPUTextureUsage.RENDER_ATTACHMENT});
+    }
+    return {view:apexStencilTexture.createView(),stencilClearValue:0,stencilLoadOp:"clear",stencilStoreOp:"discard"};
+  }
+  function apexStencilPlan(){
+    if(!apexStencilPipelines||apexCardFailed||!apexStencilGroups)return null;
+    const plan=apexCardPlan();if(!plan)return null;
+    if(apexStencilPipelines.form){
+      if(authUniform[7]<=0)return null;
+      for(let i=0;i<activeRoutePaneCount;i++){
+        const p=i*TILE_FLOATS,m=i*MATERIAL_FLOATS,r=i*REGION_FLOATS;
+        if(tileData[p+5]>=0||tileData[p+5]===-8||tileData[p+19]!==0||![0,1].includes(materialData[m])||regionData[r]!==0||regionData[r+3]!==0||regionData[r+4]!==0||regionData[r+18]!==0||regionData[r+19]>1.5)return null;
+      }
+    }
+    const slots=[];
+    for(let i=1;i<activeRoutePaneCount;i++){
+      const p=i*TILE_FLOATS,mode=tileData[p+7],material=materialData[i*MATERIAL_FLOATS];
+      if(tileData[p+5]<0&&tileData[p+5]!==-8&&tileData[p+18]===1&&tileData[p+19]===0&&[4,5,6].includes(mode)&&(material===0||material===1)&&!paneDetailViews[i])slots.push(i);
+    }
+    return slots.length?{...plan,slots,stencil:true}:null;
+  }
+  function drawApexStencil(pass,plan){
+    const p=apexStencilPipelines,g=apexStencilGroups;
+    pass.setStencilReference(1);pass.setPipeline(p.mask);pass.setBindGroup(0,g.mask);
+    for(const i of plan.slots)pass.draw(6,1,0,i);
+    pass.setStencilReference(0);pass.setPipeline(p.card);pass.setBindGroup(0,g.card);pass.draw(6,1,0,0);
+    pass.setPipeline(p.upper);pass.setBindGroup(0,g.upper);pass.draw(6,activeRoutePaneCount-1,0,1);
+    audit.apexCardCull={frames:(audit.apexCardCull?.frames||0)+1,stencil:true,slots:plan.slots.length,removed:plan.removed,total:plan.total};
+  }`);
+ s=once(s,'    authDetailEntries=detail=>entries(authGlobalsBuffer,sceneView,detail);',`    if(apexStencilPipelines){
+      const entriesForStencil=entries(authGlobalsBuffer);
+      const maskBindings=new Set([0,1,2,3,6,8,11]);
+      const make=(pipeline,entries)=>device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
+      apexStencilGroups={mask:make(apexStencilPipelines.mask,entriesForStencil.filter(e=>maskBindings.has(e.binding))),card:make(apexStencilPipelines.card,entriesForStencil),upper:make(apexStencilPipelines.upper,entriesForStencil)};
+    }
+    authDetailEntries=detail=>entries(authGlobalsBuffer,sceneView,detail);`);
+ s=once(s,'      const authPass=encoder.beginRenderPass({\n        colorAttachments:[{view:(OFFSCREEN_CI?offscreenRouteFrame:authContext.getCurrentTexture()).createView(),',`      const stencilPlan=apexStencilPlan();
+      const authPass=encoder.beginRenderPass({
+        ...(stencilPlan?{depthStencilAttachment:stencilAttachment()}:{}),
+        colorAttachments:[{view:(OFFSCREEN_CI?offscreenRouteFrame:authContext.getCurrentTexture()).createView(),`);
+ s=once(s,'      authPass.setPipeline(routePipeline());authPass.setBindGroup(0,authGlassGroup);','      if(stencilPlan){drawApexStencil(authPass,stencilPlan);authPass.end();compareApexCard(encoder,stencilPlan);}else{\n      authPass.setPipeline(routePipeline());authPass.setBindGroup(0,authGlassGroup);');
+ s=once(s,'      if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))authPass.end();','      if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))authPass.end();\n      }');
+ s=once(s,'      const pass=encoder.beginRenderPass({\n        colorAttachments:[{view:authContext.getCurrentTexture().createView(),',`      const stencilPlan=apexStencilPlan();
+      const pass=encoder.beginRenderPass({
+        ...(stencilPlan?{depthStencilAttachment:stencilAttachment()}:{}),
+        colorAttachments:[{view:authContext.getCurrentTexture().createView(),`);
+ s=once(s,'      pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);\n      if(audit.projectGlass','      if(stencilPlan){drawApexStencil(pass,stencilPlan);pass.end();compareApexCard(encoder,stencilPlan);}else{\n      pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);\n      if(audit.projectGlass');
+ s=once(s,'      if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))pass.end();','      if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))pass.end();\n      }');
+ s=once(s,'const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",colorAttachments:', 'const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",...(mode&&plan.stencil?{depthStencilAttachment:stencilAttachment()}:{}),colorAttachments:');
+ s=once(s,'if(mode)apexDrawCard(pass,plan);else withGeneralRouteProof','if(mode){if(plan.stencil)drawApexStencil(pass,plan);else apexDrawCard(pass,plan);}else withGeneralRouteProof');
+ s=once(s,'    scene?.destroy();compositeScene?.destroy();','    apexStencilTexture?.destroy();scene?.destroy();compositeScene?.destroy();');
  writeFileSync(renderer,s);
 
  const emissionPath=join(assets,"home-dashboard/dashboard-studio-logo-emission.js");
@@ -569,6 +1005,17 @@ export function optimizeApexHost(root){
  clipSource=once(clipSource,"if([sw*dpr/(2*vw),sh*dpr/(2*vh)].some(v=>v<.99||v>1.01))return null;","if(nativeLattice?(sw!==vw||sh!==vh):[sw*dpr/(2*vw),sh*dpr/(2*vh)].some(v=>v<.99||v>1.01))return null;");
  clipSource=once(clipSource,"const pad=68*dpr+4;","const pad=nativeLattice?70*dpr+8:68*dpr+4;");
  clipSource=once(clipSource,"...input.viewport,...input.source];","...input.viewport,...input.source,Boolean(input.nativeLattice)];");
+ // Same blend operation, independent hardware quantization to each
+ // original attachment format. Never sample either render target.
+ clipSource=once(clipSource,'@fragment fn fs(v:V)->@location(0) vec4<f32>{\n  return textureSample(emission,smp,v.uv)*p.opacity.x;\n}',`fn emissionColor(v:V)->vec4<f32>{return textureSample(emission,smp,v.uv)*p.opacity.x;}
+@fragment fn fs(v:V)->@location(0) vec4<f32>{return emissionColor(v);}
+struct DualEmission{@location(0) display:vec4<f32>,@location(1) underlay:vec4<f32>}
+@fragment fn fsJoint(v:V)->DualEmission{let c=emissionColor(v);return DualEmission(c,c);}`);
+ clipSource=once(clipSource,'  const [display,underlay]=await Promise.all([make(displayFormat),make("rgba16float")]);',`  const wantJoint=["rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-stencil","rgb-hybrid-form"].includes(new URLSearchParams(location.search).get("apex-lp26-kernel"));
+  const [display,underlay,joint]=await Promise.all([make(displayFormat),make("rgba16float"),wantJoint?device.createRenderPipelineAsync({label:"Exact dual-target authored emission",layout:pipelineLayout,
+    vertex:{module:shader,entryPoint:"vs"},fragment:{module:shader,entryPoint:"fsJoint",targets:[{format:displayFormat,blend:screenEmissionBlend},{format:"rgba16float",blend:screenEmissionBlend}]},primitive:{topology:"triangle-list"}}):null]);`);
+ clipSource=once(clipSource,'pass.setPipeline(target==="underlay"?underlay:display);','pass.setPipeline(target==="joint"?joint:target==="underlay"?underlay:display);');
+ clipSource=once(clipSource,'return {sync,draw,baseView:memo.baseView','return {sync,draw,hasJoint:Boolean(joint),baseView:memo.baseView');
  writeFileSync(emissionPath,clipSource);
  const entry=join(assets,"public-projects-entry.js");
  s=readFileSync(entry,"utf8");
