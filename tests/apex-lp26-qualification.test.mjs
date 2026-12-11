@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync,readFileSync,cpSync,existsSync,rmSync} from "node:fs";
+import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,cpSync,existsSync,rmSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {pathToFileURL} from "node:url";
-import {root} from "../scripts/verify-lp26-dependency.mjs";
+import {fileURLToPath} from "node:url";
+import {createHash} from "node:crypto";
+const root=fileURLToPath(new URL("../apex/lp26",import.meta.url));
 import {promoteLanding} from "../scripts/promote-studio-landing.mjs";
 import {packageApexLP26} from "../scripts/package-apex-lp26.mjs";
 import {routes} from "../scripts/benchmark-apex-performance.mjs";
@@ -18,17 +20,30 @@ test("Apex package linkage does not modify the authenticated or Studio sources",
  const dir=mkdtempSync(join(tmpdir(),"apex-lp26-test-"));
  try{
   cpSync(new URL("../sites/_apex",import.meta.url),dir,{recursive:true});promoteLanding(dir);
+  for(const name of ["login","projects"]){mkdirSync(join(dir,name),{recursive:true});writeFileSync(join(dir,name,"index.html"),readFileSync(join(dir,"index.html"),"utf8"));}
+  writeFileSync(join(dir,"package.json"),'{"type":"module"}');
   const shader=readFileSync(join(dir,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),app=readFileSync(join(dir,"app/assets/dashboard-gpu-renderer.js"));
   const receipt=await packageApexLP26(dir);
   assert.deepEqual(readFileSync(join(dir,"app/assets/dashboard-gpu-renderer.js")),app);
   assert.equal(existsSync(join(dir,"assets/project-template-topbar.mjs")),false);
   const {rendererProfile}=await import(pathToFileURL(join(dir,"assets/home-dashboard/dashboard-renderer-profile.js")));
   for(const route of routes)assert.equal(rendererProfile.requiresLinkedOptics({dataset:{}},route.path,""),true);
-  const audit={},linked=await rendererProfile.link(shader,{device:{},continuous:false,audit});
+  const dash=join(dir,"assets/home-dashboard"),manifest=JSON.parse(readFileSync(join(dash,"apex-lp26-release.json"),"utf8"));
+  const {liveMosaicShader}=await import(pathToFileURL(join(dir,"assets/mosaic-states.js")));
+  const base=liveMosaicShader(shader).replaceAll("__ORACLE_HALF_BODY__","return v;");
+  const entry=manifest.prelinked["general:f32"],audit={};
+  globalThis.__apexLP26Prelinked=Promise.resolve(readFileSync(join(dash,entry.file),"utf8"));
+  const linked=await rendererProfile.link(base,{device:{},continuous:false,audit});
+  assert.equal(createHash("sha256").update(linked).digest("hex"),entry.linkedSHA256);
+  for(const [key,p] of Object.entries(manifest.prelinked)){
+   const bytes=readFileSync(join(dash,p.file));
+   assert.equal(createHash("sha256").update(bytes).digest("hex"),p.linkedSHA256,key);
+  }
+  delete globalThis.__apexLP26Prelinked;
   assert.equal(audit.apexLP26.sourceCommit,receipt.sourceCommit);
   assert.match(linked,/color=lpThemeSurface\(/);
   assert.match(linked,/color=lpThemeClockVibrancy\(/);
   assert.match(linked,/let refracted=lpAir_evaluate\(q\)/);
   assert.doesNotMatch(readFileSync(join(dir,"assets/home-dashboard/dashboard-renderer-profile.js"),"utf8"),/project-template-topbar|NODE_AUTH_TOKEN|npm\.pkg\.github\.com/);
- }finally{rmSync(dir,{recursive:true,force:true});}
+ }finally{delete globalThis.__apexLP26Prelinked;rmSync(dir,{recursive:true,force:true});}
 });

@@ -10,6 +10,7 @@ import {join,resolve} from "node:path";
 import {createHash} from "node:crypto";
 import {PROJECT_SHOWCASE,publicProjectHref} from "../sites/_apex/assets/public-projects-catalog.js";
 import {serveApex} from "./apex-performance-fixture.mjs";
+import {gpuTimestampObserver} from "./apex-lp26/gpu-timestamp-observer.mjs";
 export const BASELINE="f05ba35119e78004ebae207fee31235879664361";
 export const routes=Object.freeze([{id:"home",path:"/",kind:"home"},{id:"projects",path:"/projects",kind:"gallery"},{id:"signin",path:"/login",kind:"auth",inputs:2},{id:"signup",path:"/login?mode=signup",kind:"auth",inputs:3},...PROJECT_SHOWCASE.map(p=>({id:p.slug,path:publicProjectHref(p),kind:"detail"}))]);
 export const documentRoutes=Object.freeze([{id:"verify",path:"/verify",kind:"document"},{id:"reset",path:"/reset",kind:"document"}]);
@@ -27,8 +28,19 @@ const source=String.raw`
 (()=>{
  const b={nonce:crypto.randomUUID(),submits:0,queue:null,paints:{},lcp:0,longTasks:[],errors:[],raf:[],cls:0,firstSubmitAfter:null,lastSubmitMs:0};
  Object.defineProperty(window,"__apexBench",{value:b});
+ const requestAdapter=GPU.prototype.requestAdapter;
+ GPU.prototype.requestAdapter=async function(...args){
+   const adapter=await Reflect.apply(requestAdapter,this,args);
+   if(adapter){
+     const i=adapter.info;b.adapter={vendor:i.vendor,architecture:i.architecture,device:i.device,description:i.description,isFallbackAdapter:i.isFallbackAdapter,features:[...adapter.features]};
+   }
+   return adapter;
+ };
  const submit=GPUQueue.prototype.submit;
- GPUQueue.prototype.submit=function(...args){const v=Reflect.apply(submit,this,args);b.queue=this;b.submits++;b.lastSubmitMs=performance.now();if(b.firstSubmitAfter===0)b.firstSubmitAfter=b.lastSubmitMs;return v;};
+ GPUQueue.prototype.submit=function(...args){const v=Reflect.apply(submit,this,args);b.queue=this;b.submits++;b.lastSubmitMs=performance.now();if(b.firstSubmitAfter===0)b.firstSubmitAfter=b.lastSubmitMs;
+   const transition=b.transition;
+   if(transition&&transition.observeSubmission)transition.observeSubmission(this,b.lastSubmitMs);
+   return v;};
  const observe=(type,fn)=>{try{new PerformanceObserver(list=>list.getEntries().forEach(fn)).observe({type,buffered:true});}catch{}};
  observe("paint",e=>b.paints[e.name]=e.startTime);
  observe("largest-contentful-paint",e=>b.lcp=e.startTime);
@@ -47,7 +59,7 @@ const transportSource="\n// Only replace the unsupported Linux display transport
 let chromePath=process.env.CHROME_BIN;
 for(const name of ["google-chrome-stable","google-chrome","chromium","chromium-browser"]){if(chromePath)break;try{chromePath=execFileSync("which",[name],{encoding:"utf8"}).trim();}catch{}}
 if(!chromePath&&existsSync("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))chromePath="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-async function browser(profileName,fn){
+export async function browser(profileName,fn){
  assert.ok(chromePath,"Chrome required");
  const dir=mkdtempSync(join(tmpdir(),"apex-perf-")),p=profiles[profileName];
  const chrome=spawn(chromePath,[...(process.env.DISPLAY?[]:["--headless=new"]),"--no-sandbox","--disable-dev-shm-usage","--enable-unsafe-webgpu",...(process.platform==="linux"?["--use-webgpu-adapter=swiftshader","--use-angle=swiftshader","--enable-unsafe-swiftshader"]:[]),"--disable-features=BackForwardCache","--no-first-run","--remote-debugging-port=0","--window-size="+Math.max(1280,p.width)+","+Math.max(940,p.height),"--user-data-dir="+dir,"about:blank"],{stdio:"ignore",detached:process.platform!=="win32"});
@@ -63,19 +75,20 @@ async function browser(profileName,fn){
    if(m.method==="Network.responseReceived"&&m.params.response.status>=400)failed.push({status:m.params.response.status,url:m.params.response.url});
    const q=pending.get(m.id);if(!q)return;pending.delete(m.id);clearTimeout(q.timer);m.error?q.reject(Error(JSON.stringify(m.error))):q.resolve(m.result);
   };
-  const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},120000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params}));});
+  const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},180000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params}));});
   const js=async expression=>{const r=await cmd("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   await cmd("Page.enable");await cmd("Runtime.enable");await cmd("Network.enable");await cmd("Performance.enable");
   const presentation=process.env.APEX_PERF_PRESENTATION||"offscreen";
   assert.ok(["offscreen","transport","visible"].includes(presentation));
-  await cmd("Page.addScriptToEvaluateOnNewDocument",{source:source+(presentation==="transport"?"\n;"+transportSource:"")});
+  await cmd("Page.addScriptToEvaluateOnNewDocument",{source:source+(presentation==="transport"?"\n;"+transportSource:"")+(process.env.APEX_PERF_GPU_TIMESTAMPS==="1"?"\n;"+gpuTimestampObserver:"")});
   await cmd("Emulation.setDeviceMetricsOverride",p);
   if(p.mobile){
    await cmd("Emulation.setUserAgentOverride",{userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",platform:"Linux armv8l",userAgentMetadata:{brands:[{brand:"Chromium",version:"145"}],fullVersion:"145.0.0.0",platform:"Android",platformVersion:"15",architecture:"arm",model:"Pixel 9",mobile:true}});
    await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
   }
+  await cmd("Page.bringToFront");
   const ua=await js("navigator.userAgent");
-  await fn({cmd,js,ua,resetNetwork(){bytes=0;requests=0;failed=[];},network:()=>({encodedBytes:bytes,requests,httpErrors:failed})});
+  return await fn({cmd,js,ua,resetNetwork(){bytes=0;requests=0;failed=[];},network:()=>({encodedBytes:bytes,requests,httpErrors:failed})});
  }finally{
   try{socket?.close();}catch{}
   const terminate=signal=>{try{if(process.platform==="win32")chrome.kill(signal);else process.kill(-chrome.pid,signal);}catch{}};
@@ -85,7 +98,7 @@ async function browser(profileName,fn){
   try{rmSync(dir,{recursive:true,force:true,maxRetries:8,retryDelay:150});}catch(error){console.warn("Isolated profile cleanup: "+error.message);}
  }
 }
-const readyCode=String.raw`
+export const readyCode=String.raw`
 async (route,profile,expected,presentation)=>{
  const b=window.__apexBench,start=performance.now(),wait=ms=>new Promise(r=>setTimeout(r,ms));
  if(!b)throw Error("Benchmark observation missing");
@@ -137,12 +150,16 @@ async route=>{
   if(max>=12){for(const fraction of [.2,.4,.6,.8,.4,0])await sample(()=>{scroll.scrollTop=Math.min(max,Math.round(max*fraction));});}
   else if(route.kind==="auth"){
    const inputs=[...document.querySelectorAll("[data-auth-glass-input]")];for(let i=0;i<6;i++)await sample(()=>{const input=inputs[i%inputs.length],r=input.getBoundingClientRect();input.focus({preventScroll:true});window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
-  }else throw Error("Route unexpectedly not scrollable");
+  }else{
+   const controls=[...document.querySelectorAll("[data-public-project-glass]")].filter(n=>{const r=n.getBoundingClientRect();return r.width&&r.height&&r.bottom>0&&r.top<innerHeight});
+   if(!controls.length)throw Error("No visible route controls");
+   for(let i=0;i<6;i++)await sample(()=>{const n=controls[i%controls.length],r=n.getBoundingClientRect();window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
+  }
  }
  return {steady,events,errors:b.errors,auditErrors:a().errors,finalFrames:a().frameCount,retained:a().retainedProject??null};
 }
 `;
-async function runOne(context,origin,route,profileName,trial,cache,expected){
+export async function runOne(context,origin,route,profileName,trial,cache,expected){
  const {cmd,js}=context,p=profiles[profileName],presentation=process.env.APEX_PERF_PRESENTATION||"offscreen",target=new URL(origin+route.path);
  if(presentation==="offscreen"){target.searchParams.set("webgpu-offscreen-ci","1");target.searchParams.set("glass-source-proof","1");target.searchParams.set("mosaic-route-proof","1");}
  if(expected==="lp26"&&process.env.APEX_PERF_KERNEL)target.searchParams.set("apex-lp26-kernel",process.env.APEX_PERF_KERNEL);
@@ -155,6 +172,9 @@ async function runOne(context,origin,route,profileName,trial,cache,expected){
  console.log("APEX_PERF_STARTUP "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,startup}));
  if(route.kind!=="document")assert.ok(Number.isFinite(startup.gpuReadyMs)&&startup.readyMs>=startup.gpuReadyMs);
  const network=context.network();
+ const adapter=await js("window.__apexBench.adapter");
+ if(route.kind!=="document"&&presentation==="visible")assert.ok(adapter&&adapter.isFallbackAdapter!==true&&!/swiftshader|llvmpipe|software/i.test(JSON.stringify(adapter)),"Hardware GPU required: "+JSON.stringify(adapter));
+ startup.adapter=adapter;
  if(process.env.APEX_PERF_MODE==="startup"||route.kind==="document"){
    const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,measurementScope:"startup-only",summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs??null,networkBytes:network.encodedBytes}};
    console.log("APEX_PERF "+JSON.stringify(values));return values;
@@ -164,9 +184,17 @@ async function runOne(context,origin,route,profileName,trial,cache,expected){
  console.log("APEX_PERF_PIXEL "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,pixelProof}));
  const m0=metrics(await cmd("Performance.getMetrics"));
  const work=await js("("+workloadCode+")("+JSON.stringify(route)+")"),m1=metrics(await cmd("Performance.getMetrics"));
+ let gpuTiming=null;
+ if(process.env.APEX_PERF_GPU_TIMESTAMPS==="1"){
+   await js("window.__apexBench.startGpuTiming()");
+   const diagnostic=await js("("+workloadCode+")("+JSON.stringify(route)+")");
+   gpuTiming=await js("window.__apexBench.finishGpuTiming()");
+   assert.ok(diagnostic.finalFrames>work.finalFrames,"Diagnostic must render new frames");
+   assert.ok(!gpuTiming.truncated&&gpuTiming.renderedFrames>0&&gpuTiming.totalGpuPassMs>0,JSON.stringify({route:route.id,renderedFrames:gpuTiming.renderedFrames,ms:gpuTiming.totalGpuPassMs,truncated:gpuTiming.truncated}));
+ }
  assert.deepEqual(work.auditErrors,[]);assert.ok(work.events.length>=3);
- const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,work,pixelProof,
-   summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs,rafP50Ms:percentile(work.steady.rafMs,.5),rafP95Ms:percentile(work.steady.rafMs,.95),completedFramesPerSecond:route.kind==="home"&&work.steady.frames>=3?work.steady.frames*1000/work.steady.elapsedMs:null,interactionP50Ms:percentile(work.events.map(x=>x.completeMs),.5),interactionP95Ms:percentile(work.events.map(x=>x.completeMs),.95),scriptMs:(m1.ScriptDuration-m0.ScriptDuration)*1000,taskMs:(m1.TaskDuration-m0.TaskDuration)*1000,layoutMs:(m1.LayoutDuration-m0.LayoutDuration)*1000,heapBytes:m1.JSHeapUsedSize,networkBytes:network.encodedBytes}};
+ const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,work,pixelProof,gpuTiming,
+   summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs,gpuPassMsPerFrame:gpuTiming?gpuTiming.totalGpuPassMs/gpuTiming.renderedFrames:null,rafP50Ms:percentile(work.steady.rafMs,.5),rafP95Ms:percentile(work.steady.rafMs,.95),completedFramesPerSecond:route.kind==="home"&&work.steady.frames>=3?work.steady.frames*1000/work.steady.elapsedMs:null,interactionP50Ms:percentile(work.events.map(x=>x.completeMs),.5),interactionP95Ms:percentile(work.events.map(x=>x.completeMs),.95),scriptMs:(m1.ScriptDuration-m0.ScriptDuration)*1000,taskMs:(m1.TaskDuration-m0.TaskDuration)*1000,layoutMs:(m1.LayoutDuration-m0.LayoutDuration)*1000,heapBytes:m1.JSHeapUsedSize,networkBytes:network.encodedBytes}};
  console.log("APEX_PERF "+JSON.stringify({...values,work:{...work,steady:{...work.steady,rafMs:undefined}}}));
  return values;
 }
@@ -174,7 +202,7 @@ async function main(){
  const profile=process.env.APEX_PERF_PROFILE||"desktop",origin=(process.env.APEX_PERF_ORIGIN||"https://dofinances.com").replace(/\/$/,""),expected=process.env.APEX_PERF_OPTICS||"home",lane=Number(process.env.APEX_PERF_LANE||0),lanes=Number(process.env.APEX_PERF_LANES||1),repeats=Number(process.env.APEX_PERF_REPEATS||3);
  assert.ok(profiles[profile]&&Number.isInteger(lane)&&lane>=0&&lane<lanes&&Number.isInteger(repeats)&&repeats>=1);
  assert.ok(origin==="https://dofinances.com"||/^http:\/\/127\.0\.0\.1:\d+$/.test(origin),"Apex only");
- const selected=(process.env.APEX_PERF_MODE==="startup"?[...routes,...documentRoutes]:routes).filter((r,i)=>i%lanes===lane&&(!process.env.APEX_PERF_ROUTE||r.id===process.env.APEX_PERF_ROUTE));
+ const selected=(process.env.APEX_PERF_MODE==="startup"?[...routes,...documentRoutes]:routes).filter((r,i)=>i%lanes===lane&&(!process.env.APEX_PERF_ROUTE||process.env.APEX_PERF_ROUTE.split(",").includes(r.id)));
  assert.ok(selected.length,"Empty route shard");
  const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-performance.json"),paired=!!process.env.APEX_PERF_PAIR_DIR;
  let fixtures=[];

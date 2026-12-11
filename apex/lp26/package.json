@@ -1,0 +1,9 @@
+{
+  "name": "dofinances-apex-lp26-consumer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@lukehanna12/liquid-plexiglass-26": "0.1.0-rc.6.q.366.g559238fdf32f.r2"
+  }
+}
