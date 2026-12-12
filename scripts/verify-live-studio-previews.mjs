@@ -200,6 +200,29 @@ try{
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="390"',"Compact title measured",360);
     verifyTitle(await evalJS(layout));
+    // Search -> scroll -> close -> return, with a genuine viewport rebuild
+    // while the second row is open. Previously this latched sceneTop=80
+    // even after the 44px header returned, exposing a 36px blank strip.
+    if(!cpu){
+      await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:false});
+      await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="320"&&window.__dashboardWebGPU?.resizePending!==true',"Compact search regression viewport",360);
+      await evalJS('document.querySelector("[data-studio-template-search]").click()');
+      await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="true"',"Compact search open");
+      await evalJS('document.getElementById("public-route-content").scrollTop=400');
+      await until('document.getElementById("global-menu").offsetHeight===80&&window.__dashboardWebGPU?.projectGlass?.scrollGeometry?.presentedScroll>=398',"Compact search docked",360);
+      const priorResize=await evalJS('window.__dashboardWebGPU.resizeSubmissions||0');
+      await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:600,deviceScaleFactor:1,mobile:false});
+      await until('window.__dashboardWebGPU?.resizeSubmissions>'+priorResize+'&&window.__dashboardWebGPU?.resizePending!==true',"Rebuild while compact header is docked",360);
+      const coordinates='(()=>{const a=window.__dashboardWebGPU,o=document.getElementById("public-route-content").getBoundingClientRect();return {scene:a.sceneTopCSS,canvas:a.projectGlass?.scrollGeometry?.canvasTop,outlet:o.top,header:document.getElementById("global-menu").offsetHeight}})()';
+      const during=await evalJS(coordinates);
+      assert.deepEqual(during,{scene:44,canvas:44,outlet:44,header:80},"Docked overlay never moves the optical scene");
+      await evalJS('document.querySelector("[data-studio-template-search]").click()');
+      await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="false"',"Compact search cancelled");
+      await evalJS('document.getElementById("public-route-content").scrollTop=0');
+      await until('document.getElementById("global-menu").offsetHeight===44&&window.__dashboardWebGPU?.projectGlass?.scrollGeometry?.presentedScroll===0',"Compact search returned to hero",360);
+      assert.deepEqual(await evalJS(coordinates),{scene:44,canvas:44,outlet:44,header:44},"No latched scene origin after search");
+      console.log("PASS: compact search scroll cycle across docked viewport rebuild");
+    }
     console.log("PASS: "+(cpu?"CPU":"GPU")+" solid black bar, preserved search, actual font sizes, approved badge layout and stationary header");
     assert.ok(await evalJS('!document.querySelector(".template-layout-toolbar,.template-layout-overlay")&&!document.body.hasAttribute("data-template-layout-editing")'),"Temporary layout editor is not present");
     console.log("PASS: temporary Project Template layout editor removed");

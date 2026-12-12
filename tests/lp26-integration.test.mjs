@@ -53,6 +53,11 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.ok(Math.abs(26.96875+46.57125-73.54)<1e-10);
   assert.ok(Math.abs(31.715625-3.585625-28.13)<1e-10);
   assert.match(renderer,/drawTemplateSearch\(encoder,"route-only"\)/);
+  const layoutSource=readFileSync(join(studio,"assets/home-dashboard/dashboard-renderer-layout.js"),"utf8");
+  const apexLayoutSource=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-renderer-layout.js",import.meta.url),"utf8");
+  const {prepareTemplateSceneViewport}=await import("../studio/previews/project-template.mjs");
+  assert.equal(layoutSource,prepareTemplateSceneViewport(apexLayoutSource));
+  assert.match(layoutSource,/route&&route.height>0\?route.top:44/);
   assert.match(css,/gap:calc\(15\.5 \* var\(--studio-study-unit\)\)/);
   assert.doesNotMatch(css,/--studio-template-line-scales|scaleX\(/);
   const sizing=readFileSync(join(studio,"assets/public-projects-title.js"),"utf8");

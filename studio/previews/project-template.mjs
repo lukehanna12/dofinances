@@ -33,7 +33,18 @@ export function prepareTemplateNavigation(source){
  return source;
 }
 
+export function prepareTemplateSceneViewport(source){
+ // The second header row overlays the existing route; it does not move its
+ // scrollport or optical substrate. Every rebuild (including visual viewport
+ // or DPR changes during search) must retain that route's coordinate origin.
+ return once(source,'  const top=bar?.getBoundingClientRect().bottom ?? 44;',`  const template=document.body.dataset.studioDetailRoute==="project-template";
+  const outlet=document.getElementById("public-route-content");
+  const route=template&&outlet&&!outlet.hidden?outlet.getBoundingClientRect():null;
+  const top=template?(route&&route.height>0?route.top:44):(bar?.getBoundingClientRect().bottom ?? 44);`);
+}
 export function prepareStudioProjectTemplate(assets){
+ const layoutPath=join(assets,"home-dashboard","dashboard-renderer-layout.js");
+ writeFileSync(layoutPath,prepareTemplateSceneViewport(readFileSync(layoutPath,"utf8")));
  // Derive the dock-only silhouette from the same authored icon as the hero.
  // Keep the original asset and its GPU silhouette byte-for-byte unchanged.
  const dockLogoSVG=once(readFileSync(join(assets,"project-icons","paint-roller.svg"),"utf8"),'stroke-width="2"','stroke-width="1"');
