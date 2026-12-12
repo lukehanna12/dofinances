@@ -1127,5 +1127,5 @@ body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-reset>svg{widt
  body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics] .mosaic-slider-pair input[type=range]{height:24px;min-height:24px}
  body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics] .mosaic-slider-pair input[type=number]{height:24px;padding-block:0;line-height:1.1}
  body[data-studio-canvas=true] #studio-mosaic-drawer[data-section=optics] #studio-mosaic-lab{gap:4px;padding-bottom:8px}
- body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading{padding-bottom:12px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading{padding-bottom:6px}
 }
