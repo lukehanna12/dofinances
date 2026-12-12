@@ -12,14 +12,15 @@ function templateOpticalHost(host){
   // Use the native mode-5 signed corner field over the actual band, not
   // the hero silhouette. The bottom corners are square for a full-width join.
   let bandSize=vec2<f32>(tile.rect.z,max(1.0,region.params.x));
-  let bandRadius=min(24.0*max(state.viewport.w,1.0),min(bandSize.x*.5,bandSize.y*.5));
-  let bandField=mode5SDF(in.local-vec2<f32>(0.0,bandTop),bandSize,vec4<f32>(-bandRadius,-bandRadius,0.0,0.0));
+  let bandRadius=min(${templateBandMaterial.cornerRadii[0].toFixed(1)}*max(state.viewport.w,1.0),min(bandSize.x*.5,bandSize.y*.5));
+  var bandField=vec3<f32>(0.0);
+  if(templateBand){bandField=mode5SDF(in.local-vec2<f32>(0.0,bandTop),bandSize,vec4<f32>(-bandRadius,-bandRadius,0.0,0.0));}
   let bandCoverage=clamp(0.5-bandField.x/max(fwidth(bandField.x),0.0001),0.0,1.0);`);
  host=once(host,"if(topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}",
  "if(templateBand){signed=bandField.x;field=bandField;}else if(topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}");
  // Retain artwork in the rounded corner cutouts with subpixel coverage.
  host=once(host,"if(region.params.x>0.0 && !split){","if(region.params.x>0.0 && (!split || (templateBand&&bandCoverage<1.0))){");
- host=once(host,"color=mix(color,paint.rgb,clamp(paint.a*region.params.w,0.0,1.0));","color=mix(color,paint.rgb,clamp(paint.a*region.params.w,0.0,1.0)*select(1.0,1.0-bandCoverage,templateBand&&split));");
+ host=once(host,"color=mix(color,paint.rgb,clamp(paint.a*region.params.w,0.0,1.0));","if(templateBand&&split){color=mix(mix(projectRegionCaptureSample(baseUV,0.0).rgb,paint.rgb,clamp(paint.a*region.params.w,0.0,1.0)),color,bandCoverage);}else{color=mix(color,paint.rgb,clamp(paint.a*region.params.w,0.0,1.0));}");
  // The old custom fade was part of the replaced material, not the artwork.
  host=once(host,"if(region.optics.y>0.5){\n    let seam=","if(region.optics.y>0.5 && !templateBand){\n    let seam=");
  return host;
@@ -31,10 +32,10 @@ function linkTemplateBand(linked,opaque){
  // route's raw pre-glass artwork rather than the Canvas specimen backdrop.
  // Apply the existing black pigment film, with no synthetic lens or rim.
  return linked.replace(needle,` }else if(templateBand&&split){
-    let q=lpWindowQuery(3.0,signed,field.yz,baseUV,backdropExtent,pointScale);
+    let q=lpWindowQuery(${templateBandMaterial.tag.toFixed(1)},signed,field.yz,baseUV,backdropExtent,pointScale);
     lpSourceCanvas=false;lpSourceRaw=true;lpSourceBias=0.0;
     color=clearTint(${opaque?"lpAir_evaluateOpaque":"lpAir_evaluate"}(q).rgba.rgb,vec4<f32>(0.0,0.0,0.0,1.0),0.60);
-    color=mix(projectRegionCaptureSample(baseUV,0.0).rgb,color,bandCoverage);
+    if(region.params.z<=0.0||region.params.w<=0.0){color=mix(projectRegionCaptureSample(baseUV,0.0).rgb,color,bandCoverage);}
   `+needle);
 }
 const detailState=state=>state==="themes"||state==="project-template";
