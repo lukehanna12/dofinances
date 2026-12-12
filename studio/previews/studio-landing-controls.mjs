@@ -4,7 +4,7 @@ function replace(source,from,to){
  return source.replace(from,to);
 }
 const icon=(path)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
-const button=(name,path)=>'<button class="cta6-action studio-utility-square" type="button" data-home-cta-glass data-studio-utility="'+name.toLowerCase()+'" aria-label="'+name+'" title="'+name+'">'+icon(path)+'</button>';
+const button=(name,path)=>'<button class="cta6-action studio-utility-square" type="button" data-home-cta-glass data-studio-utility="'+name.toLowerCase()+'" aria-label="'+name+'" data-studio-tooltip-disabled>'+icon(path)+'</button>';
 export function landingControls(html,{exampleUtilities=false}={}){
  // Both copies of the top bar are still present before overflow packing.
  html=html.replace(/<button class="global-menu-control" type="button">Quick Downloads<\/button>/g,'<button class="global-menu-control" type="button" data-studio-nav="home">Home</button>')

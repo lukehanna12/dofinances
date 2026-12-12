@@ -166,8 +166,12 @@ export function createTintControls(onChange){
           "rgba("+rgb.join(",")+","+alpha.toFixed(6)+")":
           "rgba(246,248,250,.065)");
       tile.dataset.glassTint=material.name;
-      // Do not replace any existing semantic icon title/tooltip.
-      if(!tile.title||tile.dataset.dashboardTintTitle==="true"){
+      // Only the two public landing surfaces opt out. The authenticated
+      // Dashboard retains its original material tooltip behavior.
+      if(document.body?.classList.contains("public-home")){
+        tile.removeAttribute("title");
+        delete tile.dataset.dashboardTintTitle;
+      }else if(!tile.title||tile.dataset.dashboardTintTitle==="true"){
         tile.title=material.name==="none"?"Untinted clear glass":
           (TINT_COLORS[material.name]?.label||material.name)+" - "+
             (material.opacity*100).toFixed(1)+"% tint (browser approximation)";

@@ -15,6 +15,10 @@ test("Studio deploy contains only the requested previews and public assets",()=>
       const html=readFileSync(join(dir,page+".html"),"utf8");
       assert.ok(html.includes('data-studio-preview="'+page+'"'));
       assert.ok(html.includes('id="cta6-mosaic"'));
+      const squares=[...html.matchAll(/<button class="cta6-action studio-utility-square"[^>]*>/g)].map(m=>m[0]);
+      assert.equal(squares.length,2);
+      for(const square of squares){assert.match(square,/aria-label="(?:Downloads|Settings)"/);assert.match(square,/data-studio-tooltip-disabled/);assert.doesNotMatch(square,/\btitle=/);}
+
       assert.ok(html.includes('href="/favicon.svg"'));
       assert.equal(html.includes('/assets/public-home-icon-glow.js'),page==="landing-page");
       assert.match(html,/public-home-icon-glow\.css\?v=[a-f0-9]{16}/);
@@ -80,6 +84,9 @@ test("Studio deploy contains only the requested previews and public assets",()=>
     assert.match(detail,/const unmountBody=presentation\?\.mountBody\?\.\(details\);\n  unmountSections\.syncHash\(\);/);
     assert.match(detail,/unmountBody\?\.\(\);\n      unmountSections\(\);/);
     assert.match(detail,/export function mountStudioThemes/);
+    assert.match(detail,/if\(project.slug==="project-template"\)back.dataset.studioTooltipDisabled="";/);
+    assert.match(detail,/else back.title=back.getAttribute\("aria-label"\);/);
+
     assert.match(detail,/slug:"themes",name:"Themes"/);
     assert.match(detail,/mountStudioDetail\(host,options,\{slug:"themes"/);
     assert.doesNotMatch(detail,/enhanceStudioThemes|theme-workbench/);

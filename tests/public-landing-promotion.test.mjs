@@ -16,6 +16,10 @@ test("Production promotes Studio visuals without its preview routing or editor s
   const read=p=>readFileSync(join(root,p),"utf8");
   const html=read("index.html");
   assert.match(html,/data-public-landing-design="mosaic"/);
+      const squares=[...html.matchAll(/<button class="cta6-action studio-utility-square"[^>]*>/g)].map(m=>m[0]);
+      assert.equal(squares.length,2);
+      for(const square of squares){assert.match(square,/aria-label="(?:Downloads|Settings)"/);assert.match(square,/data-studio-tooltip-disabled/);assert.doesNotMatch(square,/\btitle=/);}
+
   assert.match(html,/data-studio-extra-clock="signin" data-public-target="\/login"/);
   assert.match(html,/href="\/login">Sign in/);
   assert.match(html,/data-studio-nav="home"/);

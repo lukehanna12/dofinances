@@ -15,11 +15,15 @@ export function shortcutFor(node){
 export function projectTemplateTopbarTooltipDisabled(node){
  return document.body.dataset.studioDetailRoute==="project-template"&&Boolean(node.closest("#global-menu,#studio-custom-github-position"));
 }
+export function studioTooltipDisabled(node,route=document.body.dataset.studioDetailRoute){
+ return Boolean(node.closest("[data-studio-tooltip-disabled],#cta6-mosaic .cta6-tile,.studio-utility-square,[data-home-project-link]"))||
+  (route==="project-template"&&Boolean(node.closest("#global-menu,#studio-custom-github-position,[data-project-detail-back],.project-detail-nav-button")));
+}
 function suppressNative(node){if(node.hasAttribute("title")){node.dataset.studioTooltip=node.title;node.removeAttribute("title");}}
 function name(node){return node.dataset.studioTooltip||node.getAttribute("aria-label")||node.textContent.trim()||node.querySelector("svg title")?.textContent||"";}
 function hide(){clearTimeout(timer);timer=0;tip.removeAttribute("data-visible");if(described){const list=(described.getAttribute("aria-describedby")||"").split(/\s+/).filter(v=>v&&v!==tip.id);if(list.length)described.setAttribute("aria-describedby",list.join(" "));else described.removeAttribute("aria-describedby");described=null;}anchor=null;}
 function show(node){
- if(anchor!==node||!node.isConnected||!node.getClientRects().length||projectTemplateTopbarTooltipDisabled(node)){hide();return;}
+ if(anchor!==node||!node.isConnected||!node.getClientRects().length||studioTooltipDisabled(node)){hide();return;}
  const label=name(node);if(!label){hide();return;}
  const title=document.createElement("span");title.className="studio-tooltip-label";title.textContent=label;tip.replaceChildren(title);
  const shortcut=shortcutFor(node);
@@ -31,7 +35,7 @@ function show(node){
  tip.style.top=Math.max(8,Math.min(innerHeight-h-8,side?r.top:below?r.bottom+5:r.top-h-5))+"px";
  described=node;const ids=new Set((node.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean));ids.add(tip.id);node.setAttribute("aria-describedby",[...ids].join(" "));tip.setAttribute("data-visible","");
 }
-function open(node,delay){if(!node)return;if(projectTemplateTopbarTooltipDisabled(node)){suppressNative(node);hide();return;}if(node.closest("[data-studio-tooltip-disabled]")){hide();node.removeAttribute("title");return;}suppressNative(node);if(anchor===node)return;hide();anchor=node;if(delay)timer=setTimeout(()=>show(node),delay);else show(node);}
+function open(node,delay){if(!node)return;if(studioTooltipDisabled(node)){hide();if(projectTemplateTopbarTooltipDisabled(node))suppressNative(node);else node.removeAttribute("title");return;}suppressNative(node);if(anchor===node)return;hide();anchor=node;if(delay)timer=setTimeout(()=>show(node),delay);else show(node);}
 document.addEventListener("pointerover",e=>{if(e.pointerType==="touch")return;const n=target(e);if(n&&!n.contains(e.relatedTarget))open(n,150);});
 document.addEventListener("pointerout",e=>{if(anchor&&anchor.contains(e.target)&&!anchor.contains(e.relatedTarget))hide();});
 document.addEventListener("focusin",e=>{const n=target(e);if(n&&e.target.matches(":focus-visible"))open(n,0);});
@@ -40,8 +44,8 @@ document.addEventListener("pointerdown",hide,true);document.addEventListener("sc
 window.addEventListener("dofinances:studio-surface-changed",hide);
 function syncTemplateTooltipPolicy(){
  if(document.body.dataset.studioDetailRoute!=="project-template")return;
- for(const node of document.querySelectorAll("#global-menu[title],#global-menu [title],#studio-custom-github-position [title]"))suppressNative(node);
- if(anchor&&projectTemplateTopbarTooltipDisabled(anchor))hide();
+ for(const node of document.querySelectorAll("#global-menu[title],#global-menu [title],#studio-custom-github-position [title],[data-project-detail-back][title],.project-detail-nav-button[title],.project-detail-nav-button [title]"))suppressNative(node);
+ if(anchor&&studioTooltipDisabled(anchor))hide();
 }
 new MutationObserver(syncTemplateTooltipPolicy).observe(document.body,{attributes:true,attributeFilter:["data-studio-detail-route"]});
 syncTemplateTooltipPolicy();
