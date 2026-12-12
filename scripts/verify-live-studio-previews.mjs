@@ -168,10 +168,10 @@ try{
     const footerGap=await evalJS('document.querySelector(".studio-template-watermark").getBoundingClientRect().top-document.querySelector("#project-section-examples [data-framecn-section]").getBoundingClientRect().bottom');
     assert.ok(footerGap>=0&&footerGap<=24,"Compact footer gap: "+footerGap);
 
-    const header='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {x:r.x,y:r.y,w:r.width,h:r.height,line:l.top,lineHeight:l.height,position:getComputedStyle(b).position};})()';
+    const header='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {x:r.x,y:r.y,w:r.width,h:r.height,line:l.top,lineHeight:l.height,borderColor:l.backgroundColor,background:getComputedStyle(b).backgroundColor,position:getComputedStyle(b).position};})()';
     const water=await evalJS('(()=>{const r=document.querySelector("#public-route-content"),f=document.querySelector(".studio-template-watermark");return {top:f.getBoundingClientRect().top,viewport:r.getBoundingClientRect().bottom,inside:!!f.closest("[data-project-detail=project-template]"),position:getComputedStyle(f).position};})()');
     assert.ok(water.inside&&water.position!=="fixed"&&water.top>water.viewport,"Watermark belongs to page end");
-    const initial=await evalJS(header);assert.equal(initial.y,0);assert.equal(initial.h,44);assert.equal(initial.line,"46px");assert.equal(initial.lineHeight,"2px");assert.equal(initial.position,"fixed");
+    const initial=await evalJS(header);assert.equal(initial.y,0);assert.equal(initial.h,44);assert.equal(initial.line,"44px");assert.equal(initial.lineHeight,"1px");assert.equal(initial.borderColor,"rgba(0, 0, 0, 0.5)");assert.equal(initial.background,"rgb(0, 0, 0)");assert.equal(initial.position,"fixed");
     const restBack=await evalJS('document.querySelector("[data-project-detail-back]").getBoundingClientRect().top');
     const initialSearch=await evalJS('document.querySelector("[data-studio-template-search]").getBoundingClientRect().left');
     const gitBox=await evalJS('(()=>{const r=document.querySelector("#studio-custom-github svg").getBoundingClientRect(),b=document.getElementById("global-menu").getBoundingClientRect();return {threshold:r.top-b.bottom,height:r.height}})()');
@@ -1964,8 +1964,8 @@ try{
   assert.ok(await evalJS('[...document.querySelectorAll("#studio-template-search-results [role=option]")].some(n=>n.textContent==="Performance")'));
   await evalJS('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
   assert.ok(await evalJS('!document.querySelector(".studio-template-search").classList.contains("is-expanded")&&document.querySelector("#studio-template-search-field input").value===""&&document.querySelector("#studio-template-search-results").hidden'));
-  const fixedHeader='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,line:l.top,height:l.height,position:getComputedStyle(b).position};})()';
-  const fixed=await evalJS(fixedHeader);assert.equal(fixed.top,0);assert.equal(fixed.bottom,44);assert.equal(fixed.line,"46px");assert.equal(fixed.height,"2px");
+  const fixedHeader='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,line:l.top,height:l.height,borderColor:l.backgroundColor,background:getComputedStyle(b).backgroundColor,position:getComputedStyle(b).position};})()';
+  const fixed=await evalJS(fixedHeader);assert.equal(fixed.top,0);assert.equal(fixed.bottom,44);assert.equal(fixed.line,"44px");assert.equal(fixed.height,"1px");assert.equal(fixed.borderColor,"rgba(0, 0, 0, 0.5)");assert.equal(fixed.background,"rgb(0, 0, 0)");
   await evalJS('document.getElementById("public-route-content").scrollTop=120');
   await until('document.getElementById("public-route-content").scrollTop>=119',"Template scroll");
   assert.deepEqual(await evalJS(fixedHeader),fixed,"Header and separator fixed throughout scrolling");
