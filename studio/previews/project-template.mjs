@@ -37,10 +37,15 @@ export function prepareTemplateSceneViewport(source){
  // The second header row overlays the existing route; it does not move its
  // scrollport or optical substrate. Every rebuild (including visual viewport
  // or DPR changes during search) must retain that route's coordinate origin.
- return once(source,'  const top=bar?.getBoundingClientRect().bottom ?? 44;',`  const template=document.body.dataset.studioDetailRoute==="project-template";
+ source=once(source,'  const top=bar?.getBoundingClientRect().bottom ?? 44;',`  const template=document.body.dataset.studioDetailRoute==="project-template";
   const outlet=document.getElementById("public-route-content");
   const route=template&&outlet&&!outlet.hidden?outlet.getBoundingClientRect():null;
   const top=template?(route&&route.height>0?route.top:44):(bar?.getBoundingClientRect().bottom ?? 44);`);
+ // LP26's notification pose transforms the actual button. The default
+ // static-pane geometry would discard its scale and leave only opacity.
+ return once(source,'  const live=tile.hasAttribute("data-home-cta-glass")||',`  const live=(tile.getAttribute("data-lp26-notification-close")==="active"&&
+    (tile.hasAttribute("data-project-detail-back")||tile.hasAttribute("data-studio-template-dock-back")))||
+    tile.hasAttribute("data-home-cta-glass")||`);
 }
 export function prepareStudioProjectTemplate(assets){
  const layoutPath=join(assets,"home-dashboard","dashboard-renderer-layout.js");
@@ -434,6 +439,11 @@ body[data-studio-detail-route="project-template"] #global-menu[data-studio-templ
 body[data-studio-detail-route="project-template"] #global-menu[data-studio-template-docked] .studio-template-dock-glass:not([inert]){pointer-events:auto}
 body[data-studio-detail-route="project-template"] #global-menu[data-studio-topbar-search-ready] .studio-template-dock-glass{
  background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+/* The package supplies each sample; do not apply the scroll handoff's
+ * CSS fade to a button undergoing a notification close. */
+body[data-studio-detail-route="project-template"] #global-menu [data-studio-template-dock-back][data-lp26-notification-close="active"]{
+ transition:none!important;animation:none!important;transform-origin:center center
 }
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-glass[hidden]{display:none!important}
 /* Overlay the second row without changing scroll extent or trigger geometry. */

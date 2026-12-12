@@ -242,6 +242,41 @@ try{
     console.log("PASS: "+(cpu?"CPU":"GPU")+" solid black bar, preserved search, actual font sizes, approved badge layout and stationary header");
     assert.ok(await evalJS('!document.querySelector(".template-layout-toolbar,.template-layout-overlay")&&!document.body.hasAttribute("data-template-layout-editing")'),"Temporary layout editor is not present");
     console.log("PASS: temporary Project Template layout editor removed");
+    if(!cpu){
+      // Verify the LP26 pose itself and the actual shared optical geometry
+      // for both appearances of the Back button, not just final hidden state.
+      for(const docked of [false,true]){
+        await evalJS('document.getElementById("public-route-content").scrollTop='+(docked?220:0));
+        await until('document.getElementById("global-menu").hasAttribute("data-studio-template-docked")==='+docked,"Notification back location");
+        const trace=await evalJS(`(async()=>{
+          const lp=await import("/assets/studio-notification.mjs"),layout=await import("/assets/home-dashboard/dashboard-renderer-layout.js"),
+            b=document.querySelector(${JSON.stringify(docked?"[data-studio-template-dock-back]":"[data-project-detail-back]")}),
+            sidebar=document.getElementById("studio-preview-sidebar"),r=b.getBoundingClientRect(),
+            state=lp.advanceNotification(lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive"),"close"),samples=[];
+          const observer=new MutationObserver(()=>{
+            if(b.dataset.lp26NotificationClose!=="active")return;
+            const p=+b.dataset.lp26NotificationProgress,pose=lp.notificationPose(state,p,r.width,r.height),
+              css=getComputedStyle(b),m=new DOMMatrix(css.transform),box=b.getBoundingClientRect(),lanes=layout.makeLayoutData(b,1,0,{style:css,rect:box});
+            samples.push({p,expected:[pose.opacity,...pose.translation,...pose.scale],actual:[+css.opacity,m.e,m.f,m.a,m.d],geometry:[lanes[0],lanes[1],lanes[2],lanes[3]],box:[box.left,box.top,box.width,box.height],transition:css.transitionProperty,sidebar:sidebar.dataset.open});
+          });
+          observer.observe(b,{attributes:true,attributeFilter:["data-lp26-notification-progress"]});b.click();
+          const start=performance.now();
+          while(sidebar.dataset.open!=="true"&&performance.now()-start<15000)await new Promise(requestAnimationFrame);
+          observer.disconnect();return {samples,finish:b.dataset.lp26NotificationClose,open:sidebar.dataset.open};
+        })()`);
+        assert.equal(trace.finish,"dismissed");assert.equal(trace.open,"true");assert.ok(trace.samples.some(s=>s.p>0&&s.p<1),"Intermediate native pose");
+        for(const sample of trace.samples){
+          assert.equal(sample.transition,"none");assert.equal(sample.sidebar,"false");
+          assert.ok(sample.actual.every((v,i)=>Math.abs(v-sample.expected[i])<.0001),JSON.stringify(sample));
+          assert.ok(sample.geometry.every((v,i)=>Math.abs(v-sample.box[i])<.02),JSON.stringify(sample));
+        }
+        await evalJS('document.getElementById("studio-preview-collapse").click()');
+        await until('document.body.dataset.studioNavPhase==="closed"',"Restore back after notification");
+      }
+      await evalJS('document.getElementById("public-route-content").scrollTop=0');
+      await until('!document.getElementById("global-menu").hasAttribute("data-studio-template-docked")',"Restore undocked Template");
+      console.log("PASS: native LP26 back cancellation pose and live glass geometry in both locations");
+    }
     await evalJS('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelectorAll("[data-slot=tabs-trigger]")[1].click()');
     const commandPanelMatches='(()=>{const r=document.querySelectorAll("[data-framecn-section]")[3]?.shadowRoot,t=r?.querySelectorAll("[data-slot=tabs-trigger]")[1],id=t?.getAttribute("aria-controls"),p=id&&r.getElementById(id);return !!(t?.getAttribute("aria-selected")==="true"&&p&&p.getAttribute("aria-labelledby")===t.id&&!p.hidden&&getComputedStyle(p).display!=="none"&&p.querySelector("[data-slot=code-block]")?.textContent.trim()==="$ node scripts/package-studio-previews.mjs dist");})()';
     await until(commandPanelMatches,"Selected command corresponds to actual build action");
