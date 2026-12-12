@@ -441,7 +441,7 @@ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-draw
 body[data-studio-canvas=true] #canvas-tool-rail{overflow:clip;overscroll-behavior:none;touch-action:auto}
 body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-review=true]{width:min(320px,calc(100vw - 84px))}
 #studio-mosaic-lab[data-paginated=true] [data-canvas-page-hidden]{display:none!important}
-#studio-mosaic-lab[data-paginated=true] :is(:is(#canvas-scale-panel,#canvas-weight-panel),.canvas-mobile-details):not(:has([data-canvas-page-item]:not([data-canvas-page-hidden]))){display:none!important}
+#studio-mosaic-lab[data-paginated=true] :is(#canvas-weight-panel,.canvas-mobile-details):not(:has([data-canvas-page-item]:not([data-canvas-page-hidden]))){display:none!important}
 #studio-mosaic-lab .canvas-control-pages{
  display:grid;grid-template-columns:32px 1fr 32px;align-items:center;gap:8px;
  border-top:1px solid var(--canvas-line);padding-top:8px;
