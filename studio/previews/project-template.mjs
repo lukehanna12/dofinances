@@ -29,6 +29,7 @@ export function prepareTemplateNavigation(source){
  source=once(source,"const el=(tag,cls,text)=>{", "export "+compactSectionTargets.toString()+"\nconst el=(tag,cls,text)=>{");
  source=once(source,"  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=stacked()?nav.offsetHeight+16:24;\n    return Math.max(0,target-offset);\n  }\n","  const compactTemplate=root.dataset.projectDetail===\"project-template\";\n  const compactTargets=(tops,offset)=>compactSectionTargets(tops,offset,Math.max(0,scroll.scrollHeight-scroll.clientHeight));\n  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=(stacked()?nav.offsetHeight+16:24);\n    if(compactTemplate){\n      const origin=root.getBoundingClientRect().top;\n      return compactTargets(sections.map(s=>s.getBoundingClientRect().top-origin),offset)[index];\n    }\n    return Math.max(0,target-offset);\n  }\n");
  source=once(source,"    const {active,progress}=sectionRailState(tops,probe,atEnd);","    const position=viewport.top-origin.top;\n    const {active,progress}=compactTemplate\n      ?sectionRailState(compactTargets(tops.map(top=>top+position),(isStacked?nav.offsetHeight+16:24)),position+2,atEnd)\n      :sectionRailState(tops,probe,atEnd);");
+ source=once(source,'const inset=isStacked?0:24;','const inset=isStacked?0:compactTemplate?Math.max(24,parseFloat(root.style.getPropertyValue("--studio-title-rail-inset"))||0):24;');
  return source;
 }
 
@@ -246,7 +247,7 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
    // Match the glass clock's centered font-box baseline. Preserve the
    // actual ink-to-ink gap from the authored 1037px layout, not its scaled
    // line-box margin. Recompute after font load and responsive reflow.
-   if(ctx&&lines.length===2&&window.matchMedia("(max-width:748px)").matches){
+   if(ctx&&lines.length===2&&!title.hasAttribute("data-studio-title-arc")&&window.matchMedia("(max-width:748px)").matches){
     const edges=(line,size,height)=>{
      const s=getComputedStyle(line);
      ctx.font=s.fontStyle+" "+s.fontWeight+" "+size+"px "+s.fontFamily;
@@ -299,7 +300,8 @@ body.public-home[data-studio-detail-route="project-template"][data-studio-topbar
   pointer-events:none;margin:0;padding:0;transform:none!important;translate:none!important;transition:none!important;
 }
 html:has(body[data-studio-detail-route="project-template"]),body[data-studio-detail-route="project-template"]{overscroll-behavior:none}
-body[data-studio-detail-route="project-template"] #public-route-content{overscroll-behavior:contain}
+body[data-studio-detail-route="project-template"] #public-route-content{overscroll-behavior:contain;scrollbar-width:none;background:#050505}
+body[data-studio-detail-route="project-template"] #public-route-content::-webkit-scrollbar{display:none}
 body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu::after{
   content:"";position:absolute;left:0;right:0;top:100%;height:1px;
   background:rgba(0,0,0,.5);z-index:2;pointer-events:none;
@@ -500,6 +502,22 @@ body[data-studio-detail-route="project-template"] #global-menu .studio-template-
 .public-projects-root.public-project-detail[data-project-detail="project-template"] .project-detail-badge{
   --detail-badge-bg:#202020;--detail-badge-color:#f5f5f5;
   box-shadow:inset 0 0 1px rgba(255,255,255,.2);
+}
+/* On the left-rail layout keep the single original title pane alive
+ * beyond the hero. The route substrate is the exact body color so the
+ * transparent foreground does not obscure the GPU-owned glyphs. */
+@media(min-width:601px){
+ .public-project-detail[data-project-detail="project-template"]:has([data-studio-title-arc]) .project-detail-hero{overflow:visible}
+ .public-project-detail[data-project-detail="project-template"]:has([data-studio-title-arc]) .project-showcase-artwork{overflow:hidden}
+ .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-title[data-studio-title-arc]:not([data-studio-template-measuring]){
+  left:var(--studio-title-arc-x);top:var(--studio-title-arc-y);bottom:auto;
+ }
+ .public-project-detail[data-project-detail="project-template"] .project-showcase-title[data-studio-title-arc]:not([data-studio-template-measuring]) .project-showcase-title-line{
+  font-size:var(--studio-title-arc-size);margin-inline-start:var(--studio-title-arc-indent);margin-top:var(--studio-title-arc-gap);
+ }
+ .public-projects-root.public-project-detail[data-project-detail="project-template"]:has([data-studio-title-arc]) .project-detail-body[data-framecn-project]{background:transparent}
+ .public-project-detail[data-project-detail="project-template"] .project-detail-nav{top:var(--studio-title-rail-inset,24px)}
+ [data-project-scroll-sync="true"] .public-project-detail[data-project-detail="project-template"] .project-detail-nav{top:auto}
 }
 /* Only the body adopts FrameCN. The existing hero/title palette and GPU
  * ownership stay untouched. Keep the proven section rail and scrollport. */
