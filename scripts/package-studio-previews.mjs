@@ -45,6 +45,11 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
+  // Canvas affine object geometry is Studio-only. Keep the authorized apex
+  // renderer byte-exact and adapt only this packaged Studio copy.
+  const layout=join(dash,"dashboard-renderer-layout.js");
+  writeFileSync(layout,once(readFileSync(layout,"utf8"),'const transform=(computed||getComputedStyle(node)).transform;', 'if(node.dataset?.canvasAffine==="true")return Number(node.dataset.canvasBaseScale)||1;\n    const transform=(computed||getComputedStyle(node)).transform;'));
+
   const shader=join(dash,"dashboard-gpu-glass.wgsl");
   let mosaicShader=prepareMosaicShader(readFileSync(shader,"utf8"));
   // The three centered landing controls share a single GPU pigment/optics
