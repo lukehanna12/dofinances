@@ -300,7 +300,6 @@ export function mountCanvasLab(){
  panel.append(toolbar,...(popped?[tabs]:[]),content,status,footer);drawer.replaceChildren(panel,...(popped?[]:[expand]));
  const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
  if(!popped){rail.append(tabs);document.body.append(rail);}
- const palette=iconButton("spectrum","Color boundaries");palette.dataset.backdrop="spectrum";
  let current="text",railSelected=true,backdropReturn=null;
  function updateControlMode(){window.dispatchEvent(new CustomEvent("dofinances:canvas-control-mode",{detail:current==="controls"?model.control:null}));}
  function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String((g.key===current||g.key==="optics"&&current==="adaptive")&&railSelected));}
@@ -387,7 +386,7 @@ export function mountCanvasLab(){
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
  function group(key,title){
-  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",controls:"controls",optics:"lens",adaptive:"graph",coe:"cube",shine:"controls",backdrop:"image"})[key],title);
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",controls:"controls",optics:"lens",adaptive:"graph",coe:"cube",shine:"lamp",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
   button.onclick=()=>{if(!popped&&current===key&&railSelected&&drawer.dataset.open==="true"){railSelected=false;syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
@@ -527,7 +526,7 @@ export function mountCanvasLab(){
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,showBackdrop:()=>activate("backdrop"),returnFromBackdrop,readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},readTransform:()=>({scale:model.fields.scale,stretchX:model.fields.stretchX,stretchY:model.fields.stretchY,rotation:model.fields.rotation}),writeTransform:value=>{for(const key of ["scale","stretchX","stretchY","rotation"])model.fields[key]=value[key];sync();commit();},resetScale:()=>{Object.assign(model.fields,{scale:1,stretchX:1,stretchY:1,rotation:0});sync();commit();}}):null;
+ const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,backdropHost,showBackdrop:()=>activate("backdrop"),returnFromBackdrop,readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},readTransform:()=>({scale:model.fields.scale,stretchX:model.fields.stretchX,stretchY:model.fields.stretchY,rotation:model.fields.rotation}),writeTransform:value=>{for(const key of ["scale","stretchX","stretchY","rotation"])model.fields[key]=value[key];sync();commit();},resetScale:()=>{Object.assign(model.fields,{scale:1,stretchX:1,stretchY:1,rotation:0});sync();commit();}}):null;
  const paginationObserver=new ResizeObserver(schedulePagination);paginationObserver.observe(drawer);
  window.addEventListener("resize",()=>{if(inspectorMotion)finishInspectorMotion();else schedulePagination();},{passive:true,signal});
  window.addEventListener("dofinances:canvas-panel-moved",schedulePagination,{signal});

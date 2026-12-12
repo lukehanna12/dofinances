@@ -1076,7 +1076,6 @@ body[data-studio-canvas=true] #canvas-tool-rail::-webkit-scrollbar{display:none}
 @media(max-height:700px){
  body[data-studio-canvas=true] #canvas-tool-rail button{width:26px;height:26px;min-height:26px}
 }
-body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments button{width:clamp(18px,calc((100cqw - 170px) / 6),30px)}
 .canvas-corner-thumb[data-corner=n]{left:50%;top:0;cursor:ns-resize}
 .canvas-corner-thumb[data-corner=s]{left:50%;top:100%;cursor:ns-resize}
 .canvas-corner-thumb[data-corner=e]{left:100%;top:50%;cursor:ew-resize}

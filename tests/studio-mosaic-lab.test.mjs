@@ -181,7 +181,7 @@ test("Middle CTA feedback accelerates immediately and presses from the visible s
 
 test("Canvas evaluation backdrops are deterministic authored sources",async()=>{
  const {BACKDROPS,backdropSVG}=await import("../studio/previews/mosaic-canvas-study.js");
- assert.equal(backdropSVG("photo"),null);assert.deepEqual(BACKDROPS,["photo","color","gradient","bands","checker","spectrum"]);assert.ok(!BACKDROPS.some(n=>["detail","white","black","charcoal","gray"].includes(n)));assert.equal(backdropSVG("detail"),null);
+ assert.equal(backdropSVG("photo"),null);assert.deepEqual(BACKDROPS,["photo","color","gradient","bands","checker"]);assert.ok(!BACKDROPS.some(n=>["detail","white","black","charcoal","gray"].includes(n)));assert.equal(backdropSVG("detail"),null);assert.equal(backdropSVG("spectrum"),null);
  for(const name of BACKDROPS.filter(n=>n!=="photo")){const image=backdropSVG(name);assert.match(image,/^<svg xmlns=/);assert.equal(image,backdropSVG(name));assert.match(image,/<\/svg>$/);}
  assert.match(backdropSVG("white"),/#ffffff/);assert.match(backdropSVG("black"),/#000000/);
  assert.match(backdropSVG("color","#123456"),/#123456/);assert.doesNotMatch(backdropSVG("color",'<script>'),/<script>/);
@@ -328,9 +328,16 @@ test("Docked inspector collapse preserves width and separates rail selection",()
 
 test("Canvas backdrop modes use authored palette values",async()=>{const {backdropSVG}=await import("../studio/previews/mosaic-canvas-study.js");
  assert.match(backdropSVG("gradient","#123456",1600,900,{gradientFirst:"#123456",gradientSecond:"#abcdef"}),/#123456.*#abcdef/);
- assert.match(backdropSVG("gradient","#ffffff",1600,900,{gradientRainbow:true}),/#ff0000.*#00ff00.*#0000ff/);
+ const anchors=["#17131b","#a72a42","#f6bc39","#f4f3e7","#247d58","#2d73c7","#6744b2","#1b1a22"];
+ const gradient=backdropSVG("gradient","#ffffff",1600,900,{gradientRainbow:true});
+ assert.deepEqual([...gradient.matchAll(/<stop offset="([^"]+)" stop-color="([^"]+)"\/>/g)].map(m=>[Number(m[1]),m[2]]),anchors.map((c,i)=>[i/7,c]));
  assert.match(backdropSVG("bands","#ffffff",1600,900,{stepsColor:"#ff0000"}),/#000000.*#ff0000/);
- assert.match(backdropSVG("bands","#ffffff",1600,900,{stepsRainbow:true}),/#ff0000/);
+ const steps=backdropSVG("bands","#ffffff",1600,900,{stepsRainbow:true});
+ const originalBoundaries=`<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" preserveAspectRatio="none">${anchors.map((c,i)=>`<rect x="${i*200}" y="0" width="200" height="900" fill="${c}"/>`).join("")}</svg>`;
+ assert.equal(steps,originalBoundaries);
+ const {migrateCanvasBackdrop}=await import("../studio/previews/mosaic-canvas-study.js");
+ assert.deepEqual(migrateCanvasBackdrop({backdrop:"spectrum",stepsRainbow:false,gradientRainbow:true}),{backdrop:"bands",stepsRainbow:true,gradientRainbow:true});
+ assert.deepEqual(migrateCanvasBackdrop({backdrop:"gradient",gradientRainbow:false}),{backdrop:"gradient",gradientRainbow:false});
  const checker=backdropSVG("checker","#ffffff",390,844,{checkerFirst:"#123456",checkerSecond:"#abcdef"});
  assert.match(checker,/#123456/);assert.match(checker,/#abcdef/);assert.equal(new Set(checker.match(/#[0-9a-f]{6}/g)).size,2);
 });

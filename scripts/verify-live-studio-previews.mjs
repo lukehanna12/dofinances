@@ -676,7 +676,7 @@ try{
     await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag===2',"Restore clock after shape coverage checks");
     console.log("PASS: all eight package window material states and original clock glass");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),0);
-    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker","spectrum"],"Redundant pure colors removed from Canvas backdrop choices");
+    assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker"],"Redundant pure colors removed from Canvas backdrop choices");
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);
     await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-mosaic-drawer").dataset.open==="true"&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"open Canvas controls");
@@ -695,6 +695,8 @@ try{
     assert.deepEqual(await evalJS('Array.from(document.querySelector("#canvas-tool-rail .mosaic-simple-tabs").children,n=>n.dataset.section||n.tagName)'),["tint","text","HR","optics","coe","shine"]);
     assert.deepEqual(await evalJS('Array.from(document.querySelector("#canvas-tool-rail .canvas-independent-controls").children,n=>n.dataset.section)'),["controls"]);
     assert.ok(await evalJS('!document.querySelector(".canvas-secondary-tools,#canvas-tool-rail [data-section=backdrop],#canvas-tool-rail [data-section=adaptive]")'),"Removed lower rail and standalone Adaptive button");
+    assert.equal(await evalJS('document.querySelector("#canvas-tool-rail [data-section=shine]").dataset.canvasIcon'),"lamp","Shine uses original lamp glyph");
+    assert.equal(await evalJS('document.querySelector("#canvas-tool-rail [data-section=shine] svg path").getAttribute("d")'),"m14 5-3 3 2 7 8-8-7-2Z");
     for(const key of ["coe","shine"]){
       await evalJS('document.querySelector("#canvas-tool-rail [data-section='+key+']").click()');
       await until('document.getElementById("studio-mosaic-drawer").dataset.section==='+JSON.stringify(key),"Open "+key);
@@ -900,11 +902,26 @@ try{
     assert.equal(await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)'),originalSpecimen);
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
     await until('document.body.dataset.canvasTarget==="specimen"&&'+preview+'.hidden&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).display!=="none"',"Restore original specimen");
-    await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=spectrum]").click()');
-    await until('document.body.dataset.canvasBackdrop==="spectrum"',"Palette selects color boundaries");
+    // Exercise the real color dropdown and the decoded GPU scene source.
+    const rainbowAnchors=["#17131b","#a72a42","#f6bc39","#f4f3e7","#247d58","#2d73c7","#6744b2","#1b1a22"];
+    const sourceSVG='new DOMParser().parseFromString(decodeURIComponent(document.getElementById("mosaic-canvas-backdrop").src.split(",").slice(1).join(",")),"image/svg+xml")';
+    const backdropPicker='document.querySelector(".canvas-color-popover:not([hidden])")';
+    const selectRainbow=async mode=>{
+      await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop='+mode+']").click();document.querySelector("#canvas-backdrop-color .canvas-picker-trigger").click()');
+      await until('!!'+backdropPicker,"Backdrop color picker");
+      await evalJS('Array.from('+backdropPicker+'.querySelectorAll("button")).find(n=>n.textContent==="Rainbow").click()');
+      await until('document.body.dataset.canvasBackdrop==='+JSON.stringify(mode)+'&&'+backdropPicker+'.querySelector("[data-label=Rainbow]").getAttribute("aria-pressed")==="true"&&document.getElementById("mosaic-canvas-backdrop").getAttribute("data-glass-paint")==="scene"&&document.getElementById("mosaic-canvas-backdrop").complete&&document.getElementById("mosaic-canvas-backdrop").src.includes("17131b")',"Rainbow scene source "+mode);
+      await evalJS(backdropPicker+'.querySelector("[aria-label=\\\"Close color selector\\\"]").click()');
+    };
+    await selectRainbow("bands");
+    assert.deepEqual(await evalJS('Array.from(('+sourceSVG+').querySelectorAll("rect"),n=>[n.getAttribute("x"),n.getAttribute("width"),n.getAttribute("fill")])'),rainbowAnchors.map((c,i)=>[String(i*200),"200",c]),"Steps Rainbow is the original eight exact Color Boundaries bands");
+    await selectRainbow("gradient");
+    await until('('+sourceSVG+').querySelectorAll("stop").length===8',"Luminance gradient loaded");
+    assert.deepEqual(await evalJS('Array.from(('+sourceSVG+').querySelectorAll("stop"),n=>[Number(n.getAttribute("offset")),n.getAttribute("stop-color")])'),rainbowAnchors.map((c,i)=>[i/7,c]),"Luminance Rainbow uses the exact eight anchors");
     await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
-    await evalJS('(()=>{const n=document.querySelector(".mosaic-simple-page[data-section=backdrop] select");n.value="spectrum";n.dispatchEvent(new Event("change"))})()');
-    await until('document.body.dataset.canvasBackdrop==="spectrum"&&document.querySelector("#mosaic-canvas-study [data-backdrop=spectrum]").getAttribute("aria-pressed")==="true"',"Shared backdrop selection");
+    assert.ok(await evalJS('!document.querySelector("[data-backdrop=spectrum],.mosaic-simple-page[data-section=backdrop] option[value=spectrum]")'),"No independent Color Boundaries choice");
+    await evalJS('(()=>{const n=document.querySelector(".mosaic-simple-page[data-section=backdrop] select");n.value="bands";n.dispatchEvent(new Event("change"))})()');
+    await until('document.body.dataset.canvasBackdrop==="bands"&&document.querySelector("#mosaic-canvas-study [data-backdrop=bands]").getAttribute("aria-pressed")==="true"&&('+sourceSVG+').querySelectorAll("rect").length===8',"Shared Steps Rainbow selection");
     await evalJS('document.querySelector(\'button[aria-label="Reset backdrop"]\').click()');
     await until('document.body.dataset.canvasBackdrop==="gradient"',"Reset backdrop");
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
@@ -935,7 +952,7 @@ try{
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:true});
       await until("innerWidth==="+width,"Mobile viewport "+width);await pause(200);
       const base=await evalJS(canvasLayout);
-      for(const value of ["photo","color","gradient","bands","checker","spectrum"]){
+      for(const value of ["photo","color","gradient","bands","checker"]){
         await evalJS('(()=>{document.querySelector("[data-backdrop="+'+JSON.stringify(value)+'+"]").click()})()');
         await until('document.body.dataset.canvasBackdrop==='+JSON.stringify(value),"Backdrop selection "+value);
         await pause(100);assert.deepEqual(await evalJS(canvasLayout),base,"Scene changes must never reposition controls or specimen at "+width+"px");
