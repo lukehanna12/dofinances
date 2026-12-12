@@ -29,7 +29,7 @@ function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
  const hero=title.closest(".project-detail-hero"),owner=title.closest(".project-showcase-content");
  const rail=root.querySelector(".project-detail-nav"),button=rail?.querySelector(".project-detail-nav-button");
  const lines=[...title.querySelectorAll(".project-showcase-title-line")];
- const desktop=matchMedia("(min-width:601px)"),reduced=matchMedia("(prefers-reduced-motion:reduce)");
+ const desktop=matchMedia("(width > 600px)"),reduced=matchMedia("(prefers-reduced-motion:reduce)");
  const anchor=()=>{const h=heroBack.parentElement.getBoundingClientRect(),s=dockBack.parentElement.querySelector("[data-studio-template-search]").getBoundingClientRect();return {x:h.left,y:s.bottom+8};};
  let layout=null,key="",last="";
  const set=(node,name,value)=>{if(node.style.getPropertyValue(name)!==value)node.style.setProperty(name,value);};
@@ -125,7 +125,7 @@ export function mountTemplateSearch(host){
    set(searchWrap,"--studio-template-search-width",Math.max(0,r.left-18)+"px");
    set(searchWrap,"--studio-template-dock-search-limit",Math.max(0,r.left-2*searchWrap.offsetWidth-30)+"px");
    const slot=gitSlot.getBoundingClientRect().width+6+parseFloat(getComputedStyle(gitSlot).marginInlineStart);
-   set(bar,"--studio-template-dock-left",(matchMedia("(min-width:601px)").matches?head.getBoundingClientRect().left-b.left:Math.max(10,g.left-b.left-slot))+"px");
+   set(bar,"--studio-template-dock-left",(matchMedia("(width > 600px)").matches?head.getBoundingClientRect().left-b.left:Math.max(10,g.left-b.left-slot))+"px");
    set(bar,"--studio-template-dock-y",r.top-b.top+"px");
   }
  }
