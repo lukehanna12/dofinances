@@ -508,7 +508,7 @@ body[data-studio-detail-route="project-template"] #global-menu .studio-template-
 /* On the left-rail layout keep the single original title pane alive
  * beyond the hero. The route substrate is the exact body color so the
  * transparent foreground does not obscure the GPU-owned glyphs. */
-@media(min-width:601px){
+@media(width > 600px){
  .public-project-detail[data-project-detail="project-template"]:has([data-studio-title-arc]) .project-detail-hero{overflow:visible}
  .public-project-detail[data-project-detail="project-template"]:has([data-studio-title-arc]) .project-showcase-artwork{overflow:hidden}
  .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-title[data-studio-title-arc]:not([data-studio-template-measuring]){
