@@ -424,7 +424,7 @@ export function mountCanvasLab(){
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
  function group(key,title){
-  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",controls:"controls",optics:"lens",coe:"cube",shine:"lamp",backdrop:"image"})[key],title);
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shapes",tint:"opacity",controls:"controls",optics:"lens",coe:"box-dashed",shine:"lamp",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
   button.onclick=()=>{if(!popped&&current===key&&railSelected&&drawer.dataset.open==="true"){railSelected=false;syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
