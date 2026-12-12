@@ -466,7 +466,6 @@ body[data-studio-detail-route="project-template"][data-studio-template-docked] .
 /* The header never grows beyond its original 44px row. GitHub is a
  * separate scroll-owned handoff; its slot opens beside Search before any
  * incoming glyph is visible. The project icon remains in the hero. */
-body[data-studio-detail-route="project-template"] #studio-custom-github-position{z-index:39}
 body[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"] #global-menu .global-menu-inner{height:44px}
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-glass{
  position:absolute;display:grid;place-items:center;box-sizing:border-box;width:32px;height:30px;min-width:32px;min-height:30px;
@@ -476,11 +475,11 @@ body[data-studio-detail-route="project-template"] #global-menu [data-studio-temp
  left:var(--studio-template-dock-left,10px);top:var(--studio-template-dock-y,7px);transition:opacity 160ms ease
 }
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-github-slot{
- --studio-github-slot:0;position:relative;display:block;flex:0 0 calc(32px * var(--studio-github-slot));width:calc(32px * var(--studio-github-slot));
+ --studio-github-slot:0;position:relative;display:block;flex:0 0 calc(38px * var(--studio-github-slot));width:calc(38px * var(--studio-github-slot));
  height:30px;margin-inline-start:calc(-6px * (1 - var(--studio-github-slot)));min-width:0;overflow:clip;
 }
 body[data-studio-detail-route="project-template"] #global-menu [data-studio-template-dock-github]{
- right:0;top:0;transition:none;transform-origin:center center;
+ right:3px;top:0;transition:none;transform-origin:center center;
 }
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-glass svg{width:19px;height:19px;display:block;pointer-events:none}
 body[data-studio-detail-route="project-template"] #global-menu[data-studio-template-docked] [data-studio-template-dock-back]{opacity:1}
