@@ -39,7 +39,20 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.doesNotMatch(css,/studio-template-dock-logo|height:80px/);
   assert.ok(css.includes("studio-template-github-slot"));
   assert.ok(css.includes("calc(38px * var(--studio-github-slot))"));
-  const {githubHandoffTarget,githubHandoffPose}=await import(pathToFileURL(join(studio,"assets/project-template-search.js")));
+  const {githubHandoffTarget,githubHandoffPose,templateTitleArcPose}=await import(pathToFileURL(join(studio,"assets/project-template-search.js")));
+  const arcStart={x:34.34,y:262.37},arcEnd={x:31.11,y:45};
+  assert.deepEqual(templateTitleArcPose(0,arcStart,arcEnd),{...arcStart,scaleProgress:0});
+  const arcFinal=templateTitleArcPose(1,arcStart,arcEnd);
+  assert.ok(Math.abs(arcFinal.x-arcEnd.x)<1e-9&&Math.abs(arcFinal.y-arcEnd.y)<1e-9&&arcFinal.scaleProgress===1);
+  let prev=templateTitleArcPose(0,arcStart,arcEnd);
+  for(let i=1;i<=100;i++){
+   const p=templateTitleArcPose(i/100,arcStart,arcEnd);
+   assert.ok(p.x<=prev.x&&p.y<=prev.y&&p.scaleProgress>=prev.scaleProgress);prev=p;
+  }
+  const arcMiddle=templateTitleArcPose(.5,arcStart,arcEnd);
+  assert.notEqual((arcMiddle.x-arcStart.x)/(arcEnd.x-arcStart.x),(arcMiddle.y-arcStart.y)/(arcEnd.y-arcStart.y));
+  assert.ok(css.includes("--studio-title-rail-inset"));
+  assert.ok(css.includes("scrollbar-width:none"));
   assert.equal(githubHandoffTarget(0),0);
   assert.equal(githubHandoffTarget(.025),.1);
   assert.ok(githubHandoffTarget(.04999)<.2);
