@@ -193,16 +193,35 @@ export const RELEASE_FILES=[
     ]
   }
 ];
+// Exact alternate HTML hashes for the owner-requested removal of Downloads/Settings
+// tooltips. The originally measured HTML hashes and every renderer digest remain
+// unchanged; no new performance waiver or general hash exception is introduced.
+export const TOOLTIP_RELEASE_HTML={
+  "index.html": {
+    "baseSHA256": "6d954723efdd1cbaf5ab0c8a12a59f81a136337d7f843853c5f3a8c9a72e0d0e",
+    "outputSHA256": "ff82ad8a246c8754b7a77a3326c50888d027d5d2ebe61b2ce4e3c60865fa73ac"
+  },
+  "login/index.html": {
+    "baseSHA256": "0f8bbb7d0099d56bca2f8c7530d22c4b225024810fbfcf5f8d0a03c51334bb32",
+    "outputSHA256": "db2c2232ca1eb7a879378c7d99a2ea806cbfca47607bdf0dbb8e2413e9c305bc"
+  },
+  "projects/index.html": {
+    "baseSHA256": "848d3423479b451531f718b818359337939d4103d7ad13b1bbd51ee9f0a50519",
+    "outputSHA256": "90eb54933dbaf04cde4ec5595166012455c46e87d0b7247b806f467826e098cc"
+  }
+};
 export function applyAuthorizedRelease(root){
  const outputs=[];
  for(const entry of RELEASE_FILES){
   const path=join(root,entry.file);let source=readFileSync(path,"utf8");
-  assert.equal(sha(source),entry.baseSHA256,"Release input changed: "+entry.file);
+  const alternate=TOOLTIP_RELEASE_HTML[entry.file];
+  const input=sha(source),expected=alternate&&input===alternate.baseSHA256?alternate:entry;
+  assert.equal(input,expected.baseSHA256,"Release input changed: "+entry.file);
   for(const [before,after] of entry.edits){
    assert.equal(source.split(before).length,2,"Release anchor changed: "+entry.file);
    source=source.replace(before,()=>after);
   }
-  assert.equal(sha(source),entry.outputSHA256,"Release output changed: "+entry.file);
+  assert.equal(sha(source),expected.outputSHA256,"Release output changed: "+entry.file);
   outputs.push([path,source]);
  }
  for(const [path,source] of outputs)writeFileSync(path,source);
