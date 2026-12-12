@@ -331,6 +331,9 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-number{
   position:absolute;right:calc(31.715625px - 3.585625 * var(--studio-study-icon-unit) + var(--studio-study-inset-extra));
+  /* Classic scrollbars reduce the hero's width, but not the fixed GitHub
+   * logo's viewport anchor. Fade that correction out at the desktop anchor. */
+  right:calc(31.715625px - 3.585625 * var(--studio-study-icon-unit) + var(--studio-study-inset-extra) - max(0px,100vw - 100%) * (1 - var(--studio-study-icon-unit) / 1px));
   /* Use the same responsive boundary that feeds the actual optical region. */
   bottom:calc((var(--project-regular-height) - var(--project-detail-icon-size)) / 2);translate:none;
   --project-detail-icon-size:calc(26.96875px + 46.57125 * var(--studio-study-icon-unit));
