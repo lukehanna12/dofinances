@@ -102,6 +102,10 @@ try{
     }
     await until('!!document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredFont',"Actual font measured");
     verifyTitle(await evalJS(layout));
+    const badgeState=await evalJS('(()=>{const badges=[...document.querySelectorAll(".project-detail-badge")];for(const b of badges)b.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}));return {count:badges.length,titles:badges.filter(b=>b.hasAttribute("title")).length}})()');
+    assert.ok(badgeState.count>0&&badgeState.titles===0,"No native badge tooltip");
+    await pause(200);
+    assert.ok(await evalJS('!document.getElementById("studio-tooltip").hasAttribute("data-visible")'),"No delegated badge tooltip");
     assert.equal(await evalJS('getComputedStyle(document.getElementById("global-menu")).backgroundColor'),"rgb(0, 0, 0)");
     await until('!!document.querySelector("[data-studio-template-search]")',"Template search mounted");
     const entrance=await evalJS('(()=>{const b=document.querySelector("[data-studio-template-search]"),s=getComputedStyle(b);return {animation:s.animationName,transform:s.transform,opacity:s.opacity,transition:s.transitionProperty};})()');

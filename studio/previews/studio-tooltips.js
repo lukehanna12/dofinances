@@ -17,7 +17,7 @@ export function projectTemplateTopbarTooltipDisabled(node){
 }
 export function studioTooltipDisabled(node,route=document.body.dataset.studioDetailRoute){
  return Boolean(node.closest("[data-studio-tooltip-disabled],#studio-preview-sidebar nav a[href^=\"/\"],#cta6-mosaic .cta6-tile,.studio-utility-square,[data-home-project-link]"))||
-  (route==="project-template"&&Boolean(node.closest("#global-menu,#studio-custom-github-position,[data-project-detail-back],.project-detail-nav-button")));
+  (route==="project-template"&&Boolean(node.closest("#global-menu,#studio-custom-github-position,[data-project-detail-back],.project-detail-nav-button,.project-detail-badge")));
 }
 function suppressNative(node){if(node.hasAttribute("title")){node.dataset.studioTooltip=node.title;node.removeAttribute("title");}}
 function name(node){return node.dataset.studioTooltip||node.getAttribute("aria-label")||node.textContent.trim()||node.querySelector("svg title")?.textContent||"";}
@@ -44,7 +44,7 @@ document.addEventListener("pointerdown",hide,true);document.addEventListener("sc
 window.addEventListener("dofinances:studio-surface-changed",hide);
 function syncTemplateTooltipPolicy(){
  if(document.body.dataset.studioDetailRoute!=="project-template")return;
- for(const node of document.querySelectorAll("#global-menu[title],#global-menu [title],#studio-custom-github-position [title],[data-project-detail-back][title],.project-detail-nav-button[title],.project-detail-nav-button [title]"))suppressNative(node);
+ for(const node of document.querySelectorAll("#global-menu[title],#global-menu [title],#studio-custom-github-position [title],[data-project-detail-back][title],.project-detail-nav-button[title],.project-detail-nav-button [title],.project-detail-badge[title],.project-detail-badge [title]"))suppressNative(node);
  if(anchor&&studioTooltipDisabled(anchor))hide();
 }
 new MutationObserver(syncTemplateTooltipPolicy).observe(document.body,{attributes:true,attributeFilter:["data-studio-detail-route"]});
