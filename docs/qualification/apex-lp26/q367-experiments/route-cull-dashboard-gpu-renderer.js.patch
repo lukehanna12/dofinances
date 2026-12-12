@@ -1,0 +1,37 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -1147,6 +1147,7 @@
+   }
+   // The material buffer is deliberately independent of route tags and tile
+   // animation. Both full-scene and pane-only submissions use it.
++  const regularMaterialCache=new WeakMap();
+   function syncMaterialProfiles(panes){
+     const nodes=[...trackTiles,...panes];
+     const scheme=tint.state.scheme;
+@@ -1185,9 +1186,14 @@
+             blurWord:profile.blurWord,activeRow:profile.row.map(v=>v/dpr),faceScope:profile.faceScope});
+         }
+       }else if(regular){
+-        const profile=resolveRegularMaterial({width:tileData[p+2]/dpr,
+-          height:tileData[p+3]/dpr,scale:dpr,scheme});
+-        const lanes=regularMaterialLanes(profile);
++        const width=tileData[p+2]/dpr,height=tileData[p+3]/dpr;
++        let cached=regularMaterialCache.get(node);
++        if(!cached||!Object.is(cached.width,width)||!Object.is(cached.height,height)||!Object.is(cached.scale,dpr)||cached.scheme!==scheme){
++          const profile=resolveRegularMaterial({width,height,scale:dpr,scheme});
++          cached={width,height,scale:dpr,scheme,profile,lanes:new Float32Array(regularMaterialLanes(profile))};
++          regularMaterialCache.set(node,cached);
++        }
++        const {profile,lanes}=cached;
+         for(let j=0;j<MATERIAL_FLOATS;j++){
+           const v=Math.fround(lanes[j]);
+           if(materialData[m+j]!==v){materialData[m+j]=v;changed=true;}
+@@ -1627,7 +1633,7 @@
+   function drawRouteLayer(pass,layer,underlay){
+     const pipeline=underlay?routeUnderlayPipeline():routePipeline();
+     const source=routeLayerSources.get(layer);
+-    const dissolved=index=>tileData[(tileCount+index)*TILE_FLOATS+19]>=1;
++    const dissolved=index=>{const p=(tileCount+index)*TILE_FLOATS;return tileData[p+19]>=1||tileData[p+18]<=0;};
+     let first=0;
+     while(first<activeRoutePaneCount){
+       const menu=Boolean(dropdownSlots[first]),view=paneDetailViews[first],slotLayer=routeLayerSlots[first]||0;

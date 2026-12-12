@@ -183,9 +183,19 @@ jobs:
     environment: cloudflare-production
     permissions:
       contents: read
+      packages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@lukehanna12'
+      - name: Install verified apex LP26 dependency
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: npm install --prefix apex/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
       - name: Download built Studio for apex /login
         uses: actions/download-artifact@v4
         with:
@@ -194,6 +204,12 @@ jobs:
       - name: Package the persistent public shell at the apex /login path
         run: bash scripts/ci/steps/package-apex.sh
 
+      - name: Package user-authorized apex LP26 split renderer
+        env:
+          APEX_LP26_RELEASE_CANDIDATE: '1'
+          APEX_LP26_DETAIL_CLIP: '1'
+          APEX_LP26_AUTHORIZED_RELEASE: '1'
+        run: node scripts/package-apex-lp26.mjs sites/_apex
       - name: Publish Git-managed Worker (routes managed separately)
         uses: cloudflare/wrangler-action@v4
         with:

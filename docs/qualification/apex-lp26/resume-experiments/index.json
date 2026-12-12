@@ -1,0 +1,89 @@
+{
+  "baselineArtifactSHA256": "5110f2756451b86e6ebd6d66fc64f79b3a788b7fbd6c0f92f12c36ff0f2222b0",
+  "experiments": [
+    {
+      "experiment": "auth-resource",
+      "patch": "auth-resource.patch",
+      "patchSHA256": "6ff886a6c0685b9d2de34c01e46e5b1fee3c415c82caddfb675b34fa812fe4e0",
+      "baseFileSHA256": "cfde843e4cb71025dd32c742e9d26d5b29759c92b3abac0ca59e29103f4b88c3",
+      "candidateFileSHA256": "d5049907d49e0f8ef54713c4c92d8dc7672d8ec6cce5b294d0607784a9ec9994",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "resume-resource-phone-auth.json.gz",
+        "resume-resource-proof-idle-phone-signup.json.gz",
+        "resume-resource-proof-phone-signin.json.gz"
+      ],
+      "candidateArtifactSHA256": "e27856c2a0bd50c776f79103e27df4c5d503fc993c981007774863948b9b7224"
+    },
+    {
+      "experiment": "storage",
+      "patch": "storage.patch",
+      "patchSHA256": "1642df3b5280b37623c4d068cf12cbbdbe29bd5352f6ce07c481624ed932a53e",
+      "baseFileSHA256": "cfde843e4cb71025dd32c742e9d26d5b29759c92b3abac0ca59e29103f4b88c3",
+      "candidateFileSHA256": "799b29dd8263f7e15fa8a63c9432ad1e93dc7b196f2a2f21bc448a146c91e357",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "resume-storage-phone-pilot.json.gz",
+        "resume-storage-proof-phone-home.json.gz",
+        "resume-storage-proof-phone-projects.json.gz",
+        "resume-storage-proof-phone-signin.json.gz"
+      ],
+      "candidateArtifactSHA256": "3accb4fdb1524e382aeaf00533ed20720cb9cd9865d2cae5f39d5c30b2f6feb5"
+    },
+    {
+      "experiment": "overlap",
+      "patch": "overlap.patch",
+      "patchSHA256": "c75375a846106732c5d6d35da73aac7c323cbf578578bd65838d9d81e8b182b0",
+      "baseFileSHA256": "cfde843e4cb71025dd32c742e9d26d5b29759c92b3abac0ca59e29103f4b88c3",
+      "candidateFileSHA256": "ccac53b04b57b7bcadbde43a4037eac32b89a77d015e33d31971357cf29166cf",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "resume-overlap-desktop-startup.json.gz",
+        "resume-overlap-phone-startup.json.gz"
+      ],
+      "candidateArtifactSHA256": "8f3ee8096cf6c2c40dca3051d9e8f759ca4d4ef57fbc75fa21645db699f38264"
+    },
+    {
+      "experiment": "idle-compile",
+      "patch": "idle-compile.patch",
+      "patchSHA256": "e0d03e3be5a84196da9bb830b281886c70cd2b005c08a1ef9c1b7faa2e4c7ad1",
+      "baseFileSHA256": "cfde843e4cb71025dd32c742e9d26d5b29759c92b3abac0ca59e29103f4b88c3",
+      "candidateFileSHA256": "46257b6e4dcf21bd3c74cb4e9fc5d1b083858637d3fd8b7bdc1c20df56d9a474",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "resume-idle-compile-phone-auth.json.gz",
+        "resume-idle-compile-proof-idle-phone-signup.json.gz",
+        "resume-idle-compile-proof-phone-signin.json.gz"
+      ],
+      "candidateArtifactSHA256": "04f7ee9d329cc2498495c1ef7b3c6a01fce20b567fe77866aaf37147b9c9942e"
+    },
+    {
+      "experiment": "keybits",
+      "patch": "keybits.patch",
+      "patchSHA256": "88f246567684ad090b5e43841bf3476fb2fd94dc78c8a9fedcba9652f8e1d07c",
+      "baseFileSHA256": "cfde843e4cb71025dd32c742e9d26d5b29759c92b3abac0ca59e29103f4b88c3",
+      "candidateFileSHA256": "c9bf691fb5bd9a9370cfbf6161f23e570bb1357f1a1a52c07de27e383d839d0b",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "resume-keybits-phone-auth.json.gz",
+        "resume-keybits-proof-idle-phone-signup.json.gz",
+        "resume-keybits-proof-phone-signin.json.gz"
+      ],
+      "candidateArtifactSHA256": "7ec6151fe66c4c9d58e031d399257a6408a04433ce087100b43d58d80272a7f3"
+    },
+    {
+      "experiment": "cardbase",
+      "patch": "cardbase.patch",
+      "patchSHA256": "44e8c86c09595e6fa999fc848328478ca33218b57fa575839b543a27797ee8a2",
+      "baseFileSHA256": "cfde843e4cb71025dd32c742e9d26d5b29759c92b3abac0ca59e29103f4b88c3",
+      "candidateFileSHA256": "6d19f359d2832420360d1cef94554052816b3d9d13a5edb778c7e17d47445346",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "resume-cardbase-phone-auth.json.gz",
+        "resume-cardbase-proof-idle-phone-signup.json.gz",
+        "resume-cardbase-proof-phone-signin.json.gz"
+      ],
+      "candidateArtifactSHA256": "d409c67be4a49bae0035a278416e081ed998e7cada1ac4d9c8794703b66fb361"
+    }
+  ]
+}

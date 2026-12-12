@@ -1,0 +1,10 @@
+--- a/assets/public-projects-entry.js
++++ b/assets/public-projects-entry.js
+@@ -346,6 +346,7 @@
+   // the scrolling hero. The GPU-synchronized presentation overrides this
+   // native-scroll offset with its committed foreground offset in CSS.
+   const syncArtworkScroll=()=>{
++    if(scroll?.dataset.projectScrollSync==="true")return;
+     const y=Math.max(0,scroll?.scrollTop||0)+"px";
+     if(root.style.getPropertyValue("--project-artwork-scroll")!==y)root.style.setProperty("--project-artwork-scroll",y);
+   };

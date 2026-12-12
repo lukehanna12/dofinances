@@ -1,0 +1,137 @@
+{
+  "experiments": [
+    {
+      "name": "revised-gate",
+      "parent": "shared-final-fixed",
+      "status": "not-admitted",
+      "baseArtifactSHA256": "4064cb27829cf907dd1d864b065859edd557993fded332413f4c04f99ef25f52",
+      "artifactSHA256": "6ca998681b06894ccde9f153a2e2b2bf3ea1fc5be6321565487f206698e15068",
+      "changes": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js.orig",
+          "baseFileSHA256": "21817bb26c78c83c8efe8533879f201d16711411675ed2774c0833e5909ac6a2",
+          "candidateFileSHA256": null,
+          "operation": "delete"
+        }
+      ]
+    },
+    {
+      "name": "revised-opt",
+      "parent": "revised-gate",
+      "status": "rejected-performance",
+      "baseArtifactSHA256": "6ca998681b06894ccde9f153a2e2b2bf3ea1fc5be6321565487f206698e15068",
+      "artifactSHA256": "e9aac5124b900d0babbb69278f0ceb863af62d4428f58bda74cb57e1f378f5cd",
+      "changes": [
+        {
+          "file": "assets/home-dashboard/dashboard-frame-data.js",
+          "baseFileSHA256": "854e2149edeb46e602bd939be72b98451d6058ec0e9e6fcf286d2114d2044ba7",
+          "candidateFileSHA256": "b3455e0dbb087f092e85c41e1619dafe3ba14e734472a421f6cbc6209bad9598",
+          "patch": "revised-opt-0.patch",
+          "patchSHA256": "e1ab2960876e0c636983c90ba30e1a2cb4317a885d861eb4cab7979021bdd39c",
+          "operation": "patch"
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "baseFileSHA256": "273316577bd0173c02af3142867ebc45423285697c7f6ae6ae438d15bb355ff4",
+          "candidateFileSHA256": "ba5727964f8c504ca5fa476c667870788f3148bca93ce222a529e8df850c9467",
+          "patch": "revised-opt-1.patch",
+          "patchSHA256": "563912b4e0fc2949e4c590525f426c869a313824c746399c235931e8d28a7adf",
+          "operation": "patch"
+        }
+      ]
+    },
+    {
+      "name": "revised-gallery-direct",
+      "parent": "revised-gate",
+      "status": "rejected-performance",
+      "baseArtifactSHA256": "6ca998681b06894ccde9f153a2e2b2bf3ea1fc5be6321565487f206698e15068",
+      "artifactSHA256": "c30db0b619bd79d3699462deaab6a3c05617ea6b15c2e9bdd96f06430151d715",
+      "changes": [
+        {
+          "file": "assets/home-dashboard/apex-lp26-prelinked.js",
+          "baseFileSHA256": "c2996a1be810ad88a9e24a445a767a4ac4068b7e5ed7db2aeba123194066d90d",
+          "candidateFileSHA256": "36d60a1faf33f29a2e747a482bfa2700d65b711d9bebbd323d232f28b434041f",
+          "patch": "revised-gallery-direct-0.patch",
+          "patchSHA256": "8cca1dec7b4af86064d69e1be50af5f0fa17608403ad9706f35edf7a018fc1e3",
+          "operation": "patch"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-release.json",
+          "baseFileSHA256": "cca150c4d43845903613dcf76ffe176fec0e30c441c85d42b7e78a4988bf7019",
+          "candidateFileSHA256": "449ff55467b83d7e7992ece10877d97e8a282e40df1e2045b815c92d6e60d3b1",
+          "patch": "revised-gallery-direct-1.patch",
+          "patchSHA256": "22262a4c93f0405ac22663fa93ab824bcebdfe1945e299b6f33f04a9ef046849",
+          "operation": "patch"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-direct.17b1ba368c5b17d3.wgsl",
+          "baseFileSHA256": "17b1ba368c5b17d35c7c4c8f677e29d35341c2adcbe2f34c29eaf9536c12a0f3",
+          "candidateFileSHA256": null,
+          "operation": "delete"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-direct.898f1339dde55e69.wgsl",
+          "baseFileSHA256": null,
+          "candidateFileSHA256": "898f1339dde55e696e4030be176ed9c22fa28c3648964c108878dde135989522",
+          "patch": "revised-gallery-direct-3.patch",
+          "patchSHA256": "960cfe49084b63d077387daf62b0ee6b669871c253da7e0b1f5c64f13c038c57",
+          "operation": "add"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-direct.c32f8d4cb980c591.wgsl",
+          "baseFileSHA256": null,
+          "candidateFileSHA256": "c32f8d4cb980c591c437fb763da804a40eb991ad85a219335001a5d7d2826348",
+          "patch": "revised-gallery-direct-4.patch",
+          "patchSHA256": "51641ca087ffa9a1ea6881b345942a40d62a43cd81b9d17c1ba1c046abdd9efa",
+          "operation": "add"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-direct.d8ce6fba627b47be.wgsl",
+          "baseFileSHA256": "d8ce6fba627b47be7ed651544b18b93f31aba8f1ef600fd0c6e445e770bc3127",
+          "candidateFileSHA256": null,
+          "operation": "delete"
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-glass-artwork.js",
+          "baseFileSHA256": "1afb1dd78df0ee3869ca8ee8d0c01d524d0123ac5746cc507842e8fca089bcba",
+          "candidateFileSHA256": "11dd43e5434fc71f6d0b4f47a88db98266e5367ea5ca99c6e08c52eb65c2348b",
+          "patch": "revised-gallery-direct-6.patch",
+          "patchSHA256": "042673c493c2d26b179b50193f3a5cc00f5292eb029abc17416a987b340cb8c1",
+          "operation": "patch"
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "baseFileSHA256": "273316577bd0173c02af3142867ebc45423285697c7f6ae6ae438d15bb355ff4",
+          "candidateFileSHA256": "c660fbffe409e2e7bea442be91e84ff2c74c245aaeb40781ee51f96621bb4f63",
+          "patch": "revised-gallery-direct-7.patch",
+          "patchSHA256": "93f48f3a62586b306561be9659f10f77c785f77d016d1ab0e0064ba865cf8a40",
+          "operation": "patch"
+        },
+        {
+          "file": "index.html",
+          "baseFileSHA256": "52080f74795f53df83bd50b581b023ea99877151cb6a42430d9119c040968a98",
+          "candidateFileSHA256": "13f12a846261cfa766e3cb0bec6187f8ebccea56c289de281e887d049054db8a",
+          "patch": "revised-gallery-direct-8.patch",
+          "patchSHA256": "1f5bc2a248dd28091950d45fd98d7df22495eba3e92521a88ae8384add1412d0",
+          "operation": "patch"
+        },
+        {
+          "file": "login/index.html",
+          "baseFileSHA256": "af094845c68a8c75a1f2c7bfd0335178cd97f39438733508832b40d9373022bf",
+          "candidateFileSHA256": "f02990d30345d915388c5c0f996f6c6f671b49d570254facbbc4d54f8fa6f6ff",
+          "patch": "revised-gallery-direct-9.patch",
+          "patchSHA256": "6115dcf22425a5509e7bcd1073eb2bf3e2c38bd1d780acf86ffde6b5167fd049",
+          "operation": "patch"
+        },
+        {
+          "file": "projects/index.html",
+          "baseFileSHA256": "d4bc0a7b4f204d126573dae9f7284a23e53f0c6bfcf0d22f85eab382deaca1e3",
+          "candidateFileSHA256": "bc54c02b3af8b9cdd0f36b31f695a542133cbc74469758d8f0f20a52af57bcea",
+          "patch": "revised-gallery-direct-10.patch",
+          "patchSHA256": "c905a21a6006980d6d0fdf81ab1a87e38d2a9ad20b3753c135470470b6799f1d",
+          "operation": "patch"
+        }
+      ]
+    }
+  ]
+}

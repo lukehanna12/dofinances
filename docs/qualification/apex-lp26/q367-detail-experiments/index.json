@@ -1,0 +1,62 @@
+{
+  "baseArtifactSHA256": "af94333e669851fb385fb3cb65e9b05235efb76e83bae5dfb6ecb1a52de3fe31",
+  "clipOnly": {
+    "patch": "clip-only.patch",
+    "patchSHA256": "07b77a5d036ec0a15c901095ff7aca3b40a9525a42bea4135f9ba26b218082a1",
+    "baseFileSHA256": "ffc50d1f39012a48b06fa879b0dfb98392a854b7ed2b5a3983446317b9901ed8",
+    "candidateFileSHA256": "0c24572ae62f82aa22be347e6787cbc40f4245c512e882b26b9b4b3f2dbf22ea"
+  },
+  "combinedArtifactSHA256": "3d6544fc3e95c95a3ad952c694e2ba427425e81eb12e802be5aff1fba9d8080a",
+  "receipts": [
+    {
+      "receipt": "q367-detail-clip-inactive-phone-app-caviar.json.gz",
+      "artifact": "bd0aaf645e1f1b4ad94ebee1377faf5404e933d4bef3e4e75ed2addadd710e5e",
+      "status": "inactive-not-qualified"
+    },
+    {
+      "receipt": "q367-detail-clip-mips-desktop-perf.json.gz",
+      "artifact": "6eebedfcf2dbb6a96717e05ef9dfb8729272c6b357632728b0d4b589f554e62a",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-detail-clip-mips-phone-perf.json.gz",
+      "artifact": "6eebedfcf2dbb6a96717e05ef9dfb8729272c6b357632728b0d4b589f554e62a",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-detail-clip-mips-proof-desktop-protocol-monitor-pruner.json.gz",
+      "artifact": "6eebedfcf2dbb6a96717e05ef9dfb8729272c6b357632728b0d4b589f554e62a",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-detail-clip-mips-proof-phone-app-caviar.json.gz",
+      "artifact": "6eebedfcf2dbb6a96717e05ef9dfb8729272c6b357632728b0d4b589f554e62a",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-detail-clip-proof-phone-app-caviar.json.gz",
+      "artifact": "ac50b3aacc06f896c5ef1ec543353e82892a603f529b1a401dc9330dde10ba5b",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-detail-occlude-desktop-perf.json.gz",
+      "artifact": "3d6544fc3e95c95a3ad952c694e2ba427425e81eb12e802be5aff1fba9d8080a",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-detail-occlude-phone-perf.json.gz",
+      "artifact": "3d6544fc3e95c95a3ad952c694e2ba427425e81eb12e802be5aff1fba9d8080a",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-detail-occlude-proof-desktop-protocol-monitor-pruner.json.gz",
+      "artifact": "3d6544fc3e95c95a3ad952c694e2ba427425e81eb12e802be5aff1fba9d8080a",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-detail-occlude-proof-phone-app-caviar.json.gz",
+      "artifact": "3d6544fc3e95c95a3ad952c694e2ba427425e81eb12e802be5aff1fba9d8080a",
+      "status": "diagnostic-not-admitted"
+    }
+  ]
+}

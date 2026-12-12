@@ -1,0 +1,62 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -481,8 +481,9 @@
+   const mark=(phase)=>{root.dataset.gpuPhase=phase;(audit.startupTimings??={})[phase]=Math.round(performance.now()-bootStarted);};
+   // Fetch continuous vector data alongside adapter negotiation and AVIF decode.
+   // A rejected optional source is observed immediately; selection handles it.
+-  const vectorSources=preloadContinuousSources(base);
+-  vectorSources.catch(()=>{});
++  const explicitContinuous=new URLSearchParams(location.search).get("glass-renderer")==="continuous";
++  const vectorSources=explicitContinuous?preloadContinuousSources(base):null;
++  vectorSources?.catch(()=>{});
+   const url="/assets/home-dashboard/dashboard-cloud-veiled-colorful-fields.avif";
+   // Start independent cold-cache I/O and decoding before requesting the GPU.
+   const img=new Image();
+@@ -633,7 +634,7 @@
+     return [make("vsGlass","fsApexJointGlass",true),make("vsCopy","fsApexJointCopy",false)];
+   }
+   async function createApexRoutePair(source,continuous){
+-    if(continuous||!source.includes("APEX_ROUTE_DIRECT_PIPELINE"))return [null,null];
++    if(continuous||!source.includes("APEX_ROUTE_DIRECT_PIPELINE")||apexKernel==="rgb-hybrid-cache")return [null,null];
+     const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"rgb-direct");
+     const module=device.createShaderModule({label:"Independent LP26 route source specialization",code});apexRouteModule=module;
+     const pair=createGlassPipelinePair(device,module,format);
+@@ -744,7 +745,9 @@
+   const deferJoint=safeLazy&&!candidate&&glassSource.includes("fn fsApexJointGlass(")&&document.body.dataset.directLogin==="true";
+   const [jointGlassPipeline,jointCopyPipeline]=deferJoint?[null,null]:createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
+   if(deferJoint)buildOptionalJoint=()=>Promise.all(createApexJointPair(modules[2],glassSource,glassBlend,false,splitLayout));
+-  const deferRoute=safeLazy&&!candidate&&glassSource.includes("APEX_ROUTE_DIRECT_PIPELINE");
++  const sharedRoute=!candidate&&apexKernel==="rgb-hybrid-cache";
++  if(sharedRoute)apexRouteModule=modules[2];
++  const deferRoute=!sharedRoute&&safeLazy&&!candidate&&glassSource.includes("APEX_ROUTE_DIRECT_PIPELINE");
+   if(deferRoute)buildOptionalRoute=()=>createApexRoutePair(glassSource,false);
+   const routePair=deferRoute?Promise.resolve([null,null]):createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
+   const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline:routePair.then(p=>p[0]),routeDirectCompositePipeline:routePair.then(p=>p[1]),apexGeneralProofPipeline:generalProofPair.then(p=>p[0]),apexGeneralProofComposite:generalProofPair.then(p=>p[1]),apexStencilPipelines:createApexStencilPair(glassSource,!!candidate)};
+@@ -757,7 +760,8 @@
+   return result;
+   }
+   let continuous=null,pipelines;
+-  const requested=continuousRequested(location.search,nativeF16,device.limits,innerWidth,innerHeight);
++  const requested=explicitContinuous&&continuousRequested(location.search,nativeF16,device.limits,innerWidth,innerHeight);
++  if(!explicitContinuous)audit.apexCatalogSelection="sealed-15-asset-catalog-ineligible";
+   if(requested){
+     try{continuous=await loadContinuousGlass(device,base,vectorSources,name=>{
+       if(name==="See Projects"){if(studioClock)studioClock.key="";}
+@@ -802,7 +806,7 @@
+   }
+   function prepareAuthCache(){
+     if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
+-    if(safeLazy&&(audit.status!=="ready"||!routeDirectPipeline||!canReuseStaticAuthBackdrop()))return;
++    if(safeLazy&&(audit.status!=="ready"||!apexRouteModule||!canReuseStaticAuthBackdrop()))return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+       if(stopped)return;
+       if(!p)throw Error("Missing auth cache pipelines");
+@@ -1776,7 +1780,7 @@
+   // sampling coordinates. Only omit lower fragments outside every possible
+   // bilinear/trilinear source footprint of the upper chip.
+   function apexDetailClip(panes){
+-    if((safeLazy&&!routeDirectPipeline)||continuous||OFFSCREEN_CI||fullCloseUnderlay||detailClipFailed||tileCount!==0||
++    if((safeLazy&&!apexRouteModule)||continuous||OFFSCREEN_CI||fullCloseUnderlay||detailClipFailed||tileCount!==0||
+       !fixedProjectRoot()||routeActiveLayers.length!==1||authUniform[11]!==0||authUniform[19]!==0||
+       sourceWidth!==physicalWidth||sourceHeight!==physicalAuthHeight||dpr<1||dpr>4||
+       ![physicalWidth,physicalHeight].every(x=>x>0&&x<=8192))return null;

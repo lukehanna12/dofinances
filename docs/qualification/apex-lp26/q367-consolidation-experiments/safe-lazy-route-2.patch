@@ -1,0 +1,46 @@
+--- a/assets/home-dashboard/dashboard-renderer-layout.js
++++ b/assets/home-dashboard/dashboard-renderer-layout.js
+@@ -28,6 +28,11 @@
+   return node?.dataset.publicProjectGlass==="title"?
+     Math.max(.7,Math.min(1,Number.parseFloat((computed||getComputedStyle(node)).getPropertyValue("--project-heading-scale"))||1)):1;
+ }
++// Exact geometry-only memo: the resolved shape/blur does not depend
++// on content composition (which is metadata in resolveGlassSurface).
++// Retain actual live position, all CSS dimensions, radii, material and
++// transform sampling. No quantization or tolerance is introduced.
++const layoutShapeMemo=new WeakMap();
+ export function makeLayoutData(tile,scale,sceneTop=0,geometry=null){
+   // Shared public geometry: one resolver for squares, cards, capsules,
+   // rectangles, circles and foreground content.
+@@ -44,17 +49,21 @@
+   // Isotropic min-axis radius scaling of an anisotropic CSS transform
+   // is an explicit browser adapter, not an Oracle-proved native route.
+   const s=live?Math.min(w/layoutW,h/layoutH):1;
+-  const corners=normalizeGlassCornerRadii([
+-    style.borderTopLeftRadius,style.borderTopRightRadius,
+-    style.borderBottomRightRadius,style.borderBottomLeftRadius
+-  ],layoutW,layoutH).map(v=>v*s);
+-  const surface=resolveGlassSurface({
+-    width:w,height:h,scale,radii:corners,
+-    content:surfaceContentFromElement(tile),material:glassMaterialFromElement(tile)
+-  });
++  const tl=style.borderTopLeftRadius,tr=style.borderTopRightRadius,
++    br=style.borderBottomRightRadius,bl=style.borderBottomLeftRadius,
++    material=glassMaterialFromElement(tile);
++  let entry=layoutShapeMemo.get(tile);
++  if(!entry||!Object.is(entry.w,w)||!Object.is(entry.h,h)||!Object.is(entry.lw,layoutW)||!Object.is(entry.lh,layoutH)||
++      !Object.is(entry.s,s)||!Object.is(entry.scale,scale)||entry.tl!==tl||entry.tr!==tr||entry.br!==br||entry.bl!==bl||entry.material!==material){
++    const corners=normalizeGlassCornerRadii([tl,tr,br,bl],layoutW,layoutH).map(v=>v*s);
++    const surface=resolveGlassSurface({width:w,height:h,scale,radii:corners,
++      content:surfaceContentFromElement(tile),material});
++    const blurWord=observedBlurWord(nativePublicBlurRadius("clear",w,h),1,.25);
++    entry={w,h,lw:layoutW,lh:layoutH,s,scale,tl,tr,br,bl,material,surface,blurWord};
++    layoutShapeMemo.set(tile,entry);
++  }
++  const {surface,blurWord}=entry;
+   const delay=Number.parseFloat(style.getPropertyValue("--cta6-delay"))||0;
+-  const radius=nativePublicBlurRadius("clear",w,h);
+-  const blurWord=observedBlurWord(radius,1,.25);
+   return [x*scale,y*scale,surface.width,surface.height,
+     surface.radius,delay,blurWord,surface.renderMode,
+     ...surface.cornerLanes,

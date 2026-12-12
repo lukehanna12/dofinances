@@ -1,0 +1,106 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -749,7 +749,7 @@
+   const routePipeline=()=>routeDirectPipeline||glassPipeline,routeUnderlayPipeline=()=>routeDirectCompositePipeline||compositeGlassPipeline;
+   const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+-  let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
++  let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheCard=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0,cardBaseBuilds:0,cardBaseReuses:0};
+   function prepareAuthCache(){
+     if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+@@ -759,7 +759,7 @@
+     }).catch(error=>{authCacheUnavailable=true;audit.apexAuthCacheError=String(error);}).finally(()=>{authCachePending=null;});
+   }
+   function releaseAuthCache(){
+-    cacheTexture?.destroy();cacheDisplay?.destroy();cacheTexture=null;cacheDisplay=null;cacheSnapshot=null;cacheBind=null;
++    cacheTexture?.destroy();cacheDisplay?.destroy();cacheCard?.destroy();cacheTexture=null;cacheDisplay=null;cacheCard=null;cacheSnapshot=null;cacheBind=null;
+   }
+   function planAuthCache(encoder,panes){
+     prepareAuthCache();
+@@ -815,19 +815,39 @@
+       pass.end();
+     }
+     if(!cacheDisplay||cacheDisplay.width!==W||cacheDisplay.height!==H){
+-      cacheDisplay?.destroy();cacheDisplay=device.createTexture({label:"Exact completed authentication frame",size:[W,H],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+-    }
+-    cacheSnapshot={key,scene:sceneView,project:projectRegionSceneView,glyph:glyphMaskTexture,coverage:silhouetteAtlas.coverageView,records,cardNode:panes[0],cardKey,cacheKeys,initialized:(!needsClear||refresh.length>0),hasDisplay:idle};
++      cacheDisplay?.destroy();cacheDisplay=device.createTexture({label:"Exact completed authentication frame",size:[W,H],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC|GPUTextureUsage.COPY_DST});
++    }
++    // The display-format card attachment contains exactly the first
++    // blend onto transparent. Preserve every scissor and copy those bytes
++    // before blending the original child controls. No raw-format conversion.
++    const cardRects=plan.rects.flat().join("|");
++    const sameCard=!full&&old.cardNode===panes[0]&&old.cardKey===cardKey&&old.cardRects===cardRects;
++    let cardValid=sameCard&&old.cardValid&&cacheCard?.width===W&&cacheCard?.height===H;
++    const useCard=Boolean(sameCard&&!stable&&W*H*4<=16*1024*1024);
++    if(useCard&&!cardValid){
++      if(!cacheCard||cacheCard.width!==W||cacheCard.height!==H){
++        cacheCard?.destroy();cacheCard=device.createTexture({label:"Exact retained covered-card base",size:[W,H],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
++      }
++      const pass=encoder.beginRenderPass({label:"Build exact covered-card base",colorAttachments:[{view:cacheCard.createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
++      drawAuthCardBase(pass,plan);pass.end();cardValid=true;cacheStats.cardBaseBuilds++;
++    }else if(useCard)cacheStats.cardBaseReuses++;
++    cacheSnapshot={key,scene:sceneView,project:projectRegionSceneView,glyph:glyphMaskTexture,coverage:silhouetteAtlas.coverageView,records,cardNode:panes[0],cardKey,cardRects,cardValid,cacheKeys,initialized:(!needsClear||refresh.length>0),hasDisplay:idle};
+     cacheStats.frames++;cacheStats.redrawn+=refresh.length+direct.length;cacheStats.reused+=stable?records.length:reused.length;if(stable)cacheStats.stable++;audit.apexAuthCache={...cacheStats};
+-    return {...plan,cache:true,controls:records.length,changed:refresh.length+direct.length,stable,idle,records,reused,direct};
++    return {...plan,cache:true,controls:records.length,changed:refresh.length+direct.length,stable,idle,records,reused,direct,cardBase:useCard};
+   }
+   function presentAuthCache(encoder,target){
+     encoder.copyTextureToTexture({texture:cacheDisplay},{texture:target},[physicalWidth,physicalAuthHeight,1]);
+   }
+-  function drawAuthCache(pass,plan){
++  function drawAuthCardBase(pass,plan){
+     pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);
+     for(const r of plan.rects){pass.setScissorRect(...r);pass.draw(6,1,0,0);}
+     pass.setScissorRect(0,0,physicalWidth,physicalAuthHeight);
++  }
++  function copyAuthCardBase(encoder,target){
++    encoder.copyTextureToTexture({texture:cacheCard},{texture:target},[physicalWidth,physicalAuthHeight,1]);
++  }
++  function drawAuthCache(pass,plan){
++    if(!plan.cardBase)drawAuthCardBase(pass,plan);
+     if(plan.reused.length){pass.setPipeline(apexAuthCache.copy);pass.setBindGroup(0,cacheBind);for(const r of plan.reused){pass.setScissorRect(...r.rect);pass.draw(3);}}
+     pass.setScissorRect(0,0,physicalWidth,physicalAuthHeight);
+     if(plan.direct.length){pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);for(const r of plan.direct)pass.draw(6,1,0,r.i);}
+@@ -3279,7 +3299,8 @@
+     const read=device.createBuffer({size:length*2,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+     for(let mode=0;mode<2;mode++){
+       if(mode&&plan.cache&&plan.idle){presentAuthCache(encoder,target);encoder.copyTextureToBuffer({texture:target},{buffer:read,offset:length,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);continue;}
+-      const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",...(mode&&plan.stencil?{depthStencilAttachment:stencilAttachment()}:{}),colorAttachments:[{view:target.createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
++      if(mode&&plan.cardBase)copyAuthCardBase(encoder,target);
++      const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",...(mode&&plan.stencil?{depthStencilAttachment:stencilAttachment()}:{}),colorAttachments:[{view:target.createView(),loadOp:mode&&plan.cardBase?"load":"clear",clearValue:[0,0,0,0],storeOp:"store"}]});
+       if(mode){if(plan.cache)drawAuthCache(pass,plan);else if(plan.stencil)drawApexStencil(pass,plan);else apexDrawCard(pass,plan);}else withGeneralRouteProof(()=>{pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);pass.draw(6,activeRoutePaneCount,0,0);});
+       pass.end();encoder.copyTextureToBuffer({texture:target},{buffer:read,offset:length*mode,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);
+     }
+@@ -3287,7 +3308,7 @@
+     queueMicrotask(async()=>{
+       try{await read.mapAsync(GPUMapMode.READ);const data=new Uint8Array(read.getMappedRange());let differences=0,nonzero=0;
+         for(let y=0;y<height;y++)for(let x=0;x<width*4;x++){const i=y*stride+x;differences+=data[i]!==data[i+length];nonzero+=data[i]!==0;}
+-        apexCardReceipts.push({frame,removed,total,cache:!!plan.cache,controls:plan.controls,changed:plan.changed,stable:plan.stable,reused:plan.reused?.length,idle:plan.idle,bytes:width*height*4,differences,nonzero});
++        apexCardReceipts.push({frame,removed,total,cache:!!plan.cache,controls:plan.controls,changed:plan.changed,stable:plan.stable,reused:plan.reused?.length,idle:plan.idle,cardBase:plan.cardBase,bytes:width*height*4,differences,nonzero});
+         if(differences||!nonzero)apexCardFailed=true;
+       }catch(error){apexCardFailed=true;apexCardReceipts.push({error:String(error)});}
+       finally{read.destroy();target.destroy();apexCardPending=false;audit.apexCardProof={reference:apexGeneralProofPipeline?"general":"same-kernel",failed:apexCardFailed,receipts:[...apexCardReceipts]};if(apexCardFailed)requestRender();}
+@@ -3360,7 +3381,11 @@
+     renderProjectRegionCapture(encoder);
+     renderRouteDropdownBackdrop(encoder,panes);
+     const cachePlan=planAuthCache(encoder,panes);
+-    if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:(cachePlan.idle?cacheDisplay:authContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}
++    if(cachePlan){if(!cachePlan.stable){
++      const target=cachePlan.idle?cacheDisplay:authContext.getCurrentTexture();
++      if(cachePlan.cardBase)copyAuthCardBase(encoder,target);
++      const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:target.createView(),loadOp:cachePlan.cardBase?"load":"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();
++    }if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}
+     else if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){
+       const stencilPlan=apexStencilPlan();
+       const pass=encoder.beginRenderPass({
+@@ -3394,7 +3419,7 @@
+   function dispose(){
+     tileBuffer?.destroy();tintTileBuffer?.destroy();materialBuffer?.destroy();regionBuffer?.destroy();artworkAtlas.dispose();iconBuffer?.destroy();referenceIconBuffer?.destroy();referenceCoverage?.dispose();referenceGlyphTexture?.destroy();silhouetteAtlas.dispose();continuous?.dispose();
+     studioClock?.owner?.removeAttribute("data-glass-text-ready");studioClock?.texture?.destroy();for(const clock of extraClocks.values())clock.texture.destroy();extraClocks.clear();glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
+-    cacheDisplay?.destroy();cacheTexture?.destroy();apexStencilTexture?.destroy();scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
++    cacheDisplay?.destroy();cacheTexture?.destroy();cacheCard?.destroy();apexStencilTexture?.destroy();scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
+     offscreenFrame?.destroy();offscreenRouteFrame?.destroy();photo.destroy();studioEmission?.dispose();
+     templateTopbar?.dispose();
+     studioNavOffscreen?.destroy();studioNavGlobals?.destroy();studioNavTopbar?.destroy();studioNavCanvas?.remove();studioNavButton?.removeAttribute("data-studio-glass-ready");

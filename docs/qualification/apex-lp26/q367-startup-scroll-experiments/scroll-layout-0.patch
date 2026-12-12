@@ -1,0 +1,13 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -88,6 +88,10 @@
+   document.body.dataset.authGpuScene==="ready"?
+     routeMount?.querySelector(".public-projects-root"):null;
+ function resetProjectScrollPresentation(){
++  // The fixed path owns the photo translation. Restore the current
++  // native offset before removing that CSS override (including fallback).
++  if(projectPresentedRoot?.classList.contains("public-project-detail"))
++    projectPresentedRoot.style.setProperty("--project-artwork-scroll",Math.max(0,routeOutlet?.scrollTop||0)+"px");
+   projectPresentedRoot?.style.removeProperty("--project-presented-scroll");
+   projectPresentedRoot=null;projectPresentedScroll=0;
+   routeOutlet?.removeAttribute("data-project-scroll-sync");

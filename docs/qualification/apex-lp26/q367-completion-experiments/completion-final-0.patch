@@ -1,0 +1,89 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -792,12 +792,12 @@
+     const [g,c]=authSelected()?[null,null]:availableRoutePair;
+     if(routeDirectPipeline===g&&routeDirectCompositePipeline===c)return;
+     routeDirectPipeline=g;routeDirectCompositePipeline=c;
+-    cacheSnapshot=null;retainedRouteSnapshot=null;
++    cacheSnapshot=null;lastPresentedCache=null;retainedRouteSnapshot=null;
+     rebindGlassGroups();
+   }
+   const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+-  let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
++  let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,lastPresentedCache=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
+   function prepareOptionalRoute(){
+     if(!buildOptionalRoute||optionalRoutePending||stopped||audit.status!=="ready"||authSelected())return;
+     const build=buildOptionalRoute;buildOptionalRoute=null;
+@@ -828,7 +828,7 @@
+     }).catch(error=>{authCacheUnavailable=true;audit.apexAuthCacheError=String(error);}).finally(()=>{authCachePending=null;});
+   }
+   function releaseAuthCache(){
+-    cacheTexture?.destroy();cacheDisplay?.destroy();cacheTexture=null;cacheDisplay=null;cacheSnapshot=null;cacheBind=null;
++    cacheTexture?.destroy();cacheDisplay?.destroy();cacheTexture=null;cacheDisplay=null;lastPresentedCache=null;cacheSnapshot=null;cacheBind=null;
+   }
+   function planAuthCache(encoder,panes){
+     prepareAuthCache();
+@@ -1139,6 +1139,7 @@
+     if(authCanvas.style.width!==cssWidth)authCanvas.style.width=cssWidth;
+     if(authCanvas.style.height!==cssH)authCanvas.style.height=cssH;
+     if(authCanvas.width!==physicalWidth||authCanvas.height!==height){
++      lastPresentedCache=null;cacheSnapshot=null;
+       if(authCanvas.width!==physicalWidth)authCanvas.width=physicalWidth;
+       if(authCanvas.height!==height)authCanvas.height=height;
+     }
+@@ -3029,6 +3030,7 @@
+     });
+   }
+   function render(){
++    lastPresentedCache=null;cacheSnapshot=null;
+     syncRoutePipelineChoice();prepareOptionalRoute();
+     if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();
+     if(!optics.ensure())return false;
+@@ -3570,7 +3572,17 @@
+     renderProjectRegionCapture(encoder);
+     renderRouteDropdownBackdrop(encoder,panes);
+     const cachePlan=planAuthCache(encoder,panes);
+-    if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:(cachePlan.idle?cacheDisplay:authContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}
++    // The currently presented canvas already contains this exact cached
++    // image. An idle scheduler refresh is not another optical frame.
++    // Never omit a synchronous scroll, a resize, a route change, a
++    // noncached draw, or a requested independent optical proof.
++    const skipStable=cachePlan?.stable&&lastPresentedCache===cacheDisplay&&
++      !forceDirectGallery&&!sourceDiagnostics.has("apex-card-proof")&&
++      window.__dofPublicRouter?.state==="login"&&!document.body.dataset.studioPreview&&authCanvasFixed();
++    if(skipStable){
++      cacheStats.skipped=(cacheStats.skipped||0)+1;
++      audit.apexAuthCache={...cacheStats};
++    }else if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:(cachePlan.idle?cacheDisplay:authContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}
+     else if(!renderRetainedProject(encoder,retainedProjectPlan(panes,hoverAnimating,forceDirectGallery))){
+       const stencilPlan=apexStencilPlan();
+       const pass=encoder.beginRenderPass({
+@@ -3585,11 +3597,14 @@
+       if(audit.projectGlass||dropdownSlots.some(Boolean)||routeSourceEntries.some(a=>a.length))pass.end();
+       }
+     }
+-    drawTemplateSearch(encoder,"route-only");
+-    device.queue.submit([encoder.finish()]);
++    if(!skipStable){
++      drawTemplateSearch(encoder,"route-only");
++      device.queue.submit([encoder.finish()]);
++      lastPresentedCache=cachePlan?.idle?cacheDisplay:null;
++      audit.frameCount++;
++      audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;
++    }
+     audit.storageUploads=storageWriter.stats();
+-    audit.frameCount++;
+-    audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;
+     if(audit.projectGlass){
+       audit.projectGlass.hovered=authHover.activeControl>=0;
+       audit.projectGlass.activePane=authHover.activeControl;
+@@ -3836,7 +3851,7 @@
+     if(routeOpticsActive()&&
+        document.body.dataset.authGpuScene==="ready"){
+       try{
+-        engine.renderAuthOnly();
++        engine.renderAuthOnly(true);
+         audit.authSynchronousScrollFrames=(audit.authSynchronousScrollFrames||0)+1;
+         audit.authSynchronousScrollAt=performance.now();
+         if(gated)submitGatedFrame();

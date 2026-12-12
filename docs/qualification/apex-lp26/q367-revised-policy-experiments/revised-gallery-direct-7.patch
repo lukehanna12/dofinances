@@ -1,0 +1,92 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -612,7 +612,7 @@
+   const apexKernel=(new URLSearchParams(location.search).get("apex-lp26-kernel")||"rgb-hybrid-cache");
+   let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null;
+   let buildOptionalRoute=null,optionalRoutePending=null;
+-  let buildOptionalJoint=null,optionalJointPending=null;
++  let buildOptionalJoint=null,optionalJointPending=null,buildGalleryDisplay=null,galleryPending=null,galleryDisplay=null;
+   const explicitProof=new URLSearchParams(location.search).has("apex-general-reference");
+   const safeLazy=!OFFSCREEN_CI&&!explicitProof;
+   function apexSplitLayout(source,continuous){
+@@ -634,8 +634,15 @@
+     const make=(vertex,fragment,withBlend)=>device.createRenderPipelineAsync({label:"Apex exact dual attachment "+fragment,layout:withBlend&&layout?layout:"auto",vertex:{module,entryPoint:vertex},fragment:{module,entryPoint:fragment,targets:[{format,...(withBlend?{blend}:{})},{format:"rgba16float",...(withBlend?{blend}:{})}]},primitive:{topology:"triangle-list"}});
+     return [make("vsGlass","fsApexJointGlass",true),make("vsCopy","fsApexJointCopy",false)];
+   }
++  async function createGalleryDisplay(){
++    const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"rgb-direct");
++    const module=device.createShaderModule({label:"Independent lean gallery LP26 optics",code});
++    const blend={color:{srcFactor:"src-alpha",dstFactor:"one-minus-src-alpha",operation:"add"},alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha",operation:"add"}};
++    const [pipeline]=await Promise.all([device.createRenderPipelineAsync({label:"Lean gallery display",layout:"auto",vertex:{module,entryPoint:"vsGlass"},fragment:{module,entryPoint:"fsGlass",targets:[{format,blend}]},primitive:{topology:"triangle-list"}}),compileCheck(module,"Lean gallery display")]);
++    return pipeline;
++  }
+   async function createApexRoutePair(source,continuous){
+-    if(continuous||!source.includes("APEX_ROUTE_DIRECT_PIPELINE")||apexKernel==="rgb-hybrid-cache")return [null,null];
++    if(continuous||!source.includes("APEX_ROUTE_DIRECT_PIPELINE")||source.includes("fn fsApexJointGlass("))return [null,null];
+     const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"rgb-direct");
+     const module=device.createShaderModule({label:"Independent LP26 route source specialization",code});apexRouteModule=module;
+     const pair=createGlassPipelinePair(device,module,format);
+@@ -748,11 +755,15 @@
+   if(deferJoint)buildOptionalJoint=()=>Promise.all(createApexJointPair(modules[2],glassSource,glassBlend,false,splitLayout));
+   const sharedRoute=!candidate&&apexKernel==="rgb-hybrid-cache";
+   if(sharedRoute)apexRouteModule=modules[2];
++  const initialGallery=sharedRoute&&/^\/projects\/?$/.test(location.pathname);
++  const galleryReady=initialGallery?createGalleryDisplay():Promise.resolve(null);
++  if(sharedRoute&&!initialGallery)buildGalleryDisplay=createGalleryDisplay;
+   const deferRoute=!sharedRoute&&safeLazy&&!candidate&&glassSource.includes("APEX_ROUTE_DIRECT_PIPELINE");
+   if(deferRoute)buildOptionalRoute=()=>createApexRoutePair(glassSource,false);
+   const routePair=deferRoute?Promise.resolve([null,null]):createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
+   const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline:routePair.then(p=>p[0]),routeDirectCompositePipeline:routePair.then(p=>p[1]),apexGeneralProofPipeline:generalProofPair.then(p=>p[0]),apexGeneralProofComposite:generalProofPair.then(p=>p[1]),apexStencilPipelines:createApexStencilPair(glassSource,!!candidate)};
+-  const [resolved]=await Promise.all([Promise.all(Object.values(pending)),compilation,detailCompilation]);
++  const [resolved,,,gallery]=await Promise.all([Promise.all(Object.values(pending)),compilation,detailCompilation,galleryReady]);
++  galleryDisplay=gallery;
+   result=Object.fromEntries(Object.keys(pending).map((key,i)=>[key,resolved[i]]));
+   }finally{
+    const pipelineError=await device.popErrorScope();
+@@ -784,6 +795,20 @@
+   const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+   let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
++  const galleryActive=()=>window.__dofPublicRouter?.state==="projects"&&!!routeMount?.querySelector(".public-projects-root:not(.public-project-detail)");
++  function selectGalleryPipeline(){
++    if(apexKernel!=="rgb-hybrid-cache"||continuous||opticalAuditPaused||stopped)return;
++    const next=galleryActive()?galleryDisplay:null;
++    if(routeDirectPipeline!==next){
++      routeDirectPipeline=next;routeDirectCompositePipeline=null;
++      retainedRouteSnapshot=null;cacheSnapshot=null;
++      rebindGlassGroups();
++    }
++    if(next)audit.apexGalleryDirectShaderFrames=(audit.apexGalleryDirectShaderFrames||0)+1;
++    if(!galleryActive()||!buildGalleryDisplay||galleryPending||audit.status!=="ready")return;
++    const build=buildGalleryDisplay;buildGalleryDisplay=null;
++    galleryPending=build().then(p=>{if(stopped)return;galleryDisplay=p;audit.apexGalleryDirectShaderReady=true;requestRender();}).catch(e=>{audit.apexGalleryDirectShaderError=String(e);}).finally(()=>{galleryPending=null;});
++  }
+   function prepareOptionalRoute(){
+     if(!buildOptionalRoute||optionalRoutePending||stopped||audit.status!=="ready")return;
+     const build=buildOptionalRoute;buildOptionalRoute=null;
+@@ -3007,6 +3032,7 @@
+     });
+   }
+   function render(){
++    selectGalleryPipeline();
+     if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();
+     if(!optics.ensure())return false;
+     if(mosaicLayoutDirty&&!mosaicCanDefer())rebuild();
+@@ -3496,6 +3522,7 @@
+     }
+   }
+   function renderAuthOnly(forceDirectGallery=false){
++    selectGalleryPipeline();
+     if(!authContext||!instanceCount||stopped)return false;
+     if(!optics.ensure())return false;
+     if(streamLayout&&tileCount&&streamShouldSleep()){
+@@ -3906,7 +3933,8 @@
+         const module=device.createShaderModule({label:"Independent package variant "+variant,code:source});
+         await compileCheck(module,"Apex LP26 parity "+variant);
+         const split=apexSplitLayout(source,!!continuous),next=createGlassPipelinePair(device,module,format,split);
+-        const pair=await Promise.all([next.glassPipeline,next.compositeGlassPipeline,...createApexJointPair(module,source,next.glassBlend,!!continuous,split),...apexSimplePair(module,next.glassBlend,split,source.includes("fn fsApexJointGlass(")),...(await createApexRoutePair(source,!!continuous))]);
++        const routePair=variant==="rgb-hybrid-cache"&&galleryActive()&&!continuous?[await createGalleryDisplay(),null]:await createApexRoutePair(source,!!continuous);
++        const pair=await Promise.all([next.glassPipeline,next.compositeGlassPipeline,...createApexJointPair(module,source,next.glassBlend,!!continuous,split),...apexSimplePair(module,next.glassBlend,split,source.includes("fn fsApexJointGlass(")),...routePair]);
+         const saved=[glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline,routeDirectCompositePipeline],savedBatch=apexBatchMips;
+         async function capture(){
+           captureDependencies.invalidate();render();await device.queue.onSubmittedWorkDone();

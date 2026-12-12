@@ -1,0 +1,52 @@
+name: Apex pre-migration performance baseline
+on:
+  push:
+    branches: [apex-lp26-benchmark]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apex-perf-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+        lane: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify exact pre-migration live renderer against pinned source
+        run: |
+          set -euo pipefail
+          root="$(mktemp -d)"
+          trap 'rm -rf "$root"' EXIT
+          cp -R sites/_apex/. "$root/"
+          node scripts/promote-studio-landing.mjs "$root"
+          for file in dashboard-gpu-renderer.js dashboard-renderer-profile.js dashboard-mosaic-stream.js dashboard-mosaic-lifecycle.js studio-mosaic-glass.wgsl; do
+            curl --retry 3 --fail --silent --show-error "https://dofinances.com/assets/home-dashboard/$file" -o "$root/actual"
+            cmp "$root/assets/home-dashboard/$file" "$root/actual"
+            sha256sum "$root/actual"
+          done
+      - name: Measure real offscreen production GPU attachments with fresh browser profiles
+        env:
+          APEX_PERF_PROFILE: ${{ matrix.profile }}
+          APEX_PERF_LANE: ${{ matrix.lane }}
+          APEX_PERF_LANES: '6'
+          APEX_PERF_REPEATS: '3'
+          APEX_PERF_OUTPUT: perf/baseline.json
+          APEX_PERF_PRESENTATION: offscreen
+        run: node scripts/benchmark-apex-performance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-baseline-${{ matrix.profile }}-${{ matrix.lane }}
+          path: perf/baseline.json
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,16 @@
+{
+  "authorization": "2026-12-11: finish the rerun, deploy the best candidate; remaining performance violations may be ignored",
+  "status": "authorized-performance-waiver-not-full-native-admission",
+  "baselineCommit": "f05ba35119e78004ebae207fee31235879664361",
+  "baselineWorkflowRun": "48454619701",
+  "packageVersion": "0.1.0-rc.6.q.367.ge079e8544be1.r2",
+  "selectedExperiment": "completion-split",
+  "measuredArtifactSHA256": "92fc6d5583f296676ba9773c1e9e09c834c57f66c9ea40650319161f8dfc5629",
+  "cleanTestArtifactSHA256": "a9777ab527266822ae85790d600176df54c58b4b4c229fde15c00ae753fe8e4c",
+  "productionArtifactSHA256": "361bc1495cacad1bdb838812309040745712f36495deff7e5ef8db1bf4a39f8f",
+  "scopeSHA256ExcludingPreservedStudioDistribution": "a4ede4b3d967ec7026a01affc093f0a89e987834fde68104723a0c42be7f6c64",
+  "productionBaselineArtifactSHA256": "4e6212dbcb7efd7e98f6d9a837e3a3c4a6c426930809793ab09ed09dffd99375",
+  "stationaryProof": {"desktop":19,"phone":19,"differences":0},
+  "selection": "Split has six measured violations across 72 observations; auth-equilibrium rerun has nine across 48 observations, no execution failures. Prefer split. Removed an unused .orig file; every runtime byte preserved. The original production Studio browser distribution remains byte-exact, so its older q.359 files remain alongside the new apex-only linked q.367 files.",
+  "coverage": "Full native performance and all directed transition matrix not completed. Not a blanket relaxation of optical/functional requirements."
+}

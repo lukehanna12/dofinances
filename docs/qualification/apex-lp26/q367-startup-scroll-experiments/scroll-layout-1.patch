@@ -1,0 +1,73 @@
+--- a/assets/public-project-detail-nav.js
++++ b/assets/public-project-detail-nav.js
+@@ -101,17 +101,17 @@
+   const alive=()=>!signal.aborted&&root.isConnected;
+   const currentRoute=()=>entry&&entry.path===routeKey();
+   const matchingEntry=()=>currentRoute()&&entry.hash===location.hash&&history.state?.[scrollStateKey]?.id===entry.id;
+-  function remember(){
++  function remember(top=scroll.scrollTop){
+     if(!entry)return;
+-    entry.top=Math.max(0,scroll.scrollTop);
++    entry.top=Math.max(0,top);
+     rememberEntry(entry);
+   }
+-  function commitPosition(hash=entry?.hash){
++  function commitPosition(hash=entry?.hash,top=scroll.scrollTop){
+     if(!alive()||!currentRoute())return;
+     const state=history.state?.[scrollStateKey];
+     // Don't overwrite an entry selected by Back/Forward before the router mounts it.
+     if(state?.id!==entry.id&&entry.hash!==location.hash)return;
+-    remember();
++    remember(top);
+     const url=new URL(location.href);url.hash=hash;
+     const next={...entry,hash:url.hash};
+     if(state?.id===next.id&&state.path===next.path&&state.hash===next.hash&&state.top===next.top&&location.hash===next.hash)return;
+@@ -198,8 +198,17 @@
+     const tops=sections.map(section=>section.getBoundingClientRect().top-viewport.top);
+     const viewportHeight=scroll.clientHeight;
+     const atEnd=origin.bottom<=viewport.bottom+2&&origin.top<viewport.top-2;
+-    const isStacked=stacked();
+-    const probe=isStacked?nav.offsetHeight+22:Math.min(160,viewportHeight*.30);
++    const isStacked=stacked(),navHeight=nav.offsetHeight,scrollTop=scroll.scrollTop;
++    const probe=isStacked?navHeight+22:Math.min(160,viewportHeight*.30);
++    // Rail rows have a fixed CSS height; active weight and progress are
++    // paint-only changes. Read all layout before changing either style.
++    let shift=null;
++    if(synced){
++      const contentRect=content.getBoundingClientRect();
++      const normalTop=details.getBoundingClientRect().top+nav.offsetTop;
++      const inset=isStacked?0:24;
++      shift=clamp(viewport.top+inset-normalTop,0,Math.max(0,contentRect.bottom-normalTop-navHeight));
++    }
+     const {active,progress}=sectionRailState(tops,probe,atEnd);
+     if(active!==current){
+       buttons[current].removeAttribute("aria-current");
+@@ -208,23 +217,16 @@
+     const progressStyle=String(progress);if(nav.style.getPropertyValue("--section-progress")!==progressStyle)nav.style.setProperty("--section-progress",progressStyle);
+     // Wait for the renderer to present the native scroll position before
+     // deriving a URL from the visual rail, particularly on cold deep links.
+-    const presented=!synced||Math.abs((parseFloat(root.style.getPropertyValue("--project-presented-scroll"))||0)-scroll.scrollTop)<=2;
++    const presented=!synced||Math.abs((parseFloat(root.style.getPropertyValue("--project-presented-scroll"))||0)-scrollTop)<=2;
+     if(ready&&matchingEntry()&&presented){
+-      if(pending&&(pending.settled||Math.abs(scroll.scrollTop-pending.target)<=2)){
++      if(pending&&(pending.settled||Math.abs(scrollTop-pending.target)<=2)){
+         pending=null;clearTimeout(settleTimer);
+-        commitPosition(sectionHash(active));
++        commitPosition(sectionHash(active),scrollTop);
+       }else if(!pending&&entry.hash!==sectionHash(active)){
+-        commitPosition(sectionHash(active));
++        commitPosition(sectionHash(active),scrollTop);
+       }
+     }
+-    if(synced){
+-      const contentRect=content.getBoundingClientRect();
+-      // In the stacked layout the nav is a separate grid row above the
+-      // content. Its untranslated origin must not be inferred from the
+-      // first section's top or the currently transformed rail rectangle.
+-      const normalTop=details.getBoundingClientRect().top+nav.offsetTop;
+-      const inset=isStacked?0:24;
+-      const shift=clamp(viewport.top+inset-normalTop,0,Math.max(0,contentRect.bottom-normalTop-nav.offsetHeight));
++    if(shift!==null){
+       const shiftStyle=shift+"px";if(nav.style.getPropertyValue("--section-nav-shift")!==shiftStyle)nav.style.setProperty("--section-nav-shift",shiftStyle);
+     }else nav.style.removeProperty("--section-nav-shift");
+   }

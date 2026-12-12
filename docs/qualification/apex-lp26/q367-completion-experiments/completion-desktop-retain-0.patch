@@ -1,0 +1,10 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -3577,6 +3577,7 @@
+     // Never omit a synchronous scroll, a resize, a route change, a
+     // noncached draw, or a requested independent optical proof.
+     const skipStable=cachePlan?.stable&&lastPresentedCache===cacheDisplay&&
++      matchMedia("(hover: hover) and (pointer: fine)").matches&&!matchMedia("(any-pointer: coarse)").matches&&navigator.maxTouchPoints===0&&
+       !forceDirectGallery&&!sourceDiagnostics.has("apex-card-proof")&&
+       window.__dofPublicRouter?.state==="login"&&!document.body.dataset.studioPreview&&authCanvasFixed();
+     if(skipStable){

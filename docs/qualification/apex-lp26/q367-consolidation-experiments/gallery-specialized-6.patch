@@ -1,0 +1,75 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -612,13 +612,13 @@
+   const apexKernel=(new URLSearchParams(location.search).get("apex-lp26-kernel")||"rgb-hybrid-cache");
+   let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null;
+   let buildOptionalRoute=null,optionalRoutePending=null;
+-  let buildOptionalJoint=null,optionalJointPending=null;
++  let buildOptionalJoint=null,optionalJointPending=null,buildOptionalGallery=null,optionalGalleryPending=null;
+   const explicitProof=new URLSearchParams(location.search).has("apex-general-reference");
+   const safeLazy=!OFFSCREEN_CI&&!explicitProof;
+   function apexSplitLayout(source,continuous){
+     if(continuous||!source.includes("override apexSimpleMaterial:bool"))return null;
+     const stages=GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT;
+-    const texture=(binding,viewDimension="2d")=>({binding,visibility:stages,texture:{sampleType:"float",viewDimension}});
++    const texture=(binding,viewDimension="2d")=>({binding,visibility:stages,texture:{sampleType:binding===4?"unfilterable-float":"float",viewDimension}});
+     const storage=binding=>({binding,visibility:stages,buffer:{type:"read-only-storage"}});
+     const entries=[texture(0),storage(1),{binding:2,visibility:stages,buffer:{type:"uniform"}},storage(3),texture(4),storage(5),storage(6),texture(8),texture(9),{binding:10,visibility:stages,sampler:{type:"filtering"}},storage(11),texture(12,"2d-array"),texture(13,"2d-array"),texture(14,"2d-array")];
+     const group=device.createBindGroupLayout({label:"Apex common exact glass ABI",entries});
+@@ -726,7 +726,9 @@
+   // GPU-only backdrop surface. No separate color/glass implementation.
+   const splitLayout=apexSplitLayout(glassSource,!!candidate);
+   const {glassPipeline,compositeGlassPipeline,glassBlend}=createGlassPipelinePair(device,modules[2],format,splitLayout);
+-  const [simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline]=apexSimplePair(modules[2],glassBlend,splitLayout,glassSource.includes("fn fsApexJointGlass("));
++  const gallerySpecialized=Boolean(splitLayout&&apexKernel==="rgb-hybrid-cache");
++  if(gallerySpecialized)buildOptionalGallery=()=>device.createRenderPipelineAsync({label:"Gallery ordinary material specialization",layout:splitLayout,vertex:{module:modules[2],entryPoint:"vsGlass"},fragment:{module:modules[2],entryPoint:"fsGlass",constants:{apexSimpleMaterial:true},targets:[{format,blend:glassBlend}]},primitive:{topology:"triangle-list"}});
++  const [simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline]=gallerySpecialized?[null,null,null]:apexSimplePair(modules[2],glassBlend,splitLayout,glassSource.includes("fn fsApexJointGlass("));
+   const compositeBackdropPipeline=device.createRenderPipelineAsync({
+     label:"Static backdrop -> live Home glass underlay",
+     layout:"auto",
+@@ -784,6 +786,12 @@
+   const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+   let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
++  const galleryActive=()=>window.__dofPublicRouter?.state==="projects"&&!!routeMount?.querySelector(".project-showcase-card")&&!routeMount?.querySelector(".project-detail");
++  function prepareOptionalGallery(){
++    if(!buildOptionalGallery||optionalGalleryPending||stopped||audit.status!=="ready"||!galleryActive())return;
++    const build=buildOptionalGallery;buildOptionalGallery=null;
++    optionalGalleryPending=build().then(p=>{if(stopped)return;simpleGlassPipeline=p;retainedRouteSnapshot=null;audit.apexGallerySpecializationReady=true;requestRender();}).catch(e=>{audit.apexGallerySpecializationError=String(e);}).finally(()=>{optionalGalleryPending=null;});
++  }
+   function prepareOptionalRoute(){
+     if(!buildOptionalRoute||optionalRoutePending||stopped||audit.status!=="ready")return;
+     const build=buildOptionalRoute;buildOptionalRoute=null;
+@@ -2842,7 +2850,7 @@
+     return runs;
+   }
+   function drawApexRange(pass,pipeline,group,first,count){
+-    const fast=pipeline===glassPipeline?simpleGlassPipeline:pipeline===compositeGlassPipeline?simpleCompositePipeline:pipeline===jointGlassPipeline?simpleJointPipeline:null;
++    const fast=apexKernel==="rgb-hybrid-cache"&&(!galleryActive()||tileCount!==0)?null:pipeline===glassPipeline?simpleGlassPipeline:pipeline===compositeGlassPipeline?simpleCompositePipeline:pipeline===jointGlassPipeline?simpleJointPipeline:null;
+     if(!fast){pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.draw(6,count,0,first);return;}
+     const eligible=i=>{const mode=materialData[i*MATERIAL_FLOATS];return mode===0||mode===1;};
+     for(let i=first;i<first+count;){
+@@ -3007,6 +3015,7 @@
+     });
+   }
+   function render(){
++    prepareOptionalGallery();
+     if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();
+     if(!optics.ensure())return false;
+     if(mosaicLayoutDirty&&!mosaicCanDefer())rebuild();
+@@ -3496,6 +3505,7 @@
+     }
+   }
+   function renderAuthOnly(forceDirectGallery=false){
++    prepareOptionalGallery();
+     if(!authContext||!instanceCount||stopped)return false;
+     if(!optics.ensure())return false;
+     if(streamLayout&&tileCount&&streamShouldSleep()){
+@@ -3649,6 +3659,7 @@
+   notifyGlassStartup();
+   prepareOptionalRoute();
+   prepareOptionalJoint();
++  prepareOptionalGallery();
+   root.dataset.gpuMipLevels=String(audit.mipCount);
+   root.dataset.gpuSdfModes=JSON.stringify(audit.sdfModes);
+   root.dataset.gpuTileCount=String(audit.tiles);

@@ -1,0 +1,79 @@
+{
+  "baseArtifactSHA256": "af94333e669851fb385fb3cb65e9b05235efb76e83bae5dfb6ecb1a52de3fe31",
+  "packageVersion": "0.1.0-rc.6.q.367.ge079e8544be1.r2",
+  "experiments": [
+    {
+      "experiment": "shared",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "shared-dashboard-gpu-renderer.js.patch",
+          "patchSHA256": "dac3105681fe3a4a0bf4af3a3bcb3937f1e495b8b106af43ba70724105d691b1",
+          "baseFileSHA256": "ffc50d1f39012a48b06fa879b0dfb98392a854b7ed2b5a3983446317b9901ed8",
+          "candidateFileSHA256": "d22876ed8ac0a7ffc3592eb3a2891c26d7f46d499128df55b6631a69032cd56d"
+        }
+      ],
+      "candidateArtifactSHA256": "c4218446f4ce3ed66933eaa423db9e717e2dbbc31c748b7ba178447bd5549535",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "q367-shared-phone-auth.json.gz",
+        "q367-shared-proof-idle-phone-signup.json.gz",
+        "q367-shared-proof-phone-signin.json.gz"
+      ]
+    },
+    {
+      "experiment": "parallel-init",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "parallel-init-dashboard-gpu-renderer.js.patch",
+          "patchSHA256": "ab7597892a49668f95b529f7880c8ee77bd9e298d12d64c5fda43256812445b4",
+          "baseFileSHA256": "ffc50d1f39012a48b06fa879b0dfb98392a854b7ed2b5a3983446317b9901ed8",
+          "candidateFileSHA256": "daccbb365360e14d7201d3aee8c02d15656dcc785da07b0ecc0f25f6d910f5a9"
+        }
+      ],
+      "candidateArtifactSHA256": "d7583fa298b2904718cc8ba7a14c928c38375a506646697f13314fafc2563526",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "q367-parallel-init-phone-startup.json.gz"
+      ]
+    },
+    {
+      "experiment": "route-cull",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "route-cull-dashboard-gpu-renderer.js.patch",
+          "patchSHA256": "9612db99d94eb08e6e2d5cf29985ab2d686f985ca30d55c6db1325ac8628f106",
+          "baseFileSHA256": "ffc50d1f39012a48b06fa879b0dfb98392a854b7ed2b5a3983446317b9901ed8",
+          "candidateFileSHA256": "fe9e6267006d092a5b8ccd608257ffbf247f83e1ab333b9c7077296059112799"
+        }
+      ],
+      "candidateArtifactSHA256": "38203eb4fcfcf2a8803519f4cd71feeb2aa492cb5823df6fc8c987305718c298",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "q367-route-cull-phone-perf.json.gz",
+        "q367-route-cull-proof-phone-projects.json.gz",
+        "q367-route-cull-proof-phone-signin.json.gz"
+      ]
+    },
+    {
+      "experiment": "underlay",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "underlay-dashboard-gpu-renderer.js.patch",
+          "patchSHA256": "56f0f54f1c7bf64880d4a7e08e214a0716914ab0ad78f2392d570955d69cbe1f",
+          "baseFileSHA256": "ffc50d1f39012a48b06fa879b0dfb98392a854b7ed2b5a3983446317b9901ed8",
+          "candidateFileSHA256": "12c39fcdc82a7814f26959b7c9b6a57d58146ae950c5d3e5ded70820cc06513b"
+        }
+      ],
+      "candidateArtifactSHA256": "e429054f7db9c5d27e99b8814b3f68d25449f381707a6ec2198609c3aa890156",
+      "status": "diagnostic-not-admitted",
+      "receipts": [
+        "q367-underlay-phone-perf.json.gz",
+        "q367-underlay-proof-phone-app-caviar.json.gz"
+      ]
+    }
+  ]
+}

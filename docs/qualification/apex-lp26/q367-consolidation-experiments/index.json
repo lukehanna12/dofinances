@@ -1,0 +1,429 @@
+{
+  "experiments": [
+    {
+      "name": "combined-pass",
+      "parent": "direct-module-first",
+      "baseArtifactSHA256": "ae6aa5232f8953d65d09b621b7e7211be2f4543fe1cd825f9509ef3dc8031891",
+      "artifactSHA256": "ed9a6af40c39520123ed04f6da26326da0f04426cafcf31fb3df185795a9a531",
+      "status": "rejected-unqualified-early-return",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "combined-pass-0.patch",
+          "patchSHA256": "7d17c0f55dd66004cc020e5606632a5c1e49a5e91e93fcaf75819323a414d030",
+          "baseFileSHA256": "2156c4bcf0bd50e60782ed1f0c9b305a063bb332f2a68d6099b923a4e2701bf9",
+          "candidateFileSHA256": "47b3e9fbad504fa4a2bf1404f75c2983ea8401c492339b306161f593e8066161"
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js.orig",
+          "patch": "combined-pass-1.patch",
+          "patchSHA256": "ccb5bd8e5c39005e7b3d9e3caff3d1b5bf22bc80c61cd599bc1fa63d5d6d66f4",
+          "baseFileSHA256": null,
+          "candidateFileSHA256": "5a84f4c1388cb7c7a2f27b8d311dcf1b9f4f2132afca97c341cdd42d1c54bc1a"
+        },
+        {
+          "file": "assets/public-project-detail-nav.js",
+          "patch": "combined-pass-2.patch",
+          "patchSHA256": "0dc173ddf71f5979c6217fa5dee09751ead3f4f3124e8d3b2e0d158e76d56cb8",
+          "baseFileSHA256": "686d5f7c81d6c734aa303f6f35433623707473526d9c2d5510a57f5505db35e3",
+          "candidateFileSHA256": "b2eeacd476f7aa08d2636dbfe6cedc92b313302402b5ee4a74a4613a51a8d5a3"
+        }
+      ]
+    },
+    {
+      "name": "safe-lazy-route",
+      "parent": "scroll-dedup",
+      "baseArtifactSHA256": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "artifactSHA256": "e4b34386345ad1bcca753100a0959d5d14219814652d7d4feaaafc6f9064d61a",
+      "status": "diagnostic-not-admitted",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "safe-lazy-route-0.patch",
+          "patchSHA256": "26a9746e090f35133bf9ef9f17ce3a95fafe15be3da074ee1bd9d4ccf1247354",
+          "baseFileSHA256": "21817bb26c78c83c8efe8533879f201d16711411675ed2774c0833e5909ac6a2",
+          "candidateFileSHA256": "eca5521e0a869896c20f837ea02203210c4317817dd9f4d1f5bb9fc0c7253ef7"
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js.orig",
+          "patch": "safe-lazy-route-1.patch",
+          "patchSHA256": "034d0b10d04d18e5d9117c88a6e6b19a33227893e0b7ba8084b5e9db34a0a17a",
+          "baseFileSHA256": null,
+          "candidateFileSHA256": "21817bb26c78c83c8efe8533879f201d16711411675ed2774c0833e5909ac6a2"
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-renderer-layout.js",
+          "patch": "safe-lazy-route-2.patch",
+          "patchSHA256": "184e8721cc909653b7866579905b6e82c010b533301caa35fde8091203c6d034",
+          "baseFileSHA256": "1e128da06561e1322a98df1de7ba94444a2f366a2ffef11ccfedea87d29903b4",
+          "candidateFileSHA256": "91eb123cedf17fa1b925c55e18252bf672d4af315b9c8d63a8425f1b566a9d97"
+        }
+      ]
+    },
+    {
+      "name": "shared-final-pilot",
+      "parent": "safe-lazy-route",
+      "baseArtifactSHA256": "e4b34386345ad1bcca753100a0959d5d14219814652d7d4feaaafc6f9064d61a",
+      "artifactSHA256": "31e024985d3ec6c5f1eb096d73dced9688f518c39ab2c6d697ddd4902728880d",
+      "status": "rejected-initialization-error",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "shared-final-pilot-0.patch",
+          "patchSHA256": "6ca4faf0a9f51465d9fc29e898135c2d28c7fc7abd907800e4f06c4297ede4ba",
+          "baseFileSHA256": "eca5521e0a869896c20f837ea02203210c4317817dd9f4d1f5bb9fc0c7253ef7",
+          "candidateFileSHA256": "b36dc322db94fc84acbca7e19d742fd5d041a2b658df5e43caad75d5815cf4d2"
+        },
+        {
+          "file": "index.html",
+          "patch": "shared-final-pilot-1.patch",
+          "patchSHA256": "ff91e5123ef28c78046f6b1263751235c5796e0b2eaadc8dc0851277a731d42e",
+          "baseFileSHA256": "322b6d6be8e27d21f0f18ac297abddb6b5dbeec8027d078a6f41542a94f2ae8c",
+          "candidateFileSHA256": "52080f74795f53df83bd50b581b023ea99877151cb6a42430d9119c040968a98"
+        },
+        {
+          "file": "login/index.html",
+          "patch": "shared-final-pilot-2.patch",
+          "patchSHA256": "3dfe25de5c0c652301c5e646a489b204db7599579ba0de85d6979dac65e3e54e",
+          "baseFileSHA256": "4609f414f7cbdfeb32d49dd657eef6b777df745a2c70219ac61226a910bfcf55",
+          "candidateFileSHA256": "af094845c68a8c75a1f2c7bfd0335178cd97f39438733508832b40d9373022bf"
+        },
+        {
+          "file": "projects/index.html",
+          "patch": "shared-final-pilot-3.patch",
+          "patchSHA256": "3ddb35a845506fb9e75949708bd77b1dc4dfaf4a8c04d2c391bab6801546ce1c",
+          "baseFileSHA256": "662e4d0798a2f35f46aa4209a874f9ee9469011d23241a2282e8a1d118cebe33",
+          "candidateFileSHA256": "d4bc0a7b4f204d126573dae9f7284a23e53f0c6bfcf0d22f85eab382deaca1e3"
+        }
+      ]
+    },
+    {
+      "name": "shared-final-fixed",
+      "parent": "shared-final-pilot",
+      "baseArtifactSHA256": "31e024985d3ec6c5f1eb096d73dced9688f518c39ab2c6d697ddd4902728880d",
+      "artifactSHA256": "4064cb27829cf907dd1d864b065859edd557993fded332413f4c04f99ef25f52",
+      "status": "diagnostic-not-admitted",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "shared-final-fixed-0.patch",
+          "patchSHA256": "52c9da4c1d68212ef0912583056f061b3e635200a57d1ed17df0e107b2847c49",
+          "baseFileSHA256": "b36dc322db94fc84acbca7e19d742fd5d041a2b658df5e43caad75d5815cf4d2",
+          "candidateFileSHA256": "273316577bd0173c02af3142867ebc45423285697c7f6ae6ae438d15bb355ff4"
+        }
+      ]
+    },
+    {
+      "name": "lean-direct",
+      "parent": "shared-final-fixed",
+      "baseArtifactSHA256": "4064cb27829cf907dd1d864b065859edd557993fded332413f4c04f99ef25f52",
+      "artifactSHA256": "013bd21b02c148aa8e6ec525de23087057509f9b1448c59f2cd20de10ac06364",
+      "status": "diagnostic-not-admitted",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/apex-lp26-prelinked.js",
+          "patch": "lean-direct-0.patch",
+          "patchSHA256": "8cca1dec7b4af86064d69e1be50af5f0fa17608403ad9706f35edf7a018fc1e3",
+          "baseFileSHA256": "c2996a1be810ad88a9e24a445a767a4ac4068b7e5ed7db2aeba123194066d90d",
+          "candidateFileSHA256": "36d60a1faf33f29a2e747a482bfa2700d65b711d9bebbd323d232f28b434041f"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-release.json",
+          "patch": "lean-direct-1.patch",
+          "patchSHA256": "22262a4c93f0405ac22663fa93ab824bcebdfe1945e299b6f33f04a9ef046849",
+          "baseFileSHA256": "cca150c4d43845903613dcf76ffe176fec0e30c441c85d42b7e78a4988bf7019",
+          "candidateFileSHA256": "449ff55467b83d7e7992ece10877d97e8a282e40df1e2045b815c92d6e60d3b1"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-direct.17b1ba368c5b17d3.wgsl",
+          "patch": "lean-direct-2.patch",
+          "patchSHA256": "e83ba32d929cbc8d0749d594e99d732babeff61bae629a6b821c0558b6532a17",
+          "baseFileSHA256": "17b1ba368c5b17d35c7c4c8f677e29d35341c2adcbe2f34c29eaf9536c12a0f3",
+          "candidateFileSHA256": null
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-direct.898f1339dde55e69.wgsl",
+          "patch": "lean-direct-3.patch",
+          "patchSHA256": "960cfe49084b63d077387daf62b0ee6b669871c253da7e0b1f5c64f13c038c57",
+          "baseFileSHA256": null,
+          "candidateFileSHA256": "898f1339dde55e696e4030be176ed9c22fa28c3648964c108878dde135989522"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-direct.c32f8d4cb980c591.wgsl",
+          "patch": "lean-direct-4.patch",
+          "patchSHA256": "51641ca087ffa9a1ea6881b345942a40d62a43cd81b9d17c1ba1c046abdd9efa",
+          "baseFileSHA256": null,
+          "candidateFileSHA256": "c32f8d4cb980c591c437fb763da804a40eb991ad85a219335001a5d7d2826348"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-direct.d8ce6fba627b47be.wgsl",
+          "patch": "lean-direct-5.patch",
+          "patchSHA256": "cd8e068dacd5546c21a88e9b8fdfd2e676019567b2c6c05709080a160077a4e9",
+          "baseFileSHA256": "d8ce6fba627b47be7ed651544b18b93f31aba8f1ef600fd0c6e445e770bc3127",
+          "candidateFileSHA256": null
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "lean-direct-6.patch",
+          "patchSHA256": "0fdf7332cd6f765878ca5c4edc8d0833952a813ea97c86cf06bc6146cb6c1f4c",
+          "baseFileSHA256": "273316577bd0173c02af3142867ebc45423285697c7f6ae6ae438d15bb355ff4",
+          "candidateFileSHA256": "7237f2fa44fac2e8471cc67dbbb2d39e5b3f495b3706257ca2156d7094a46ccb"
+        },
+        {
+          "file": "index.html",
+          "patch": "lean-direct-7.patch",
+          "patchSHA256": "1f5bc2a248dd28091950d45fd98d7df22495eba3e92521a88ae8384add1412d0",
+          "baseFileSHA256": "52080f74795f53df83bd50b581b023ea99877151cb6a42430d9119c040968a98",
+          "candidateFileSHA256": "13f12a846261cfa766e3cb0bec6187f8ebccea56c289de281e887d049054db8a"
+        },
+        {
+          "file": "login/index.html",
+          "patch": "lean-direct-8.patch",
+          "patchSHA256": "6115dcf22425a5509e7bcd1073eb2bf3e2c38bd1d780acf86ffde6b5167fd049",
+          "baseFileSHA256": "af094845c68a8c75a1f2c7bfd0335178cd97f39438733508832b40d9373022bf",
+          "candidateFileSHA256": "f02990d30345d915388c5c0f996f6c6f671b49d570254facbbc4d54f8fa6f6ff"
+        },
+        {
+          "file": "projects/index.html",
+          "patch": "lean-direct-9.patch",
+          "patchSHA256": "c905a21a6006980d6d0fdf81ab1a87e38d2a9ad20b3753c135470470b6799f1d",
+          "baseFileSHA256": "d4bc0a7b4f204d126573dae9f7284a23e53f0c6bfcf0d22f85eab382deaca1e3",
+          "candidateFileSHA256": "bc54c02b3af8b9cdd0f36b31f695a542133cbc74469758d8f0f20a52af57bcea"
+        }
+      ]
+    },
+    {
+      "name": "gallery-specialized",
+      "parent": "shared-final-fixed",
+      "baseArtifactSHA256": "4064cb27829cf907dd1d864b065859edd557993fded332413f4c04f99ef25f52",
+      "artifactSHA256": "50b713f29f30b9b5874fd300c555a3e2cefd9e1076a9818cb12ccb02e2567598",
+      "status": "rejected-performance-regression-and-unverified-specialization-activation",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/apex-lp26-prelinked.js",
+          "patch": "gallery-specialized-0.patch",
+          "patchSHA256": "2e976a42ca77aee0a2f7e8d83750f945bc49de8b91fc6c73280ff1075de96ca7",
+          "baseFileSHA256": "c2996a1be810ad88a9e24a445a767a4ac4068b7e5ed7db2aeba123194066d90d",
+          "candidateFileSHA256": "9767f02d64115d59f838404af48288120f5259543975d7dc4279a24399fd16c9"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-release.json",
+          "patch": "gallery-specialized-1.patch",
+          "patchSHA256": "7ca925b3a79b31ea0485691af9885b43eb081487bb09428c5abed85cddd6161b",
+          "baseFileSHA256": "cca150c4d43845903613dcf76ffe176fec0e30c441c85d42b7e78a4988bf7019",
+          "candidateFileSHA256": "c5e1acf3681f65c970896a1a84638892902741fff552a5600ea58c8ce62d9c93"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-hybrid-cache.138565697e594d13.wgsl",
+          "patch": "gallery-specialized-2.patch",
+          "patchSHA256": "696f355b552c2ba62159c0c52cdfe9d589b8971672f164c7d9cc505d3a9cdbe5",
+          "baseFileSHA256": "138565697e594d1393d9913b3a9c0ae5bcc113aa2a8950105b070b4d580f29f4",
+          "candidateFileSHA256": null
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-hybrid-cache.3468a0b30732f688.wgsl",
+          "patch": "gallery-specialized-3.patch",
+          "patchSHA256": "ac2a3e94635d7e3b63131a981a1188731849ae394aa0ac10b0da3518eec25d2d",
+          "baseFileSHA256": null,
+          "candidateFileSHA256": "3468a0b30732f688bfb744ff81a40b66717ea909259e27f9eb691bb7c133d2e8"
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-hybrid-cache.74c0b6dfb1ed06d3.wgsl",
+          "patch": "gallery-specialized-4.patch",
+          "patchSHA256": "1f76e212be612d9f930b0f9f3e8e9a2deacf5f0dbf044e15a63bfd7faef4d869",
+          "baseFileSHA256": "74c0b6dfb1ed06d303a7f98294fcffb6f1ab298c42d55a12040b09fc1fb19b84",
+          "candidateFileSHA256": null
+        },
+        {
+          "file": "assets/home-dashboard/apex-lp26-rgb-hybrid-cache.c303e85e20fdd4c5.wgsl",
+          "patch": "gallery-specialized-5.patch",
+          "patchSHA256": "aaf25b8efbc4151309c3f4c3c40a44e90bb0ad33d7e9569fc9d4acfad81d2be9",
+          "baseFileSHA256": null,
+          "candidateFileSHA256": "c303e85e20fdd4c5c0f277ecfd3110052ec38fab9a3a7a7df5e2ee00adf6c0ab"
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "gallery-specialized-6.patch",
+          "patchSHA256": "f3c4eb4826289523b6d5d249e0e44f18edbab7d5875cb2469892622acafffc6b",
+          "baseFileSHA256": "273316577bd0173c02af3142867ebc45423285697c7f6ae6ae438d15bb355ff4",
+          "candidateFileSHA256": "74d178d6450acc50793ddd87920ea2f450f0754b2c229eadc89d3610afd36404"
+        },
+        {
+          "file": "index.html",
+          "patch": "gallery-specialized-7.patch",
+          "patchSHA256": "6b11a8ecce7d01d7ce2cf6ddbb39897c13871dd9e2b00156b70428198be85a35",
+          "baseFileSHA256": "52080f74795f53df83bd50b581b023ea99877151cb6a42430d9119c040968a98",
+          "candidateFileSHA256": "e748e2aa9f4690b17f9f720fae902888fd0a5c0c57959a333f0440e009f2cf4e"
+        },
+        {
+          "file": "login/index.html",
+          "patch": "gallery-specialized-8.patch",
+          "patchSHA256": "ab4003409b9562d9751dc8c0ab1fc2ada1d7a7ead31e307b08bb96239f8fb7f3",
+          "baseFileSHA256": "af094845c68a8c75a1f2c7bfd0335178cd97f39438733508832b40d9373022bf",
+          "candidateFileSHA256": "e9fdd231cb40a44740c201fcdd671d918a8876d36bb65bf2519b6cdb0eb4a3d3"
+        },
+        {
+          "file": "projects/index.html",
+          "patch": "gallery-specialized-9.patch",
+          "patchSHA256": "c3ee5e4b702026b59d731f7849ba4192c56c22560055ff0eec9e1aada03f5463",
+          "baseFileSHA256": "d4bc0a7b4f204d126573dae9f7284a23e53f0c6bfcf0d22f85eab382deaca1e3",
+          "candidateFileSHA256": "449f62d82e7772235dc1a0569e27da9ef5cf79acda1c28c7c46cb6ecf1019529"
+        }
+      ]
+    }
+  ],
+  "receipts": [
+    {
+      "experiment": "combined-pass",
+      "file": "q367-combined-phone-perf.json.gz",
+      "sha256": "5204f71a43d95e8146c5f01ea304b3fb0a881c5f61d7d39211b3e113546c59d3",
+      "uncompressedSHA256": "f19d209c6fc7788f0ade6083d4e81bbb3d5b12a6b974e40128c046ee4c49f86f",
+      "bytes": 195984,
+      "uncompressedBytes": 2328596
+    },
+    {
+      "experiment": "safe-lazy-route",
+      "file": "q367-safe-lazy-phone-primary.json.gz",
+      "sha256": "ef9dfb48f3dcf48591754cf909028dc47922253ef08f43d29ce51d5d2879158f",
+      "uncompressedSHA256": "218d8dc557f6582b8dee3292265376f3f529dfcf6ec03ad2f763b001d2680539",
+      "bytes": 97879,
+      "uncompressedBytes": 1145773
+    },
+    {
+      "experiment": "safe-lazy-route",
+      "file": "q367-safe-lazy-layout-memo.json.gz",
+      "sha256": "d57b6db44563e3993c4391488ebbe7eb4e381b03d8c459495209410cde0c878b",
+      "uncompressedSHA256": "8254a983358ae8fa035ea4ed8603aa4448ced721a723cc03f89a0edebb129e4f",
+      "bytes": 175,
+      "uncompressedBytes": 227
+    },
+    {
+      "experiment": "safe-lazy-route",
+      "file": "q367-safe-lazy-consolidation-report.json.gz",
+      "sha256": "7f0b57e8b9036fff2813de0024f3bd0ff8b84d7bddd3b24e9aa11c94cb98a1df",
+      "uncompressedSHA256": "5e908891e820958be5b31b20ab971b1f21e66fca291398506ffb0ef523e65256",
+      "bytes": 14797,
+      "uncompressedBytes": 905847
+    },
+    {
+      "experiment": "shared-final-pilot",
+      "file": "q367-shared-final-phone.json.gz",
+      "sha256": "130995922886014618398e74e030f2725d7ee0979a7dc6916e913d9e4d8d18fb",
+      "uncompressedSHA256": "5ee055fc56dd1e40e6212ad7b303cd1be22d866ba814f4d7a7d5a598701525ca",
+      "bytes": 14373,
+      "uncompressedBytes": 138866
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-final-fixed-phone.json.gz",
+      "sha256": "c50e26fd903e5d3f9ee82dba04d394b6e9cf4f9a232787ac882e3d317586d2c1",
+      "uncompressedSHA256": "e53b3e802b1aaa59c21439286e1e9956ed3d1de9804c81eddea709fef9e27cf8",
+      "bytes": 145457,
+      "uncompressedBytes": 1718584
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-proof-signin.json.gz",
+      "sha256": "b012fc74e70a5dfd0ba9326a0118e4f80faa294f47da21c8e6567d5a11b153c3",
+      "uncompressedSHA256": "cfc6d3cce773517c7e57b934e892fca3320a58bf3a1cf5997d3e0baa23c8aa97",
+      "bytes": 958,
+      "uncompressedBytes": 8944
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-proof-signup.json.gz",
+      "sha256": "b88e2ae4503b110d6aeaf782426b7bb84b3b486d6bf6ed031a74e99c024bae97",
+      "uncompressedSHA256": "df1e8537352d252dcff6363fe64df3deb17f9acdf5d54c1672e2847f87722d78",
+      "bytes": 957,
+      "uncompressedBytes": 8896
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-proof-projects.json.gz",
+      "sha256": "e4f847cd31258cff9c6c2797188c14a6abfb51b7b7148f78ff5cd25c0f4fc8e0",
+      "uncompressedSHA256": "5a6a3f7e136c75c88612ccc7b4fcfce955abbae9e4193a30414934524664986d",
+      "bytes": 1176,
+      "uncompressedBytes": 7882
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-reverse-parity-desktop.json.gz",
+      "sha256": "d90f9912ea866219f4ed2b3441ebf97df4c3a4533d830513c447552bc8fcd8f7",
+      "uncompressedSHA256": "3815f5a1783da839498654de2fd8570fcccc6f526d2a4417d1aa7f84831d917b",
+      "bytes": 2691,
+      "uncompressedBytes": 132845
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-reverse-parity-phone.json.gz",
+      "sha256": "cd477bbcc23b83d290759f7d173eafc3ca18253b4376362ae58ea4f7eb49674b",
+      "uncompressedSHA256": "d5da05a4865b71a81d0eb55b22e7053c241076a911ae58a3045f874483080469",
+      "bytes": 2771,
+      "uncompressedBytes": 141387
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-doc-startup-aborted-phone.json.gz",
+      "sha256": "93ee97efc7404bbb88b50d4549ca0b1ade8a3df0df3e1ddb1b69d226947d4547",
+      "uncompressedSHA256": "5a766140d04f2a96f1e682ce44a37c75ebe9624a3f4c32b57fb9b2ca1c8a6079",
+      "bytes": 1342,
+      "uncompressedBytes": 9856
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-doc-startup-phone.json.gz",
+      "sha256": "eff006ebc99cfb12df6e45c80157d3d36eb873fc93b58f191d2ff5791df6fe33",
+      "uncompressedSHA256": "44caffa841b1e1cbc666946eba75264447de6ad3d3c67a09ffe386684912dbb2",
+      "bytes": 1697,
+      "uncompressedBytes": 23381
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-doc-startup-desktop.json.gz",
+      "sha256": "0244761a2b326a19a17e944586242e6bcdeeea6e24a96e5af97813e3797c33b9",
+      "uncompressedSHA256": "e887f0131ce7d8c7133b1372d157b6ed447729c09ea85a9a9e1814cfd287cdc8",
+      "bytes": 1643,
+      "uncompressedBytes": 23589
+    },
+    {
+      "experiment": "shared-final-fixed",
+      "file": "q367-shared-fixed-consolidation-report.json.gz",
+      "sha256": "6809f2a2a3fe98da43486561bfc8e6da88dbd44593d866c8f42291fafe9a9d52",
+      "uncompressedSHA256": "d432750e8a59bc86b93a631078e379425cfb28ae88ae45c164115c4983753fd2",
+      "bytes": 15696,
+      "uncompressedBytes": 908999
+    },
+    {
+      "experiment": "lean-direct",
+      "file": "q367-lean-direct-phone.json.gz",
+      "sha256": "67e90c06ff1427afc417623b4df381477c16c9a9007005b8b81b23138706a522",
+      "uncompressedSHA256": "013998496ee6ce2bd948cac1b89bb76519961f872fe3dfaaac43c7df8d7b8b86",
+      "bytes": 63883,
+      "uncompressedBytes": 772971
+    },
+    {
+      "experiment": "lean-direct",
+      "file": "q367-lean-direct-consolidation-report.json.gz",
+      "sha256": "9c76aeb6aed489b6bfcf53631dcdb5e1e50d9a1cd97050a8e3f213c3ba445c40",
+      "uncompressedSHA256": "d7700ff0276aca9a8ec3589362adb282ae57434086283456708aac416d9758e9",
+      "bytes": 13052,
+      "uncompressedBytes": 897055
+    },
+    {
+      "experiment": "gallery-specialized",
+      "file": "q367-gallery-specialized-phone.json.gz",
+      "sha256": "375d8e34b4e23fd6a3e4281e9c4694e6537919883064967f241cb377130d5f96",
+      "uncompressedSHA256": "cc707cea01e93fef0e4cf81beb53cdcb060363dc53d28081ee41b77170799f78",
+      "bytes": 11873,
+      "uncompressedBytes": 148486
+    },
+    {
+      "experiment": "gallery-specialized",
+      "file": "q367-gallery-specialized-consolidation-report.json.gz",
+      "sha256": "64391c746a86589199db7c35daf8efe06a3823b01e1932a19bac11d71f878eca",
+      "uncompressedSHA256": "d85ea3d3fdfe0df80c89d621b1ccc6be71b5a1f966cf30a8d188f45b624fbab2",
+      "bytes": 11939,
+      "uncompressedBytes": 893215
+    }
+  ]
+}

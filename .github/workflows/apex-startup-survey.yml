@@ -1,0 +1,52 @@
+name: Apex LP26 paired startup survey
+on:
+  push:
+    branches: [apex-lp26-startup-survey]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+        lane: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: apex-pair
+          run-id: 48466934362
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apex-pair-archive
+      - name: Verify exact matched artifact
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/apex-pair-archive"
+          sha256sum -c apex-pair.tar.sha256
+          mkdir -p "$RUNNER_TEMP/apex-pair"
+          tar -xf apex-pair.tar -C "$RUNNER_TEMP/apex-pair"
+      - name: Measure startup only, not release qualification
+        env:
+          APEX_PERF_PROFILE: ${{ matrix.profile }}
+          APEX_PERF_LANE: ${{ matrix.lane }}
+          APEX_PERF_LANES: '6'
+          APEX_PERF_REPEATS: '1'
+          APEX_PERF_OUTPUT: perf/startup.json
+          APEX_PERF_PRESENTATION: transport
+          APEX_PERF_KERNEL: general
+          APEX_PERF_MODE: startup
+        run: APEX_PERF_PAIR_DIR="$RUNNER_TEMP/apex-pair" node scripts/benchmark-apex-performance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-startup-${{ matrix.profile }}-${{ matrix.lane }}
+          path: perf/startup.json
+          if-no-files-found: error
+          retention-days: 30
