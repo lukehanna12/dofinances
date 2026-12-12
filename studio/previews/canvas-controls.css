@@ -47,15 +47,15 @@
 .canvas-font-menu button{width:100%;justify-items:start;background:transparent;border-color:transparent;white-space:nowrap}
 .canvas-grid-segments{display:flex;gap:2px;padding:2px;border:1px solid #343438;background:#161618;border-radius:6px;flex:none}
 .canvas-grid-segments button{min-height:23px;padding:2px 7px;border-color:transparent;background:transparent}
-#canvas-scale-panel{left:12px;top:var(--canvas-specimen-y,50dvh);transform:translateY(-50%);display:grid;gap:15px;justify-items:center;padding:8px 5px}
+:is(#canvas-scale-panel,#canvas-weight-panel){left:12px;top:var(--canvas-specimen-y,50dvh);transform:translateY(-50%);display:grid;gap:15px;justify-items:center;padding:8px 5px}
 .canvas-vertical-control{display:grid;gap:4px;justify-items:center;color:#aaa}
 .canvas-vertical-control output{color:#eee;font-variant-numeric:tabular-nums}
 .canvas-vertical-control input{writing-mode:vertical-lr;direction:rtl;width:18px;height:clamp(38px,9dvh,96px)}
 body[data-mosaic-popout=true] .canvas-control-panel:not(.canvas-color-popover){display:none!important}
 body.public-home[data-studio-canvas=true] .dashboard-home .cta6-bottom-action>[data-canvas-specimen]{left:var(--canvas-specimen-x,50%)!important;display:grid!important;grid-template-columns:repeat(var(--canvas-grid,1),max-content);gap:.36em .55em;text-align:center}
 [data-canvas-specimen] span{white-space:pre;pointer-events:none}
-@media(max-width:930px){#canvas-text-panel{left:8px;transform:none;width:calc(100vw - 124px)}#canvas-format-panel{right:8px}#canvas-theme-panel{right:8px;top:48px}#canvas-scale-panel{left:5px}}
-@media(max-width:500px){#canvas-text-panel{width:calc(100vw - 16px);flex-wrap:wrap;bottom:calc(var(--canvas-tools-bottom,48px) + 38px)}#canvas-text-panel input[type=text]{min-width:75px}#canvas-format-panel{right:8px}#canvas-theme-panel{width:218px}#canvas-scale-panel{gap:8px}}
+@media(max-width:930px){#canvas-text-panel{left:8px;transform:none;width:calc(100vw - 124px)}#canvas-format-panel{right:8px}#canvas-theme-panel{right:8px;top:48px}:is(#canvas-scale-panel,#canvas-weight-panel){left:5px}}
+@media(max-width:500px){#canvas-text-panel{width:calc(100vw - 16px);flex-wrap:wrap;bottom:calc(var(--canvas-tools-bottom,48px) + 38px)}#canvas-text-panel input[type=text]{min-width:75px}#canvas-format-panel{right:8px}#canvas-theme-panel{width:218px}:is(#canvas-scale-panel,#canvas-weight-panel){gap:8px}}
 @media(prefers-reduced-motion:reduce){.canvas-control-panel button{transition:none}}
 
 .canvas-font-menu button{position:relative;padding-right:29px}
@@ -120,7 +120,7 @@ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-lab 
 #studio-mosaic-lab .mosaic-slider-pair input[type=number]{width:100%;min-height:30px;border-radius:8px;padding:4px;text-align:center;font-variant-numeric:tabular-nums}
 #studio-mosaic-lab input[type=range],.canvas-control-panel input[type=range]{accent-color:#f5f5f5}
 
-body[data-studio-canvas=true] #canvas-theme-panel,body[data-studio-canvas=true] #canvas-scale-panel{
+body[data-studio-canvas=true] #canvas-theme-panel,body[data-studio-canvas=true] :is(#canvas-scale-panel,#canvas-weight-panel){
  position:static;inset:auto;transform:none;width:100%;max-width:none;padding:0;border:0;border-radius:0;background:none;
 }
 #canvas-theme-panel .canvas-theme-header{cursor:default;touch-action:auto;margin:0 0 10px}
@@ -135,7 +135,7 @@ body[data-studio-canvas=true] #canvas-theme-panel,body[data-studio-canvas=true] 
 .canvas-hex-row input{width:0;min-width:0}
 .canvas-inspector-field{display:grid;gap:5px;color:var(--canvas-ink);font-size:12px}
 .canvas-inspector-field select{width:100%}
-#canvas-scale-panel{gap:10px;justify-items:stretch}
+:is(#canvas-scale-panel,#canvas-weight-panel){gap:10px;justify-items:stretch}
 .canvas-vertical-control{grid-template-columns:1fr auto;gap:4px;justify-items:stretch;align-items:center;background:var(--canvas-control);padding:10px;border-radius:10px;color:var(--canvas-ink);font-size:12px}
 .canvas-vertical-control output{text-align:right}
 .canvas-vertical-control input{grid-column:1/-1;writing-mode:horizontal-tb;direction:ltr;width:100%;height:24px}
@@ -180,9 +180,9 @@ body[data-mosaic-popout=true] #canvas-tool-rail{display:none!important}
 
 /* A font popover must stay above the mobile inspector, but below navigation. */
 body[data-studio-canvas=true] #canvas-text-panel{z-index:2147483644}
-#canvas-scale-panel .canvas-vertical-control input[type=range]{grid-column:1/-1;width:100%}
-#canvas-scale-panel .canvas-vertical-control :is(input[type=number],select){grid-column:2;width:78px;min-height:30px;text-align:center;padding:4px;font-variant-numeric:tabular-nums}
-#canvas-scale-panel .canvas-vertical-control select{padding-right:22px;background-position:right 6px center}
+:is(#canvas-scale-panel,#canvas-weight-panel) .canvas-vertical-control input[type=range]{grid-column:1/-1;width:100%}
+:is(#canvas-scale-panel,#canvas-weight-panel) .canvas-vertical-control :is(input[type=number],select){grid-column:2;width:78px;min-height:30px;text-align:center;padding:4px;font-variant-numeric:tabular-nums}
+:is(#canvas-scale-panel,#canvas-weight-panel) .canvas-vertical-control select{padding-right:22px;background-position:right 6px center}
 #studio-mosaic-lab [data-section=backdrop] input[type=color]{height:36px;border-radius:10px}
 #canvas-tool-rail .mosaic-simple-tabs hr{margin:2px auto}
 
@@ -372,10 +372,10 @@ body[data-studio-canvas=true] #studio-mosaic-lab input[type=range]:not(#canvas-c
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-inspector-field{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);align-items:center;gap:8px;font-size:12px}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-inspector-field>input[type=color]{justify-self:end;width:22px;height:22px;min-height:22px;padding:2px;border:1px solid var(--canvas-line);border-radius:4px}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-mobile-details{gap:8px}
-body[data-studio-canvas=true] #studio-mosaic-lab #canvas-scale-panel{gap:8px}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-scale-panel,#canvas-weight-panel){gap:8px}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-vertical-control{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 72px;gap:8px;background:none;border-radius:0;padding:0;font-size:12px}
-body[data-studio-canvas=true] #studio-mosaic-lab #canvas-scale-panel .canvas-vertical-control input[type=range]{grid-column:2;grid-row:1}
-body[data-studio-canvas=true] #studio-mosaic-lab #canvas-scale-panel .canvas-vertical-control :is(input[type=number],select){grid-column:3;grid-row:1;width:100%;min-width:0;min-height:28px;border-radius:6px}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-scale-panel,#canvas-weight-panel) .canvas-vertical-control input[type=range]{grid-column:2;grid-row:1}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-scale-panel,#canvas-weight-panel) .canvas-vertical-control :is(input[type=number],select){grid-column:3;grid-row:1;width:100%;min-width:0;min-height:28px;border-radius:6px}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel{border-bottom:1px solid var(--canvas-line);padding-bottom:12px}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-theme-header{margin:0 0 8px}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-theme-header strong{font-weight:500}
@@ -431,7 +431,7 @@ body[data-studio-canvas=true][data-mosaic-popout=true] #studio-mosaic-drawer{bor
 body[data-studio-canvas=true] :is(#canvas-format-panel,#canvas-theme-panel) button[aria-pressed=true]{background:var(--canvas-tab);border-color:#71717a}
 @media(max-width:840px),(max-height:450px){
  body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-slider-pair input[type=number],
- body[data-studio-canvas=true] #studio-mosaic-lab #canvas-scale-panel .canvas-vertical-control :is(input[type=number],select){font-size:16px}
+ body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-scale-panel,#canvas-weight-panel) .canvas-vertical-control :is(input[type=number],select){font-size:16px}
 }
 
 /* Compact PDFCN, without internal scrolling. Page controls retain the
@@ -441,7 +441,7 @@ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-draw
 body[data-studio-canvas=true] #canvas-tool-rail{overflow:clip;overscroll-behavior:none;touch-action:auto}
 body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-review=true]{width:min(320px,calc(100vw - 84px))}
 #studio-mosaic-lab[data-paginated=true] [data-canvas-page-hidden]{display:none!important}
-#studio-mosaic-lab[data-paginated=true] :is(#canvas-scale-panel,.canvas-mobile-details):not(:has([data-canvas-page-item]:not([data-canvas-page-hidden]))){display:none!important}
+#studio-mosaic-lab[data-paginated=true] :is(:is(#canvas-scale-panel,#canvas-weight-panel),.canvas-mobile-details):not(:has([data-canvas-page-item]:not([data-canvas-page-hidden]))){display:none!important}
 #studio-mosaic-lab .canvas-control-pages{
  display:grid;grid-template-columns:32px 1fr 32px;align-items:center;gap:8px;
  border-top:1px solid var(--canvas-line);padding-top:8px;
@@ -992,3 +992,22 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel.canvas-glas
 .canvas-glass-segments>button{flex:1;min-width:0;font-size:12px;white-space:nowrap}
 .canvas-glass-segments>button:disabled{opacity:.45;cursor:default}
 .canvas-glass-note{font-size:11px;color:var(--canvas-muted,#a1a1aa);line-height:1.3}
+
+/* Style / Shape choices use the existing segmented selection palette. */
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-rows{display:grid;gap:4px;min-width:0}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;justify-content:center}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row button.canvas-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-width:0;min-height:0;aspect-ratio:1;max-width:54px;justify-self:center;padding:3px;line-height:1;background:var(--canvas-tab);border:1px solid transparent;border-radius:6px;color:var(--canvas-muted)}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-shape-row button.canvas-choice{aspect-ratio:4/3;max-width:72px}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row button.canvas-choice:hover{color:var(--canvas-ink);background:#3f3f46}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row button.canvas-choice[aria-pressed=true]{color:#fff;background:#515158;border-color:rgba(0,0,0,.10)}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row button.canvas-choice svg{width:20px;height:20px;max-height:52%;flex:none}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-label{font-size:9px;font-weight:500;line-height:1.05;text-align:center;white-space:normal;overflow-wrap:normal}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-heading{font-size:11px;font-weight:600}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-toggles button{height:30px;min-height:30px}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-shape-scale{min-width:0}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-shape-divider{border:0;border-top:1px solid var(--canvas-line);width:100%;margin:0}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-text-specific,#canvas-shape-specific){display:grid;gap:var(--canvas-row-gap);min-width:0}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-text-specific,#canvas-shape-specific)[hidden]{display:none!important}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-weight-panel{position:static;transform:none;width:100%;padding:0;border:0;background:transparent}
+#studio-mosaic-lab[data-paginated=true] :is(.canvas-choice-rows,#canvas-text-specific,#canvas-shape-specific):not(:has([data-canvas-page-item]:not([data-canvas-page-hidden]))){display:none!important}

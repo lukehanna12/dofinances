@@ -38,7 +38,7 @@ export const rendererProfile=Object.freeze({
  },
  canvasWindowSurface(node){
   const tag=Number(node?.dataset?.canvasGlassTag);
-  return node?.hasAttribute("data-canvas-specimen")&&Number.isInteger(tag)&&tag>=3&&tag<=10?windowGeometry[tag-3]:null;
+  return node?.hasAttribute("data-canvas-specimen")&&Number.isInteger(tag)&&tag>=3&&tag<=10&&(node.dataset.canvasCapturedCapsule==="true"||node.dataset.canvasCapturedCapsule===undefined)?windowGeometry[tag-3]:null;
  },
  finishRegions({panes,regions,regionData,tileCount,regionFloats,audit,sceneTop,geometry,body}){
   // The lower-layer mosaic occupies the slots before the DOM panes.
@@ -60,6 +60,10 @@ export const rendererProfile=Object.freeze({
     const rect=geometry?.get(node)?.rect??node.getBoundingClientRect(),scale=rect.width/shape.width;
     regionData[(tileCount+specimenIndex)*regionFloats+12]=scale;
     audit.themesLP26.canvasGeometry={shape:shape.shape,width:shape.width,height:shape.height,renderMode:shape.renderMode,source:"LP26 glassEffect",glyphMask:false,scale};
+   }else if(node.dataset.canvasShape){
+    const rect=geometry?.get(node)?.rect??node.getBoundingClientRect(),width=node.offsetWidth,height=node.offsetHeight,scale=rect.width/Math.max(1,width);
+    if(tag>2)regionData[(tileCount+specimenIndex)*regionFloats+12]=scale;
+    audit.themesLP26.canvasGeometry={shape:node.dataset.canvasShape,width,height,glyphMask:true,source:node.dataset.canvasShape==="text"?"browser destination glyph field":"LP26 native public Path",scale};
    }else delete audit.themesLP26.canvasGeometry;
   }else {delete audit.themesLP26.canvasMaterial;delete audit.themesLP26.canvasGeometry;}
   const hero=panes.find(node=>node.hasAttribute("data-studio-artwork-owner"));
@@ -87,7 +91,14 @@ export const rendererProfile=Object.freeze({
  async link(source,{device,continuous,audit}){
   const opaque=prelinked&&device.adapterInfo?.vendor==="apple"&&device.adapterInfo?.architecture==="metal-3"&&!device.adapterInfo?.isFallbackAdapter;
   const {air,appearance,clock,windows}=await loadKernels();
-  const linked=linkThemesLP26(templateOpticalHost(source,continuous),air,appearance,clock,continuous,prelinked,opaque,windows);
+  let linked=linkThemesLP26(templateOpticalHost(source,continuous),air,appearance,clock,continuous,prelinked,opaque,windows);
+  // A destination field is a coverage transport, not a material choice.
+  // Route Clear/Regular (and their temporary aliases) through the existing
+  // package window evaluator even when the field comes from a glyph/path.
+  const base="let base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5);";
+  if(linked.split(base).length!==2)throw Error("Canvas material/shape shader contract");
+  linked=linked.replace(base,"var base:vec3<f32>;if(region.face2.w>2.5){base=lpThemeSurface(signed,field.yz,baseUV,backdropExtent,pointScale,innerAmount,1.0/max(innerInvHeight,.000001),outerAmount,1.0/max(outerInvHeight,.000001),tile.properties.z,d,profile,false,darkFace,false,0.0,region.face2.w,region.face1.x);}else{"+base.replace("let base=","base=")+"}");
+  linked=linked.replace("if(clockTint.w>0.0){","if(clockTint.w>0.0 && region.face2.w<2.5){").replace("!split && !dropdown && !clockText){","!split && !dropdown && (!clockText||region.face2.w>2.5)){");
   audit.themesLP26={...release,qualified:true,backend:"linked-package-wgsl",prelinked,opaque,scope:"All four Studio routes; mosaic, glyphs, silhouettes, controls and detail surfaces"};
   return linked;
  }

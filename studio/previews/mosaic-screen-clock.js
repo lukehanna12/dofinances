@@ -90,7 +90,7 @@ function clockInkBounds(text,style,w,h,mixed=null){
  return [Math.min(0,...lines.map(({m,x})=>x-m.actualBoundingBoxLeft-pad)),Math.min(0,...lines.map(({m,y})=>y-m.actualBoundingBoxAscent-pad)),
  Math.max(w,...lines.map(({m,x})=>x+m.actualBoundingBoxRight+pad)),Math.max(h,...lines.map(({m,y})=>y+m.actualBoundingBoxDescent+pad))];
 }
-export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,vector=false,mixed=null){
+export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,vector=false,mixed=null,shapePath=null){
  const {width,height,offset,density}=region,canvas=document.createElement("canvas");
  canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Clock glyph raster unavailable");
@@ -98,7 +98,8 @@ export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,d
   ctx.setTransform(density,0,0,density,-offset[0],-offset[1]);
   configureFont(ctx,style);
   ctx.fillStyle="#fff";ctx.strokeStyle="#fff";ctx.lineJoin="round";
-  for(const {line,x,y,style:lineStyle} of linePositions(ctx,text,style,naturalWidth,naturalHeight,mixed)){
+  if(shapePath)ctx.fill(new Path2D(shapePath));
+  else for(const {line,x,y,style:lineStyle} of linePositions(ctx,text,style,naturalWidth,naturalHeight,mixed)){
    if(lineStyle)configureFont(ctx,lineStyle);
    if(style.getPropertyValue("--studio-embolden")==="1"){ctx.lineWidth=parseFloat(style.fontSize)*.035;ctx.strokeText(line,x,y);}
    ctx.fillText(line,x,y);
@@ -125,24 +126,25 @@ export function studioClockTextureExtent(width,height,format,previous,limit,reus
 export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,physicalWidth,physicalHeight,continuous,geometry}){
  const style=geometry?.style||getComputedStyle(owner),rect=geometry?.rect||owner.getBoundingClientRect(),detail=owner.hasAttribute("data-project-detail-clock"),text=detail?[...owner.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):owner.dataset.canvasText??owner.textContent;
  const naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);
- if(!text.trim()||!(naturalWidth>0&&naturalHeight>0))return null;
+ const shape=owner.dataset.canvasShape,shapePath=shape&&shape!=="text"?owner.dataset.canvasShapePath:null;
+ if((shape&&shape!=="text"?!shapePath:!text.trim())||!(naturalWidth>0&&naturalHeight>0))return null;
  const mixed=detail?mixedClockLines(owner,rect,naturalWidth,naturalHeight):null;
- const logicalKey=JSON.stringify([text,naturalWidth,naturalHeight,mixed,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),style.getPropertyValue("--canvas-grid"),style.getPropertyValue("--canvas-underline"),style.columnGap,style.rowGap,document.fonts?.status]);
- const ink=previous?.logicalKey===logicalKey?previous.ink:clockInkBounds(text,style,naturalWidth,naturalHeight,mixed);
+ const logicalKey=JSON.stringify([shapePath??text,naturalWidth,naturalHeight,mixed,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),style.getPropertyValue("--canvas-grid"),style.getPropertyValue("--canvas-underline"),style.columnGap,style.rowGap,document.fonts?.status]);
+ const ink=previous?.logicalKey===logicalKey?previous.ink:shapePath?[0,0,naturalWidth,naturalHeight]:clockInkBounds(text,style,naturalWidth,naturalHeight,mixed);
  const region=clockScreenRegion(rect,naturalWidth,naturalHeight,ink,dpr,scale,sceneTop,physicalWidth,physicalHeight,device.limits.maxTextureDimension2D);
  if(!region)return null;
  const layoutWidth=region.extent[0]/scale,layoutHeight=region.extent[1]/scale;
  // The existing optical vector adapter is valid only in its qualified font
  // domain. Do not magnify a finite contour approximation beyond its evidence:
  // beyond subpixel deviation, obtain a fresh full-precision destination field.
- const candidate=mixed||style.getPropertyValue("--studio-embolden")==="1"||Number(style.getPropertyValue("--canvas-grid"))>1||style.getPropertyValue("--canvas-underline")==="1"||owner.hasAttribute("data-canvas-specimen")&&style.fontStyle!=="normal"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
+ const candidate=shapePath||mixed||style.getPropertyValue("--studio-embolden")==="1"||Number(style.getPropertyValue("--canvas-grid"))>1||style.getPropertyValue("--canvas-underline")==="1"||owner.hasAttribute("data-canvas-specimen")&&style.fontStyle!=="normal"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
  const projectedError=(candidate?.deviation??Infinity)*parseFloat(style.fontSize)/(candidate?.referenceSize||1)*region.density;
  const vector=candidate?.index&&!candidate.pending&&projectedError<=.5?candidate:null;
  const format=vector?"r8unorm":"rgba32float";
  const key=JSON.stringify([logicalKey,region.width,region.height,...region.offset,region.density,dpr,format,vector?.index??0]);
  // A translation by whole output pixels changes only placement, not samples.
  if(previous?.key===key){previous.owner=owner;previous.region=region;previous.receipt.visibleRegion=[...region.offset,region.width,region.height];return previous;}
- const start=performance.now(),raster=rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,!!vector,mixed);
+ const start=performance.now(),raster=rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,!!vector,mixed,shapePath);
  const reusable=detail||owner.hasAttribute("data-studio-projects-clock")||owner.hasAttribute("data-studio-extra-clock");
  const [allocWidth,allocHeight]=studioClockTextureExtent(region.width,region.height,format,previous,device.limits.maxTextureDimension2D,reusable);
  const reuse=previous?.format===format&&previous.texture.width===allocWidth&&previous.texture.height===allocHeight;

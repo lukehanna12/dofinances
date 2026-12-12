@@ -4,6 +4,7 @@ import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
 import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
+import {CANVAS_STYLES,CANVAS_SHAPES,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
@@ -11,7 +12,7 @@ const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object
 // separate package bindings, never hover states or host tint presets.
 export const DEFAULT_GLASS=Object.freeze({style:"clock",active:true,scheme:"dark"});
 export function normalizeCanvasGlass(value){
- return {style:["clock","clear","regular"].includes(value?.style)?value.style:DEFAULT_GLASS.style,
+ return {style:CANVAS_STYLES.includes(value?.style)?value.style:DEFAULT_GLASS.style,
   active:typeof value?.active==="boolean"?value.active:DEFAULT_GLASS.active,
   scheme:["dark","light"].includes(value?.scheme)?value.scheme:DEFAULT_GLASS.scheme};
 }
@@ -19,8 +20,8 @@ export function canvasGlassTag(value){
  const {style,active,scheme}=normalizeCanvasGlass(value);
  return style==="clock"?2:3+(style==="regular"?4:0)+(active?2:0)+(scheme==="light"?1:0);
 }
-export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
-export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={glass:normalizeCanvasGlass(v.glass),fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
+export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},shape:defaultCanvasShape(),fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
+export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={glass:normalizeCanvasGlass(v.glass),shape:normalizeCanvasShape(v.shape,normalizeCanvasGlass(v.glass).style),fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
  const numeric=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null&&n!==""?Math.max(min,Math.min(max,Number(n))):fallback;
  m.fields.text=typeof m.fields.text==="string"?m.fields.text.slice(0,160):d.fields.text;
  m.fields.font=FONT_FAMILIES.includes(m.fields.font)?m.fields.font:d.fields.font;
@@ -171,16 +172,38 @@ export function mountCanvasLab(){
  drawer.addEventListener("change",persist);
  drawer.addEventListener("focusout",persist);
 
- let lastTypography=null,lastLayoutScale=null,lastGlassStyle=null;
+ let lastTypography=null,lastLayoutScale=null,lastGlassStyle=null,lastShape=null,nativePath=null;
+ const shapeIcons=[];
+ // The package is already preloaded by Studio navigation. Import only its
+ // admitted native Path producer; a failed load must not invent geometry.
+ void import("./studio-notification.mjs").then(m=>{
+  nativePath=m.nativePublicPath;
+  if(typeof nativePath!=="function")throw Error("LP26 public Path producer unavailable");
+  for(const {svg,kind} of shapeIcons)if(kind!=="text"){
+   const q={...defaultCanvasShape(kind),width:36,height:kind==="circle"?36:24,radius:8,tl:10,tr:3,br:9,bl:2};
+   const path=svg.querySelector("path");path.setAttribute("d",canvasShapePath(nativePath,q));
+  }
+  apply(true);
+ }).catch(error=>console.error("Canvas native shape path",error));
  function apply(layoutChanged=false){
   const v=resolvedState({action:{rest:model}},"action","rest",{});
   const paint=interpolateState(v,v,1);
-  const isClock=model.glass.style==="clock",shapeChanged=lastGlassStyle!==model.glass.style;
-  specimen.dataset.canvasGlassStyle=model.glass.style;
-  specimen.setAttribute("data-glass-material",isClock?"clock-text":model.glass.style);
-  if(isClock)specimen.setAttribute("data-glass-text","clock-text");else specimen.removeAttribute("data-glass-text");
-  if(!isClock)specimen.removeAttribute("data-glass-text-ready");
-  lastGlassStyle=model.glass.style;
+  const shape=model.shape,isText=shape.kind==="text",captured=isCapturedCapsule(shape,model.glass.style);
+  const shapeKey=JSON.stringify(shape),shapeChanged=lastGlassStyle!==model.glass.style||lastShape!==shapeKey;
+  specimen.dataset.canvasGlassStyle=model.glass.style;specimen.dataset.canvasShape=shape.kind;
+  specimen.dataset.canvasCapturedCapsule=String(captured);
+  // The existing destination field transports both text and native outlines.
+  // Its clock-text marker selects coverage, while the region tag selects optics.
+  specimen.setAttribute("data-glass-material",captured?(model.glass.style==="regular"?"regular":"clear"):"clock-text");
+  if(captured){specimen.removeAttribute("data-glass-text");specimen.removeAttribute("data-glass-text-ready");}
+  else specimen.setAttribute("data-glass-text","clock-text");
+  if(isText){delete specimen.dataset.canvasShapePath;specimen.style.removeProperty("--canvas-shape-width");specimen.style.removeProperty("--canvas-shape-height");}
+  else {
+   const [width,height]=canvasShapeSize(shape);
+   specimen.style.setProperty("--canvas-shape-width",width+"px");specimen.style.setProperty("--canvas-shape-height",height+"px");
+   if(nativePath&&shapeChanged||nativePath&&!specimen.dataset.canvasShapePath)specimen.dataset.canvasShapePath=canvasShapePath(nativePath,shape);
+  }
+  lastGlassStyle=model.glass.style;lastShape=shapeKey;
   const grid=GRID_COUNTS.includes(Number(v.fields.grid))?Number(v.fields.grid):1;
   const text=String(v.fields.text);
   if(specimen.dataset.canvasText!==text||Number(specimen.dataset.canvasGrid)!==grid){
@@ -302,11 +325,11 @@ export function mountCanvasLab(){
  // Pages hold existing DOM controls, not cloned inputs. An atomic row is
  // never split, and resizing preserves the current row whenever possible.
  function pageItems(grid){
-  const wrappers=new Set(["canvas-scale-panel"]);
-  const classes=["canvas-mobile-details"];
+  const wrappers=new Set(["canvas-scale-panel","canvas-weight-panel","canvas-text-specific","canvas-theme-panel","canvas-shape-specific"]);
+  const classes=["canvas-mobile-details","canvas-choice-rows"];
   const rows=[];
   function walk(n){
-   if(n.hidden)return;
+   if(n.hidden||n.hasAttribute("data-canvas-persistent"))return;
    if(wrappers.has(n.id)||classes.some(c=>n.classList.contains(c))){for(const child of n.children)walk(child);}
    else if(n.getClientRects().length)rows.push(n);
   }
@@ -361,7 +384,7 @@ export function mountCanvasLab(){
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
  function group(key,title){
-  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"font",tint:"cube",edge:"sun",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",edge:"sun",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
   button.onclick=()=>{if(!popped&&current===key&&railSelected&&drawer.dataset.open==="true"){railSelected=false;syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
@@ -379,39 +402,81 @@ export function mountCanvasLab(){
   const wrap=el("div",{className:"mosaic-simple-control"},el("span",{className:"mosaic-control-title",textContent:label}),box);if(description){wrap.title=description;wrap.append(el("small",{textContent:description}));for(const input of [range,number])input.setAttribute("aria-description",description);}grid.append(wrap);
   range.oninput=()=>set(Number(range.value));number.onchange=()=>{if(number.value.trim()===""){number.value=get();return;}set(Number(number.value));};painters.push(()=>{range.value=number.value=String(get());});
  }
- // Typography and pigment live in the dedicated compact panels. Detached
- // material controls retain a local typography tab for editing the same model.
- const text=group("text",popped?"Text":"Typography");
- if(popped){
-  slider(text,"Font size (px)","size",8,240,1,"Logical glyph size.","fields");
-  textField(text,"Layout","grid","select",GRID_COUNTS.map(String));
-  textField(text,"Bold","bold","checkbox");textField(text,"Italic","italic","checkbox");textField(text,"Underline","underline","checkbox");
-  slider(text,"Scale","scale",.25,3,.01,"Geometry scale multiplier.","fields");
-  textField(text,"Weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
-  textField(text,"Font family","font","select",FONT_FAMILIES);
- }
- const glass=group("tint","Glass");
- const glassPanel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel canvas-glass-panel",ariaLabel:"Glass material and window state"});
- const choices=[
-  ["Material","style",[["Clock","clock"],["Clear","clear"],["Regular","regular"]]],
-  ["Activity","active",[["Active",true],["Inactive",false]]],
-  ["Appearance","scheme",[["Dark","dark"],["Light","light"]]]
- ];
- const glassButtons=[];
- for(const [label,key,options] of choices){
+ // Style and Shape are independent axes; keep internal route keys for
+ // existing keyboard shortcuts and persistent inspector navigation.
+ const glass=group("tint","Style");
+ const glassPanel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel canvas-glass-panel",ariaLabel:"Glass style"});
+ const glyphs={
+  clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  clear:'<rect x="4" y="4" width="16" height="16" rx="5"/>',
+  regular:'<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M7 15h10M7 12h10M7 9h10"/>',
+  identity:'<rect x="4" y="4" width="16" height="16" rx="3" stroke-dasharray="3 3"/><path d="m5 19 14-14"/>',
+  widget:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  dock:'<rect x="2" y="7" width="20" height="10" rx="4"/><path d="M7 10v4m5-4v4m5-4v4"/>',
+  window:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6 6.5h.5m2 0h.5"/>',
+  notification:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="7.5" cy="10" r="1.5"/><path d="M11 10h7m-7 4h5"/>',
+  dark:'<path d="M20 14a8.5 8.5 0 0 1-10-10A8.5 8.5 0 1 0 20 14Z"/>',
+  light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  active:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
+  inactive:'<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>'
+ };
+ const choice=(label,icon,subtitle=true)=>{
+  const b=el("button",{type:"button",className:"canvas-choice",ariaLabel:label,title:label});
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg>';
+  if(subtitle)b.append(el("span",{className:"canvas-choice-label",textContent:label}));return b;
+ };
+ const glassButtons=[],materialRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Material"});
+ const materialChoices=CANVAS_STYLES.map(value=>{
+  const b=choice(value[0].toUpperCase()+value.slice(1),glyphs[value]);b.dataset.glassChoice="style";b.dataset.glassValue=value;
+  b.onclick=()=>{model.glass.style=value;sync();commit();};glassButtons.push({b,key:"style",value});return b;
+ });
+ for(let i=0;i<materialChoices.length;i+=4)materialRows.append(el("div",{className:"canvas-choice-row canvas-material-row"},...materialChoices.slice(i,i+4)));
+ glassPanel.append(el("span",{className:"canvas-choice-heading",textContent:"Material"}),materialRows);
+ const toggleRow=el("div",{className:"canvas-style-toggles"});
+ for(const [label,key,options] of [["Appearance","scheme",[["Dark","dark","dark"],["Light","light","light"]]],["Activity","active",[["Active",true,"active"],["Inactive",false,"inactive"]]]]){
   const segments=el("div",{className:"canvas-glass-segments canvas-grid-segments",role:"group",ariaLabel:label});
-  for(const [name,value] of options){
-   const b=el("button",{type:"button",textContent:name});
-   b.dataset.glassChoice=key;b.dataset.glassValue=String(value);
-   b.onclick=()=>{model.glass[key]=value;sync();commit();};
-   glassButtons.push({b,key,value});segments.append(b);
+  for(const [name,value,icon] of options){
+   const b=choice(name,glyphs[icon],false);b.dataset.glassChoice=key;b.dataset.glassValue=String(value);
+   b.onclick=()=>{model.glass[key]=value;sync();commit();};glassButtons.push({b,key,value});segments.append(b);
   }
-  glassPanel.append(el("div",{className:"canvas-glass-row"},el("span",{textContent:label}),segments));
+  toggleRow.append(el("div",{className:"canvas-glass-row"},el("span",{textContent:label}),segments));
  }
- const glassNote=el("small",{className:"canvas-glass-note"});
- glassPanel.append(glassNote);glass.append(glassPanel);
- painters.push(()=>{for(const {b,key,value} of glassButtons){b.setAttribute("aria-pressed",String(model.glass[key]===value));b.disabled=key!=="style"&&model.glass.style==="clock";}
-  glassNote.textContent=model.glass.style==="clock"?"Original clock glass. Choose Clear or Regular to compare window states.":"LP26 capsule · live backdrop. Typography is retained for Clock.";
+ glassPanel.append(toggleRow);glass.append(glassPanel);
+ painters.push(()=>{for(const {b,key,value} of glassButtons){b.setAttribute("aria-pressed",String(model.glass[key]===value));b.disabled=key!=="style"&&model.glass.style==="clock";}});
+ const text=group("text","Shape");
+ const shapeRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Shape"});
+ const shapeButtons=CANVAS_SHAPES.map(([kind,label])=>{
+  const b=choice(label,kind==="text"?'<path d="M5 6h14M12 6v13M9 19h6"/>':'<path d=""/>');
+  b.dataset.shapeChoice=kind;
+  if(kind!=="text"){const svg=b.querySelector("svg");svg.setAttribute("viewBox","-3 -3 42 42");shapeIcons.push({svg,kind});}
+  b.onclick=()=>{if(model.shape.kind!==kind){model.shape=defaultCanvasShape(kind);sync();showPages();commit();}};return b;
+ });
+ for(let i=0;i<shapeButtons.length;i+=4)shapeRows.append(el("div",{className:"canvas-choice-row canvas-shape-row"},...shapeButtons.slice(i,i+4)));
+ text.append(shapeRows);
+ const scaleHost=el("div",{className:"canvas-shape-scale"});scaleHost.dataset.canvasPersistent="";
+ text.append(scaleHost,el("hr",{className:"canvas-shape-divider"}));
+ const textSpecific=el("div",{id:"canvas-text-specific"}),shapeSpecific=el("div",{id:"canvas-shape-specific"});
+ text.append(textSpecific,shapeSpecific);
+ const shapeControls=[];
+ for(const [label,key,min,max] of [["Width","width",8,800],["Height","height",8,800],["Corner radius","radius",0,400],["Top left","tl",0,400],["Top right","tr",0,400],["Bottom right","br",0,400],["Bottom left","bl",0,400]]){
+  slider(shapeSpecific,label,key,min,max,1,"","shape");shapeControls.push({key,row:shapeSpecific.lastElementChild});
+ }
+ if(popped){
+  slider(scaleHost,"Scale","scale",.25,3,.01,"","fields");
+  slider(textSpecific,"Font size (px)","size",8,240,1,"","fields");
+  textField(textSpecific,"Layout","grid","select",GRID_COUNTS.map(String));
+  textField(textSpecific,"Bold","bold","checkbox");textField(textSpecific,"Italic","italic","checkbox");textField(textSpecific,"Underline","underline","checkbox");
+  textField(textSpecific,"Weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
+  textField(textSpecific,"Font family","font","select",FONT_FAMILIES);
+ }
+ painters.push(()=>{
+  const kind=model.shape.kind;
+  for(const b of shapeButtons)b.setAttribute("aria-pressed",String(b.dataset.shapeChoice===kind));
+  textSpecific.hidden=kind!=="text";shapeSpecific.hidden=kind==="text";
+  for(const {row,key} of shapeControls){
+   row.hidden=key==="height"?kind==="circle":key==="radius"?!["continuous","circular","equalUneven"].includes(kind):["tl","tr","br","bl"].includes(key)?!kind.startsWith("uneven-"):false;
+   if(key==="width"){const label=kind==="circle"?"Diameter":"Width";row.firstElementChild.textContent=label;row.querySelector("input[type=range]").setAttribute("aria-label",label);row.querySelector("input[type=number]").setAttribute("aria-label",label+" value");}
+  }
  });
  // The detached inspector has no Canvas perimeter; retain its tint access.
  if(popped){
@@ -430,7 +495,7 @@ export function mountCanvasLab(){
  let backdropHost=null;if(!popped){tabs.append(el("hr"));backdropHost=group("backdrop","Backdrop");}
  function sync(){for(const paint of painters)paint();}
  if(!popped){
-  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:text}));
+  painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:textSpecific,scaleHost}));
   rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
   [...rail.querySelectorAll("button")].slice(0,9).forEach((button,i)=>button.setAttribute("aria-keyshortcuts","Meta+Shift+"+(i+1)));
   window.addEventListener("dofinances:canvas-layout",()=>apply(true),{signal});

@@ -160,7 +160,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const metrics=document.createElement("canvas").getContext("2d");
  function layoutRect(){return specimen.getBoundingClientRect();}
  function inkRects(){
-  if(specimen.dataset.canvasGlassStyle!=="clock")return [layoutRect()];
+  if(specimen.dataset.canvasShape!=="text")return [layoutRect()];
   const r=layoutRect(),t=getComputedStyle(specimen),width=parseFloat(t.width),height=parseFloat(t.height),grid=Number(specimen.dataset.canvasGrid)||1,text=specimen.dataset.canvasText??specimen.textContent;
   if(!metrics||!(width>0&&height>0))return [r];
   const key=JSON.stringify([text,width,height,grid,t.fontFamily,t.fontSize,t.fontWeight,t.fontStyle,t.direction,t.fontKerning,t.letterSpacing,t.columnGap,t.rowGap,t.getPropertyValue("--canvas-underline"),document.fonts?.status]);
@@ -170,7 +170,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  function objectRect(){return unionObjectInk(inkRects());}
  function bounds(){return paddedObjectBounds(objectRect());}
  function dragBounds(){return objectDragBounds(bounds());}
- function textAt(q){if(specimen.dataset.canvasGlassStyle!=="clock")return -1;return inkRects().findIndex(r=>containsPoint(r,q));}
+ function textAt(q){if(specimen.dataset.canvasShape!=="text")return -1;return inkRects().findIndex(r=>containsPoint(r,q));}
  function editorRect(){return specimen.children[editCell]?.getBoundingClientRect()||layoutRect();}
 
  function updateBox(){
@@ -184,7 +184,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  function select(value){selected=value;box.hidden=!value;surface.dataset.selected=String(value);if(!value){editor.blur();editor.hidden=true;}updateBox();}
  function cursorAt(e){const q={x:e.clientX,y:e.clientY};surface.dataset.objectCursor=!containsPoint(dragBounds(),q)?"default":textAt(q)>=0?(selected?"text":"pointer"):"grab";}
  function openEditor(e){
-  if(specimen.dataset.canvasGlassStyle!=="clock")return;
+  if(specimen.dataset.canvasShape!=="text")return;
   editor.value=String(readText?.()??"");editCell=e?Math.max(0,textAt({x:e.clientX,y:e.clientY})):0;editor.hidden=false;updateBox();editor.focus({preventScroll:true});
   let index=editor.value.length;
   if(e&&metrics){
