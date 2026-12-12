@@ -20,11 +20,22 @@ export function githubHandoffPose(phase){
  const space=clamp((phase-GITHUB_SCROLL_POSE)/(1-GITHUB_SCROLL_POSE));
  return {hero:clamp(phase),dock:clamp(2-phase),space:space*space*(3-2*space)};
 }
-// Arc in viewport coordinates; independent font sizes preserve glyph aspect.
+// A rounded pivot in viewport space: rise out of the hero first, bow
+// away from the left rail, then approach the anchor with a horizontal
+// tangent. Give the arc visible curvature even when the two x anchors
+// differ by only a few pixels. The independent font sizes preserve aspect.
 export function templateTitleArcPose(progress,start,end){
- const p=clamp(progress),x=1-(1-p)*(1-p),y=p*p*p*(4-3*p);
- return {x:start.x+(end.x-start.x)*x,y:start.y+(end.y-start.y)*y,scaleProgress:y};
+ const p=clamp(progress),u=1-p;
+ if(p===0)return {...start,scaleProgress:0};
+ if(p===1)return {...end,scaleProgress:1};
+ const rise=start.y-end.y;
+ const bow=Math.min(64,Math.max(0,Math.abs(rise)*.24));
+ const c1={x:start.x+bow*.32,y:start.y-rise*.64};
+ const c2={x:end.x+bow,y:end.y};
+ const axis=k=>u*u*u*start[k]+3*u*u*p*c1[k]+3*u*p*p*c2[k]+p*p*p*end[k];
+ return {x:axis("x"),y:axis("y"),scaleProgress:p*p*(3-2*p)};
 }
+export const templateTitleWidthShare=(index,count)=>index===count-1?.9:.85;
 function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
  const hero=title.closest(".project-detail-hero"),owner=title.closest(".project-showcase-content");
  const rail=root.querySelector(".project-detail-nav"),button=rail?.querySelector(".project-detail-nav-button");
@@ -47,7 +58,7 @@ function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
   const initial=lines.map(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return {size:parseFloat(s.fontSize),width:r.width,indent:parseFloat(s.marginInlineStart)||0,gap:parseFloat(s.marginTop)||0};});
   if(!(width>0&&initial.every(m=>m.width>0&&m.size>0)))return null;
   const sizes=initial.map((m,i)=>{
-   const target=width*(i===lines.length-1?.8:.75);let size=m.size*target/m.width;
+   const target=width*templateTitleWidthShare(i,lines.length);let size=m.size*target/m.width;
    const n=lines[i],old=n.style.fontSize;
    // Measure the actual font at the endpoint, including kerning/tracking.
    for(let j=0;j<3;j++){n.style.fontSize=size+"px";const w=n.getBoundingClientRect().width;if(!(w>0))break;size*=target/w;}
