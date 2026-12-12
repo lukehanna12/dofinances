@@ -363,7 +363,7 @@ try{
     await evalJS('document.activeElement.blur()');
     // The invisible 7px drag band follows the visible box at the current zoom.
     const boxPoints=await evalJS('(()=>{const r=document.querySelector(".canvas-object-box").getBoundingClientRect(),x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;return {inside:[{x:r.left-5,y},{x:r.right+5,y},{x,y:r.top-5},{x,y:r.bottom+5}],outside:{x:r.left-9,y}}})()');
-    for(const q of boxPoints.inside){q.x+=q.x===boxPoints.inside[2].x?18:0;q.y+=q.y===boxPoints.inside[0].y?18:0;await mouse("mouseMoved",q.x,q.y);await until('document.getElementById("canvas-viewport").dataset.objectCursor==="grab"',"Open grab cursor in extended margin");}
+    for(const [i,q] of boxPoints.inside.entries()){if(i<2)q.y+=18;else q.x+=18;await mouse("mouseMoved",q.x,q.y);await until('document.getElementById("canvas-viewport").dataset.objectCursor==="grab"',"Open grab cursor in extended margin");}
     await mouse("mouseMoved",boxPoints.outside.x,boxPoints.outside.y);
     await until('document.getElementById("canvas-viewport").dataset.objectCursor==="default"',"Outside drag margin remains default");
     const beforeDrag=await camera(),margin=boxPoints.inside[0];
