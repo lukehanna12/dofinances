@@ -733,7 +733,8 @@ body[data-studio-canvas=true] #studio-mosaic-lab button[data-canvas-icon=underli
  width:18px;height:18px;transform:translateY(.35px) scale(1.04);transform-origin:center;
 }
 body[data-studio-canvas=true] #canvas-tool-rail{
- --canvas-rail-inset:5px;padding:var(--canvas-rail-inset);background:transparent;
+ /* Layout-only rail: retain the 1px box-model inset, not the shared panel's visible border. */
+ --canvas-rail-inset:5px;padding:var(--canvas-rail-inset);background:transparent;border-color:transparent;
 }
 body[data-studio-canvas=true] #canvas-tool-rail :is(.mosaic-simple-tabs,.canvas-secondary-tools){
  box-sizing:border-box;width:100%;padding:3px;gap:3px;align-items:center;

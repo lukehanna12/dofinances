@@ -466,7 +466,7 @@ try{
     await until('window.__dashboardWebGPU?.studioProjectsClock?.tintGradient?.enabled===false',"Single tint restores original material path");
 
     const railPaint=await evalJS('(()=>{const rail=document.getElementById("canvas-tool-rail"),style=getComputedStyle(rail);return {background:style.backgroundColor,border:style.borderTopColor,borderWidth:style.borderTopWidth,groups:[...rail.querySelectorAll(".mosaic-simple-tabs,.canvas-secondary-tools")].map(n=>getComputedStyle(n).backgroundColor)}})()');
-    assert.deepEqual(railPaint,{background:"rgba(0, 0, 0, 0)",border:"rgb(39, 39, 42)",borderWidth:"1px",groups:["rgb(39, 39, 42)","rgb(39, 39, 42)"]});
+    assert.deepEqual(railPaint,{background:"rgba(0, 0, 0, 0)",border:"rgba(0, 0, 0, 0)",borderWidth:"1px",groups:["rgb(39, 39, 42)","rgb(39, 39, 42)"]},"Invisible layout-only rail; keep both group surfaces and the existing inset");
     const rail=await evalJS('Array.from(document.querySelectorAll("#canvas-tool-rail button"),n=>n.getAttribute("aria-keyshortcuts"))');
     assert.deepEqual(rail.slice(0,9),Array.from({length:9},(_,i)=>"Meta+Shift+"+(i+1)));
     p=await point("#canvas-tool-rail button");await mouse("mouseMoved",p.x,p.y);
