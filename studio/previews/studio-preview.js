@@ -113,12 +113,18 @@
       const duration=lp.notificationDuration(state.reason),rect=b.getBoundingClientRect();
       if(!(rect.width>0&&rect.height>0)){showSidebar(true);return;}
       const start=performance.now();
+      let previous=start,elapsed=0;
       b.dataset.lp26NotificationDuration=String(duration);
       b.dataset.lp26NotificationClose="active";
       function step(now){
         if(!current()){if(token===notificationAnimation&&phase==="dismissing")showSidebar(true);return;}
         activeBack();
-        const progress=Math.min(1,Math.max(0,(now-start)/duration)),pose=lp.notificationPose(state,progress,rect.width,rect.height);
+        // Preserve the LP26 duration at normal refresh rates. If a frame is
+        // stalled (software GPU, resumed tab, etc.), do not jump directly
+        // from the resting chip to its hidden endpoint before an intermediate
+        // pose can be presented. The transition clock advances only on frames.
+        elapsed+=Math.min(80,Math.max(0,now-previous));previous=now;
+        const progress=Math.min(1,elapsed/duration),pose=lp.notificationPose(state,progress,rect.width,rect.height);
         b.dataset.lp26NotificationDuration=String(duration);
         b.dataset.lp26NotificationClose="active";
         b.style.opacity=String(pose.opacity);
