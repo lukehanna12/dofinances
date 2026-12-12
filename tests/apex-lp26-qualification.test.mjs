@@ -102,3 +102,8 @@ test("Detail clipping and artwork occlusion reproduce the exact tested host and 
 test("Rejected revised host experiment cannot enter default packaging",async()=>{
  await assert.rejects(packageApexLP26("unused",{revisedHost:true}),/Revised host requires its exact opt-in detail base/);
 });
+
+test("The consolidated completion host remains explicitly isolated from production packaging",async()=>{
+ await assert.rejects(packageApexLP26("unused",{completionHost:true}),/Completion host requires its exact isolated lean detail base/);
+ await assert.rejects(packageApexLP26("unused",{releaseCandidate:true,detailClip:true,detailOcclusion:true,completionHost:true}),/Completion host requires its exact isolated lean detail base/);
+});

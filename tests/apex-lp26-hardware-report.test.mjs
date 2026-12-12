@@ -58,3 +58,13 @@ test("a per-frame GPU exception needs total-work improvement, redundancy evidenc
  m=make();m.totalGpuPassMs.regression=true;assert.equal(permitRedundantFrameCost(m,{proven:true},[pass]),false);
  m=make();assert.equal(permitRedundantFrameCost(m,{proven:true},[pass]),true);assert.equal(m.gpuPassMsPerFrame.regression,false);assert.equal(m.gpuPassMsPerFrame.strictRegression,true);
 });
+
+test("one quantized display refresh remains one interval, not a new elapsed-time margin",()=>{
+ const pass=metricDecision("rafP95Ms",66.6,83.3,3,3);
+ assert.equal(pass.additionalRefreshIntervals,1);
+ assert.equal(pass.regression,false);
+ assert.equal(metricDecision("rafP99Ms",50.1,83.3,3,3).regression,true);
+ assert.equal(metricDecision("rafP99Ms",10,26.7,3,3).regression,true);
+ assert.equal(metricDecision("rafP99Ms",50,66.9,3,3).regression,true);
+ assert.equal(metricDecision("interactionP95Ms",10,30.1,3,3).regression,true);
+});

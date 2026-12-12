@@ -156,7 +156,7 @@ async (route,profile,expected,presentation)=>{
 const workloadCode=String.raw`
 async (route,workload="standard")=>{
  const b=window.__apexBench,a=()=>window.__dashboardWebGPU,intervals=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(r));
- const before={frames:a().frameCount,submits:b.submits,longTasks:b.longTasks.length,duplicateMutations:a().redundantInternalMutations??0,t:performance.now()};
+ const before={frames:a().frameCount,submits:b.submits,longTasks:b.longTasks.length,duplicateMutations:a().redundantInternalMutations??0,stableCacheSkips:a().apexAuthCache?.skipped??0,t:performance.now()};
  let protocol="standard-v1";
  let last=await raf();while(performance.now()-before.t<1000||(route.kind==="home"&&a().frameCount-before.frames<3&&performance.now()-before.t<30000)){const t=await raf();intervals.push(t-last);last=t;}
  await b.queue.onSubmittedWorkDone();
@@ -172,9 +172,12 @@ async (route,workload="standard")=>{
    // diagnostic only; completeMs now measures the first actual frame.
    await b.queue.onSubmittedWorkDone();
    const scroll=document.getElementById("public-route-content"),project=scroll?.querySelector(".public-projects-root");
-   const actual=scroll?.scrollTop,presented=Number.parseFloat(project?.style.getPropertyValue("--project-presented-scroll"));
+   const actual=scroll?.scrollTop,authScroll=route.kind==="auth";
+   const presented=authScroll?a().authBackdropScrollTopCSS:Number.parseFloat(project?.style.getPropertyValue("--project-presented-scroll"));
+   const canvasTop=authScroll?document.getElementById("dashboard-auth-glass-scene")?.getBoundingClientRect().top:null;
+   const canvasMatched=!authScroll||(Number.isFinite(canvasTop)&&Number.isFinite(a().authBackdropCanvasTopCSS)&&Math.abs(canvasTop-a().authBackdropCanvasTopCSS)<=1);
    events.push({action:actionName,submitMs:input.submitted-start,completeMs:input.completed-start,lateFenceMs:performance.now()-start,frames:a().frameCount-frame,
-     ...(actionName.startsWith("scroll:")?{scrollTop:actual,presentedScroll:presented,synchronized:Number.isFinite(actual)&&Number.isFinite(presented)&&Math.abs(actual-presented)<=1}:{})});
+     ...(actionName.startsWith("scroll:")?{scrollTop:actual,presentedScroll:presented,synchronized:Number.isFinite(actual)&&Number.isFinite(presented)&&Math.abs(actual-presented)<=1&&canvasMatched,...(authScroll?{canvasTop,submittedCanvasTop:a().authBackdropCanvasTopCSS}: {})}:{})});
   }finally{b.interaction=null;b.firstSubmitAfter=null;}
  }
  if(route.kind==="home"){
@@ -196,16 +199,16 @@ async (route,workload="standard")=>{
     await sample(()=>window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width*.5,clientY:r.y+r.height*.45,pointerType:"mouse",bubbles:true})));
     await sample(()=>window.dispatchEvent(new PointerEvent("pointermove",{clientX:1,clientY:1,pointerType:"mouse",bubbles:true})));
    }
-  }else if(max>=12){protocol="native-scroll-v1";for(const fraction of [.2,.4,.6,.8,.4,0])await sample(()=>{scroll.scrollTop=Math.min(max,Math.round(max*fraction));},"scroll:"+fraction);}
+  }else if(max>=12&&!(route.kind==="auth"&&workload==="auth-focus")){protocol=route.kind==="auth"?"native-auth-scroll-v1":"native-scroll-v1";for(const fraction of [.2,.4,.6,.8,.4,0])await sample(()=>{scroll.scrollTop=Math.min(max,Math.round(max*fraction));},"scroll:"+fraction);}
   else if(route.kind==="auth"){
-   const inputs=[...document.querySelectorAll("[data-auth-glass-input]")];for(let i=0;i<6;i++)await sample(()=>{const input=inputs[i%inputs.length],r=input.getBoundingClientRect();input.focus({preventScroll:true});window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
+   const inputs=[...document.querySelectorAll("[data-auth-glass-input]")];for(let i=0;i<6;i++)await sample(()=>{const input=inputs[i%inputs.length],r=input.getBoundingClientRect();input.focus({preventScroll:true});window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));},"focus:"+(i%inputs.length));
   }else{
    const controls=[...document.querySelectorAll("[data-public-project-glass]")].filter(n=>{const r=n.getBoundingClientRect();return r.width&&r.height&&r.bottom>0&&r.top<innerHeight});
    if(!controls.length)throw Error("No visible route controls");
    for(let i=0;i<6;i++)await sample(()=>{const n=controls[i%controls.length],r=n.getBoundingClientRect();window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
   }
  }
- return {protocol,steady,events,errors:b.errors,auditErrors:a().errors,finalFrames:a().frameCount,redundantInternalMutations:(a().redundantInternalMutations??0)-before.duplicateMutations,retained:a().projectRetained??null,authCache:a().apexAuthCache??null};
+ return {protocol,steady,events,errors:b.errors,auditErrors:a().errors,finalFrames:a().frameCount,redundantInternalMutations:(a().redundantInternalMutations??0)-before.duplicateMutations,exactStableCacheSkips:(a().apexAuthCache?.skipped??0)-before.stableCacheSkips,retained:a().projectRetained??null,authCache:a().apexAuthCache??null};
 }
 `;
 export async function runOne(context,origin,route,profileName,trial,cache,expected){
@@ -238,7 +241,7 @@ export async function runOne(context,origin,route,profileName,trial,cache,expect
  if(process.env.APEX_PERF_GPU_TIMESTAMPS==="1"){
    await js("window.__apexBench.startGpuTiming()");
    const diagnostic=await js("("+workloadCode+")("+JSON.stringify(route)+","+JSON.stringify(process.env.APEX_PERF_WORKLOAD||"standard")+")");
-   gpuWorkload={protocol:diagnostic.protocol,events:diagnostic.events,redundantInternalMutations:diagnostic.redundantInternalMutations,steady:diagnostic.steady};
+   gpuWorkload={protocol:diagnostic.protocol,events:diagnostic.events,redundantInternalMutations:diagnostic.redundantInternalMutations,exactStableCacheSkips:diagnostic.exactStableCacheSkips,steady:diagnostic.steady};
    gpuTiming=await js("window.__apexBench.finishGpuTiming()");
    assert.ok(diagnostic.finalFrames>work.finalFrames,"Diagnostic must render new frames");
    assert.ok(!gpuTiming.truncated&&gpuTiming.renderedFrames>0&&gpuTiming.totalGpuPassMs>0,JSON.stringify({route:route.id,renderedFrames:gpuTiming.renderedFrames,ms:gpuTiming.totalGpuPassMs,truncated:gpuTiming.truncated}));

@@ -1,0 +1,99 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -610,7 +610,7 @@
+   // is still available on the very same device, before any scene is shown.
+   const wantsLinkedOptics=()=>rendererProfile.requiresLinkedOptics(document.body,location.pathname,window.__dofPublicRouter?.state);
+   const apexKernel=(new URLSearchParams(location.search).get("apex-lp26-kernel")||"rgb-hybrid-cache");
+-  let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null;
++  let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null,apexAuthModule=null;
+   let buildOptionalRoute=null,optionalRoutePending=null;
+   let buildOptionalJoint=null,optionalJointPending=null;
+   const explicitProof=new URLSearchParams(location.search).has("apex-general-reference");
+@@ -636,6 +636,10 @@
+   }
+   async function createApexRoutePair(source,continuous){
+     if(continuous||!source.includes("APEX_ROUTE_DIRECT_PIPELINE"))return [null,null];
++    // An explicit auth proof uses the same shared shader as live auth.
++    // The deferred production route pair is built only after leaving auth.
++    if(!safeLazy&&source.includes("fn fsApexJointGlass(")&&
++       (window.__dofPublicRouter?.state==="login"||/^\/login\/?$/.test(location.pathname)))return [null,null];
+     const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"rgb-direct");
+     const module=device.createShaderModule({label:"Independent LP26 route source specialization",code});apexRouteModule=module;
+     const pair=createGlassPipelinePair(device,module,format);
+@@ -658,8 +662,8 @@
+   }
+   async function createApexAuthCache(continuous){
+     if(continuous||apexKernel!=="rgb-hybrid-cache")return null;
+-    if(!apexRouteModule)throw Error("Missing qualified route shader module");
+-    const module=apexRouteModule;
++    if(!apexAuthModule)throw Error("Missing qualified authentication shader module");
++    const module=apexAuthModule;
+     const plain=device.createShaderModule({code:"@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{let uv=vec2<f32>(f32((i<<1u)&2u),f32(i&2u));return vec4<f32>(uv.x*2.0-1.0,1.0-2.0*uv.y,0.0,1.0);}@group(0) @binding(0) var cached:texture_2d<f32>;@fragment fn fs(@builtin(position) p:vec4<f32>)->@location(0) vec4<f32>{return textureLoad(cached,vec2<i32>(p.xy),0);}@fragment fn clear()->@location(0) vec4<f32>{return vec4<f32>(0.0);}"});
+     const blend={color:{srcFactor:"src-alpha",dstFactor:"one-minus-src-alpha",operation:"add"},alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha",operation:"add"}};
+     const [raw,clear,copy]=await Promise.all([
+@@ -747,7 +751,7 @@
+   const [jointGlassPipeline,jointCopyPipeline]=deferJoint?[null,null]:createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
+   if(deferJoint)buildOptionalJoint=()=>Promise.all(createApexJointPair(modules[2],glassSource,glassBlend,false,splitLayout));
+   const sharedRoute=false;
+-  if(sharedRoute)apexRouteModule=modules[2];
++  if(!candidate&&apexKernel==="rgb-hybrid-cache")apexAuthModule=modules[2];
+   const deferRoute=!sharedRoute&&safeLazy&&!candidate&&glassSource.includes("APEX_ROUTE_DIRECT_PIPELINE");
+   if(deferRoute)buildOptionalRoute=()=>createApexRoutePair(glassSource,false);
+   const routePair=deferRoute?Promise.resolve([null,null]):createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
+@@ -781,18 +785,27 @@
+   const {backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,compositeBackdropPipeline,projectRegionCapturePipeline}=pipelines;
+   let {glassPipeline,compositeGlassPipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline,routeDirectCompositePipeline}=pipelines;
+   const routePipeline=()=>routeDirectPipeline||glassPipeline,routeUnderlayPipeline=()=>routeDirectCompositePipeline||compositeGlassPipeline;
++  let availableRoutePair=[routeDirectPipeline,routeDirectCompositePipeline];
++  const authSelected=()=>window.__dofPublicRouter?.state==="login"||Boolean(routeMount?.querySelector(".auth3-root [data-auth-glass-card]"));
++  function syncRoutePipelineChoice(){
++    if(continuous||opticalAuditPaused||apexKernel!=="rgb-hybrid-cache")return;
++    const [g,c]=authSelected()?[null,null]:availableRoutePair;
++    if(routeDirectPipeline===g&&routeDirectCompositePipeline===c)return;
++    routeDirectPipeline=g;routeDirectCompositePipeline=c;
++    cacheSnapshot=null;retainedRouteSnapshot=null;
++    rebindGlassGroups();
++  }
+   const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+   let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
+   function prepareOptionalRoute(){
+-    if(!buildOptionalRoute||optionalRoutePending||stopped||audit.status!=="ready")return;
++    if(!buildOptionalRoute||optionalRoutePending||stopped||audit.status!=="ready"||authSelected())return;
+     const build=buildOptionalRoute;buildOptionalRoute=null;
+     optionalRoutePending=build().then(([g,c])=>{
+       if(stopped)return;
+       if(!g||!c)throw Error("Missing exact route pair");
+-      routeDirectPipeline=g;routeDirectCompositePipeline=c;
+-      cacheSnapshot=null;retainedRouteSnapshot=null;
+-      rebindGlassGroups();audit.apexOptionalRouteReady=true;requestRender();
++      availableRoutePair=[g,c];syncRoutePipelineChoice();
++      audit.apexOptionalRouteReady=true;requestRender();
+     }).catch(e=>{audit.apexOptionalRouteError=String(e);authCacheUnavailable=true;}).finally(()=>{optionalRoutePending=null;});
+   }
+   function prepareOptionalJoint(){
+@@ -807,7 +820,7 @@
+   }
+   function prepareAuthCache(){
+     if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
+-    if(safeLazy&&(audit.status!=="ready"||!routeDirectPipeline||!canReuseStaticAuthBackdrop()))return;
++    if(safeLazy&&(audit.status!=="ready"||!apexAuthModule||!canReuseStaticAuthBackdrop()))return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+       if(stopped)return;
+       if(!p)throw Error("Missing auth cache pipelines");
+@@ -3016,6 +3029,7 @@
+     });
+   }
+   function render(){
++    syncRoutePipelineChoice();prepareOptionalRoute();
+     if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();
+     if(!optics.ensure())return false;
+     if(mosaicLayoutDirty&&!mosaicCanDefer())rebuild();
+@@ -3523,6 +3537,7 @@
+     }
+   }
+   function renderAuthOnly(forceDirectGallery=false){
++    syncRoutePipelineChoice();prepareOptionalRoute();
+     if(!authContext||!instanceCount||stopped)return false;
+     if(!optics.ensure())return false;
+     if(streamLayout&&tileCount&&streamShouldSleep()){

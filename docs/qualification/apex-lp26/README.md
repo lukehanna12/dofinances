@@ -260,3 +260,55 @@ This is a rejected experiment, never enabled by default. All three tree changes
 are preserved in q367-revised-policy-experiments/index.json with exact parent and
 file digests. Interim reports remain diagnostic snapshots. Production main,
 Studio, and authenticated application are unchanged.
+
+### Completion pass: split route/auth shader and exact cache experiments
+
+A fresh native phone sweep of the prior clean candidate was stopped after 93
+successful timing observations when new primary-route regressions and two
+measured detail-route latency regressions were observed. Its partial receipt is
+preserved, not treated as a complete sweep.
+
+The lean route experiment memoizes only covered-card geometry and groups
+adjacent direct instances. Its 72 timing observations and 72 exact dynamic
+proof frames are retained. The split renderer additionally uses the shared
+hybrid auth shader and defers the independent lean route pair outside auth.
+The split artifact `92fc6d5583f296676ba9773c1e9e09c834c57f66c9ea40650319161f8dfc5629`
+has 72 timing observations, matched workload evidence, and 96 exact dynamic
+proof frames. Both measured phone Projects and App Caviar conditions pass.
+Phone Projects total GPU time is 71.071→64.284 ms cold and 71.708→59.446 ms
+warm; App Caviar is 32.676→13.977 and 34.021→16.420 ms. Phone signup GPU
+time falls 331.412→76.143 and 341.473→83.842 ms. Six measured violations
+remain: desktop signup cold GPU total +7.004 ms, desktop signup warm
+interaction P95 +28.9 ms, desktop signin warm CPU task +10.658 ms, desktop
+signup cold CPU task +13.491 ms, phone signin warm GPU/frame +0.401 ms
+without sufficient redundant-frame evidence, and phone signup cold
+interaction P95 +29.3 ms. Lean and split interim artifacts contain an
+unused inherited .orig file; neither is a deployable artifact.
+
+The clean all-profile retention experiment `328ca831fe70dced5cacad47f18d691b334c8fa7f7ba8d6db447f5cdb33a5bc6`
+had 48 exact general-reference phone proof frames with the skip disabled
+in the proof path. Its independent visible-retention checks passed all 48
+desktop observations but failed on both phone routes (different screenshot
+hash despite no new frame/submission). It is rejected; partial timing and
+failed proofs are preserved. The guarded desktop-only experiment
+`7e9c95d77d6471cde5a44b54cfae0071dd094f9d6703195b9da8a93072848cf3`
+restricts skipping to fine-pointer non-touch devices and recorded 24
+desktop timing observations with 13 measured violations, so it is also
+not admitted. No proof or timing is transferred between artifact digests.
+The opt-in completionHost packaging transform represents this last
+experimental artifact, not a release default. All incremental changes and
+exact parent/output digests are in q367-completion-experiments/index.json.
+
+The benchmark now distinguishes native auth scroll from Projects scroll
+and checks both submitted scroll position and canvas geometry; auth
+focus actions have explicit identities. A 60 Hz pacing comparison counts
+refresh intervals only when both measured durations match the known
+0.1 ms-quantized cadence; otherwise the original elapsed-time bound applies.
+Auth per-frame exceptions require independent visible-retention proof and
+sufficient actual skip evidence. Failed visible proof receipts now block
+admission outright. The native qualification driver is foreground-only,
+sequential, and fail-closed; it seals stage receipts by SHA-256, verifies
+artifact and implementation identities, and supports resuming completed
+stages without reusing partial observations. The driver has not completed
+an end-to-end run. Full same-artifact screen, transition, and optical
+qualification remains outstanding. No production promotion occurred.

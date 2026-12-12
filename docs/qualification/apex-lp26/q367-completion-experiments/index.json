@@ -1,0 +1,71 @@
+[
+  {
+    "parent": "lean-direct",
+    "candidate": "completion-lean",
+    "status": "interim; rejected",
+    "parentSHA256": "013bd21b02c148aa8e6ec525de23087057509f9b1448c59f2cd20de10ac06364",
+    "candidateSHA256": "1503347b5374f8d320c3eefcda1f0a3528a5d854a88652138093f089ab48ca27",
+    "changes": [
+      {
+        "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+        "beforeSHA256": "7237f2fa44fac2e8471cc67dbbb2d39e5b3f495b3706257ca2156d7094a46ccb",
+        "afterSHA256": "726ff1edf8dc29a7c1b0956a872af9673294f858010f99398bb43ea2ee00358f",
+        "patch": "completion-lean-0.patch",
+        "patchSHA256": "704e15acfa845b29d391be85bd3c12678150c60338bc4450b944b9102d25bc43"
+      }
+    ]
+  },
+  {
+    "parent": "completion-lean",
+    "candidate": "completion-split",
+    "status": "interim; six measured violations",
+    "parentSHA256": "1503347b5374f8d320c3eefcda1f0a3528a5d854a88652138093f089ab48ca27",
+    "candidateSHA256": "92fc6d5583f296676ba9773c1e9e09c834c57f66c9ea40650319161f8dfc5629",
+    "changes": [
+      {
+        "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+        "beforeSHA256": "726ff1edf8dc29a7c1b0956a872af9673294f858010f99398bb43ea2ee00358f",
+        "afterSHA256": "1f312843642472ad8e69d1e82bc2b7583a602e7b0c15288103284b6ba4118bc4",
+        "patch": "completion-split-0.patch",
+        "patchSHA256": "2ec2986e6e8c88d908db7b1263c31deb4dd3ecba04a18f6f5f4401d7a4200c1a"
+      }
+    ]
+  },
+  {
+    "parent": "completion-split",
+    "candidate": "completion-final",
+    "status": "rejected: mobile visible retention proof",
+    "parentSHA256": "92fc6d5583f296676ba9773c1e9e09c834c57f66c9ea40650319161f8dfc5629",
+    "candidateSHA256": "328ca831fe70dced5cacad47f18d691b334c8fa7f7ba8d6db447f5cdb33a5bc6",
+    "changes": [
+      {
+        "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+        "beforeSHA256": "1f312843642472ad8e69d1e82bc2b7583a602e7b0c15288103284b6ba4118bc4",
+        "afterSHA256": "d11ac89fc9acd590ca72d6da0df1368730a07cb41e260fecd8714ab940d84694",
+        "patch": "completion-final-0.patch",
+        "patchSHA256": "a9fe6c05bc73ee3da2267f53b7495f4c64b2de944d81afd766394eddcde2fae1"
+      },
+      {
+        "file": "assets/home-dashboard/dashboard-gpu-renderer.js.orig",
+        "beforeSHA256": "21817bb26c78c83c8efe8533879f201d16711411675ed2774c0833e5909ac6a2",
+        "afterSHA256": null
+      }
+    ]
+  },
+  {
+    "parent": "completion-final",
+    "candidate": "completion-desktop-retain",
+    "status": "experimental; desktop-only retention",
+    "parentSHA256": "328ca831fe70dced5cacad47f18d691b334c8fa7f7ba8d6db447f5cdb33a5bc6",
+    "candidateSHA256": "7e9c95d77d6471cde5a44b54cfae0071dd094f9d6703195b9da8a93072848cf3",
+    "changes": [
+      {
+        "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+        "beforeSHA256": "d11ac89fc9acd590ca72d6da0df1368730a07cb41e260fecd8714ab940d84694",
+        "afterSHA256": "5178d3f61e5d1811610a2fb0e7bf55c12a5013e00075bcd4c9f5b4e1f993fa38",
+        "patch": "completion-desktop-retain-0.patch",
+        "patchSHA256": "e27132be700b268a0db59a95d61ba2af1032d1b3b3449df6cf7e1c022da0c7d7"
+      }
+    ]
+  }
+]

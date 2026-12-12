@@ -51,16 +51,19 @@ for(const profile of ["desktop","phone"])for(const route of routes)for(const cac
  const core=compare(unique,metrics.filter(k=>k!=="completedFramesPerSecond"||route.id==="home"),(r,k)=>k==="totalGpuPassMs"?r.gpuTiming?.totalGpuPassMs:r.summary[k],3);
  // Fewer frames alone do not prove redundancy. Require an explicit
  // renderer-owned duplicate-mutation count and synchronized scroll events.
+ const skipProof=route.kind==="auth"&&receipts.some(r=>
+   r.profile===profile&&r.route===route.id&&r.adapter?.vendor==="apple"&&r.adapter?.isFallbackAdapter===false&&!r.errors?.length&&
+   r.kernel==="rgb-hybrid-cache"&&r.artifactSHA256===perf[0]?.artifacts?.[1]?.sha256&&r.artworkSHA256===perf[0]?.artifacts?.[1]?.artwork&&
+   Array.isArray(r.skipProof)&&new Set(r.skipProof.map(p=>p.attempt)).size>=24&&r.skipProof.every(p=>p.skipped>0&&p.frames===0&&p.submissions===0&&p.equal===true&&typeof p.priorSHA256==="string"&&/^[a-f0-9]{64}$/.test(p.priorSHA256)&&p.priorSHA256===p.presentedSHA256));
  const redundant=unique.filter(([a,b])=>{
-   const x=a.gpuWorkload,y=b.gpuWorkload;
-   return route.kind!=="home"&&route.kind!=="auth"&&x?.protocol==="native-scroll-v1"&&y?.protocol===x.protocol&&
-    x.events?.length===6&&y.events?.length===6&&x.events.every((e,i)=>e.action===y.events[i].action&&e.frames>=1&&y.events[i].frames>=1&&e.synchronized===true&&y.events[i].synchronized===true)&&
-    x.events.every((e,i)=>e.scrollTop===y.events[i].scrollTop)&&
-    Number.isFinite(x.redundantInternalMutations)&&Number.isFinite(y.redundantInternalMutations)&&
-    b.gpuTiming?.renderedFrames<a.gpuTiming?.renderedFrames&&
-    y.redundantInternalMutations-x.redundantInternalMutations>=a.gpuTiming.renderedFrames-b.gpuTiming.renderedFrames;
+   const x=a.gpuWorkload,y=b.gpuWorkload,removed=(a.gpuTiming?.renderedFrames??0)-(b.gpuTiming?.renderedFrames??0);
+   if(route.kind==="home"||!x||!y||x.protocol!==y.protocol||removed<=0||x.events?.length!==6||y.events?.length!==6||
+    !x.events.every((e,i)=>e.action===y.events[i].action&&e.frames>=1&&y.events[i].frames>=1&&
+    (!["native-scroll-v1","native-auth-scroll-v1"].includes(x.protocol)||(e.synchronized===true&&y.events[i].synchronized===true&&e.scrollTop===y.events[i].scrollTop))))return false;
+   if(route.kind==="auth")return skipProof&&Number.isFinite(x.exactStableCacheSkips)&&Number.isFinite(y.exactStableCacheSkips)&&y.exactStableCacheSkips-x.exactStableCacheSkips>=removed;
+   return x.protocol==="native-scroll-v1"&&Number.isFinite(x.redundantInternalMutations)&&Number.isFinite(y.redundantInternalMutations)&&y.redundantInternalMutations-x.redundantInternalMutations>=removed;
  });
- permitRedundantFrameCost(core,{proven:unique.length>=3&&redundant.length===unique.length,pairs:redundant.length,protocol:"native-scroll-v1"},[core.rafP95Ms,extended.rafP99Ms,core.interactionP50Ms,core.interactionP95Ms]);
+ permitRedundantFrameCost(core,{proven:unique.length>=3&&redundant.length===unique.length,pairs:redundant.length,protocol:route.kind==="auth"?"exact-visible-cache-retention-v1":"native-scroll-v1"},[core.rafP95Ms,extended.rafP99Ms,core.interactionP50Ms,core.interactionP95Ms]);
  extendedCells.push({profile,route:route.id,cache,metrics:extended});
  pCells.push({profile,route:route.id,cache,metrics:core});
 }
@@ -128,7 +131,9 @@ const parity={cells:parityCells.length,passed:parityCells.filter(r=>r.ok).length
 const candidateKernels=[...new Set(perf.flatMap(r=>r.results.filter(s=>s.variant==="candidate").map(s=>s.startup.lp26?.kernelVariant)))];
 const exactCoverage=parityCells.filter(r=>r.variant===candidateKernels[0]&&r.ok);
 const exactPass=candidateKernels.length===1&&["desktop","phone"].every(p=>routes.every(r=>exactCoverage.some(c=>c.profile===p&&c.route===r.id)));
-const failures=receipts.flatMap(r=>r.failures||[]);
+const skipReceipts=receipts.filter(r=>Array.isArray(r.skipProof));
+const skipProofValid=r=>r.adapter?.vendor==="apple"&&r.adapter?.isFallbackAdapter===false&&!r.errors?.length&&new Set(r.skipProof.map(p=>p.attempt)).size>=24&&r.skipProof.every(p=>p.skipped>0&&p.frames===0&&p.submissions===0&&p.equal===true&&typeof p.priorSHA256==="string"&&/^[a-f0-9]{64}$/.test(p.priorSHA256)&&p.priorSHA256===p.presentedSHA256);
+const failures=[...receipts.flatMap(r=>r.failures||[]),...skipReceipts.filter(r=>!skipProofValid(r)).map(r=>({profile:r.profile,route:r.route,error:"Incomplete or mismatched visible cache-retention proof"}))];
 const transitionKernels=[...new Set(transition.flatMap(r=>r.records.filter(s=>s.variant==="candidate").map(s=>s.kernel)))];
 const matchedTransitionMethods=transition.length>0&&tCells.every(c=>c.methods.every(([a,b])=>a===b));
 const transitionClocks=[...new Set(transition.map(r=>r.transitionClock||"legacy-observation"))];
@@ -149,7 +154,7 @@ const pairIdentity=r=>JSON.stringify(r.artifacts||[]);
 const identities=[...new Set([...perf,...transition,...documentReceipts].map(pairIdentity))];
 const validSha=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
 const candidateArtifact=perf[0]?.artifacts?.[1]?.sha256,baselineArtifact=perf[0]?.artifacts?.[0]?.sha256,artworkArtifact=perf[0]?.artifacts?.[1]?.artwork;
-const sameArtifact=identities.length===1&&validSha(candidateArtifact)&&validSha(baselineArtifact)&&validSha(artworkArtifact)&&perf[0].artifacts[0].artwork===artworkArtifact&&proof.length>0&&proof.every(r=>r.artifactSHA256===candidateArtifact&&r.artworkSHA256===artworkArtifact)&&dynamic.length>0&&dynamic.every(r=>r.artifactSHA256===candidateArtifact&&r.artworkSHA256===artworkArtifact);
+const sameArtifact=identities.length===1&&validSha(candidateArtifact)&&validSha(baselineArtifact)&&validSha(artworkArtifact)&&perf[0].artifacts[0].artwork===artworkArtifact&&proof.length>0&&proof.every(r=>r.artifactSHA256===candidateArtifact&&r.artworkSHA256===artworkArtifact)&&dynamic.length>0&&dynamic.every(r=>r.artifactSHA256===candidateArtifact&&r.artworkSHA256===artworkArtifact)&&skipReceipts.every(r=>r.artifactSHA256===candidateArtifact&&r.artworkSHA256===artworkArtifact);
 const copyTiming=perf.length>0&&perf.every(r=>r.results.every(s=>s.gpuTiming?.includesCopies===true&&!s.gpuTiming.truncated&&s.gpuTiming.renderedFrames>0&&s.gpuTiming.totalGpuPassMs>0&&s.gpuTiming.passes.every(p=>Number.isFinite(p.ms)&&p.ms>=0&&(!p.kind.startsWith("copy")||p.ms>0))));
 // Admission requires the diagnostic run to execute the same six workload
 // actions as its counterpart, rather than comparing unrelated GPU samples.
@@ -159,7 +164,7 @@ const equivalentWorkload=perf.length>0&&perf.every(r=>r.results.every(a=>{
  const x=a.gpuWorkload,y=b?.gpuWorkload;
  return x&&y&&x.protocol===y.protocol&&x.events?.length===6&&y.events?.length===6&&
    x.events.every((e,i)=>e.action===y.events[i].action&&e.frames>=1&&y.events[i].frames>=1&&
-     (x.protocol!=="native-scroll-v1"||(e.synchronized===true&&y.events[i].synchronized===true&&e.scrollTop===y.events[i].scrollTop)));
+     (!["native-scroll-v1","native-auth-scroll-v1"].includes(x.protocol)||(e.synchronized===true&&y.events[i].synchronized===true&&e.scrollTop===y.events[i].scrollTop)));
 }));
 const firstFrameTiming=perf.length>0&&perf.every(r=>r.interactionClock==="first-rendered-submission-fence-v1");
 const extendedPerformancePass=complete(extendedCells)&&!extendedRegressions.length;

@@ -27,10 +27,24 @@ export function metricDecision(key,baseline,candidate,pairs,required){
  cpu.has(key)?Math.max(baseline*ACCEPTANCE_POLICY.cpuAdditionalFraction,ACCEPTANCE_POLICY.cpuAdditionalMinimumMs):0;
  if(!available)allowance=0;
  const delta=available?(key==="completedFramesPerSecond"?baseline-candidate:candidate-baseline):null;
- return {strictRegression,regression:available&&!diagnostic&&delta>allowance,
+ // RAF timestamps in the native Chrome fixture are reported in 0.1 ms
+ // increments. A difference between two such timestamps can be rounded
+ // by up to 0.1 ms. When BOTH durations lie on the measured 60 Hz lattice,
+ // count discrete refresh intervals rather than treating 16.7 as more
+ // than one refresh. No tolerance is added for off-lattice measurements.
+ let refreshIntervals=null;
+ if(available&&pacing.has(key)){
+   const period=ACCEPTANCE_POLICY.frameIntervalAdditionalMs;
+   const a=Math.round(baseline/period),b=Math.round(candidate/period);
+   if(Math.abs(baseline-a*period)<=0.100000001&&Math.abs(candidate-b*period)<=0.100000001)
+     refreshIntervals=b-a;
+ }
+ const regression=available&&!diagnostic&&(refreshIntervals===null?delta>allowance:refreshIntervals>1);
+ return {strictRegression,regression,
    delta,allowance:diagnostic?null:allowance,diagnostic,
+   ...(refreshIntervals===null?{}:{additionalRefreshIntervals:refreshIntervals}),
    complete:pairs>=required,
-   decision:!available?(diagnostic?"not-measured-diagnostic":"missing"):diagnostic?"diagnostic":delta>allowance?"regression":strictRegression?"within-authorized-margin":"non-regression"};
+   decision:!available?(diagnostic?"not-measured-diagnostic":"missing"):diagnostic?"diagnostic":regression?"regression":strictRegression?"within-authorized-margin":"non-regression"};
 }
 export function permitRedundantFrameCost(metrics,evidence,pacingMetrics){
  const per=metrics.gpuPassMsPerFrame,total=metrics.totalGpuPassMs;

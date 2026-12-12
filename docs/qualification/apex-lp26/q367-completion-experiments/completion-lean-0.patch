@@ -1,0 +1,60 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -886,7 +886,16 @@
+     pass.setScissorRect(0,0,physicalWidth,physicalAuthHeight);
+     if(plan.reused.length){pass.setPipeline(apexAuthCache.copy);pass.setBindGroup(0,cacheBind);for(const r of plan.reused){pass.setScissorRect(...r.rect);pass.draw(3);}}
+     pass.setScissorRect(0,0,physicalWidth,physicalAuthHeight);
+-    if(plan.direct.length){pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);for(const r of plan.direct)pass.draw(6,1,0,r.i);}
++    if(plan.direct.length){
++      pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);
++      // Original instance indices and order; combine adjacent direct
++      // controls into an instanced draw without changing any fragment.
++      for(let j=0;j<plan.direct.length;){
++        const first=plan.direct[j].i;let end=j+1;
++        while(end<plan.direct.length&&plan.direct[end].i===first+end-j)end++;
++        pass.draw(6,end-j,0,first);j=end;
++      }
++    }
+   }
+   let apexStencilTexture=null,apexStencilGroups=null,apexStencilEntries=null;
+   function stencilAttachment(){
+@@ -3392,12 +3401,30 @@
+     const area=rects.reduce((n,r)=>n+r[2]*r[3],0);
+     return area>physicalWidth*physicalAuthHeight*.75?{full:true}:{full:false,rects,area};
+   }
++  // Cache only the exact geometry/opacity/material inputs of the covered
++  // card partition. Hover and pointer lanes do not enter its calculation.
++  // The full route/material admission guard is evaluated on every call.
++  let cardGeometryMemo=null;
+   function apexCardPlan(){
+     if(!["rgb-card-cull","rgb-joint-retain-card","rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-cache","rgb-hybrid-stencil","rgb-hybrid-form"].includes(audit.apexLP26?.kernelVariant)||tileCount!==0||!audit.authGlass||audit.authGlass.opacity!==1||
+       authUsesCompositor()||!authCanvasFixed()||authUniform[11]!==0||authUniform[19]!==0||routeActiveLayers.length||
+       routeSourceEntries.some(a=>a.length)||dropdownSlots.some((v,i)=>v&&tileData[i*TILE_FLOATS+18]>0)||
+       activeRoutePaneCount<2||tileData[18]!==1||tileData[19]!==0)return null;
+     const W=physicalWidth,H=physicalAuthHeight;
++    const count=activeRoutePaneCount,words=new Uint32Array(tileData.buffer,tileData.byteOffset,tileData.length),
++      materials=new Uint32Array(materialData.buffer,materialData.byteOffset,materialData.length);
++    let memo=cardGeometryMemo;
++    const n=count*16;
++    const lane=(i,j)=>j<12?words[i*TILE_FLOATS+j]:j<14?words[i*TILE_FLOATS+18+j-12]:j===14?materials[i*MATERIAL_FLOATS]:Number(!!paneDetailViews[i]);
++    if(memo&&memo.W===W&&memo.H===H&&memo.key.length===n){
++      let same=true;
++      for(let i=0;i<count&&same;i++)for(let j=0;j<16;j++)if(memo.key[i*16+j]!==lane(i,j)){same=false;break;}
++      if(same){audit.apexCardPlanMemoHits=(audit.apexCardPlanMemoHits||0)+1;return memo.plan;}
++    }
++    const key=new Uint32Array(n);
++    for(let i=0;i<count;i++)for(let j=0;j<16;j++)key[i*16+j]=lane(i,j);
++    memo=cardGeometryMemo={W,H,key,plan:null};
++    audit.apexCardPlanMemoBuilds=(audit.apexCardPlanMemoBuilds||0)+1;
+     const evenUp=x=>Math.ceil(x/2)*2,evenDown=x=>Math.floor(x/2)*2;
+     const x0=Math.max(0,evenDown(tileData[0]-4)),y0=Math.max(0,evenDown(tileData[1]-4));
+     const x1=Math.min(W,evenUp(tileData[0]+tileData[2]+4)),y1=Math.min(H,evenUp(tileData[1]+tileData[3]+4));
+@@ -3429,7 +3456,7 @@
+     }
+     const area=rects.reduce((n,r)=>n+r[2]*r[3],0),total=(x1-x0)*(y1-y0);
+     if(area>=total*.90||rects.length>48)return null;
+-    return {rects,removed:total-area,total};
++    return memo.plan={rects,removed:total-area,total};
+   }
+   function apexDrawCard(pass,plan){
+     pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);
