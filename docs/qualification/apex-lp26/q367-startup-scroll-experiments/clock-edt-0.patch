@@ -1,0 +1,44 @@
+--- a/assets/home-dashboard/dashboard-glass-silhouette.js
++++ b/assets/home-dashboard/dashboard-glass-silhouette.js
+@@ -35,6 +35,32 @@
+  k=0;
+  for(let q=0;q<n;q++){while(z[k+1]<q)k++;const p=v[k];out[q]=(q-p)**2+f[p];}
+ }
++// Exact sparse separable EDT for the bounded browser glyph/icon domain.
++// For dimensions <= 8192, every finite seed squared distance (including
++// both axes) is < 1e9; an absent-row sentinel can never beat one.
++// All rounding, finite background cost, parabola intersection and ties
++// retain the original operation order and Float32 storage.
++function distanceLineBounded(f,n,out,v,z){
++ let first=-1,constant=true;
++ for(let q=0;q<n;q++){
++  if(f[q]!==f[0])constant=false;
++  if(first<0&&f[q]!==1e9)first=q;
++ }
++ if(constant){out.fill(f[0],0,n);return;}
++ let k=0;v[0]=first;z[0]=-Infinity;z[1]=Infinity;
++ for(let q=first+1;q<n;q++){
++  if(f[q]===1e9)continue;
++  let s;
++  do{
++   const p=v[k];s=((f[q]+q*q)-(f[p]+p*p))/(2*(q-p));
++   if(s>z[k]||k===0)break;
++   k--;
++  }while(true);
++  k++;v[k]=q;z[k]=s;z[k+1]=Infinity;
++ }
++ k=0;
++ for(let q=0;q<n;q++){while(z[k+1]<q)k++;const p=v[k];out[q]=(q-p)**2+f[p];}
++}
+ export function distanceTo(alpha,w,h,inside){
+  const work=new Float32Array(w*h),out=new Float32Array(w*h);
+  const n=Math.max(w,h),f=new Float64Array(n),line=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);
+@@ -55,7 +81,7 @@
+  }
+  for(let x=0;x<w;x++){
+   for(let y=0;y<h;y++)f[y]=work[y*w+x];
+-  distanceLine(f,h,line,v,z);
++  if(w<=8192&&h<=8192)distanceLineBounded(f,h,line,v,z);else distanceLine(f,h,line,v,z);
+   for(let y=0;y<h;y++)out[y*w+x]=line[y];
+  }
+  return out;

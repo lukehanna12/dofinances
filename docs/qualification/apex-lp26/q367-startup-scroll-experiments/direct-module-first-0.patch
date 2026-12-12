@@ -1,0 +1,58 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -664,7 +664,10 @@
+     "__ORACLE_HALF_BODY__",
+     nativeF16?"return vec3<f32>(vec3<f16>(v));":"return v;");
+   initialOpticsLinked=wantsLinkedOptics();
+-  const glassSource=initialOpticsLinked?await rendererProfile.link(baseGlassSource,{device,continuous:!!candidate,audit}):baseGlassSource;
++  const routeEntry=directEntry&&!candidate&&!homeOpticsNeeded()&&
++    (new URLSearchParams(location.search).get("apex-lp26-kernel")||"rgb-hybrid-cache")==="rgb-hybrid-cache";
++  const glassSource=initialOpticsLinked?await (routeEntry?rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit},"rgb-direct"):rendererProfile.link(baseGlassSource,{device,continuous:!!candidate,audit})):baseGlassSource;
++  if(routeEntry){audit.apexLP26.kernelVariant="rgb-hybrid-cache";audit.apexLP26.startupModule="rgb-direct";}
+   if(glassSource.includes("__ORACLE_HALF_BODY__"))
+     throw Error("Native half-conversion shader specialization did not apply");
+   const modules=[sources[0],sources[1],glassSource].map((code,i)=>device.createShaderModule({
+@@ -704,12 +707,18 @@
+   // Same shader and blend law for on-screen squares and their live,
+   // GPU-only backdrop surface. No separate color/glass implementation.
+   const splitLayout=apexSplitLayout(glassSource,!!candidate);
+-  routeFirst=directEntry&&!candidate&&!homeOpticsNeeded()&&glassSource.includes("APEX_ROUTE_DIRECT_PIPELINE");
++  routeFirst=routeEntry;
+   const glassBlend={color:{srcFactor:"src-alpha",dstFactor:"one-minus-src-alpha",operation:"add"},alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha",operation:"add"}};
+-  const makeHome=()=>createGlassPipelinePair(device,modules[2],format,splitLayout);
+-  let glassPipeline,compositeGlassPipeline;
+-  if(routeFirst)buildDeferredHome=async()=>{const pair=makeHome();return Promise.all([pair.glassPipeline,pair.compositeGlassPipeline]);};
+-  else({glassPipeline,compositeGlassPipeline}=makeHome());
++  const primary=createGlassPipelinePair(device,modules[2],format,splitLayout);
++  const {glassPipeline,compositeGlassPipeline}=primary;
++  if(routeFirst)buildDeferredHome=async()=>{
++    const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"rgb-hybrid-cache");
++    const module=device.createShaderModule({label:"Exact deferred Home optics",code});
++    const pair=createGlassPipelinePair(device,module,format);
++    buildDeferredJoint=()=>Promise.all(createApexJointPair(module,code,glassBlend,false));
++    const [g,c]=await Promise.all([pair.glassPipeline,pair.compositeGlassPipeline,compileCheck(module,"Exact deferred Home optics")]);
++    return [g,c];
++  };
+   const [simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline]=apexSimplePair(modules[2],glassBlend,splitLayout,glassSource.includes("fn fsApexJointGlass("));
+   const compositeBackdropPipeline=device.createRenderPipelineAsync({
+     label:"Static backdrop -> live Home glass underlay",
+@@ -731,8 +740,8 @@
+     !new URLSearchParams(location.search).has("apex-joint-emission-proof");
+   const [jointGlassPipeline,jointCopyPipeline]=deferJoint?[null,null]:createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
+   if(deferJoint)buildDeferredJoint=()=>Promise.all(createApexJointPair(modules[2],glassSource,glassBlend,false,splitLayout));
+-  const routePair=createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
+-  if(routeFirst){glassPipeline=routePair.then(p=>p[0]);compositeGlassPipeline=routePair.then(p=>p[1]);}
++  if(routeFirst)apexRouteModule=modules[2];
++  const routePair=routeFirst?Promise.all([glassPipeline,compositeGlassPipeline]):createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
+   const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline:routePair.then(p=>p[0]),routeDirectCompositePipeline:routePair.then(p=>p[1]),apexGeneralProofPipeline:generalProofPair.then(p=>p[0]),apexGeneralProofComposite:generalProofPair.then(p=>p[1]),apexStencilPipelines:createApexStencilPair(glassSource,!!candidate)};
+   const [resolved]=await Promise.all([Promise.all(Object.values(pending)),compilation,detailCompilation]);
+   result=Object.fromEntries(Object.keys(pending).map((key,i)=>[key,resolved[i]]));
+@@ -790,7 +799,7 @@
+     }).catch(error=>{audit.apexDeferredJointError=String(error);}).finally(()=>{deferredJointPending=null;});
+   }
+   function prepareAuthCache(){
+-    if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
++    if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||audit.status!=="ready"||window.__dofPublicRouter?.state!=="login")return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+       if(stopped)return;
+       if(!p)throw Error("Missing auth cache pipelines");

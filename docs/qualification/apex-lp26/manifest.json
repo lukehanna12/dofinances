@@ -959,6 +959,27 @@
     "uncompressedBytes": 23594
   },
   {
+    "file": "q367-clock-edt-cpu-exact.json.gz",
+    "sha256": "f41a5aa461cdd1be10c579ea3d237a7e206a4ad82ace709e9f5def7f0b1d4fc0",
+    "uncompressedSHA256": "1de1836344f4550e39996271b9b2430832480a2f3920b5d59585e50f34bbfb7f",
+    "bytes": 6264,
+    "uncompressedBytes": 56124
+  },
+  {
+    "file": "q367-deferred-joint-desktop-startup.json.gz",
+    "sha256": "a03831cd3fbf1f9de1ded5da951c1022827a15d8a68c19f1d15e5f35272c458c",
+    "uncompressedSHA256": "851eb162cac6812f74b70990aca74a5406b337056587c2a9e660623f6381b6bc",
+    "bytes": 13877,
+    "uncompressedBytes": 310405
+  },
+  {
+    "file": "q367-deferred-joint-phone-startup.json.gz",
+    "sha256": "3ece38cd8cbd3394b4db04c73bfcd60d5042700269cddaaa050bef1823e7c1c4",
+    "uncompressedSHA256": "694edb2591faed420c22610bd0b926d1747c9e89b459d529fab6609f9f432e93",
+    "bytes": 13371,
+    "uncompressedBytes": 305579
+  },
+  {
     "file": "q367-detail-clip-inactive-phone-app-caviar.json.gz",
     "sha256": "5e0ab502023266831b90e3fc1490fa84fe677e956883d5b7df94146ad2f91223",
     "uncompressedSHA256": "f3e2e65ab683b6aa5b1b617032dc5393f7fe24d604d1dba75cc73d81123a3c55",
@@ -1029,6 +1050,20 @@
     "uncompressedBytes": 7183
   },
   {
+    "file": "q367-direct-module-first-desktop-startup.json.gz",
+    "sha256": "d8bd15390d222bf1c7cd36183183ecc3a16c667068598f50b9d4856e69285c3f",
+    "uncompressedSHA256": "9035bea239519ab9132ac64cc12fa8c0e0c8d01d741a9193b2c40d61e0331ca9",
+    "bytes": 13642,
+    "uncompressedBytes": 324457
+  },
+  {
+    "file": "q367-direct-module-first-phone-startup.json.gz",
+    "sha256": "7bff9a68d0ebfab3353954ccbf7b7baa7adae054f0b958d835d73edda8d6abf1",
+    "uncompressedSHA256": "0f449fbc80a937c96b01c1fa7c53b9971493652d0f6de59f1c71332d7f44c0ec",
+    "bytes": 14026,
+    "uncompressedBytes": 323499
+  },
+  {
     "file": "q367-parallel-init-phone-startup.json.gz",
     "sha256": "464c6afa4838197bd5885c44069a08a99368670ecda64ce24421ade5a5d63d34",
     "uncompressedSHA256": "b98e2d43543b2bf4fc2431c82ea8e372f5a304084992eb6c72c18eafc82ae4d2",
@@ -1055,6 +1090,83 @@
     "uncompressedSHA256": "a63a976ff421622a20ca925acdecc04ea9aa1a13fabddc03da4738f6f440f983",
     "bytes": 948,
     "uncompressedBytes": 8944
+  },
+  {
+    "file": "q367-route-first-desktop-startup.json.gz",
+    "sha256": "bc00a4cb03ef5a5bdeea034fccd880bc4f0929f52f614dcb56565212b47cd38b",
+    "uncompressedSHA256": "eb733550d8a0c3ea04ec7fed7dc5f06c0cd311fefd94d1cbb2de16542aea85ed",
+    "bytes": 13755,
+    "uncompressedBytes": 313344
+  },
+  {
+    "file": "q367-route-first-phone-startup.json.gz",
+    "sha256": "cd52c0338977607059e4f9280ce6c8e069ccbf0e10ca20dd9650d0dbff210831",
+    "uncompressedSHA256": "b29305ce3f2dae88caac22cacf984ad7be401d0cb236b0d3e939d0bb98759a6a",
+    "bytes": 13605,
+    "uncompressedBytes": 312383
+  },
+  {
+    "file": "q367-scroll-cpu-profile-desktop.json.gz",
+    "sha256": "d66003d6993060ed836780b7d697750c01e88695efd34596cdfa14b7cc0e039b",
+    "uncompressedSHA256": "417c47f3826a42e70c841392cb323cc5ceacd9cb87508e89c27d0259bbe75194",
+    "bytes": 8688,
+    "uncompressedBytes": 79800
+  },
+  {
+    "file": "q367-scroll-cpu-profile-phone.json.gz",
+    "sha256": "ad0c336610ff5ce032753a0683e29bc65fba138a2479221f745f21c86c1ff987",
+    "uncompressedSHA256": "b13260e189cda4a4683872fb0936328dfaa58ee4ebaf6b92448671bb65032561",
+    "bytes": 8200,
+    "uncompressedBytes": 72736
+  },
+  {
+    "file": "q367-scroll-dedup-desktop-perf.json.gz",
+    "sha256": "4a139a2932e2b617a6670ede36b5f375948391c35022f81b632711dec11abc64",
+    "uncompressedSHA256": "150d2be7e83f5345a9222b3c9abb451e79b376729bf41f9ec579fca2a8b7d785",
+    "bytes": 92359,
+    "uncompressedBytes": 1101267
+  },
+  {
+    "file": "q367-scroll-dedup-phone-perf.json.gz",
+    "sha256": "1f39c0603ba6a3b2ef65bd067c45d5a6a21818c9edf1bca04030c77db4076c5f",
+    "uncompressedSHA256": "ff1c5c30137e40aaf01e579d2091105c0407af6621d6d751c20f5a76629ecf9c",
+    "bytes": 95707,
+    "uncompressedBytes": 1162389
+  },
+  {
+    "file": "q367-scroll-dedup-proof-desktop-protocol-monitor-pruner.json.gz",
+    "sha256": "1db6854f32c7e5b23da6f304818de2caed1c41f797e3640c04a2b01441aa593d",
+    "uncompressedSHA256": "e36c4b47c472718c35d95518bfc8621879d141e443e9010766752aaf498f4b8a",
+    "bytes": 1022,
+    "uncompressedBytes": 8333
+  },
+  {
+    "file": "q367-scroll-dedup-proof-phone-app-caviar.json.gz",
+    "sha256": "215df9fbe79b08ad2e5e6ac8c9441a6f783678e45b09fedf1359c0c9685b0180",
+    "uncompressedSHA256": "bd1de53fb82d7b715fc4ba26c9e1f23ae91ca5ba8a9a2dbd83ea313a27890ef8",
+    "bytes": 1024,
+    "uncompressedBytes": 8336
+  },
+  {
+    "file": "q367-scroll-layout-dom-desktop.json.gz",
+    "sha256": "c16f00ebc0869de7aca5bf30a8c2bdf4ce9f27ed332e7b5024954bb2c374cdda",
+    "uncompressedSHA256": "0f51f2867da7f380caf775c94e78492dce50198195585badddbece1be092e131",
+    "bytes": 1256,
+    "uncompressedBytes": 29545
+  },
+  {
+    "file": "q367-scroll-layout-dom-phone.json.gz",
+    "sha256": "9a2959b3872f240a1f961ec101c3e3760b40b1ffb9516a704829f8406aeb4b3a",
+    "uncompressedSHA256": "6848f0646dffa8298a3b3ed2e3ec96f1a496d1e16f13e1a6b78dea466d8f7ee2",
+    "bytes": 1233,
+    "uncompressedBytes": 27288
+  },
+  {
+    "file": "q367-scroll-layout-settle-dom-phone.json.gz",
+    "sha256": "f555f8084c927a93fc05a185d1a7fc51c8d16e6a55f8c16fcb76ef5cf07d44a1",
+    "uncompressedSHA256": "e757c75cae6461b35524f4f9914d943e47a06d5d5daec96c21126a0bd2c6b2fd",
+    "bytes": 1265,
+    "uncompressedBytes": 27494
   },
   {
     "file": "q367-shared-invalid-baseline.json.gz",

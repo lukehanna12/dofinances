@@ -1,0 +1,11 @@
+--- a/assets/public-project-detail-nav.js
++++ b/assets/public-project-detail-nav.js
+@@ -219,7 +219,7 @@
+     // deriving a URL from the visual rail, particularly on cold deep links.
+     const presented=!synced||Math.abs((parseFloat(root.style.getPropertyValue("--project-presented-scroll"))||0)-scrollTop)<=2;
+     if(ready&&matchingEntry()&&presented){
+-      if(pending&&(pending.settled||Math.abs(scrollTop-pending.target)<=2)){
++      if(pending&&(pending.settled||(pending.behavior!=="smooth"&&Math.abs(scrollTop-pending.target)<=2))){
+         pending=null;clearTimeout(settleTimer);
+         commitPosition(sectionHash(active),scrollTop);
+       }else if(!pending&&entry.hash!==sectionHash(active)){

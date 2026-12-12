@@ -1,0 +1,247 @@
+{
+  "experiments": [
+    {
+      "name": "deferred-joint",
+      "parent": "detail-occlude",
+      "baseArtifactSHA256": "3d6544fc3e95c95a3ad952c694e2ba427425e81eb12e802be5aff1fba9d8080a",
+      "artifactSHA256": "ece8d822d536f2b798259224f1c561f3e9b0e277140a51a934f87ef9c1d52c8e",
+      "status": "diagnostic-not-admitted",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "deferred-joint-0.patch",
+          "patchSHA256": "1d77093055d7f7e3fb42c9e6bfc2a7d216a428c1e145a6c16129f85dc7f3842e",
+          "baseFileSHA256": "dd77ce1815b9b26d6881f197d719401a7d74c07e474741c34307767d3557be14",
+          "candidateFileSHA256": "f87973e09a72c6233ccf92c77cd01286148eedecf1f778c6a569d86ccfd24ee9"
+        }
+      ]
+    },
+    {
+      "name": "route-first",
+      "parent": "deferred-joint",
+      "baseArtifactSHA256": "ece8d822d536f2b798259224f1c561f3e9b0e277140a51a934f87ef9c1d52c8e",
+      "artifactSHA256": "53070a774a7b7181c3ab7aa76e76b91c5d8d79ab4e26365558399552e1ca3021",
+      "status": "diagnostic-not-admitted",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "route-first-0.patch",
+          "patchSHA256": "d44ef34a2b2e5cdc97c2bb925dd2edea294f1e2eec88addd5314c2b125891358",
+          "baseFileSHA256": "f87973e09a72c6233ccf92c77cd01286148eedecf1f778c6a569d86ccfd24ee9",
+          "candidateFileSHA256": "3f483fed693511fc87350721fc196e7811ddac7dce2966868c76277e5a88c858"
+        }
+      ]
+    },
+    {
+      "name": "direct-module-first",
+      "parent": "route-first",
+      "baseArtifactSHA256": "53070a774a7b7181c3ab7aa76e76b91c5d8d79ab4e26365558399552e1ca3021",
+      "artifactSHA256": "ae6aa5232f8953d65d09b621b7e7211be2f4543fe1cd825f9509ef3dc8031891",
+      "status": "diagnostic-not-admitted",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "direct-module-first-0.patch",
+          "patchSHA256": "bbf632f299126e4a8a286bb8a6258a6354f08f5757e76e6dd5ad054984627689",
+          "baseFileSHA256": "3f483fed693511fc87350721fc196e7811ddac7dce2966868c76277e5a88c858",
+          "candidateFileSHA256": "2156c4bcf0bd50e60782ed1f0c9b305a063bb332f2a68d6099b923a4e2701bf9"
+        },
+        {
+          "file": "assets/home-dashboard/dashboard-renderer-profile.js",
+          "patch": "direct-module-first-1.patch",
+          "patchSHA256": "c7a8180f680b0721e2cc7997d736c8548d91e45112c7fd5ddb76ac3822bf884d",
+          "baseFileSHA256": "2cfe4840149189b3828d6db6fd1601c9e413fc287c9fa026dcac522b61aad4cf",
+          "candidateFileSHA256": "0a461d69b75cd58be9910bc288ef20fcb41b43a6c981f3bc7b9ead5d2673c6d9"
+        },
+        {
+          "file": "index.html",
+          "patch": "direct-module-first-2.patch",
+          "patchSHA256": "bda8197e1766b6ee6a6eac3ea2df9ae742f44afe8b8bcfb8fdfa852767c57e17",
+          "baseFileSHA256": "322b6d6be8e27d21f0f18ac297abddb6b5dbeec8027d078a6f41542a94f2ae8c",
+          "candidateFileSHA256": "8cad575d6885809acb51800d9f0244b004c26f24a1d55224319460adce4303ee"
+        },
+        {
+          "file": "login/index.html",
+          "patch": "direct-module-first-3.patch",
+          "patchSHA256": "74532d8a7dddc3f764bdb47ca7efb594c4f0609481244a072eecca4e534dd759",
+          "baseFileSHA256": "4609f414f7cbdfeb32d49dd657eef6b777df745a2c70219ac61226a910bfcf55",
+          "candidateFileSHA256": "34deda0fd555d6ee477dd7a73dbe863479d6ca233bdf72bce103353bdb09852c"
+        },
+        {
+          "file": "projects/index.html",
+          "patch": "direct-module-first-4.patch",
+          "patchSHA256": "e3eddaf7616041d8b881d0dda916a060270aeeaafe090d1b4e1f8e42eefe4a62",
+          "baseFileSHA256": "662e4d0798a2f35f46aa4209a874f9ee9469011d23241a2282e8a1d118cebe33",
+          "candidateFileSHA256": "fd3ac970e9187591d5cb9eff1a315e3f8edf7f99a398e04019df09b28284e53a"
+        }
+      ]
+    },
+    {
+      "name": "scroll-dedup",
+      "parent": "detail-occlude",
+      "baseArtifactSHA256": "3d6544fc3e95c95a3ad952c694e2ba427425e81eb12e802be5aff1fba9d8080a",
+      "artifactSHA256": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "status": "diagnostic-not-admitted",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "scroll-dedup-0.patch",
+          "patchSHA256": "0a7bca334a02e351c159223e2948108e3f7786bd150c7f65682b51b5045cdee5",
+          "baseFileSHA256": "dd77ce1815b9b26d6881f197d719401a7d74c07e474741c34307767d3557be14",
+          "candidateFileSHA256": "21817bb26c78c83c8efe8533879f201d16711411675ed2774c0833e5909ac6a2"
+        },
+        {
+          "file": "assets/public-project-detail-nav.js",
+          "patch": "scroll-dedup-1.patch",
+          "patchSHA256": "0dc173ddf71f5979c6217fa5dee09751ead3f4f3124e8d3b2e0d158e76d56cb8",
+          "baseFileSHA256": "686d5f7c81d6c734aa303f6f35433623707473526d9c2d5510a57f5505db35e3",
+          "candidateFileSHA256": "b2eeacd476f7aa08d2636dbfe6cedc92b313302402b5ee4a74a4613a51a8d5a3"
+        }
+      ]
+    },
+    {
+      "name": "clock-edt",
+      "parent": "scroll-dedup",
+      "baseArtifactSHA256": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "artifactSHA256": "53c80401511c1b5ae8dc86e3aaf1285adef5ba179a2e30fa4e056bb6976e3303",
+      "status": "diagnostic-not-admitted",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-glass-silhouette.js",
+          "patch": "clock-edt-0.patch",
+          "patchSHA256": "395079b3b89f006b2aae1f68a5a6051324552e8dfc6f40eba3e7ea6637ed2d34",
+          "baseFileSHA256": "09fe80cfcbddba47d1099e30d5b7e8e2b996351350d23ce1915225aaaa8ec70b",
+          "candidateFileSHA256": "9dc967941c80c52e053f7389e51063bf8f471adcdd20a33b017ece32f9c844d3"
+        }
+      ]
+    },
+    {
+      "name": "scroll-layout",
+      "parent": "scroll-dedup",
+      "baseArtifactSHA256": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "artifactSHA256": "b75a34ddfaa4b8deaee06043da79cc0e72d87ebba24e29d6c6bdfb24ab88bc59",
+      "status": "rejected-scroll-history",
+      "patches": [
+        {
+          "file": "assets/home-dashboard/dashboard-gpu-renderer.js",
+          "patch": "scroll-layout-0.patch",
+          "patchSHA256": "5612e0425af1c9846884a48dd25b691d75c1f6ec51a51a9964f7b26fb24d4777",
+          "baseFileSHA256": "21817bb26c78c83c8efe8533879f201d16711411675ed2774c0833e5909ac6a2",
+          "candidateFileSHA256": "527d5ed2de0fe906c5f5c1c5ffc7730d3641146afb3e8e73200efa6f02990790"
+        },
+        {
+          "file": "assets/public-project-detail-nav.js",
+          "patch": "scroll-layout-1.patch",
+          "patchSHA256": "51bbec6f4e6d85a54641dc48a12a51efa4900d2955f650c6d6acf0ff04f14b81",
+          "baseFileSHA256": "b2eeacd476f7aa08d2636dbfe6cedc92b313302402b5ee4a74a4613a51a8d5a3",
+          "candidateFileSHA256": "db646f4143c9b3186b5da13e7fc248783de49741273ee6fb4d1597b0be433600"
+        },
+        {
+          "file": "assets/public-projects-entry.js",
+          "patch": "scroll-layout-2.patch",
+          "patchSHA256": "f0eece9ed29132f672909ceb6f814eb1328ad8d5c3844ac6f16056472d548bab",
+          "baseFileSHA256": "66282b21be4076ec63333583000a4d4076bd9da29ec78e868ad7c75164aaaf03",
+          "candidateFileSHA256": "d6e3037a5c7090474bf439208234534c6ba9a302d2095cb9d9dd76c6f922a057"
+        }
+      ]
+    },
+    {
+      "name": "scroll-layout-settle",
+      "parent": "scroll-layout",
+      "baseArtifactSHA256": "b75a34ddfaa4b8deaee06043da79cc0e72d87ebba24e29d6c6bdfb24ab88bc59",
+      "artifactSHA256": "713d4bf14b387219ef4a012aabcc90a5a187baf5489c6f026c6fea07b06789c0",
+      "status": "rejected-scroll-history",
+      "patches": [
+        {
+          "file": "assets/public-project-detail-nav.js",
+          "patch": "scroll-layout-settle-0.patch",
+          "patchSHA256": "430000eeab0a87735847d9a5b943557630726c20f5de26fef72eac76d27a45a9",
+          "baseFileSHA256": "db646f4143c9b3186b5da13e7fc248783de49741273ee6fb4d1597b0be433600",
+          "candidateFileSHA256": "887b66ec96d010f68a7e21d1a036f43fefaeeb6f572f8515b30c2f85708ef7c0"
+        }
+      ]
+    }
+  ],
+  "receipts": [
+    {
+      "receipt": "q367-deferred-joint-desktop-startup.json.gz",
+      "artifact": "ece8d822d536f2b798259224f1c561f3e9b0e277140a51a934f87ef9c1d52c8e",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-deferred-joint-phone-startup.json.gz",
+      "artifact": "ece8d822d536f2b798259224f1c561f3e9b0e277140a51a934f87ef9c1d52c8e",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-route-first-desktop-startup.json.gz",
+      "artifact": "53070a774a7b7181c3ab7aa76e76b91c5d8d79ab4e26365558399552e1ca3021",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-route-first-phone-startup.json.gz",
+      "artifact": "53070a774a7b7181c3ab7aa76e76b91c5d8d79ab4e26365558399552e1ca3021",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-direct-module-first-desktop-startup.json.gz",
+      "artifact": "ae6aa5232f8953d65d09b621b7e7211be2f4543fe1cd825f9509ef3dc8031891",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-direct-module-first-phone-startup.json.gz",
+      "artifact": "ae6aa5232f8953d65d09b621b7e7211be2f4543fe1cd825f9509ef3dc8031891",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-scroll-dedup-desktop-perf.json.gz",
+      "artifact": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-scroll-dedup-phone-perf.json.gz",
+      "artifact": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-scroll-dedup-proof-desktop-protocol-monitor-pruner.json.gz",
+      "artifact": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-scroll-dedup-proof-phone-app-caviar.json.gz",
+      "artifact": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-scroll-cpu-profile-desktop.json.gz",
+      "artifact": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-scroll-cpu-profile-phone.json.gz",
+      "artifact": "946c1098d9f89bfb1d2cb956f37aa6da4092755f88c6095dd99862cef131c1a1",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-clock-edt-cpu-exact.json.gz",
+      "artifact": "53c80401511c1b5ae8dc86e3aaf1285adef5ba179a2e30fa4e056bb6976e3303",
+      "status": "diagnostic-not-admitted"
+    },
+    {
+      "receipt": "q367-scroll-layout-dom-desktop.json.gz",
+      "artifact": "b75a34ddfaa4b8deaee06043da79cc0e72d87ebba24e29d6c6bdfb24ab88bc59",
+      "status": "rejected-scroll-history"
+    },
+    {
+      "receipt": "q367-scroll-layout-dom-phone.json.gz",
+      "artifact": "b75a34ddfaa4b8deaee06043da79cc0e72d87ebba24e29d6c6bdfb24ab88bc59",
+      "status": "rejected-scroll-history"
+    },
+    {
+      "receipt": "q367-scroll-layout-settle-dom-phone.json.gz",
+      "artifact": "713d4bf14b387219ef4a012aabcc90a5a187baf5489c6f026c6fea07b06789c0",
+      "status": "rejected-scroll-history"
+    }
+  ]
+}

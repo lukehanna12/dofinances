@@ -1,0 +1,49 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -588,6 +588,7 @@
+   // is still available on the very same device, before any scene is shown.
+   const wantsLinkedOptics=()=>rendererProfile.requiresLinkedOptics(document.body,location.pathname,window.__dofPublicRouter?.state);
+   let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null;
++  let buildDeferredJoint=null,deferredJointPending=null;
+   function apexSplitLayout(source,continuous){
+     if(continuous||!source.includes("override apexSimpleMaterial:bool"))return null;
+     const stages=GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT;
+@@ -716,7 +717,10 @@
+     primitive:{topology:"triangle-list"}
+   });
+   mark("validate-pipelines");
+-  const [jointGlassPipeline,jointCopyPipeline]=createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
++  const deferJoint=!candidate&&!OFFSCREEN_CI&&glassSource.includes("fn fsApexJointGlass(")&&
++    !new URLSearchParams(location.search).has("apex-joint-emission-proof");
++  const [jointGlassPipeline,jointCopyPipeline]=deferJoint?[null,null]:createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
++  if(deferJoint)buildDeferredJoint=()=>Promise.all(createApexJointPair(modules[2],glassSource,glassBlend,false,splitLayout));
+   const routePair=createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
+   const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline:routePair.then(p=>p[0]),routeDirectCompositePipeline:routePair.then(p=>p[1]),apexGeneralProofPipeline:generalProofPair.then(p=>p[0]),apexGeneralProofComposite:generalProofPair.then(p=>p[1]),apexStencilPipelines:createApexStencilPair(glassSource,!!candidate)};
+   const [resolved]=await Promise.all([Promise.all(Object.values(pending)),compilation,detailCompilation]);
+@@ -750,6 +754,18 @@
+   const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+   let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
++  // The original separate Home passes are the complete optical path until
++  // the optional exact MRT pair is ready. No missing layer or quality change.
++  function prepareDeferredJoint(){
++    if(!buildDeferredJoint||deferredJointPending||stopped||audit.status!=="ready")return;
++    const build=buildDeferredJoint;buildDeferredJoint=null;
++    deferredJointPending=build().then(([g,c])=>{
++      if(stopped)return;
++      if(!g||!c)throw Error("Missing deferred dual attachment pipelines");
++      jointGlassPipeline=g;jointCopyPipeline=c;
++      rebindGlassGroups();audit.apexDeferredJointReady=true;requestRender();
++    }).catch(error=>{audit.apexDeferredJointError=String(error);}).finally(()=>{deferredJointPending=null;});
++  }
+   function prepareAuthCache(){
+     if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+@@ -3572,6 +3588,7 @@
+   root.dataset.gpuStatus="ready";
+   mark("ready");
+   notifyGlassStartup();
++  prepareDeferredJoint();
+   root.dataset.gpuMipLevels=String(audit.mipCount);
+   root.dataset.gpuSdfModes=JSON.stringify(audit.sdfModes);
+   root.dataset.gpuTileCount=String(audit.tiles);
