@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@lukehanna12/liquid-plexiglass-26": "0.1.0-rc.6.q.359.g59f09421a8be.r2"
+    "@lukehanna12/liquid-plexiglass-26": "0.1.0-rc.6.q.380.g701c03bb605d.r2"
   }
 }
