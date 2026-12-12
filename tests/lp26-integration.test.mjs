@@ -33,7 +33,7 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.equal(existsSync(join(studio,"assets/project-template-topbar.svg")),false);
   assert.equal(existsSync(join(apex,"assets/project-template-topbar.mjs")),false);
   const css=readFileSync(join(studio,"assets/studio-project-template.css"),"utf8");
-  assert.match(css,/data-studio-detail-route="project-template"[^\n]+#global-menu::after\{[\s\S]*?top:calc\(100% \+ 2px\);height:2px/);
+  assert.match(css,/data-studio-detail-route="project-template"[^\n]+#global-menu::after\{[\s\S]*?top:100%;height:1px;\s*background:rgba\(0,0,0,\.5\)/);
   assert.match(css,/background:#000;border:0;color:#fff/);
   assert.match(css,/studio-template-search-glass/);
   assert.doesNotMatch(css,/studio-template-dock-logo|height:80px/);
