@@ -1021,3 +1021,37 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row .canvas-choi
 #canvas-native-control-preview[hidden]{display:none!important}
 body.public-home[data-studio-canvas=true][data-canvas-target=control] .dashboard-home .cta6-bottom-action>[data-canvas-specimen]{display:none!important}
 body[data-canvas-target=control] #canvas-viewport{pointer-events:none}
+
+/* A single compact Style row: scale followed by the unlabeled layout selector. */
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale #canvas-scale-panel{min-width:0}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .canvas-vertical-control{
+ grid-template-columns:auto minmax(0,1fr) 50px;gap:5px;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .mosaic-simple-control{
+ grid-template-columns:auto minmax(0,1fr);gap:5px;min-width:0;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .mosaic-slider-pair{grid-template-columns:minmax(0,1fr) 50px;gap:5px}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale input[type=range]{min-width:0;width:100%}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .canvas-grid-segments{
+ width:max-content;max-width:100%;gap:2px;padding:3px;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .canvas-grid-segments button{
+ display:grid;place-items:center;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .canvas-grid-segments button>svg{
+ width:18px;height:18px;fill:currentColor;stroke:none;
+}
+body[data-studio-canvas=true] #canvas-tool-rail .canvas-independent-controls{
+ display:flex;flex-direction:column;align-items:center;flex:none;box-sizing:border-box;width:100%;padding:3px;gap:3px;background:var(--canvas-tab);border-radius:6px;
+}
+@media(max-width:840px),(pointer:coarse),(max-height:650px){
+ body[data-studio-canvas=true] #canvas-tool-rail .canvas-independent-controls{padding:2px;gap:2px}
+}
+@media(max-width:380px){
+ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale{gap:4px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .canvas-grid-segments button{width:23px;min-width:23px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .canvas-vertical-control{grid-template-columns:auto minmax(0,1fr) 43px;gap:3px}
+}

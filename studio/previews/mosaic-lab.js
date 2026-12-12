@@ -2,7 +2,7 @@
 // specimen, never a landing-page target, timing state or shared preference.
 import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
-import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
+import {mountCanvasControls,mountGridChoices,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 import {CONTROL_CHOICES,normalizeControl} from "./canvas-control-preview.js";
 import {CANVAS_STYLES,CANVAS_SHAPES,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
@@ -455,8 +455,8 @@ export function mountCanvasLab(){
  });
  for(let i=0;i<shapeButtons.length;i+=4)shapeRows.append(el("div",{className:"canvas-choice-row canvas-shape-row"},...shapeButtons.slice(i,i+4)));
  text.append(shapeRows);
- const scaleHost=el("div",{className:"canvas-shape-scale"});scaleHost.dataset.canvasPersistent="";
- const divider=el("hr",{className:"canvas-shape-divider"});divider.dataset.canvasPersistent="";text.append(scaleHost,divider);
+ const scaleHost=el("div",{className:"canvas-style-scale"});scaleHost.dataset.canvasPersistent="";glass.append(scaleHost);
+ const divider=el("hr",{className:"canvas-shape-divider"});text.append(divider);
  const textSpecific=el("div",{id:"canvas-text-specific"}),shapeSpecific=el("div",{id:"canvas-shape-specific"});
  text.append(textSpecific,shapeSpecific);
  const shapeControls=[];
@@ -465,8 +465,8 @@ export function mountCanvasLab(){
  }
  if(popped){
   slider(scaleHost,"Scale","scale",.25,3,.01,"","fields");
+  painters.push(mountGridChoices(scaleHost,()=>model.fields.grid,n=>{model.fields.grid=n;commit();}));
   slider(textSpecific,"Font size (px)","size",8,240,1,"","fields");
-  textField(textSpecific,"Layout","grid","select",GRID_COUNTS.map(String));
   textField(textSpecific,"Bold","bold","checkbox");textField(textSpecific,"Italic","italic","checkbox");textField(textSpecific,"Underline","underline","checkbox");
   textField(textSpecific,"Weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
   textField(textSpecific,"Font family","font","select",FONT_FAMILIES);
@@ -505,7 +505,16 @@ export function mountCanvasLab(){
  painters.push(()=>{for(const b of controlButtons)b.setAttribute("aria-pressed",String(b.dataset.controlChoice===model.control));});
  const adaptive=group("adaptive","Adaptive");
  painters.push(mountAdaptive(adaptive,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
- let backdropHost=null;if(!popped){tabs.append(el("hr"));backdropHost=group("backdrop","Backdrop");}
+ let backdropHost=null;if(!popped)backdropHost=group("backdrop","Backdrop");
+ const tab=key=>groups.find(g=>g.key===key).button;
+ // Primary rail: object settings, separator, scene settings; Controls is
+ // its own top-level surface, rather than a member of the material panel.
+ if(popped){tabs.replaceChildren(...["tint","text","adaptive","optics","controls"].map(tab));}
+ else {
+  tabs.replaceChildren(tab("tint"),tab("text"),tab("adaptive"),el("hr"),tab("optics"),tab("backdrop"));
+  const controlPanel=el("div",{className:"canvas-independent-controls",role:"group",ariaLabel:"Native control inspector"},tab("controls"));
+  rail.append(controlPanel);
+ }
  function sync(){for(const paint of painters)paint();}
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:textSpecific,scaleHost}));

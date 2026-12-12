@@ -131,14 +131,30 @@ export function mountColorPopover({trigger,read,write,label="Color",signal}){
  bindCanvasRanges(pop);refresh();return {refresh,dispose(){close();pop.remove();}};
 }
 
+// Each layout glyph uses the same square footprint and corner treatment.
+export function gridLayoutGlyph(n){
+ if(!GRID_COUNTS.includes(n))throw RangeError("Unsupported specimen layout");
+ const gap=2.4,side=(18-(n-1)*gap)/n,radius=Math.min(2.5,side*.19);
+ return '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">'+Array.from({length:n*n},(_,i)=>'<rect x="'+(3+(i%n)*(side+gap))+'" y="'+(3+Math.floor(i/n)*(side+gap))+'" width="'+side+'" height="'+side+'" rx="'+radius+'"/>').join("")+'</svg>';
+}
+export function mountGridChoices(host,read,write){
+ const grid=el("div",{className:"canvas-grid-segments",role:"group",ariaLabel:"Specimen layout"});
+ const buttons=GRID_COUNTS.map(n=>{
+  const b=el("button",{type:"button",ariaLabel:n===1?"Single object":n+" by "+n+" layout"});
+  b.innerHTML=gridLayoutGlyph(n);b.dataset.grid=String(n);b.dataset.studioTooltipDisabled="";
+  b.onclick=()=>{write(n);sync();};grid.append(b);return b;
+ });
+ host.append(grid);
+ function sync(){buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(GRID_COUNTS[i]===Number(read()))));}
+ sync();return sync;
+}
 export function mountCanvasControls({read,write,textHost,scaleHost}){
  const lifetime=new AbortController();
  const family=el("select",{ariaLabel:"Font family"});for(const font of FONT_FAMILIES)family.append(el("option",{value:font,textContent:font}));
  const familyField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font family"}),family);
  const toolbar=el("section",{id:"canvas-text-panel",className:"canvas-control-panel",ariaLabel:"Canvas text controls"});
  const size=el("input",{type:"number",min:"8",max:"240",step:"1",ariaLabel:"Font size (px)"});size.dataset.materialKey="size";
- const grid=el("div",{className:"canvas-grid-segments",role:"group",ariaLabel:"Specimen layout"});
- const gridButtons=GRID_COUNTS.map(n=>{const b=el("button",{type:"button",textContent:n===1?"1":n+"×"+n});b.dataset.grid=String(n);b.dataset.studioTooltipDisabled="";b.onclick=()=>{write("fields","grid",n);sync();};grid.append(b);return b;});
+
  const styles=el("section",{id:"canvas-format-panel",className:"canvas-control-panel",ariaLabel:"Text formatting"});
  const formatButtons=["bold","italic","underline"].map(k=>{const b=iconButton(k,k[0].toUpperCase()+k.slice(1));b.onclick=()=>{write("fields",k,!read().fields[k]);sync();};styles.append(b);return b;});
  const vertical=el("section",{id:"canvas-scale-panel",className:"canvas-control-panel",ariaLabel:"Scale"}),weightPanel=el("section",{id:"canvas-weight-panel",className:"canvas-control-panel",ariaLabel:"Weight"});
@@ -157,16 +173,16 @@ export function mountCanvasControls({read,write,textHost,scaleHost}){
  const tintPopover=mountColorPopover({trigger:bottomTrigger,label:"Tint and color",signal:lifetime.signal,read:()=>{const t=read().tint;return {kind:"tint",first:t.hex,...t};},write:patch=>{for(const [k,v] of Object.entries(patch))write("tint",k==="first"?"hex":k,v);if(!Object.hasOwn(patch,"enabled"))write("tint","enabled",true);sync();}});
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.append(styles);
- scaleHost.append(vertical);textHost.append(weightPanel,familyField);
- const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"})),gridField=el("div",{className:"canvas-inspector-field"},el("span",{textContent:"Layout"}));
- sizeField.append(size);gridField.append(grid);mobileDetails.append(sizeField,gridField);
+ scaleHost.append(vertical);const syncGrid=mountGridChoices(scaleHost,()=>read().fields.grid,n=>write("fields","grid",n));textHost.append(weightPanel,familyField);
+ const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"}));
+ sizeField.append(size);mobileDetails.append(sizeField);
  textHost.prepend(toolbar,mobileDetails);
  function sync(){
   const m=read(),f=m.fields,t=m.tint,rgb=parseHex(t.hex)||[255,255,255];
   bottomSwatch.firstElementChild.style.background=t.dual?"linear-gradient("+((t.angle+90)%360)+"deg,"+t.hex+","+t.second+")":t.hex;bottomSwatch.setAttribute("aria-pressed",String(t.enabled));bottomPicker.value=hex(rgb);
   family.value=f.font;
   if(document.activeElement!==size)size.value=f.size;
-  gridButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(GRID_COUNTS[i]===Number(f.grid))));
+  syncGrid();
   formatButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(Boolean(f[["bold","italic","underline"][i]]))));
   scale.input.value=f.scale;if(document.activeElement!==scale.editor)scale.editor.value=Number(f.scale).toFixed(2);
   const wi=FONT_WEIGHTS.indexOf(Number(f.weight));weight.input.value=wi<0?6:wi;weight.editor.value=String(f.weight);tintPopover.refresh();

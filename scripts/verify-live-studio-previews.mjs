@@ -465,8 +465,8 @@ try{
     await evalJS('Array.from('+activePicker+'.querySelectorAll("button")).find(n=>n.textContent==="Single").click();'+activePicker+'.querySelector(\'button[aria-label="Close color selector"]\').click()');
     await until('window.__dashboardWebGPU?.studioProjectsClock?.tintGradient?.enabled===false',"Single tint restores original material path");
 
-    const railPaint=await evalJS('(()=>{const rail=document.getElementById("canvas-tool-rail"),style=getComputedStyle(rail);return {background:style.backgroundColor,border:style.borderTopColor,borderWidth:style.borderTopWidth,groups:[...rail.querySelectorAll(".mosaic-simple-tabs,.canvas-secondary-tools")].map(n=>getComputedStyle(n).backgroundColor)}})()');
-    assert.deepEqual(railPaint,{background:"rgba(0, 0, 0, 0)",border:"rgba(0, 0, 0, 0)",borderWidth:"1px",groups:["rgb(39, 39, 42)","rgb(39, 39, 42)"]},"Invisible layout-only rail; keep both group surfaces and the existing inset");
+    const railPaint=await evalJS('(()=>{const rail=document.getElementById("canvas-tool-rail"),style=getComputedStyle(rail);return {background:style.backgroundColor,border:style.borderTopColor,borderWidth:style.borderTopWidth,groups:[...rail.querySelectorAll(".mosaic-simple-tabs,.canvas-independent-controls,.canvas-secondary-tools")].map(n=>getComputedStyle(n).backgroundColor)}})()');
+    assert.deepEqual(railPaint,{background:"rgba(0, 0, 0, 0)",border:"rgba(0, 0, 0, 0)",borderWidth:"1px",groups:["rgb(39, 39, 42)","rgb(39, 39, 42)","rgb(39, 39, 42)"]},"Invisible outer rail; three independent group surfaces");
     const rail=await evalJS('Array.from(document.querySelectorAll("#canvas-tool-rail button"),n=>n.getAttribute("aria-keyshortcuts"))');
     assert.deepEqual(rail.slice(0,9),Array.from({length:9},(_,i)=>"Meta+Shift+"+(i+1)));
     p=await point("#canvas-tool-rail button");await mouse("mouseMoved",p.x,p.y);
@@ -478,6 +478,8 @@ try{
     await until('document.getElementById("studio-mosaic-drawer").dataset.section==="text"',"Cmd Shift 2 selects Shape");
     assert.ok(await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),before=d.dataset.section;const event=new KeyboardEvent("keydown",{key:"@",code:"Digit2",ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true});window.dispatchEvent(event);return !event.defaultPrevented&&d.dataset.section===before})()'),"Former Control shortcut is inactive");
 
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
+    await until('document.querySelector(".canvas-style-scale .canvas-grid-segments button")?.getClientRects().length>0',"Style scale and layout visible");
     // Grid values are self-labeling; no delegated hover/focus tooltip.
     for(const n of [1,2,3]){
       const selector='.canvas-grid-segments button[data-grid="'+n+'"]';
@@ -635,7 +637,7 @@ try{
     await evalJS('(()=>{for(const n of document.querySelectorAll("#studio-preview-sidebar nav a[href^=\\\"/\\\"]"))n.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}));})()');
     await pause(200);
     assert.ok(await evalJS('!document.getElementById("studio-tooltip").hasAttribute("data-visible")'),"Sidebar navigation has no tooltip");
-    assert.ok(await evalJS('(()=>{const f=document.querySelector("select[aria-label=\\\"Font family\\\"]"),s=document.getElementById("canvas-scale-panel"),l=document.querySelector("[aria-label=\\\"Specimen layout\\\"]");return f.closest("label")===document.getElementById("canvas-weight-panel").nextElementSibling&&l.parentElement.firstElementChild.textContent==="Layout"&&s.closest(".canvas-shape-scale").nextElementSibling.matches("hr");})()'),"Typography ends with Scale, Weight, Font family");
+    assert.ok(await evalJS('(()=>{const f=document.querySelector("select[aria-label=\\\"Font family\\\"]"),s=document.getElementById("canvas-scale-panel"),l=document.querySelector("[aria-label=\\\"Specimen layout\\\"]"),row=s.parentElement;return f.closest("label")===document.getElementById("canvas-weight-panel").nextElementSibling&&row.classList.contains("canvas-style-scale")&&row.parentElement.closest("[data-section=tint]")&&l===s.nextElementSibling&&[...l.querySelectorAll("button")].every(b=>b.textContent===""&&b.querySelectorAll("svg rect").length===Number(b.dataset.grid)**2&&[...b.querySelectorAll("rect")].every(r=>+r.getAttribute("rx")>0&&r.getAttribute("width")===r.getAttribute("height")));})()'),"Scale and label-free filled layout icons share Style; typography ends with Weight and Font family");
 
     await until('window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("specimen")',"Canvas direct library glass");
     // Verify the actual persistent renderer receives every captured material
@@ -703,7 +705,8 @@ try{
     await evalJS('document.getElementById("studio-preview-collapse").click()');
     await until('!document.getElementById("studio-preview-toggle").hidden',"Canvas sidebar collapse");
     await until('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().right<=innerWidth&&document.getElementById("studio-mosaic-drawer").getBoundingClientRect().left>innerWidth/2',"right-side inspector");
-    assert.equal(await evalJS('document.querySelectorAll("#canvas-tool-rail .mosaic-simple-tabs button").length'),6);
+    assert.deepEqual(await evalJS('Array.from(document.querySelector("#canvas-tool-rail .mosaic-simple-tabs").children,n=>n.dataset.section||n.tagName)'),["tint","text","adaptive","HR","optics","backdrop"]);
+    assert.deepEqual(await evalJS('Array.from(document.querySelector("#canvas-tool-rail .canvas-independent-controls").children,n=>n.dataset.section)'),["controls"]);
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),1);
     // Adaptive graph is a direct editor for the same five material lanes.
     assert.equal(await evalJS('!!document.querySelector(".mosaic-description,.mosaic-study-receipt")'),false);
@@ -750,9 +753,10 @@ try{
     await until('document.activeElement?.classList.contains("canvas-inline-text-editor")',"Inline specimen editing");
     await evalJS('document.activeElement.select()');await cmd("Input.insertText",{text:"Optics"});await evalJS('document.activeElement.blur()');
     await until('document.querySelector("[data-canvas-specimen]").textContent==="Optics"',"Standalone specimen text applied");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
     for(const [grid,count] of [[2,4],[3,9],[1,1]]){
       // Select by its semantic grid value; the four DOM controls remain stable.
-      await evalJS('Array.from(document.querySelectorAll(".canvas-mobile-details button[data-grid]")).find(b=>Number(b.dataset.grid)==='+grid+').click()');
+      await evalJS('Array.from(document.querySelectorAll(".canvas-style-scale button[data-grid]")).find(b=>Number(b.dataset.grid)==='+grid+').click()');
       await until('document.querySelector("[data-canvas-specimen]").children.length==='+count,"Canvas grid "+grid);
       assert.ok(await evalJS('[...document.querySelector("[data-canvas-specimen]").children].every(e=>e.textContent==="Optics")'));
       if(grid>1){
@@ -760,6 +764,7 @@ try{
         assert.deepEqual(geometry,{rows:grid,columns:grid});
       }
     }
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
     await evalJS('document.querySelector("#canvas-format-panel button[aria-label=Italic]").click();document.querySelector("#canvas-format-panel button[aria-label=Underline]").click();document.querySelector("#canvas-format-panel button[aria-label=Bold]").click()');
     await until('(()=>{const n=document.querySelector("[data-canvas-specimen]"),s=getComputedStyle(n);return s.fontStyle==="italic"&&s.textDecorationLine==="underline"&&Number(s.fontWeight)>=700})()',"Canvas typography controls");
     await evalJS('(()=>{const n=document.querySelector(".canvas-inspector-field select");n.value="Arial";n.dispatchEvent(new Event("change"))})()');
@@ -967,9 +972,9 @@ try{
     await dragCanvasRange('.mosaic-simple-page[data-section=optics] input[aria-label=Intensity]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.intensity>1.4');
     await evalJS('(()=>{const b=document.querySelector(".mosaic-simple-page[data-section=optics] input[aria-label=Refraction]");if(!b.getClientRects().length){const n=document.querySelector(".canvas-control-pages button[aria-label=\\\"Next control page\\\"]");if(!n.disabled)n.click();}})()');await pause(80);
     await dragCanvasRange('.mosaic-simple-page[data-section=optics] input[aria-label=Refraction]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.refractionStrength>2');
-    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');await pause(80);
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');await pause(80);
     await dragCanvasRange('#canvas-scale-panel input[aria-label=Scale]','Number(document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value)>2');
-    assert.ok(await evalJS('Array.from(document.querySelectorAll(".canvas-mobile-details [data-grid]")).some(n=>n.dataset.grid==="3")'),"Mobile grid remains accessible in typography");
+    assert.ok(await evalJS('Array.from(document.querySelectorAll(".canvas-style-scale [data-grid]")).some(n=>n.dataset.grid==="3")'),"Mobile grid remains accessible in typography");
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
     console.log("PASS: real touch slider drags, inspector typography layout and all six backdrop choices preserve geometry at three widths");
