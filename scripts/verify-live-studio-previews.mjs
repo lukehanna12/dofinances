@@ -664,6 +664,25 @@ try{
     await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value=clock]").click();document.querySelector("[data-shape-choice=text]").click()');
     await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag===2&&window.__dashboardWebGPU?.studioProjectsClock&&document.querySelector("[data-canvas-specimen]").hasAttribute("data-glass-text-ready")',"Restore original clock material");
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
+    // Exercise independent material and shape selection in the actual GPU route.
+    const specimen='document.querySelector("[data-canvas-specimen]")';
+    const shapes=await evalJS('Array.from(document.querySelectorAll("[data-shape-choice]"),n=>n.dataset.shapeChoice)');
+    assert.deepEqual(shapes,["text","rectangle","circle","capsule","capsule-circular","continuous","circular","uneven-continuous","uneven-circular","equalUneven","triangle"]);
+    for(const kind of shapes){
+      await evalJS('document.querySelector("[data-shape-choice='+kind+']").click()');
+      await until(specimen+'.dataset.canvasShape==='+JSON.stringify(kind)+'&&window.__dashboardWebGPU?.themesLP26?.canvasGeometry?.shape==='+JSON.stringify(kind)+'&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible===true',"Clock renders "+kind);
+      assert.equal(await evalJS('document.querySelectorAll("[data-shape-choice][aria-pressed=true]").length'),1);
+      if(kind!=="text")assert.ok(await evalJS(specimen+'.dataset.canvasShapePath?.length>8'),"Native outline ready");
+    }
+    await evalJS('document.querySelector("[data-shape-choice=text]").click()');
+    for(const style of ["identity","widget","dock","window","notification","clear","regular"]){
+      await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value='+style+']").click()');
+      await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.style==='+JSON.stringify(style)+'&&window.__dashboardWebGPU?.themesLP26?.canvasGeometry?.shape==="text"&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible===true',"Text renders "+style);
+      assert.equal(await evalJS('document.querySelectorAll("[data-glass-choice=style][aria-pressed=true]").length'),1);
+      if(style!=="regular")assert.ok(await evalJS('window.__dashboardWebGPU.themesLP26.canvasMaterial.tag>=3&&window.__dashboardWebGPU.themesLP26.canvasMaterial.tag<=6'),"Temporary style uses Clear binding");
+    }
+    await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value=clock]").click()');
+    await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag===2',"Restore clock after shape coverage checks");
     console.log("PASS: all eight package window material states and original clock glass");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),0);
     assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker"],"Redundant pure colors removed from Canvas backdrop choices");

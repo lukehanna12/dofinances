@@ -180,7 +180,7 @@ export function mountCanvasLab(){
   nativePath=m.nativePublicPath;
   if(typeof nativePath!=="function")throw Error("LP26 public Path producer unavailable");
   for(const {svg,kind} of shapeIcons)if(kind!=="text"){
-   const q={...defaultCanvasShape(kind),width:36,height:kind==="circle"?36:24,radius:8,tl:10,tr:3,br:9,bl:2};
+   const q={...defaultCanvasShape(kind),width:36,height:kind==="circle"?36:kind.startsWith("capsule")?16:24,radius:8,tl:10,tr:3,br:9,bl:2};
    const path=svg.querySelector("path");path.setAttribute("d",canvasShapePath(nativePath,q));
   }
   apply(true);
@@ -201,7 +201,7 @@ export function mountCanvasLab(){
   else {
    const [width,height]=canvasShapeSize(shape);
    specimen.style.setProperty("--canvas-shape-width",width+"px");specimen.style.setProperty("--canvas-shape-height",height+"px");
-   if(nativePath&&shapeChanged||nativePath&&!specimen.dataset.canvasShapePath)specimen.dataset.canvasShapePath=canvasShapePath(nativePath,shape);
+   if(nativePath&&(shapeChanged||!specimen.dataset.canvasShapePath))specimen.dataset.canvasShapePath=canvasShapePath(nativePath,shape);
   }
   lastGlassStyle=model.glass.style;lastShape=shapeKey;
   const grid=GRID_COUNTS.includes(Number(v.fields.grid))?Number(v.fields.grid):1;
@@ -447,14 +447,14 @@ export function mountCanvasLab(){
  const shapeRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Shape"});
  const shapeButtons=CANVAS_SHAPES.map(([kind,label])=>{
   const b=choice(label,kind==="text"?'<path d="M5 6h14M12 6v13M9 19h6"/>':'<path d=""/>');
-  b.dataset.shapeChoice=kind;
-  if(kind!=="text"){const svg=b.querySelector("svg");svg.setAttribute("viewBox","-3 -3 42 42");shapeIcons.push({svg,kind});}
+  b.dataset.shapeChoice=kind;b.setAttribute("aria-label",({capsule:"Continuous capsule","capsule-circular":"Circular capsule",continuous:"Continuous rounded rectangle",circular:"Circular rounded rectangle","uneven-continuous":"Continuous uneven rounded rectangle","uneven-circular":"Circular uneven rounded rectangle",equalUneven:"Equal-radius uneven rounded rectangle"})[kind]||label);b.title=b.getAttribute("aria-label");
+  if(kind!=="text"){const svg=b.querySelector("svg");svg.setAttribute("viewBox",kind==="circle"?"-3 -3 42 42":kind.startsWith("capsule")?"-3 -13 42 42":"-3 -9 42 42");shapeIcons.push({svg,kind});}
   b.onclick=()=>{if(model.shape.kind!==kind){model.shape=defaultCanvasShape(kind);sync();showPages();commit();}};return b;
  });
  for(let i=0;i<shapeButtons.length;i+=4)shapeRows.append(el("div",{className:"canvas-choice-row canvas-shape-row"},...shapeButtons.slice(i,i+4)));
  text.append(shapeRows);
  const scaleHost=el("div",{className:"canvas-shape-scale"});scaleHost.dataset.canvasPersistent="";
- text.append(scaleHost,el("hr",{className:"canvas-shape-divider"}));
+ const divider=el("hr",{className:"canvas-shape-divider"});divider.dataset.canvasPersistent="";text.append(scaleHost,divider);
  const textSpecific=el("div",{id:"canvas-text-specific"}),shapeSpecific=el("div",{id:"canvas-shape-specific"});
  text.append(textSpecific,shapeSpecific);
  const shapeControls=[];

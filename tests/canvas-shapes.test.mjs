@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {CANVAS_STYLES,CANVAS_SHAPES,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "../studio/previews/canvas-shapes.js";
+import {canvasGlassTag} from "../studio/previews/mosaic-lab.js";
+test("Canvas shape and material selections are independent and old specimens migrate",()=>{
+ assert.equal(CANVAS_STYLES.length,8);
+ assert.equal(CANVAS_SHAPES.length,11);
+ assert.equal(normalizeCanvasShape(undefined,"clear").kind,"capsule-circular");
+ assert.equal(normalizeCanvasShape(undefined,"clock").kind,"text");
+ assert.equal(normalizeCanvasShape({kind:"triangle",width:120},"regular").kind,"triangle");
+ assert.deepEqual(canvasShapeSize({...defaultCanvasShape("circle"),width:80,height:160}),[80,80]);
+ assert.equal(isCapturedCapsule(defaultCanvasShape("capsule-circular"),"clock"),false);
+ assert.equal(isCapturedCapsule(defaultCanvasShape("capsule-circular"),"clear"),true);
+ assert.equal(canvasShapePath(()=>{throw Error("No path for text");},defaultCanvasShape("text")),"");
+ assert.equal(canvasShapePath(()=>{throw Error("Triangle uses explicit path");},defaultCanvasShape("triangle")),"M120 0 L240 120 L0 120 Z");
+ let args;const api=(...a)=>{args=a;return [{kind:0,points:[[0,0]]},{kind:4,points:[]}]};
+ canvasShapePath(api,defaultCanvasShape("equalUneven"));assert.deepEqual(args,["uneven-continuous",[0,0,240,120],[24,24,24,24]]);
+ canvasShapePath(api,defaultCanvasShape("uneven-circular"));assert.deepEqual(args,["uneven-circular",[0,0,240,120],[36,12,30,6]]);
+ for(const style of ["identity","widget","dock","window","notification"])for(const active of [false,true])for(const scheme of ["dark","light"])assert.equal(canvasGlassTag({style,active,scheme}),canvasGlassTag({style:"clear",active,scheme}));
+});

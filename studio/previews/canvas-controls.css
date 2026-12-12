@@ -1011,3 +1011,6 @@ body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-text-specific,#canv
 body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-text-specific,#canvas-shape-specific)[hidden]{display:none!important}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-weight-panel{position:static;transform:none;width:100%;padding:0;border:0;background:transparent}
 #studio-mosaic-lab[data-paginated=true] :is(.canvas-choice-rows,#canvas-text-specific,#canvas-shape-specific):not(:has([data-canvas-page-item]:not([data-canvas-page-hidden]))){display:none!important}
+
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-toggles .canvas-choice{display:grid;place-items:center;padding:0}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row .canvas-choice svg{overflow:visible}
