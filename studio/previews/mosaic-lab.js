@@ -565,12 +565,15 @@ export function mountCanvasLab(){
  const controls=group("controls","Controls");
  const controlRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Native control categories"});
  const selectControl=id=>{if(model.control!==id){model.control=id;sync();updateControlMode();deferPersistence();}};
- const controlButtons=CONTROL_CATEGORIES.map(c=>{
-  const b=choice(c.label,c.icon);b.dataset.controlChoice=c.id;
+ const controlButtons=[];
+ const controlTiles=CONTROL_CATEGORIES.map(c=>{
+  const b=choice(c.label,c.icon,false);b.dataset.controlChoice=c.id;
   b.querySelector("svg").setAttribute("stroke-width",String(CANVAS_ICON_STROKE));
-  b.onclick=()=>selectControl(selectControlCategory(model.control,c.id));return b;
+  b.onclick=()=>selectControl(selectControlCategory(model.control,c.id));controlButtons.push(b);
+  const caption=el("span",{className:"canvas-choice-label",textContent:c.label,ariaHidden:"true"});
+  return el("div",{className:"canvas-control-category"},b,caption);
  });
- controlRows.append(el("div",{className:"canvas-choice-row canvas-control-category-row"},...controlButtons));
+ controlRows.append(el("div",{className:"canvas-choice-row canvas-control-category-row"},...controlTiles));
  const controlDivider=el("hr",{className:"canvas-shape-divider canvas-control-divider"});
  const controlVariants=el("div",{id:"canvas-control-specific",role:"group",ariaLabel:"Control variant"});
  controls.append(controlRows,controlDivider,controlVariants);

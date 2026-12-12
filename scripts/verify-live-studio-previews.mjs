@@ -911,7 +911,7 @@ try{
     assert.deepEqual(categories,["button","segmented","slider","dropdown","toggle","command-menu"]);
     const categoryVariants=[["button",["button","clear-button","prominent-button"]],["segmented",["segmented","glass-segmented","toolbar-segmented"]],["slider",["slider"]],["dropdown",["dropdown"]],["toggle",["toggle","glass-toggle"]],["command-menu",["command-menu"]]];
     const preview='document.getElementById("canvas-native-control-preview")';
-    const controlGeometry='(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=[...document.querySelectorAll("[data-control-choice]")].map(n=>n.getBoundingClientRect()),v=document.getElementById("canvas-control-specific"),s=document.querySelector(".canvas-control-divider"),p=[...v.children].map(n=>n.getBoundingClientRect());return b.length===6&&b.every(r=>r.width>0&&Math.abs(r.top-b[0].top)<.5&&Math.abs(r.width-b[0].width)<.5)&&d.dataset.controlPages==="1"&&document.querySelector(".canvas-control-pages").hidden&&(v.hidden?s.hidden&&!p.length:!s.hidden&&s.getBoundingClientRect().top>=b[0].bottom&&p.every(r=>r.width>0&&Math.abs(r.top-p[0].top)<.5&&r.top>=s.getBoundingClientRect().bottom))})()';
+    const controlGeometry='(()=>{const d=document.getElementById("studio-mosaic-drawer"),nodes=[...document.querySelectorAll("[data-control-choice]")],b=nodes.map(n=>n.getBoundingClientRect()),labels=nodes.map(n=>n.nextElementSibling),v=document.getElementById("canvas-control-specific"),s=document.querySelector(".canvas-control-divider"),p=[...v.children].map(n=>n.getBoundingClientRect()),center=r=>r.x+r.width/2;return b.length===6&&b.every((r,i)=>{const n=nodes[i],l=labels[i],t=l?.getBoundingClientRect(),g=n.querySelector("svg")?.getBoundingClientRect();return r.width>0&&Math.abs(r.width-b[0].width)<.5&&Math.abs(r.height-b[0].height)<.5&&Math.abs(r.top-b[i<3?0:3].top)<.5&&Math.abs(center(r)-center(b[i%3]))<.5&&n.children.length===1&&!n.textContent&&l?.classList.contains("canvas-choice-label")&&l.textContent===n.getAttribute("aria-label")&&t.top>=r.bottom&&Math.abs(center(t)-center(r))<.5&&g&&Math.abs(center(g)-center(r))<.5&&Math.abs(g.y+g.height/2-r.y-r.height/2)<.5&&getComputedStyle(l).color===getComputedStyle(n).color})&&b[3].top>Math.max(...labels.slice(0,3).map(n=>n.getBoundingClientRect().bottom))&&d.dataset.controlPages==="1"&&document.querySelector(".canvas-control-pages").hidden&&(v.hidden?s.hidden&&!p.length:!s.hidden&&s.getBoundingClientRect().top>=Math.max(...labels.map(n=>n.getBoundingClientRect().bottom))&&p.every(r=>r.width>0&&Math.abs(r.top-p[0].top)<.5&&r.top>=s.getBoundingClientRect().bottom))})()';
     for(const [category,variants] of categoryVariants){
       await evalJS('document.querySelector("[data-control-choice='+category+']").click()');
       await until(controlGeometry,"Single-page control categories and variants "+category);
@@ -932,13 +932,13 @@ try{
       }
       }
     }
-    // The responsive inspector must fit all six categories in one strip.
+    // The responsive inspector must fit two aligned rows of three icon-only categories.
     for(const [width,height,mobile] of [[320,568,true],[390,844,true],[768,900,false],[844,390,true],[1280,844,false]]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
       await until("innerWidth==="+width+"&&innerHeight==="+height,"Control viewport");
       await evalJS('document.querySelector("[data-control-choice=button]").click()');
       await until(controlGeometry,"Compact control variants at "+width+"px");
-      assert.ok(await evalJS('(()=>{const r=document.querySelector(".canvas-control-category-row"),d=document.getElementById("studio-mosaic-drawer"),a=r.getBoundingClientRect(),b=d.getBoundingClientRect();return r.scrollWidth<=r.clientWidth+1&&a.left>=b.left&&a.right<=b.right+.5})()'),"Control category strip fits inspector");
+      assert.ok(await evalJS('(()=>{const r=document.querySelector(".canvas-control-category-row"),d=document.getElementById("studio-mosaic-drawer"),a=r.getBoundingClientRect(),b=d.getBoundingClientRect();return r.scrollWidth<=r.clientWidth+1&&a.left>=b.left&&a.right<=b.right+.5})()'),"Control category grid fits inspector");
     }
     assert.equal(await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)'),originalSpecimen);
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');

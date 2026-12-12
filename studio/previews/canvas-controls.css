@@ -1346,15 +1346,19 @@ body[data-studio-canvas=true] #canvas-view-tools #canvas-bottom-tint .canvas-pic
  body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel input[type=range]{height:36px;min-height:36px}
 }
 
-/* Controls: the same compact one-page category/variant hierarchy as Shape.
-   Every category uses an equal cell; variants are a single segmented row. */
-body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row.canvas-control-category-row{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category-row button.canvas-choice{aspect-ratio:auto;height:44px;max-width:none;min-width:0;padding:2px;gap:3px}
-body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category-row .canvas-choice-label{font-size:9px;line-height:1.05;overflow-wrap:normal}
+/* Controls: six icon-only tiles, in two aligned rows, with external captions.
+   Keep the category grid and contextual variants on a single inspector page. */
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row.canvas-control-category-row{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:8px;row-gap:8px}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category{display:grid;grid-template-rows:auto auto;justify-items:center;align-items:start;gap:3px;min-width:0;color:var(--canvas-muted)}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category>button.canvas-choice{display:grid;place-items:center;aspect-ratio:auto;width:100%;height:44px;max-width:72px;min-width:0;padding:3px;gap:0}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category>button.canvas-choice>svg{display:block;width:24px;height:24px;max-height:100%;margin:0}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category .canvas-choice-label{font-size:9px;line-height:1.2;font-weight:500;text-align:center;white-space:nowrap}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category:has(>button:hover){color:var(--canvas-ink)}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category:has(>button[aria-pressed=true]){color:#fff}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-control-specific{display:flex;align-items:center;gap:3px;padding:3px;background:var(--canvas-tab);border-radius:6px;min-width:0}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-control-specific button{flex:1 1 0;min-width:0;min-height:28px;padding:3px 4px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--canvas-muted);font:500 11px/1.1 system-ui,sans-serif;white-space:nowrap}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-control-specific button:hover{background:#3f3f46;color:var(--canvas-ink)}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-control-specific button[aria-pressed=true]{background:#515158;color:#fff;border-color:rgba(0,0,0,.1)}
 body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-control-specific,.canvas-control-divider)[hidden]{display:none!important}
 @media(pointer:coarse){body[data-studio-canvas=true] #studio-mosaic-lab #canvas-control-specific button{min-height:36px}}
-@media(max-width:350px){body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row.canvas-control-category-row{gap:3px}body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-category-row .canvas-choice-label{font-size:8px}}
+@media(max-width:350px){body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row.canvas-control-category-row{column-gap:4px;row-gap:6px}}
