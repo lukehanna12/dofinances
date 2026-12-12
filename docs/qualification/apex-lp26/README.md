@@ -145,3 +145,61 @@ The registry latest-qualified tag was reverified before this pass; q.367 is unch
 - Additional native rail read batching and redundant artwork-style-write elimination: desktop 10/10 matched DOM snapshots; phone final section navigation stored 327 instead of 326 despite matching visible scroll position. The subsequent attempted smooth-scroll settle change produced three stale stored positions. Both variants are rejected; no relaxed history equivalence or visual qualification claim.
 
 All 336 new timing samples (288 startup-only, 48 standard) completed without execution failures. The package pin remains the same, but these distinct host artifacts cannot be combined for a release decision. All 208 archived compressed and uncompressed receipt digests verified. Repository check: 917 tests, 916 pass, zero fail, one skip. Full single-artifact all-screen performance, transition, early-return, dynamic optical and physical-device qualification remain incomplete. No production promotion or Studio/authenticated-app changes.
+
+### q.367 consolidation — December 11, 2026, pass 4
+
+Six immutable experimental trees (exact parent/child hashes and per-file patches in
+`q367-consolidation-experiments/index.json`) were evaluated on native Apple M2 WebGPU.
+No candidate passed the existing promotion gate. The package was the previously
+registry-verified q.367 pin; its installed 24 browser files were revalidated.
+
+- Combined-pass: 72 phone samples, no execution failures. Rejected because the
+  direct-source early-return path has a previously observed Home intermediate
+  byte mismatch. Do not promote this path.
+- Safe-lazy-route: 48 phone samples. Kept the hybrid Home pipeline resident,
+  deferred optional direct-route specialization and auth cache until ready,
+  invalidated retained snapshots/rebound when switching. Removed redundant
+  gallery scroll retention copies and memoized exact shape geometry. CPU proof:
+  12,288 cases, 1,966,080 compared bytes, zero differences. Initial shared
+  fallback and early-route transitions have not been independently proven.
+- Shared-final-pilot: four baseline samples and two candidate initialization
+  failures (kernel capture before initialization). Aborted. Corrected in
+  shared-final-fixed; the first few measurements in the corrected pilot overlapped
+  a leftover isolated Chrome process from the aborted test. That process was
+  terminated; the entire 60-sample corrected pilot remains diagnostic only.
+  It avoids default catalog loading for the pinned 15-asset catalog rejected by
+  the 16-asset continuous loader; explicit continuous diagnostics remain.
+  Shared hybrid compilation saves route specialization overhead. On phone sign-in,
+  cold GPU time/frame 9.111 -> 6.299 ms, interaction P95 82.4 -> 52.0 ms.
+  Phone sign-up cold GPU time/frame 5.915 -> 2.281 ms but P95 45.3 -> 81.1 ms.
+  Independent reference proofs on this exact tree: 24 frames each for sign-in,
+  idle sign-up, gallery hover retention, 808,704,000 bytes, zero differences.
+  Reverse stationary reference diagnostic: all 38 route/profile combinations
+  pass, 1,566,519,080 bytes, zero differences. The reverse test starts in the
+  actual shared kernel rather than switching from a general boot; it does not
+  qualify the optimized mip batching operation or replace the forward gate.
+- Lean-direct: 24 phone samples. Restores lean direct WGSL without the
+  detail-only opaque-artwork branch. Six gallery scroll actions: 12 -> 6
+  rendered frames, cold total GPU 81.764 -> 54.061 ms, warm 77.773 -> 61.539 ms;
+  cold P95 183.9 -> 137.1 ms, warm 144.1 -> 140.3 ms. But cold GPU/frame
+  6.612 -> 9.010 ms and warm 5.983 -> 10.256 ms. Reject.
+- Gallery-specialized: 12 phone samples. Corrected glyph binding sample type,
+  lazily compiled ordinary-material specialization only for gallery, kept
+  hybrid elsewhere. Cold GPU/frame 8.959 -> 10.035 ms, warm 7.866 -> 9.668 ms.
+  No release-quality activation or optical proof; reject.
+- Tokenless verify/reset: unchanged document trees (recursive byte comparison).
+  Initial document startup test incorrectly appended a renderer diagnostic
+  query that these documents canonicalize away; aborted and fixed benchmark
+  to avoid glass-only query parameters on document routes. Corrected test:
+  48 startup samples on both profiles, zero execution failures. These are
+  startup-only observations, not GPU proofs.
+
+There are 216 successful glass timing observations across five distinct
+experimental artifacts, plus 48 corrected document startup observations.
+The aborted receipts are retained separately. No pooling of distinct artifacts,
+no admission threshold changes. Per-artifact reports show safe-lazy 24 core/27
+extended regressions, shared-fixed 31/28, lean-direct 10/15,
+gallery-specialized 6/9, on their measured cells only. All four reports reject
+admission. Complete matched all-route timing, independent dynamic coverage and
+the full directed transition matrix on one passing artifact remain outstanding.
+Production main, Studio and the authenticated application were not changed.

@@ -1,0 +1,18 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -609,6 +609,7 @@
+   // visitor onto a less faithful CSS renderer. The original WebGPU program
+   // is still available on the very same device, before any scene is shown.
+   const wantsLinkedOptics=()=>rendererProfile.requiresLinkedOptics(document.body,location.pathname,window.__dofPublicRouter?.state);
++  const apexKernel=(new URLSearchParams(location.search).get("apex-lp26-kernel")||"rgb-hybrid-cache");
+   let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null;
+   let buildOptionalRoute=null,optionalRoutePending=null;
+   let buildOptionalJoint=null,optionalJointPending=null;
+@@ -999,7 +1000,6 @@
+   let retainedRoute=null,retainedRouteSnapshot=null,routeGlyphSharesDisplay=false,lastRetainedScroll=null;
+   const retainedStats={fullFrames:0,partialFrames:0,unchangedFrames:0,lastDirtyPixels:0};
+   const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";
+-  const apexKernel=(new URLSearchParams(location.search).get("apex-lp26-kernel")||"rgb-hybrid-cache");
+   const apexRetainVariant=["rgb-retain","rgb-clip-retain","rgb-joint-retain-card","rgb-joint-emission","rgb-joint-route-direct","rgb-hybrid","rgb-hybrid-cache","rgb-hybrid-stencil","rgb-hybrid-form"].includes(apexKernel);
+   let apexNativeClip=apexKernel==="rgb-clip-retain";
+   const apexClipProof=apexNativeClip&&new URLSearchParams(location.search).has("apex-clip-proof");

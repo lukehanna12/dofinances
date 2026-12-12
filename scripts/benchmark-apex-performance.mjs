@@ -150,7 +150,7 @@ async (route,profile,expected,presentation)=>{
  const a=window.__dashboardWebGPU,n=performance.getEntriesByType("navigation")[0],rs=performance.getEntriesByType("resource"),readyMs=performance.now();
  const compiled=b.pipelineCreations.filter(p=>!p.failed&&Number.isFinite(p.finished));
  const pipelineCompilation=compiled.length&&compiled.length===b.pipelineCreations.length?{count:compiled.length,spanMs:Math.max(...compiled.map(p=>p.finished))-Math.min(...compiled.map(p=>p.started)),entries:compiled}:null;
- return {documentIdentity:b.nonce,pipelineCompilation,readyMs,gpuReadyMs:b.gpuReady??readyMs,paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,resources:rs.length,resourceTransferBytes:rs.reduce((n,r)=>n+r.transferSize,0),resourceDecodedBytes:rs.reduce((n,r)=>n+r.decodedBodySize,0),startup:a.startupTimings,output:a.outputLattice,source:a.sourceLattice,optics:a.activeOptics,lp26:a.apexLP26??null,presentation,glassRenderer:a.glassRenderer,half:a.nativeHalfConversion,tiles:a.tiles,storage:a.streamStorage,optionalPipelineState:{routeFirst:a.apexRouteFirst??false,startupModule:a.apexLP26?.startupModule??null,homeReady:a.apexDeferredHomeReady??false,homeWaits:a.apexDeferredHomeWaits??0,jointReady:a.apexDeferredJointReady??false,jointError:a.apexDeferredJointError??null},errors:b.errors};
+ return {documentIdentity:b.nonce,pipelineCompilation,readyMs,gpuReadyMs:b.gpuReady??readyMs,paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,resources:rs.length,resourceTransferBytes:rs.reduce((n,r)=>n+r.transferSize,0),resourceDecodedBytes:rs.reduce((n,r)=>n+r.decodedBodySize,0),startup:a.startupTimings,output:a.outputLattice,source:a.sourceLattice,optics:a.activeOptics,lp26:a.apexLP26??null,presentation,glassRenderer:a.glassRenderer,half:a.nativeHalfConversion,tiles:a.tiles,storage:a.streamStorage,optionalPipelineState:{routeFirst:a.apexRouteFirst??false,startupModule:a.apexLP26?.startupModule??null,homeReady:a.apexDeferredHomeReady??false,homeWaits:a.apexDeferredHomeWaits??0,jointReady:a.apexDeferredJointReady??false,jointError:a.apexDeferredJointError??a.apexOptionalJointError??null,routeDeferred:a.apexOptionalRouteDeferred??false,routeReady:a.apexOptionalRouteReady??false,routeError:a.apexOptionalRouteError??null,jointDeferred:a.apexOptionalJointDeferred??false,optionalJointReady:a.apexOptionalJointReady??false},errors:b.errors};
 }
 `;
 const workloadCode=String.raw`
@@ -206,8 +206,8 @@ async (route,workload="standard")=>{
 `;
 export async function runOne(context,origin,route,profileName,trial,cache,expected){
  const {cmd,js}=context,p=profiles[profileName],presentation=process.env.APEX_PERF_PRESENTATION||"offscreen",target=new URL(origin+route.path);
- if(presentation==="offscreen"){target.searchParams.set("webgpu-offscreen-ci","1");target.searchParams.set("glass-source-proof","1");target.searchParams.set("mosaic-route-proof","1");}
- if(expected==="lp26"&&process.env.APEX_PERF_KERNEL)target.searchParams.set("apex-lp26-kernel",process.env.APEX_PERF_KERNEL);
+ if(route.kind!=="document"&&presentation==="offscreen"){target.searchParams.set("webgpu-offscreen-ci","1");target.searchParams.set("glass-source-proof","1");target.searchParams.set("mosaic-route-proof","1");}
+ if(route.kind!=="document"&&expected==="lp26"&&process.env.APEX_PERF_KERNEL)target.searchParams.set("apex-lp26-kernel",process.env.APEX_PERF_KERNEL);
  const url=target.href,prior=await js("window.__apexBench?.nonce??null");
  context.resetNetwork();
  const start=cache==="warm"?await cmd("Page.reload",{ignoreCache:false}):await cmd("Page.navigate",{url});assert.ok(!start.errorText,start.errorText);

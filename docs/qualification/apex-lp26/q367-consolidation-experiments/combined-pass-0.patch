@@ -1,0 +1,154 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -75,6 +75,15 @@
+ // scrollport remains real; its foreground is held in a sticky viewport and
+ // presented at the exact scroll offset of the submitted GPU frame.
+ let projectScrollSpacer=null,projectPresentedRoot=null,projectPresentedScroll=0;
++const rendererOwnedProjectStyles=new WeakMap();
++function rememberProjectStyleWrite(node,before){
++  if(!node)return;
++  const after=node.getAttribute("style");
++  if(after===before)return;
++  const entry=rendererOwnedProjectStyles.get(node);
++  if(entry?.after===before)entry.after=after;
++  else rendererOwnedProjectStyles.set(node,{before,after});
++}
+ const fixedProjectRoot=()=>authCanvasFixed()&&!authUsesCompositor()&&
+   document.body.dataset.authGpuScene==="ready"?
+     routeMount?.querySelector(".public-projects-root"):null;
+@@ -106,9 +115,21 @@
+   const y=Math.min(extent,Math.max(0,routeOutlet.scrollTop));
+   const offset=y+"px";
+   const changed=project.style.getPropertyValue("--project-presented-scroll")!==offset;
+-  if(changed)project.style.setProperty("--project-presented-scroll",offset);
++  if(changed){
++    const before=project.getAttribute("style");
++    project.style.setProperty("--project-presented-scroll",offset);
++    rememberProjectStyleWrite(project,before);
++  }
+   projectPresentedScroll=y;
+-  if(changed)routeOutlet.dispatchEvent(new Event("project-scroll-presented"));
++  if(changed){
++    const nav=project.querySelector(".project-detail-nav"),before=nav?.getAttribute("style");
++    routeOutlet.dispatchEvent(new Event("project-scroll-presented"));
++    // The route rail is a native DOM foreground, not an optical source.
++    // The synchronous route submission already samples all pane geometry
++    // after this event. Its progress/translation writes do not need a
++    // second identical GPU frame.
++    if(nav&&!nav.querySelector("[data-public-project-glass],[data-glass-text],[data-glass-source]"))rememberProjectStyleWrite(nav,before);
++  }
+ }
+ // Native (legacy rollback): the canvas scrolls with the document-sized card.
+ // Fixed (default): the very same WebGPU surface stays fixed to the
+@@ -1195,6 +1216,7 @@
+   }
+   // The material buffer is deliberately independent of route tags and tile
+   // animation. Both full-scene and pane-only submissions use it.
++  const regularMaterialCache=new WeakMap();
+   function syncMaterialProfiles(panes){
+     const nodes=[...trackTiles,...panes];
+     const scheme=tint.state.scheme;
+@@ -1233,9 +1255,14 @@
+             blurWord:profile.blurWord,activeRow:profile.row.map(v=>v/dpr),faceScope:profile.faceScope});
+         }
+       }else if(regular){
+-        const profile=resolveRegularMaterial({width:tileData[p+2]/dpr,
+-          height:tileData[p+3]/dpr,scale:dpr,scheme});
+-        const lanes=regularMaterialLanes(profile);
++        const width=tileData[p+2]/dpr,height=tileData[p+3]/dpr;
++        let cached=regularMaterialCache.get(node);
++        if(!cached||!Object.is(cached.width,width)||!Object.is(cached.height,height)||!Object.is(cached.scale,dpr)||cached.scheme!==scheme){
++          const profile=resolveRegularMaterial({width,height,scale:dpr,scheme});
++          cached={width,height,scale:dpr,scheme,profile,lanes:new Float32Array(regularMaterialLanes(profile))};
++          regularMaterialCache.set(node,cached);
++        }
++        const {profile,lanes}=cached;
+         for(let j=0;j<MATERIAL_FLOATS;j++){
+           const v=Math.fround(lanes[j]);
+           if(materialData[m+j]!==v){materialData[m+j]=v;changed=true;}
+@@ -1675,7 +1702,7 @@
+   function drawRouteLayer(pass,layer,underlay){
+     const pipeline=underlay?routeUnderlayPipeline():routePipeline();
+     const source=routeLayerSources.get(layer);
+-    const dissolved=index=>tileData[(tileCount+index)*TILE_FLOATS+19]>=1;
++    const dissolved=index=>{const p=(tileCount+index)*TILE_FLOATS;return tileData[p+19]>=1||tileData[p+18]<=0;};
+     let first=0;
+     while(first<activeRoutePaneCount){
+       const menu=Boolean(dropdownSlots[first]),view=paneDetailViews[first],slotLayer=routeLayerSlots[first]||0;
+@@ -1805,7 +1832,7 @@
+     return r>l&&b>top?[l,top,r-l,b-top]:null;
+   }
+   function compareDetailClip(encoder,clip){
+-    if(!detailClipProof||detailClipPending||detailClipFailed||detailClipReceipts.length>=24||!apexGeneralProofPipeline)return;
++    if(!detailClipProof||!window.__apexDetailClipProofArmed||detailClipPending||detailClipFailed||detailClipReceipts.length>=24||!apexGeneralProofPipeline)return;
+     detailClipPending=true;
+     const w=physicalWidth,h=physicalAuthHeight,stride=Math.ceil(w*4/256)*256,length=stride*h;
+     const full=rgba16Texture(device,w,h),groups=[];
+@@ -1824,11 +1851,11 @@
+     });
+     for(const [key,value] of saved)routeLayerSources.set(key,value);
+     for(const [i,t] of [a,b].entries())encoder.copyTextureToBuffer({texture:t},{buffer:read,offset:i*length,bytesPerRow:stride,rowsPerImage:h},[w,h,1]);
+-    const frame=audit.frameCount;
++    const frame=audit.frameCount,scroll=routeOutlet?.scrollTop??0,presented=projectPresentedScroll;
+     queueMicrotask(async()=>{try{
+       await read.mapAsync(GPUMapMode.READ);const d=new Uint8Array(read.getMappedRange());let differences=0,nonzero=0;
+       for(let y=0;y<h;y++)for(let x=0;x<w*4;x++){const i=y*stride+x;differences+=d[i]!==d[i+length];nonzero+=d[i]!==0;}
+-      detailClipReceipts.push({frame,bytes:w*h*4,differences,nonzero,clip,area:clip[2]*clip[3]/(w*h)});
++      detailClipReceipts.push({frame,scroll,presented,bytes:w*h*4,differences,nonzero,clip,area:clip[2]*clip[3]/(w*h)});
+       if(differences||!nonzero)detailClipFailed=true;
+     }catch(e){detailClipFailed=true;detailClipReceipts.push({error:String(e)});}
+     finally{read.destroy();a.destroy();b.destroy();full.destroy();detailClipPending=false;audit.apexDetailClipProof={reference:"general",failed:detailClipFailed,receipts:[...detailClipReceipts]};if(detailClipFailed)requestRender();}});
+@@ -2994,12 +3021,8 @@
+   }
+   function render(){
+     if(routeFirst&&homeOpticsNeeded()){
+-      // No use of the route-specialized module on a visible Home pane.
+-      // Continue presenting the actual route while the exact Home pair
+-      // becomes available; never substitute lower-fidelity optics.
+       prepareDeferredHome();
+-      audit.apexDeferredHomeWaits=(audit.apexDeferredHomeWaits||0)+1;
+-      return renderAuthOnly()||true;
++      audit.apexDirectHomeFrames=(audit.apexDirectHomeFrames||0)+1;
+     }
+     if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();
+     if(!optics.ensure())return false;
+@@ -3563,7 +3586,7 @@
+       !audit.resizePending&&authUniform[11]===0;
+   }
+   engine={rebuild,render,renderAuthOnly,flushResize,dispose,device,ensureOptics:optics.ensure,canReuseStaticAuthBackdrop};
+-  if(routeFirst&&homeOpticsNeeded())await prepareDeferredHome();
++  if(routeFirst&&homeOpticsNeeded())prepareDeferredHome();
+   audit.apexRouteFirst=routeFirst;
+   mark("submit-first-gpu-frame");
+   device.pushErrorScope("out-of-memory");
+@@ -3725,8 +3748,20 @@
+     // These two elements are renderer-owned. Their inline dimensions were
+     // already applied and sampled in the submitting frame. Observing their
+     // own writes used to cause one extra full glass frame per width change.
++    const owned=new Map();
++    for(const record of records){
++      if(record.type!=="attributes"||record.attributeName!=="style")continue;
++      const node=record.target,entry=rendererOwnedProjectStyles.get(node);
++      if(entry&&!owned.has(node))owned.set(node,{entry,first:record.oldValue});
++    }
++    // Check the whole before/after chain. An unrelated mutation to the
++    // same element must invalidate the exemption.
++    for(const [node,item] of owned){
++      rendererOwnedProjectStyles.delete(node);
++      item.safe=item.first===item.entry.before&&node.getAttribute("style")===item.entry.after;
++    }
+     if(records.every(record=>record.type==="attributes"&&record.attributeName==="style"&&
+-      (record.target===authCanvas||record.target===projectScrollSpacer))){
++      (record.target===authCanvas||record.target===projectScrollSpacer||owned.get(record.target)?.safe))){
+       audit.redundantInternalMutations=(audit.redundantInternalMutations||0)+1;
+       return;
+     }
+@@ -3734,7 +3769,7 @@
+   }):null;
+   if(routeOutlet)authObserver.observe(routeOutlet,{
+     childList:true,subtree:true,attributes:true,
+-    attributeFilter:["style","class","disabled","data-project-art-gpu-ready"]
++    attributeOldValue:true,attributeFilter:["style","class","disabled","data-project-art-gpu-ready"]
+   });
+   // Native scroll can be composited ahead of requestAnimationFrame. Submit
+   // the glass-only GPU pass immediately inside the real scroll event, using

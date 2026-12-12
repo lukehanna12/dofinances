@@ -1,0 +1,11 @@
+--- a/projects/index.html
++++ b/projects/index.html
+@@ -23,7 +23,7 @@
+       window.__dofGlassStartupDevice=deviceReady;
+       const base="/assets/home-dashboard/";
+       const sources=new Map();
+-      for(const name of ["dashboard-gpu-scene.wgsl","dashboard-gpu-mipmap.wgsl","studio-mosaic-glass.wgsl","continuous-icon-vectors.json","dashboard-glass-continuous.wgsl"]){
++      for(const name of ["dashboard-gpu-scene.wgsl","dashboard-gpu-mipmap.wgsl","studio-mosaic-glass.wgsl",...(new URLSearchParams(location.search).get("glass-renderer")==="continuous"?["continuous-icon-vectors.json","dashboard-glass-continuous.wgsl"]:[])]){
+         const path=base+name;
+         const pending=fetch(path,{credentials:"same-origin"}).then(response=>{
+           if(!response.ok)throw Error(name+" HTTP "+response.status);

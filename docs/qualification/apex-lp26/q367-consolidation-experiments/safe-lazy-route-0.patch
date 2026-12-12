@@ -1,0 +1,179 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -609,6 +609,10 @@
+   // is still available on the very same device, before any scene is shown.
+   const wantsLinkedOptics=()=>rendererProfile.requiresLinkedOptics(document.body,location.pathname,window.__dofPublicRouter?.state);
+   let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null;
++  let buildOptionalRoute=null,optionalRoutePending=null;
++  let buildOptionalJoint=null,optionalJointPending=null;
++  const explicitProof=new URLSearchParams(location.search).has("apex-general-reference");
++  const safeLazy=!OFFSCREEN_CI&&!explicitProof;
+   function apexSplitLayout(source,continuous){
+     if(continuous||!source.includes("override apexSimpleMaterial:bool"))return null;
+     const stages=GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT;
+@@ -737,8 +741,12 @@
+     primitive:{topology:"triangle-list"}
+   });
+   mark("validate-pipelines");
+-  const [jointGlassPipeline,jointCopyPipeline]=createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
+-  const routePair=createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
++  const deferJoint=safeLazy&&!candidate&&glassSource.includes("fn fsApexJointGlass(")&&document.body.dataset.directLogin==="true";
++  const [jointGlassPipeline,jointCopyPipeline]=deferJoint?[null,null]:createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
++  if(deferJoint)buildOptionalJoint=()=>Promise.all(createApexJointPair(modules[2],glassSource,glassBlend,false,splitLayout));
++  const deferRoute=safeLazy&&!candidate&&glassSource.includes("APEX_ROUTE_DIRECT_PIPELINE");
++  if(deferRoute)buildOptionalRoute=()=>createApexRoutePair(glassSource,false);
++  const routePair=deferRoute?Promise.resolve([null,null]):createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
+   const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline:routePair.then(p=>p[0]),routeDirectCompositePipeline:routePair.then(p=>p[1]),apexGeneralProofPipeline:generalProofPair.then(p=>p[0]),apexGeneralProofComposite:generalProofPair.then(p=>p[1]),apexStencilPipelines:createApexStencilPair(glassSource,!!candidate)};
+   const [resolved]=await Promise.all([Promise.all(Object.values(pending)),compilation,detailCompilation]);
+   result=Object.fromEntries(Object.keys(pending).map((key,i)=>[key,resolved[i]]));
+@@ -771,8 +779,30 @@
+   const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+   let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
++  function prepareOptionalRoute(){
++    if(!buildOptionalRoute||optionalRoutePending||stopped||audit.status!=="ready")return;
++    const build=buildOptionalRoute;buildOptionalRoute=null;
++    optionalRoutePending=build().then(([g,c])=>{
++      if(stopped)return;
++      if(!g||!c)throw Error("Missing exact route pair");
++      routeDirectPipeline=g;routeDirectCompositePipeline=c;
++      cacheSnapshot=null;retainedRouteSnapshot=null;
++      rebindGlassGroups();audit.apexOptionalRouteReady=true;requestRender();
++    }).catch(e=>{audit.apexOptionalRouteError=String(e);authCacheUnavailable=true;}).finally(()=>{optionalRoutePending=null;});
++  }
++  function prepareOptionalJoint(){
++    if(!buildOptionalJoint||optionalJointPending||stopped||audit.status!=="ready")return;
++    const build=buildOptionalJoint;buildOptionalJoint=null;
++    optionalJointPending=build().then(([g,c])=>{
++      if(stopped)return;
++      if(!g||!c)throw Error("Missing exact dual attachment pair");
++      jointGlassPipeline=g;jointCopyPipeline=c;
++      rebindGlassGroups();audit.apexOptionalJointReady=true;requestRender();
++    }).catch(e=>{audit.apexOptionalJointError=String(e);}).finally(()=>{optionalJointPending=null;});
++  }
+   function prepareAuthCache(){
+     if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
++    if(safeLazy&&(audit.status!=="ready"||!routeDirectPipeline||!canReuseStaticAuthBackdrop()))return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+       if(stopped)return;
+       if(!p)throw Error("Missing auth cache pipelines");
+@@ -901,6 +931,7 @@
+       return {glassPipeline:g,compositeGlassPipeline:c};
+     },activate:(pair,linked)=>{glassPipeline=pair.glassPipeline;compositeGlassPipeline=pair.compositeGlassPipeline;retainedRouteSnapshot=null;rebindGlassGroups();audit.activeOptics=linked?"lp26":"home";},wake:requestRender,fail:fallback});
+   audit.activeOptics=initialOpticsLinked?"lp26":"home";
++  audit.apexOptionalRouteDeferred=Boolean(buildOptionalRoute);audit.apexOptionalJointDeferred=Boolean(buildOptionalJoint);
+   const routeClearModule=device.createShaderModule({label:"Exact transparent retained-route clear",code:
+     "@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{let uv=vec2<f32>(f32((i<<1u)&2u),f32(i&2u));return vec4<f32>(uv.x*2.0-1.0,1.0-2.0*uv.y,0.0,1.0);}@fragment fn fs()->@location(0) vec4<f32>{return vec4<f32>(0.0);}"});
+   const routeClearPipeline=await device.createRenderPipelineAsync({label:"Transparent retained-route clear",layout:"auto",
+@@ -961,7 +992,7 @@
+   let dropdownSlots=[],dropdownCompositeFrames=0;
+   let routeSourceEntries=[],baseSourceEntries=[];
+   let routeLayerSlots=[],routeActiveLayers=[],routeLayerSources=new Map();
+-  let retainedRoute=null,retainedRouteSnapshot=null,routeGlyphSharesDisplay=false;
++  let retainedRoute=null,retainedRouteSnapshot=null,routeGlyphSharesDisplay=false,lastRetainedScroll=null;
+   const retainedStats={fullFrames:0,partialFrames:0,unchangedFrames:0,lastDirtyPixels:0};
+   const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";
+   const apexKernel=(new URLSearchParams(location.search).get("apex-lp26-kernel")||"rgb-hybrid-cache");
+@@ -1168,6 +1199,7 @@
+   }
+   // The material buffer is deliberately independent of route tags and tile
+   // animation. Both full-scene and pane-only submissions use it.
++  const regularMaterialCache=new WeakMap();
+   function syncMaterialProfiles(panes){
+     const nodes=[...trackTiles,...panes];
+     const scheme=tint.state.scheme;
+@@ -1206,9 +1238,14 @@
+             blurWord:profile.blurWord,activeRow:profile.row.map(v=>v/dpr),faceScope:profile.faceScope});
+         }
+       }else if(regular){
+-        const profile=resolveRegularMaterial({width:tileData[p+2]/dpr,
+-          height:tileData[p+3]/dpr,scale:dpr,scheme});
+-        const lanes=regularMaterialLanes(profile);
++        const width=tileData[p+2]/dpr,height=tileData[p+3]/dpr;
++        let cached=regularMaterialCache.get(node);
++        if(!cached||!Object.is(cached.width,width)||!Object.is(cached.height,height)||!Object.is(cached.scale,dpr)||cached.scheme!==scheme){
++          const profile=resolveRegularMaterial({width,height,scale:dpr,scheme});
++          cached={width,height,scale:dpr,scheme,profile,lanes:new Float32Array(regularMaterialLanes(profile))};
++          regularMaterialCache.set(node,cached);
++        }
++        const {profile,lanes}=cached;
+         for(let j=0;j<MATERIAL_FLOATS;j++){
+           const v=Math.fround(lanes[j]);
+           if(materialData[m+j]!==v){materialData[m+j]=v;changed=true;}
+@@ -1648,7 +1685,7 @@
+   function drawRouteLayer(pass,layer,underlay){
+     const pipeline=underlay?routeUnderlayPipeline():routePipeline();
+     const source=routeLayerSources.get(layer);
+-    const dissolved=index=>tileData[(tileCount+index)*TILE_FLOATS+19]>=1;
++    const dissolved=index=>{const p=(tileCount+index)*TILE_FLOATS;return tileData[p+19]>=1||tileData[p+18]<=0;};
+     let first=0;
+     while(first<activeRoutePaneCount){
+       const menu=Boolean(dropdownSlots[first]),view=paneDetailViews[first],slotLayer=routeLayerSlots[first]||0;
+@@ -1739,7 +1776,7 @@
+   // sampling coordinates. Only omit lower fragments outside every possible
+   // bilinear/trilinear source footprint of the upper chip.
+   function apexDetailClip(panes){
+-    if(continuous||OFFSCREEN_CI||fullCloseUnderlay||detailClipFailed||tileCount!==0||
++    if((safeLazy&&!routeDirectPipeline)||continuous||OFFSCREEN_CI||fullCloseUnderlay||detailClipFailed||tileCount!==0||
+       !fixedProjectRoot()||routeActiveLayers.length!==1||authUniform[11]!==0||authUniform[19]!==0||
+       sourceWidth!==physicalWidth||sourceHeight!==physicalAuthHeight||dpr<1||dpr>4||
+       ![physicalWidth,physicalHeight].every(x=>x>0&&x<=8192))return null;
+@@ -3262,8 +3299,21 @@
+   // stable. Only changed panes and every band which can refract changed raw
+   // artwork are redrawn. Movement, scroll, overlays and resource changes
+   // invalidate the snapshot and use the existing complete rendering path.
+-  function retainedProjectPlan(panes){
++  function retainedProjectPlan(panes,hoverAnimating,forceDirect){
+     const project=fixedProjectRoot();
++    // A translating gallery cannot reuse retained framebuffer pixels. Do
++    // not render a complete offscreen image and copy it on every scroll.
++    // Build a retained surface only for stationary interaction.
++    const scroll=projectPresentedScroll;
++    const scrollChanged=lastRetainedScroll?.project!==project||lastRetainedScroll?.scroll!==scroll;
++    if(project?.querySelector(".project-showcase-grid")){
++      lastRetainedScroll={project,scroll};
++      if(forceDirect||scrollChanged||(!retainedRouteSnapshot&&!hoverAnimating)){
++        retainedRouteSnapshot=null;
++        audit.apexGalleryDirectFrames=(audit.apexGalleryDirectFrames||0)+1;
++        return null;
++      }
++    }else lastRetainedScroll=null;
+     if(apexRetainProof)audit.apexRetainAdmission={enabled:retainRouteEnabled,variant:apexRetainVariant,failed:apexRetainFailed,project:!!project,grid:!!project?.querySelector(".project-showcase-grid"),className:project?.className,layers:routeActiveLayers.length,sourceEntries:routeSourceEntries.map(a=>a.length),offset:authUniform[11],translation:authUniform[19],tileCount,activeRoutePaneCount,panes:panes.length,compositor:authUsesCompositor(),dropdown:dropdownSlots.some(Boolean),tags:panes.map((_,i)=>tileData[(tileCount+i)*TILE_FLOATS+5]),dismiss:panes.map((_,i)=>tileData[(tileCount+i)*TILE_FLOATS+19])};
+     if(!retainRouteEnabled||(!continuous&&(!apexRetainVariant||apexRetainFailed))||dpr<.5||dpr>4||!project||!project.querySelector(".project-showcase-grid")||
+       !project.classList.contains("is-settled")||project.classList.contains("has-project-expansion")||
+@@ -3441,7 +3491,7 @@
+       templateTopbar?.hide();templateTopbarActive=false;delete audit.projectTemplateSearch;delete audit.projectTemplateHeaderReadback;
+     }
+   }
+-  function renderAuthOnly(){
++  function renderAuthOnly(forceDirectGallery=false){
+     if(!authContext||!instanceCount||stopped)return false;
+     if(!optics.ensure())return false;
+     if(streamLayout&&tileCount&&streamShouldSleep()){
+@@ -3475,7 +3525,7 @@
+     renderRouteDropdownBackdrop(encoder,panes);
+     const cachePlan=planAuthCache(encoder,panes);
+     if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:(cachePlan.idle?cacheDisplay:authContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}
+-    else if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){
++    else if(!renderRetainedProject(encoder,retainedProjectPlan(panes,hoverAnimating,forceDirectGallery))){
+       const stencilPlan=apexStencilPlan();
+       const pass=encoder.beginRenderPass({
+         ...(stencilPlan?{depthStencilAttachment:stencilAttachment()}:{}),
+@@ -3593,6 +3643,8 @@
+   root.dataset.gpuStatus="ready";
+   mark("ready");
+   notifyGlassStartup();
++  prepareOptionalRoute();
++  prepareOptionalJoint();
+   root.dataset.gpuMipLevels=String(audit.mipCount);
+   root.dataset.gpuSdfModes=JSON.stringify(audit.sdfModes);
+   root.dataset.gpuTileCount=String(audit.tiles);
+@@ -3727,7 +3779,7 @@
+       // wallpaper is carried by a compositor-scrollable canvas.
+       if(raf){cancelAnimationFrame(raf);raf=0;}
+       try{
+-        const animating=engine.renderAuthOnly();
++        const animating=engine.renderAuthOnly(true);
+         audit.projectScrollSynchronousFrames=(audit.projectScrollSynchronousFrames||0)+1;
+         if(gated)submitGatedFrame();
+         if(animating)requestRender();

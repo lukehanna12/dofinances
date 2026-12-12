@@ -10,16 +10,18 @@ import {serveApex} from "./apex-performance-fixture.mjs";
 const root=resolve(process.env.APEX_PERF_PAIR_DIR),profile=process.env.APEX_PERF_PROFILE||"desktop";
 const selected=routes.filter(r=>!process.env.APEX_PERF_ROUTE||r.id===process.env.APEX_PERF_ROUTE);
 const variants=(process.env.APEX_PARITY_VARIANTS||"opaque,rgb-packed").split(",");
+const initialVariant=process.env.APEX_PARITY_INITIAL_VARIANT||"general";
+assert.ok(initialVariant==="general"||(initialVariant==="rgb-hybrid-cache"&&variants.length===1&&variants[0]==="general"),"Reverse comparison is diagnostic only");
 const fixture=await serveApex(join(root,"candidate"),join(root,"artwork"));
 const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-lp26-parity.json");
-const flush=()=>writeFileSync(out,JSON.stringify({artifactSHA256:fixture.artifactSHA256,artworkSHA256:fixture.artworkSHA256,profile,variants,results,failures},null,2)+"\n");
+const flush=()=>writeFileSync(out,JSON.stringify({artifactSHA256:fixture.artifactSHA256,artworkSHA256:fixture.artworkSHA256,profile,variants,initialVariant,measurementScope:initialVariant==="general"?"stationary":"reverse-stationary-diagnostic",results,failures},null,2)+"\n");
 try{
  await browser(profile,async({cmd,js})=>{
   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   for(const route of selected){
    try{
     const target=new URL(fixture.origin+route.path);
-    for(const [key,v] of [["webgpu-offscreen-ci","1"],["glass-source-proof","1"],["mosaic-route-proof","1"],["apex-lp26-kernel","general"]])target.searchParams.set(key,v);
+    for(const [key,v] of [["webgpu-offscreen-ci","1"],["glass-source-proof","1"],["mosaic-route-proof","1"],["apex-lp26-kernel",initialVariant]])target.searchParams.set(key,v);
     const prior=await js("window.__apexBench?.nonce??null");await cmd("Page.navigate",{url:target.href});
     const start=Date.now();while(true){
      try{if(await js("location.href==="+JSON.stringify(target.href)+"&&!!document.body&&window.__apexBench?.nonce!=="+JSON.stringify(prior)))break;}catch{}

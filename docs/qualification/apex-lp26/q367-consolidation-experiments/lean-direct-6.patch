@@ -1,0 +1,29 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -635,7 +635,7 @@
+     return [make("vsGlass","fsApexJointGlass",true),make("vsCopy","fsApexJointCopy",false)];
+   }
+   async function createApexRoutePair(source,continuous){
+-    if(continuous||!source.includes("APEX_ROUTE_DIRECT_PIPELINE")||apexKernel==="rgb-hybrid-cache")return [null,null];
++    if(continuous||!source.includes("APEX_ROUTE_DIRECT_PIPELINE"))return [null,null];
+     const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"rgb-direct");
+     const module=device.createShaderModule({label:"Independent LP26 route source specialization",code});apexRouteModule=module;
+     const pair=createGlassPipelinePair(device,module,format);
+@@ -746,7 +746,7 @@
+   const deferJoint=safeLazy&&!candidate&&glassSource.includes("fn fsApexJointGlass(")&&document.body.dataset.directLogin==="true";
+   const [jointGlassPipeline,jointCopyPipeline]=deferJoint?[null,null]:createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
+   if(deferJoint)buildOptionalJoint=()=>Promise.all(createApexJointPair(modules[2],glassSource,glassBlend,false,splitLayout));
+-  const sharedRoute=!candidate&&apexKernel==="rgb-hybrid-cache";
++  const sharedRoute=false;
+   if(sharedRoute)apexRouteModule=modules[2];
+   const deferRoute=!sharedRoute&&safeLazy&&!candidate&&glassSource.includes("APEX_ROUTE_DIRECT_PIPELINE");
+   if(deferRoute)buildOptionalRoute=()=>createApexRoutePair(glassSource,false);
+@@ -807,7 +807,7 @@
+   }
+   function prepareAuthCache(){
+     if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
+-    if(safeLazy&&(audit.status!=="ready"||!apexRouteModule||!canReuseStaticAuthBackdrop()))return;
++    if(safeLazy&&(audit.status!=="ready"||!routeDirectPipeline||!canReuseStaticAuthBackdrop()))return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+       if(stopped)return;
+       if(!p)throw Error("Missing auth cache pipelines");
