@@ -1288,3 +1288,54 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific[data-une
  body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific[data-uneven=true] .canvas-compact-field:not(.canvas-shape-variant){min-width:30px}
  body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific .canvas-shape-variant{min-width:70px}
 }
+
+/* Four independent, opaque, evenly spaced perimeter panels. The dock is
+   positioned from the refresh center; the tint panel is its final flex item. */
+body[data-studio-canvas=true] #canvas-view-tools{
+ --canvas-dock-size:40px;
+ position:fixed;left:8px;width:auto;max-width:none;height:var(--canvas-dock-size);min-height:var(--canvas-dock-size);
+ display:flex;justify-content:space-between;align-items:center;gap:3px;padding:0;margin:0;
+ container-type:inline-size;box-sizing:border-box;
+}
+body[data-studio-canvas=true] #canvas-view-tools .canvas-style-scale{display:contents}
+body[data-studio-canvas=true] #canvas-view-tools :is(#canvas-zoom-panel,#canvas-scale-panel,.canvas-grid-segments,#canvas-bottom-tint){
+ position:relative;inset:auto;transform:none;box-sizing:border-box;display:flex;align-items:center;
+ height:var(--canvas-dock-size);min-height:var(--canvas-dock-size);border:1px solid var(--canvas-line);
+ border-radius:7px;background:var(--canvas-panel);box-shadow:none;pointer-events:auto;
+}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-zoom-panel{flex:none}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel{
+ flex:0 1 132px;width:132px;min-width:62px;padding:0 9px;justify-content:center;gap:0;
+}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel .canvas-scale-track{position:relative;display:flex;align-items:center;width:100%;height:30px;min-width:0}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel input[type=range]{height:30px;min-height:30px;direction:ltr}
+body[data-studio-canvas=true] #canvas-scale-panel input[type=range]::-webkit-slider-runnable-track{height:4px;background:#71717a;border-radius:4px}
+body[data-studio-canvas=true] #canvas-scale-panel input[type=range]::-moz-range-track{height:4px;background:#71717a;border-radius:4px}
+body[data-studio-canvas=true] #canvas-scale-panel input[type=range]::-webkit-slider-thumb{box-sizing:border-box;width:18px;height:18px;margin-top:-7px;background:#f4f4f5;border:1px solid #a1a1aa;box-shadow:0 1px 3px #0008}
+body[data-studio-canvas=true] #canvas-scale-panel input[type=range]::-moz-range-thumb{box-sizing:border-box;width:18px;height:18px;background:#f4f4f5;border:1px solid #a1a1aa;box-shadow:0 1px 3px #0008}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel .canvas-scale-tick{
+ /* Same 9px thumb-center inset as rangeValueAt, with the marker below
+    the track so it does not bisect the thumb or protrude above the rail. */
+ left:calc(27.272727% + 4.090909px);top:calc(50% + 5px);transform:translateX(-50%);
+ width:2px;height:8px;border-radius:1px;background:#a1a1aa;z-index:0;
+}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel[data-at-native=true] .canvas-scale-tick{background:#f4f4f5}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-bottom-tint{
+ width:var(--canvas-dock-size);min-width:var(--canvas-dock-size);flex:none;padding:4px;justify-content:center;--canvas-swatch-radius:5px;
+}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-bottom-tint .canvas-tint-swatch{width:100%;height:100%;place-items:center}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-bottom-tint .canvas-tint-swatch>span{width:24px;height:24px}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-bottom-tint .canvas-tint-swatch:has(button:hover)>span{border-color:#71717a}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-bottom-tint .canvas-tint-swatch:focus-within>span{border-color:#fff}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-bottom-tint .canvas-picker-trigger{min-width:0}
+@media(max-width:840px) and (min-height:451px),(max-width:599px){
+ body[data-studio-canvas=true] #canvas-view-tools{--canvas-dock-size:36px}
+}
+@container(max-width:350px){
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-zoom-panel{gap:1px;padding:2px}
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-zoom-panel>button{width:24px;height:28px;min-height:28px}
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-zoom-panel>output{width:30px}
+ body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments{gap:1px;padding:2px}
+ body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments button{width:20px}
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel{flex-basis:90px;padding-inline:5px;min-width:52px}
+}

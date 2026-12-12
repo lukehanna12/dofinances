@@ -154,7 +154,7 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
    glyph.style.transform="rotate("+(turn-=360)+"deg)";
   },{signal});
  }document.body.append(surface,tools);if(scaleHost)tools.append(scaleHost);if(materialToggles)document.body.append(materialToggles);
- const bottomTint=document.getElementById("canvas-bottom-tint");
+ const bottomTint=document.getElementById("canvas-bottom-tint");if(bottomTint)tools.append(bottomTint);
  const box=make("div",{className:"canvas-object-box"});box.hidden=true;
  ["nw","n","ne","e","se","s","sw","w"].forEach(c=>{const n=make("span",{className:"canvas-corner-thumb"});n.dataset.corner=c;box.append(n);});
  const rotation=make("div",{className:"canvas-object-rotation"}),rotateButton=icon("canvas-rotate-object","Rotate object",'<path d="M20 11a8 8 0 1 0-2.4 5.7M20 4v7h-7"/>'),angleLabel=make("output",{textContent:"0°"});rotateButton.dataset.rotateObject="";angleLabel.setAttribute("aria-label","Object rotation");rotation.append(rotateButton,angleLabel);box.append(rotation);
@@ -274,16 +274,13 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
   const mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;
   const inspector=drawer?.getBoundingClientRect(),expanded=drawer?.dataset.open==="true"||drawer?.hasAttribute("data-inspector-animating"),railRect=rail.getBoundingClientRect();
   const bottom=mobile&&inspector?inspector.top-8:innerHeight-8;
-  const railAvailable=Math.max(0,bottom-tools.offsetHeight-headerRect.bottom-16);rail.style.maxHeight=railAvailable+"px";rail.style.setProperty("--canvas-rail-button",Math.max(20,Math.min(36,Math.floor((railAvailable-40)/6)))+"px");
+  // One measured axis owns the refresh, appearance, activity and tint centers.
+  // The four bottom panels share a single layout container and equal edge gaps.
+  const resetRect=resetButton?.getBoundingClientRect(),axis=resetRect?resetRect.left+resetRect.width/2:innerWidth-26;
   tools.style.left="8px";tools.style.bottom=(innerHeight-bottom)+"px";
-  if(bottomTint){
-   const tintBottom=inspector&&!mobile?inspector.bottom:bottom;
-   const tintRight=inspector?(mobile?inspector.right:inspector.left-12):innerWidth-8;
-   bottomTint.style.bottom=(innerHeight-tintBottom)+"px";
-   bottomTint.style.right=(innerWidth-tintRight)+"px";
-   tools.style.setProperty("--canvas-tools-available",Math.max(0,tintRight-bottomTint.offsetWidth-16)+"px");
-  }
-  if(materialToggles&&resetButton){const r=resetButton.getBoundingClientRect();materialToggles.style.left=(r.x+r.width/2)+"px";materialToggles.style.top=(r.bottom+8)+"px";}
+  tools.style.right="calc("+(innerWidth-axis)+"px - var(--canvas-dock-size) / 2)";
+  if(materialToggles&&resetRect){materialToggles.style.left=axis+"px";materialToggles.style.top=(resetRect.bottom+8)+"px";}
+  const railAvailable=Math.max(0,bottom-tools.offsetHeight-headerRect.bottom-16);rail.style.maxHeight=railAvailable+"px";rail.style.setProperty("--canvas-rail-button",Math.max(20,Math.min(36,Math.floor((railAvailable-40)/6)))+"px");
   const footerTop=Math.min(tools.getBoundingClientRect().top,!mobile&&!expanded&&inspector?inspector.top:Infinity);
   document.body.style.setProperty("--canvas-footer-height","0px");
   const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:railRect.right,inspector:mobile||expanded?inspector:null,mobile});

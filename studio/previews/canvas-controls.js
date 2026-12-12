@@ -33,18 +33,25 @@ export function rangeValueAt(clientX,left,width,min,max,step){
  const raw=min+(max-min)*fraction;
  return clamp(Number((min+Math.round((raw-min)/step)*step).toFixed(8)),min,max);
 }
-export function snapCanvasScale(value){return Math.abs(value-1)<=.05000001?1:value;}
+// Pointer magnetism is based on physical travel, not on a fixed value band.
+// A wider release zone keeps the native-size detent stable during a drag.
+export function snapCanvasScale(value,width=120,latched=false){
+ const travel=Math.max(1,width-18),distance=Math.abs(value-1)*travel/2.75;
+ const limit=latched?.34:.22;
+ return Math.abs(value-1)<=limit+1e-8&&distance<=(latched?10:7)+1e-8?1:value;
+}
 export function bindCanvasRanges(root){
  for(const range of root.querySelectorAll('input[type="range"]')){
-  let pointer=null,changed=false;
+  let pointer=null,changed=false,snapped=false;
   const update=e=>{
-   const r=range.getBoundingClientRect(),raw=rangeValueAt(e.clientX,r.left,r.width,Number(range.min),Number(range.max),Number(range.step)||1),next=range.hasAttribute("data-snap-scale")?snapCanvasScale(raw):raw;
+   const r=range.getBoundingClientRect(),raw=rangeValueAt(e.clientX,r.left,r.width,Number(range.min),Number(range.max),Number(range.step)||1),next=range.hasAttribute("data-snap-scale")?snapCanvasScale(raw,r.width,snapped):raw;
+   snapped=range.hasAttribute("data-snap-scale")&&next===1;
    if(Number(range.value)===next)return;
    range.value=String(next);changed=true;range.dispatchEvent(new Event("input",{bubbles:true}));
   };
   range.addEventListener("pointerdown",e=>{
    if(!e.isPrimary||e.button!==0||range.disabled||pointer!==null)return;
-   e.preventDefault();range.focus({preventScroll:true});pointer=e.pointerId;changed=false;
+   e.preventDefault();range.focus({preventScroll:true});pointer=e.pointerId;changed=false;snapped=false;
    range.setPointerCapture(pointer);update(e);
   });
   range.addEventListener("pointermove",e=>{if(e.pointerId===pointer){e.preventDefault();update(e);}});
@@ -167,7 +174,7 @@ export function mountCanvasControls({read,write,textHost,scaleHost}){
  }
  const scaleInput=el("input",{type:"range",min:".25",max:"3",step:".01",ariaLabel:"Scale"});
  scaleInput.dataset.snapScale="";scaleInput.dataset.studioTooltipDisabled="";scaleInput.setAttribute("aria-orientation","horizontal");
- const scaleTick=el("span",{className:"canvas-scale-tick",ariaHidden:"true"});vertical.append(scaleTick,scaleInput);
+ const scaleTick=el("span",{className:"canvas-scale-tick",ariaHidden:"true"});vertical.append(el("div",{className:"canvas-scale-track"},scaleTick,scaleInput));
  const weightSelect=el("select",{ariaLabel:"Font weight"});for(const value of FONT_WEIGHTS)weightSelect.append(el("option",{value:String(value),textContent:String(value)}));
  const weight=precisionSlider("Weight",0,FONT_WEIGHTS.length-1,1,weightSelect,weightPanel);
  const bottomPicker=el("input",{type:"color",hidden:true,tabIndex:-1});bottomPicker.setAttribute("aria-hidden","true");
@@ -189,7 +196,7 @@ export function mountCanvasControls({read,write,textHost,scaleHost}){
   if(document.activeElement!==size)size.value=f.size;
   syncGrid();
   formatButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(Boolean(f[["bold","italic","underline"][i]]))));
-  scaleInput.value=f.scale;scaleInput.setAttribute("aria-valuetext",Number(f.scale).toFixed(2)+"x");
+  scaleInput.value=f.scale;scaleInput.setAttribute("aria-valuetext",Number(f.scale).toFixed(2)+"x");vertical.dataset.atNative=String(Number(f.scale)===1);
   const wi=FONT_WEIGHTS.indexOf(Number(f.weight));weight.input.value=wi<0?6:wi;weight.editor.value=String(f.weight);tintPopover.refresh();
  }
  bottomPicker.oninput=()=>{const rgb=parseHex(bottomPicker.value);if(rgb){write("tint","hex",hex(rgb));write("tint","enabled",true);if(read().tint.alpha===0)write("tint","alpha",1);sync();}};
