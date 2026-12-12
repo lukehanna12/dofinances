@@ -64,6 +64,13 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.doesNotMatch(css,/--studio-template-line-scales|scaleX\(/);
   const sizing=readFileSync(join(studio,"assets/public-projects-title.js"),"utf8");
   assert.match(sizing,/Math\.max\(widths\[0\]\*1\.3125,widths\[1\]\*2\)/);
+  assert.ok(css.includes("--studio-template-mobile-final-size:calc(60vw * var(--studio-template-final-fit))"));
+  assert.ok(css.includes("75.7212 / 102.739"));
+  assert.ok(css.includes("margin-top:var(--studio-template-mobile-line-gap,-8.78px)"));
+  assert.ok(sizing.includes('const template=root.dataset.projectDetail==="project-template";'));
+  assert.ok(sizing.includes('String(100/widths.at(-1))'));
+  assert.ok(sizing.includes('reference[0].bottom+reference[1].top-current[0].bottom-current[1].top'));
+
   const screen=readFileSync(join(studio,"assets/mosaic-screen-clock.js"),"utf8");
   assert.match(screen,/mixedClockLines/);assert.doesNotMatch(screen,/ctx\.scale\(sx,1\)/);
   for(const asset of ["project-template-topbar-worker.mjs","project-template-topbar-fallback.js","studio-topbar-window-api.mjs"])assert.equal(existsSync(join(studio,"assets",asset)),false);
