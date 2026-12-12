@@ -1091,3 +1091,10 @@ body[data-studio-canvas=true] #canvas-tool-rail button{max-height:var(--canvas-r
 @media(max-width:599px) and (max-height:650px){
  body[data-studio-canvas=true] #studio-mosaic-drawer[data-section=adaptive] #studio-mosaic-lab{gap:4px;padding-bottom:8px}
 }
+
+/* Both left panels retain the normal 42px width and 3px button inset.
+   On short viewports, contract with the rail buttons rather than leaving
+   extra horizontal whitespace or clipping the bottom of the rail. */
+body[data-studio-canvas=true] #canvas-tool-rail :is(.mosaic-simple-tabs,.canvas-independent-controls){
+ width:min(100%,calc(min(var(--canvas-rail-button,36px),36px) + 6px));padding:3px;
+}

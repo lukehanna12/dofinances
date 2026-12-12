@@ -97,7 +97,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
       const specimenGroup=/<div class="cta6-bottom-action"[^>]*>[\s\S]*?<\/div>/g;
       const groups=[...canvas.matchAll(specimenGroup)];
       if(groups.length!==1)throw Error("Canvas specimen group contract changed");
-      const specimen=once(canvas,groups[0][0],'<div class="cta6-bottom-action" role="group" aria-label="Mosaic specimen"><button class="cta6-action" type="button" data-studio-projects-clock data-canvas-specimen data-glass-text="clock-text" data-glass-material="clock-text" tabindex="-1" aria-hidden="true">Mosaic</button></div>');
+      const specimen=once(canvas,groups[0][0],'<div class="cta6-bottom-action" role="group" aria-label="Mosaic specimen"><button class="cta6-action" type="button" data-studio-projects-clock data-canvas-specimen data-glass-text="clock-text" data-glass-material="clock-text" tabindex="-1" aria-hidden="true">LP 26</button></div>');
       const withDrawer=once(specimen,'<aside id="studio-preview-sidebar"',drawer+'<aside id="studio-preview-sidebar"');
       const editor=once(once(withDrawer,"</head>",'<link rel="stylesheet" href="/assets/mosaic-lab.css?v='+version("mosaic-lab.css")+'">\n</head>'),"</body>",'<script type="module" src="/assets/mosaic-lab.js?v='+version("mosaic-lab.js")+'"></script>\n</body>');
       const study=once(once(editor,"</head>",'<link rel="stylesheet" href="/assets/mosaic-canvas-study.css?v='+version("mosaic-canvas-study.css")+'">\n</head>'),"<title>DoFinances</title>","<title>Mosaic Canvas | DoFinances</title>");

@@ -2,12 +2,12 @@
 // specimen, never a landing-page target, timing state or shared preference.
 import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
-import {mountCanvasControls,mountGridChoices,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
+import {mountCanvasControls,mountGridChoices,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES,TYPOGRAPHY_GLYPH,CANVAS_ICON_STROKE} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 import {CONTROL_CHOICES,normalizeControl} from "./canvas-control-preview.js";
 import {CANVAS_STYLES,CANVAS_SHAPES,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
-export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,stretchX:1,stretchY:1,rotation:0,gain:1,bold:false,italic:false,underline:false,grid:1});
+export const DEFAULT_TEXT=Object.freeze({text:"LP 26",size:96,font:"system-ui",weight:"700",scale:1,stretchX:1,stretchY:1,rotation:0,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
 // Clock is the original typographic material; the eight window endpoints are
 // separate package bindings, never hover states or host tint presets.
@@ -448,9 +448,12 @@ export function mountCanvasLab(){
  const text=group("text","Shape");
  const shapeRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Shape"});
  const shapeButtons=CANVAS_SHAPES.map(([kind,label])=>{
-  const b=choice(label,kind==="text"?'<path d="M5 6h14M12 6v13M9 19h6"/>':'<path d=""/>');
+  const b=choice(label,kind==="text"?TYPOGRAPHY_GLYPH:'<path d=""/>');
   b.dataset.shapeChoice=kind;b.setAttribute("aria-label",({capsule:"Continuous capsule","capsule-circular":"Circular capsule",continuous:"Continuous rounded rectangle",circular:"Circular rounded rectangle","uneven-continuous":"Continuous uneven rounded rectangle","uneven-circular":"Circular uneven rounded rectangle",equalUneven:"Equal-radius uneven rounded rectangle"})[kind]||label);b.title=b.getAttribute("aria-label");
-  if(kind!=="text"){const svg=b.querySelector("svg");svg.setAttribute("viewBox",kind==="circle"?"-3 -3 42 42":kind.startsWith("capsule")?"-3 -13 42 42":"-3 -9 42 42");shapeIcons.push({svg,kind});}
+  const svg=b.querySelector("svg");
+  if(kind!=="text"){svg.setAttribute("viewBox",kind==="circle"?"-3 -3 42 42":kind.startsWith("capsule")?"-3 -13 42 42":"-3 -9 42 42");shapeIcons.push({svg,kind});}
+  // Normalize stroke to the 24-unit Typography glyph at the existing 20px icon size.
+  svg.setAttribute("stroke-width",String(CANVAS_ICON_STROKE*svg.viewBox.baseVal.width/24));
   b.onclick=()=>{if(model.shape.kind!==kind){model.shape=defaultCanvasShape(kind);sync();showPages();commit();}};return b;
  });
  for(let i=0;i<shapeButtons.length;i+=4)shapeRows.append(el("div",{className:"canvas-choice-row canvas-shape-row"},...shapeButtons.slice(i,i+4)));

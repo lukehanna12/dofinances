@@ -31,7 +31,7 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
   assert.doesNotMatch(canvas,/src="\/assets\/studio-topbar\.js/);assert.match(landing,/src="\/assets\/studio-topbar\.js/);
   const compact=readFileSync(join(dir,"assets/mosaic-canvas-study.css"),"utf8");assert.match(compact,/#global-menu,#studio-custom-github-position,\.workspace-footer\)\{display:none!important\}/);assert.match(compact,/--global-menu-height:0px/);assert.match(readFileSync(join(dir,"assets/mosaic-lab.css"),"utf8"),/mosaic-simple-tabs/);
   assert.match(canvas,/data-studio-preview="landing-page" data-studio-canvas="true"/);
-  assert.match(canvas,/data-studio-projects-clock data-canvas-specimen[^>]*>Mosaic<\/button>/);
+  assert.match(canvas,/data-studio-projects-clock data-canvas-specimen[^>]*>LP 26<\/button>/);
   assert.doesNotMatch(canvas,/data-studio-extra-clock=|data-studio-utility=/);
   assert.match(landing,/data-studio-extra-clock="signin"/);
   const specimenGroup=canvas.match(/<div class="cta6-bottom-action"[^>]*>([\s\S]*?)<\/div>/)[1];
@@ -192,7 +192,7 @@ test("Canvas evaluation backdrops are deterministic authored sources",async()=>{
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
 
-test("Standalone Canvas material starts independently of landing target states",async()=>{const {freshSpecimen,CANVAS_MATERIAL_KEY}=await import("../studio/previews/mosaic-lab.js");const a=freshSpecimen(),b=freshSpecimen();assert.equal(a.fields.text,"Mosaic");assert.equal(a.fields.scale,1);assert.equal(a.fields.size,96);a.material.edge[0]=0;assert.equal(b.material.edge[0],1);assert.notEqual(CANVAS_MATERIAL_KEY,"dofinances.studio.mosaic.states.v1");});
+test("Standalone Canvas material starts independently of landing target states",async()=>{const {freshSpecimen,CANVAS_MATERIAL_KEY}=await import("../studio/previews/mosaic-lab.js");const a=freshSpecimen(),b=freshSpecimen();assert.equal(a.fields.text,"LP 26");assert.equal(a.fields.scale,1);assert.equal(a.fields.size,96);a.material.edge[0]=0;assert.equal(b.material.edge[0],1);assert.notEqual(CANVAS_MATERIAL_KEY,"dofinances.studio.mosaic.states.v1");});
 
 test("Adaptive Canvas uses one vertical curve editor and preserves the fixed shader knots",async()=>{
  const {ADAPTIVE_AXES,adaptiveDragValue,freshSpecimen}=await import("../studio/previews/mosaic-lab.js");
@@ -340,4 +340,10 @@ test("Canvas backdrop modes use authored palette values",async()=>{const {backdr
  assert.deepEqual(migrateCanvasBackdrop({backdrop:"gradient",gradientRainbow:false}),{backdrop:"gradient",gradientRainbow:false});
  const checker=backdropSVG("checker","#ffffff",390,844,{checkerFirst:"#123456",checkerSecond:"#abcdef"});
  assert.match(checker,/#123456/);assert.match(checker,/#abcdef/);assert.equal(new Set(checker.match(/#[0-9a-f]{6}/g)).size,2);
+});
+
+test("Canvas restores the original Typography glyph and its shared stroke weight",async()=>{
+ const {TYPOGRAPHY_GLYPH,CANVAS_ICON_STROKE}=await import("../studio/previews/canvas-controls.js");
+ assert.equal(TYPOGRAPHY_GLYPH,"<polyline points=\"4 7 4 4 20 4 20 7\" /> <line x1=\"9\" x2=\"15\" y1=\"20\" y2=\"20\" /> <line x1=\"12\" x2=\"12\" y1=\"4\" y2=\"20\" />");
+ assert.equal(CANVAS_ICON_STROKE,1.7);
 });
