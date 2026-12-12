@@ -319,6 +319,7 @@ try{
       console.log("PASS: fixed artwork, scrolling title, glass band and body "+path+" "+width+"x"+height+" @"+density+(requireGPU?" GPU":" DOM"));
     }
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="canvas-controls"){
+    const dockAlignment='(()=>{const z=document.getElementById("canvas-view-tools"),r=id=>document.getElementById(id).getBoundingClientRect(),q=[r("canvas-zoom-panel"),r("canvas-scale-panel"),z.querySelector(".canvas-grid-segments").getBoundingClientRect(),r("canvas-bottom-tint")],f=r("canvas-header-reset"),a=[...document.querySelectorAll("#canvas-material-toggles .canvas-glass-segments")].map(n=>n.getBoundingClientRect()),center=x=>x.left+x.width/2,gaps=q.slice(1).map((x,i)=>x.left-q[i].right);return {gaps,spread:Math.max(...gaps)-Math.min(...gaps),baseline:Math.max(...q.map(x=>Math.abs(x.bottom-q[0].bottom))),axis:Math.max(...[q[3],...a].map(x=>Math.abs(center(x)-center(f)))),left:Math.abs(q[0].left-z.getBoundingClientRect().left),right:Math.abs(q[3].right-z.getBoundingClientRect().right),styles:[...["canvas-zoom-panel","canvas-scale-panel","canvas-bottom-tint"].map(id=>getComputedStyle(document.getElementById(id))),getComputedStyle(z.querySelector(".canvas-grid-segments"))].map(s=>[s.backgroundColor,s.borderTopWidth,s.borderRadius])}})()';
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:844,deviceScaleFactor:1,mobile:false});
     await cmd("Page.navigate",{url:origin+"/canvas?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
@@ -397,7 +398,6 @@ try{
       assert.deepEqual(result.focused,{...result.rest,color:"rgb(255, 255, 255)"},"White focus border occupies the same geometry");assert.equal(result.focused.outline,"none");
       assert.deepEqual(result.restored,result.rest,"Blur restores the grey border");
     };
-    const dockAlignment='(()=>{const z=document.getElementById("canvas-view-tools"),r=id=>document.getElementById(id).getBoundingClientRect(),q=[r("canvas-zoom-panel"),r("canvas-scale-panel"),z.querySelector(".canvas-grid-segments").getBoundingClientRect(),r("canvas-bottom-tint")],f=r("canvas-header-reset"),a=[...document.querySelectorAll("#canvas-material-toggles .canvas-glass-segments")].map(n=>n.getBoundingClientRect()),center=x=>x.left+x.width/2,gaps=q.slice(1).map((x,i)=>x.left-q[i].right);return {gaps,spread:Math.max(...gaps)-Math.min(...gaps),baseline:Math.max(...q.map(x=>Math.abs(x.bottom-q[0].bottom))),axis:Math.max(...[q[3],...a].map(x=>Math.abs(center(x)-center(f)))),left:Math.abs(q[0].left-z.getBoundingClientRect().left),right:Math.abs(q[3].right-z.getBoundingClientRect().right),styles:[...["canvas-zoom-panel","canvas-scale-panel","canvas-bottom-tint"].map(id=>getComputedStyle(document.getElementById(id))),getComputedStyle(z.querySelector(".canvas-grid-segments"))].map(s=>[s.backgroundColor,s.borderTopWidth,s.borderRadius])}})()';
     const verifyTintSwatch=async()=>{
       await verifySwatchOutline("canvas-bottom-tint","5px");
       const alignment=await evalJS(dockAlignment);
@@ -574,6 +574,7 @@ try{
       console.log("PASS: qualified LP26 GPU route "+width+"x"+height+" @"+density+" "+a.version);
     }
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="topbar"){
+    const dockAlignment='(()=>{const z=document.getElementById("canvas-view-tools"),r=id=>document.getElementById(id).getBoundingClientRect(),q=[r("canvas-zoom-panel"),r("canvas-scale-panel"),z.querySelector(".canvas-grid-segments").getBoundingClientRect(),r("canvas-bottom-tint")],f=r("canvas-header-reset"),a=[...document.querySelectorAll("#canvas-material-toggles .canvas-glass-segments")].map(n=>n.getBoundingClientRect()),center=x=>x.left+x.width/2,gaps=q.slice(1).map((x,i)=>x.left-q[i].right);return {gaps,spread:Math.max(...gaps)-Math.min(...gaps),baseline:Math.max(...q.map(x=>Math.abs(x.bottom-q[0].bottom))),axis:Math.max(...[q[3],...a].map(x=>Math.abs(center(x)-center(f)))),left:Math.abs(q[0].left-z.getBoundingClientRect().left),right:Math.abs(q[3].right-z.getBoundingClientRect().right),styles:[...["canvas-zoom-panel","canvas-scale-panel","canvas-bottom-tint"].map(id=>getComputedStyle(document.getElementById(id))),getComputedStyle(z.querySelector(".canvas-grid-segments"))].map(s=>[s.backgroundColor,s.borderTopWidth,s.borderRadius])}})()';
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     // Canvas owns the compact picker and persists the same material model.
     await cmd("Page.navigate",{url:origin+"/canvas?release="+(process.env.GITHUB_SHA||Date.now())});
