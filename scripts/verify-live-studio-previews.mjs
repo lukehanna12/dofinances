@@ -110,6 +110,7 @@ try{
     verifyTitle(await evalJS(layout));
     const verifyBand=async()=>{
       if(cpu)return;
+      await until('(()=>{const b=window.__dashboardWebGPU?.themesLP26?.templateBand,r=document.querySelector(".project-detail-hero").getBoundingClientRect();return !!b&&Math.abs(b.width-r.width)<.5&&Math.abs(b.left-r.left)<.5;})()', "Current native band geometry",360);
       const band=await evalJS('(()=>{const b=window.__dashboardWebGPU?.themesLP26?.templateBand,h=document.querySelector(".project-detail-hero").getBoundingClientRect(),r=document.querySelector(".project-showcase-regular-boundary").getBoundingClientRect();return b&&{...b,heroLeft:h.left,heroRight:h.right,bandLeft:r.left,bandRight:r.right,viewport:document.documentElement.clientWidth};})()');
       assert.ok(band&&band.tag===3&&band.style==="clear"&&band.active===false&&band.scheme==="dark"&&band.tint==="#000000"&&band.shape==="uneven-continuous",JSON.stringify(band));
       assert.ok(Math.abs(band.heroLeft)<.5&&Math.abs(band.heroRight-band.viewport)<.5&&Math.abs(band.bandLeft-band.heroLeft)<.5&&Math.abs(band.bandRight-band.heroRight)<.5,JSON.stringify(band));
@@ -144,6 +145,7 @@ try{
     // Preserve the 28.13px right inset relative to the content box, including classic scrollbar platforms.
     near(study.icon[0],study.contentWidth-101.67);near(study.icon[1]+study.icon[3]/2,study.band[1]+study.band[3]/2);near(study.icon[2],73.54);near(study.icon[3],73.54);
     near(study.artwork[0],0);near(study.artwork[1],44);near(study.artwork[2],study.contentWidth);
+    await verifyBand();
     console.log("PASS: approved 1037px stagger, badge average and spacing, navigation height and artwork",JSON.stringify(study));
     for(const width of [748,600,390]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:923,deviceScaleFactor:1,mobile:false});
