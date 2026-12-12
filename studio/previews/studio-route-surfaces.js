@@ -2,7 +2,7 @@
 // the route-owned action group, controls and active optical variant change.
 import assets from "./studio-surface-assets.js";
 import {suspendStreamingMosaic} from "./home-dashboard/dashboard-mosaic-lifecycle.js";
-let homeGroup=null,homeTiles=null,github=null,topbarEditor=null;
+let homeGroup=null,homeTiles=null,github=null;
 const css=new Map();
 const url=href=>new URL(href,location.href).href;
 function stylesheet(href){
@@ -36,7 +36,6 @@ export async function changeStudioSurface(canvas){
   if(suspendStreamingMosaic(root))homeTiles=null;
   else {homeTiles=document.createDocumentFragment();homeTiles.append(...root.childNodes);}
   github=document.getElementById("studio-custom-github-position");github?.remove();
-  topbarEditor=document.getElementById("studio-topbar-editor");topbarEditor?.remove();
   setStyles(assets.homeCSS,false);setStyles(assets.canvasCSS,true);
   body.dataset.studioCanvas="true";body.dataset.canvasStudy="specimen";
   old.replaceWith(group(assets.canvas));
@@ -51,7 +50,6 @@ export async function changeStudioSurface(canvas){
   if(homeTiles){root.append(homeTiles);homeTiles=null;}
   else (await import("./home-dashboard/dashboard-mosaic.js")).mountDashboardMosaic(root);
   if(github)body.append(github);
-  if(topbarEditor)document.getElementById("studio-preview-sidebar").append(topbarEditor);
   // Same versioned ESM URLs as direct Home; a revisited surface never adds a
   // second copy of its interaction runtime or global listeners.
   for(const href of assets.homeJS)await import(href);

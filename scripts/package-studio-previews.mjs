@@ -96,10 +96,9 @@ export function packageStudio(output,{utilityRestColor=true}={}){
       surfaceGroups={home:groups[0][0],canvas:specimen.match(specimenGroup)[0],drawer};
       canvasMarkup=once(study,"</head>",'<link rel="stylesheet" href="/assets/canvas-controls.css?v='+version("canvas-controls.css")+'">\n</head>');
       writeFileSync(join(dest,"canvas.html"),canvasMarkup);
-      // Mount after Canvas is generated; production has an independent asset allowlist.
-      for(const file of ["studio-topbar-editor.css","studio-topbar-editor.js"])cpSync(join(src,file),join(assets,file));
-      decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar-editor.css?v='+version("studio-topbar-editor.css")+'">\n</head>');
-      decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar-editor.js?v='+version("studio-topbar-editor.js")+'"></script>\n</body>');
+      // Keep the established Studio top-bar defaults, without an editor.
+      cpSync(join(src,"studio-topbar-defaults.css"),join(assets,"studio-topbar-defaults.css"));
+      decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar-defaults.css?v='+version("studio-topbar-defaults.css")+'">\n</head>');
       decorated=once(decorated,"</body>",'<script type="module" src="/assets/mosaic-interaction.js?v='+version("mosaic-interaction.js")+'"></script>\n</body>');
     }
     if(utilityRestColor){
@@ -116,8 +115,8 @@ export function packageStudio(output,{utilityRestColor=true}={}){
         const match=[...markup.matchAll(/(?:src|href)="([^"]+)"/g)].find(m=>m[1].split("?")[0]==="/assets/"+name);
         if(!match)throw Error("Missing Studio route asset "+name);return match[1];
       });
-      const homeCSS=["studio-topbar.css","studio-topbar-editor.css","studio-project-template.css",...(utilityRestColor?["studio-utility-rest.css"]:[])];
-      const homeJS=["studio-topbar.js","studio-topbar-editor.js","mosaic-interaction.js"];
+      const homeCSS=["studio-topbar.css","studio-topbar-defaults.css","studio-project-template.css",...(utilityRestColor?["studio-utility-rest.css"]:[])];
+      const homeJS=["studio-topbar.js","mosaic-interaction.js"];
       const canvasCSS=["mosaic-lab.css","mosaic-canvas-study.css","canvas-controls.css"];
       writeFileSync(join(assets,"studio-surface-assets.js"),"export default "+JSON.stringify({...surfaceGroups,homeCSS:hrefs(decorated,homeCSS),homeJS:hrefs(decorated,homeJS),canvasCSS:hrefs(canvasMarkup,canvasCSS),canvasJS:hrefs(canvasMarkup,["mosaic-lab.js"])[0]})+";\n");
     }

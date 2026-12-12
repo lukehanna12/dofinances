@@ -985,17 +985,13 @@ try{
     await mouse("mouseReleased",fixed.ringX,fixed.ringY,"left",0);
     await mouse("mouseMoved",640,400);
     await until('(()=>{const q='+customRead+';return q.filter===0&&q.interactionScale===1})()',"Circular logo returns to rest");
-    // Verify the real landing-only controls and reset, not just the packaged assets.
-    await until('!!document.getElementById("studio-topbar-editor")',"Top bar editor mounted");
-    await evalJS('(()=>{const p=document.getElementById("studio-topbar-editor");const input=(el,value)=>{el.value=value;el.dispatchEvent(new Event("input",{bubbles:true}));};input(p.querySelector("input[type=range]"),550);input(p.querySelector("[data-hex=rest]"),"#123456");input(p.querySelector("[data-hex=hover]"),"#ABCDEF");input(p.querySelector("[data-hex=background]"),"#203040");})()');
-    await until('(()=>{const e=document.querySelector("#global-menu-links button"),s=getComputedStyle(e);return s.fontWeight==="550"&&s.color==="rgb(18, 52, 86)"&&getComputedStyle(document.getElementById("global-menu")).backgroundColor==="rgb(32, 48, 64)"})()',"Top bar editor applied");
-    assert.equal(await evalJS('document.querySelector("#studio-topbar-editor output").value'),"550");
-    const edited=await evalJS(customRead);
-    await mouse("mouseMoved",edited.hit.x+edited.hit.width/2,edited.hit.y+edited.hit.height/2);
-    await until('('+customRead+').color==="rgb(171, 205, 239)"',"Edited text hover");
-    await mouse("mouseMoved",640,400);
-    await evalJS('document.querySelector("#studio-topbar-editor [data-topbar-reset]").click()');
-    await until('('+customRead+').color==="rgb(75, 75, 75)"&&getComputedStyle(document.querySelector("#global-menu-links button")).fontWeight==="700"&&getComputedStyle(document.getElementById("global-menu")).backgroundColor==="rgb(103, 107, 113)"',"Top bar editor reset");
+    // The sidebar is navigation only. Preserve the established fixed bar
+    // paint while retiring the editor and its entire divider/controls.
+    const sidebarStructure='(()=>{const s=document.getElementById("studio-preview-sidebar");return {editor:!!s.querySelector("#studio-topbar-editor"),afterNav:!!s.querySelector("nav")?.nextElementSibling,heading:[...s.querySelectorAll("h2")].map(n=>n.textContent),links:[...s.querySelectorAll("nav a")].map(n=>n.getAttribute("href"))}})()';
+    const structure=await evalJS(sidebarStructure);
+    assert.equal(structure.editor,false);assert.equal(structure.afterNav,false);assert.deepEqual(structure.heading,[]);
+    assert.deepEqual(structure.links,["/landing-page","/canvas","/project-template","/themes"]);
+    await until('('+customRead+').color==="rgb(75, 75, 75)"&&getComputedStyle(document.querySelector("#global-menu-links button")).fontWeight==="700"&&getComputedStyle(document.getElementById("global-menu")).backgroundColor==="rgb(103, 107, 113)"',"Unchanged fixed top bar paint");
     await evalJS('localStorage.setItem("dofinances.studio.landing.custom.v1",JSON.stringify({size:10,githubScale:.5,color:"#ff0000"}))');
     await cmd("Page.reload",{ignoreCache:true});
     await until('document.body.dataset.studioTopbar==="custom"&&!!document.getElementById("studio-custom-github")&&document.readyState==="complete"',"Custom persists");

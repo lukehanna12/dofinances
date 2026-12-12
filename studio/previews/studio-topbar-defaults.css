@@ -1,0 +1,11 @@
+/* Fixed Studio top-bar paint. Preserve the approved defaults; no sidebar editor. */
+body[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-studio-topbar="custom"] #global-menu{
+  background-color:#676b71;
+}
+body[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-studio-topbar="custom"] #global-menu :is(.global-menu-links,#public-menu-panel) .global-menu-control{
+  font-weight:700;
+  color:#4b4b4b;
+}
+body[data-studio-preview="landing-page"]:not([data-studio-canvas])[data-studio-topbar="custom"] #global-menu :is(.global-menu-links,#public-menu-panel) .global-menu-control:is(:hover,:active){
+  color:#fff;
+}
