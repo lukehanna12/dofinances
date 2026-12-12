@@ -552,7 +552,7 @@ try{
       await until("innerWidth==="+width+"&&innerHeight==="+height,"Canvas viewport "+width+"x"+height);
       await verifyTintSwatch();
       await verifyBackdropHeader();
-      await evalJS('document.querySelector("#canvas-tool-rail [data-section=backdrop]").click()');
+      await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
       await verifyTintSwatch();
       await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
       await verifyTintSwatch();
@@ -694,7 +694,7 @@ try{
     await evalJS('(()=>{const t=document.getElementById("studio-mosaic-toggle");if(t.getAttribute("aria-expanded")==="false")t.click()})()');
     await until('document.getElementById("studio-mosaic-drawer").dataset.open==="true"&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"open Canvas controls");
     assert.equal(await evalJS('getComputedStyle(document.getElementById("studio-mosaic-toggle")).display'),"none","Redundant header inspector toggle removed");
-    assert.equal(await evalJS('document.querySelectorAll("#canvas-tool-rail [data-section]").length'),6);
+    assert.equal(await evalJS('document.querySelectorAll("#canvas-tool-rail [data-section]").length'),7);
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study [data-backdrop][aria-pressed=true]").length'),1,"One active backdrop segment");
     assert.ok(await evalJS('(()=>{const h=document.getElementById("mosaic-canvas-study"),q=document.getElementById("canvas-backdrop-color"),t=document.getElementById("canvas-text-panel");return h.contains(q)&&!h.contains(document.getElementById("canvas-view-tools"))&&h.contains(document.getElementById("canvas-header-reset"))&&!h.querySelector("strong,#canvas-review-all,.canvas-font-wrap")&&document.querySelector(".mosaic-simple-page[data-section=text]").contains(t)&&!t.querySelector(".canvas-font-wrap,.canvas-tint-swatch")&&!document.querySelector("#canvas-theme-panel input[type=color]")&&!document.querySelector("#canvas-theme-panel .canvas-color-actions button:not([aria-label])")&&!document.querySelector("[data-section=tint] input[data-material-key=tintStrength]")})()'),"Requested perimeter controls relocated and redundant tint inputs removed");
     assert.equal(await evalJS('document.getElementById("studio-preview-toggle").getAttribute("aria-expanded")'),"false");
@@ -705,8 +705,15 @@ try{
     await evalJS('document.getElementById("studio-preview-collapse").click()');
     await until('!document.getElementById("studio-preview-toggle").hidden',"Canvas sidebar collapse");
     await until('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().right<=innerWidth&&document.getElementById("studio-mosaic-drawer").getBoundingClientRect().left>innerWidth/2',"right-side inspector");
-    assert.deepEqual(await evalJS('Array.from(document.querySelector("#canvas-tool-rail .mosaic-simple-tabs").children,n=>n.dataset.section||n.tagName)'),["tint","text","adaptive","HR","optics","backdrop"]);
+    assert.deepEqual(await evalJS('Array.from(document.querySelector("#canvas-tool-rail .mosaic-simple-tabs").children,n=>n.dataset.section||n.tagName)'),["tint","text","adaptive","HR","optics","coe","shine"]);
     assert.deepEqual(await evalJS('Array.from(document.querySelector("#canvas-tool-rail .canvas-independent-controls").children,n=>n.dataset.section)'),["controls"]);
+    assert.ok(await evalJS('(()=>{const rail=document.getElementById("canvas-tool-rail"),bottom=rail.querySelectorAll(".canvas-secondary-tools button");return !rail.querySelector("[data-section=backdrop]")&&["coe","shine"].every((key,i)=>{const button=rail.querySelector("[data-section="+key+"]");return button.querySelector("svg").innerHTML===bottom[i+1].querySelector("svg").innerHTML;});})()'),"COE and Shine reuse the exact lower rail icons; backdrop rail button absent");
+    for(const key of ["coe","shine"]){
+      await evalJS('document.querySelector("#canvas-tool-rail [data-section='+key+']").click()');
+      await until('document.getElementById("studio-mosaic-drawer").dataset.section==='+JSON.stringify(key),"Open "+key);
+      assert.ok(await evalJS('(()=>{const page=document.querySelector(".mosaic-simple-page:not([hidden])");return page.dataset.section==='+JSON.stringify(key)+'&&page.querySelector(".mosaic-simple-grid").children.length===0&&document.querySelector(".canvas-advanced-toggle").hidden&&document.querySelector(".canvas-control-pages").hidden&&document.body.dataset.canvasTarget==="specimen";})()'),"Empty inspector "+key);
+    }
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
     assert.equal(await evalJS('document.querySelectorAll(".mosaic-simple-page:not([hidden])").length'),1);
     // Adaptive graph is a direct editor for the same five material lanes.
     assert.equal(await evalJS('!!document.querySelector(".mosaic-description,.mosaic-study-receipt")'),false);
@@ -828,7 +835,7 @@ try{
       await until('!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Expansion finished");
       await evalJS("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
       const restored=await evalJS(inspectorRead);assert.ok(restored.width===before.width&&restored.height===before.height&&restored.section===before.section&&!restored.inert,JSON.stringify({before,restored,width,height}));
-      for(const key of ["text","tint","optics","adaptive","backdrop"]){
+      for(const key of ["text","tint","optics","adaptive","coe","shine"]){
         await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=document.querySelector("#canvas-tool-rail [data-section='+key+']");if(d.dataset.open!=="true"||d.dataset.section!=='+JSON.stringify(key)+')b.click()})()');await pause(280);
         const a=await evalJS(auditCanvas);
         assert.ok(!a.pageOverflow&&!a.overflow.length&&!a.outside.length&&!a.overlaps.length&&a.hit,JSON.stringify({key,...a}));
@@ -906,7 +913,7 @@ try{
     await until('document.body.dataset.canvasTarget==="specimen"&&'+preview+'.hidden&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).display!=="none"',"Restore original specimen");
     await evalJS('document.querySelector("#canvas-tool-rail [data-backdrop=spectrum]").click()');
     await until('document.body.dataset.canvasBackdrop==="spectrum"',"Palette selects color boundaries");
-    await evalJS('document.querySelector("#canvas-tool-rail .mosaic-simple-tabs [data-section=backdrop]").click()');
+    await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
     await evalJS('(()=>{const n=document.querySelector(".mosaic-simple-page[data-section=backdrop] select");n.value="spectrum";n.dispatchEvent(new Event("change"))})()');
     await until('document.body.dataset.canvasBackdrop==="spectrum"&&document.querySelector("#canvas-tool-rail [data-backdrop=spectrum]").getAttribute("aria-pressed")==="true"',"Shared backdrop selection");
     await evalJS('document.querySelector(\'button[aria-label="Reset backdrop"]\').click()');

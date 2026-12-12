@@ -307,7 +307,7 @@ export function mountCanvasLab(){
  function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&railSelected));}
  function showPages(){
   drawer.dataset.section=current;
-  advancedLabel.hidden=current==="backdrop"||current==="controls";
+  advancedLabel.hidden=["backdrop","controls","coe","shine"].includes(current);
   panel.setAttribute("aria-label",groups.find(g=>g.key===current)?.title||"Material settings");
   for(const g of groups)g.page.hidden=g.key!==current;
   paginate();syncNav();updateControlMode();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
@@ -386,7 +386,7 @@ export function mountCanvasLab(){
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
  function group(key,title){
-  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",controls:"controls",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",controls:"controls",optics:"lens",adaptive:"graph",coe:"cube",shine:"controls",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
   button.onclick=()=>{if(!popped&&current===key&&railSelected&&drawer.dataset.open==="true"){railSelected=false;syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
@@ -505,13 +505,15 @@ export function mountCanvasLab(){
  painters.push(()=>{for(const b of controlButtons)b.setAttribute("aria-pressed",String(b.dataset.controlChoice===model.control));});
  const adaptive=group("adaptive","Adaptive");
  painters.push(mountAdaptive(adaptive,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
+ // Reserved inspector views intentionally contain no property controls.
+ group("coe","COE");group("shine","Shine");
  let backdropHost=null;if(!popped)backdropHost=group("backdrop","Backdrop");
  const tab=key=>groups.find(g=>g.key===key).button;
  // Primary rail: object settings, separator, scene settings; Controls is
  // its own top-level surface, rather than a member of the material panel.
- if(popped){tabs.replaceChildren(...["tint","text","adaptive","optics","controls"].map(tab));}
+ if(popped){tabs.replaceChildren(...["tint","text","adaptive","optics","coe","shine","controls"].map(tab));}
  else {
-  tabs.replaceChildren(tab("tint"),tab("text"),tab("adaptive"),el("hr"),tab("optics"),tab("backdrop"));
+  tabs.replaceChildren(tab("tint"),tab("text"),tab("adaptive"),el("hr"),tab("optics"),tab("coe"),tab("shine"));
   const controlPanel=el("div",{className:"canvas-independent-controls",role:"group",ariaLabel:"Native control inspector"},tab("controls"));
   rail.append(controlPanel);
  }
