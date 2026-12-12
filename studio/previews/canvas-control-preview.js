@@ -33,7 +33,11 @@ export function sourceGeometry(width,height,viewportWidth,viewportHeight,fit){
 }
 export function mountControlPreview({surface,source,signal}){
  const host=document.createElement("div");host.id="canvas-native-control-preview";host.hidden=true;
- host.setAttribute("aria-label","Native liquid glass control preview");document.body.append(host);
+ host.setAttribute("aria-label","Native liquid glass control preview");
+ // The stage specimens are interactive demonstrations, not inspector tools.
+ // The shared delegated tooltip policy inherits this opt-out through the host.
+ host.dataset.studioTooltipDisabled="";
+ document.body.append(host);
  let selected=null,ui=null,mounted=null,scene=null,sourcePixels=null,sourceURL=null,sceneKey=null,frame=0,generation=0,loading=null,disposed=false;
  const loadAPI=()=>loading??=import("./studio-notification.mjs");
  function report(error){host.dataset.status="error";host.dataset.error=String(error);console.error("LP26 control preview",error);}

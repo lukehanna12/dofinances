@@ -919,6 +919,10 @@ try{
       await until(preview+'?.dataset.mountedChoice==='+JSON.stringify(id)+'&&'+preview+'?.dataset.status==="ready"',"Native control preview "+id,360);
       assert.ok(await evalJS('document.body.dataset.canvasTarget==="control"&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).display==="none"&&'+preview+'.querySelector("[data-lp26-control]")&&'+preview+'.querySelector("canvas")'),"Package control replaces specimen");
       assert.equal(await evalJS('document.querySelectorAll("[data-control-choice][aria-pressed=true]").length'),1);
+      assert.ok(await evalJS(preview+'.hasAttribute("data-studio-tooltip-disabled")'),"Canvas specimen tooltip opt-out "+id);
+      await evalJS('(()=>{const h='+preview+',n=h.querySelector("button,[role=button],[role=switch],[role=slider],[role=tab]")||h.querySelector("[data-lp26-control]");n.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}))})()');
+      await pause(180);
+      assert.ok(await evalJS('!document.getElementById("studio-tooltip").hasAttribute("data-visible")&&![...'+preview+'.querySelectorAll("[aria-describedby]")].some(n=>n.getAttribute("aria-describedby").split(/\\s+/).includes("studio-tooltip"))'),"No tooltip on rendered control "+id);
       if(id==="toggle"){
         await evalJS(preview+'.querySelector("[role=switch]").click()');
         await until(preview+'.querySelector("[role=switch]").getAttribute("aria-checked")==="false"',"Native toggle interaction");
