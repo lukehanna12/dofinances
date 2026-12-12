@@ -1014,3 +1014,10 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-weight-panel{position:s
 
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-toggles .canvas-choice{display:grid;place-items:center;padding:0}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row .canvas-choice svg{overflow:visible}
+
+/* The Controls view owns a separate, package-mounted specimen, never a
+   CSS approximation or a style/shape mutation of the original specimen. */
+#canvas-native-control-preview{position:fixed;z-index:2147483641;transform:translate(-50%,-50%);width:max-content;height:max-content;overflow:visible;line-height:0}
+#canvas-native-control-preview[hidden]{display:none!important}
+body.public-home[data-studio-canvas=true][data-canvas-target=control] .dashboard-home .cta6-bottom-action>[data-canvas-specimen]{display:none!important}
+body[data-canvas-target=control] #canvas-viewport{pointer-events:none}

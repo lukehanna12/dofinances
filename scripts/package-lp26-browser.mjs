@@ -40,7 +40,7 @@ export async function packageLP26(output){
   }
   writeFileSync(join(dash,"studio-lp26-kernels.js"),module);
   function once(s,a,b){if(s.split(a).length!==2)throw Error("Themes packaging contract changed: "+a);return s.replace(a,b);}
-  writeFileSync(join(resolve(output),"assets/studio-notification.mjs"),'export {notificationState,advanceNotification,notificationDuration,notificationPose,nativePublicPath,Glass,glassEffect,ContinuousScene,renderReference,decodeSRGB,encodeSRGB} from "./lp26/'+release.version+'/index.mjs";\n');
+  writeFileSync(join(resolve(output),"assets/studio-notification.mjs"),'export {notificationState,advanceNotification,notificationDuration,notificationPose,nativePublicPath,createLP26UI,LP26_CONTROL_KINDS,Glass,glassEffect,ContinuousScene,renderReference,decodeSRGB,encodeSRGB} from "./lp26/'+release.version+'/index.mjs";\n');
   writeFileSync(join(dash,"themes-lp26-loader.js"),'import "./dashboard-home-loader.js";\n');
   for(const page of ["landing-page","canvas","project-template","themes"]){
     const path=join(resolve(output),page+".html");

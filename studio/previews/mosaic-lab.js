@@ -4,6 +4,7 @@ import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
 import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
+import {CONTROL_CHOICES,normalizeControl} from "./canvas-control-preview.js";
 import {CANVAS_STYLES,CANVAS_SHAPES,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
@@ -20,8 +21,8 @@ export function canvasGlassTag(value){
  const {style,active,scheme}=normalizeCanvasGlass(value);
  return style==="clock"?2:3+(style==="regular"?4:0)+(active?2:0)+(scheme==="light"?1:0);
 }
-export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},shape:defaultCanvasShape(),fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
-export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={glass:normalizeCanvasGlass(v.glass),shape:normalizeCanvasShape(v.shape,normalizeCanvasGlass(v.glass).style),fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
+export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},shape:defaultCanvasShape(),control:normalizeControl(),fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
+export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={glass:normalizeCanvasGlass(v.glass),shape:normalizeCanvasShape(v.shape,normalizeCanvasGlass(v.glass).style),control:normalizeControl(v.control),fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
  const numeric=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null&&n!==""?Math.max(min,Math.min(max,Number(n))):fallback;
  m.fields.text=typeof m.fields.text==="string"?m.fields.text.slice(0,160):d.fields.text;
  m.fields.font=FONT_FAMILIES.includes(m.fields.font)?m.fields.font:d.fields.font;
@@ -276,7 +277,7 @@ export function mountCanvasLab(){
  toggle.replaceChildren(...iconButton("panel","Toggle inspector").childNodes);toggle.title="Toggle inspector";toggle.setAttribute("aria-label","Toggle inspector");
  toggle.onclick=()=>{setOpen(drawer.dataset.open!=="true");syncNav();};
  pop.onclick=()=>{persist();const win=window.open(new URL("/canvas?mosaic-popout=1",location.origin),"dofinances-mosaic-controls","popup,width=540,height=760,resizable=yes,scrollbars=no");if(win){win.focus();setOpen(false);syncNav();}else {status.hidden=false;status.textContent="Allow pop-ups to detach controls.";}};
- reset.onclick=()=>{model=freshSpecimen();sync();commit();window.dispatchEvent(new Event("dofinances:canvas-reset-view"));};
+ reset.onclick=()=>{model=freshSpecimen();sync();updateControlMode();commit();window.dispatchEvent(new Event("dofinances:canvas-reset-view"));};
  pop.classList.add("canvas-inspector-popout");
  const collapse=iconButton("collapseInspector","Collapse inspector"),expand=iconButton("expandInspector","Expand collapsed inspector");
  collapse.classList.add("canvas-inspector-collapse");expand.classList.add("canvas-inspector-expand");
@@ -297,18 +298,19 @@ export function mountCanvasLab(){
  panel.append(toolbar,...(popped?[tabs]:[]),content,status,footer);drawer.replaceChildren(panel,...(popped?[]:[expand]));
  const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
  if(!popped){rail.append(tabs);document.body.append(rail);}
- const palette=iconButton("spectrum","Color boundaries"),cube=iconButton("cube","Optics"),lamp=iconButton("lamp","Lighting and edges");
- palette.dataset.backdrop="spectrum";cube.dataset.shortcut="optics";lamp.dataset.shortcut="edge";
+ const palette=iconButton("spectrum","Color boundaries"),cube=iconButton("cube","Optics"),lamp=iconButton("controls","Controls");
+ palette.dataset.backdrop="spectrum";cube.dataset.shortcut="optics";lamp.dataset.shortcut="controls";
  const secondary=el("div",{className:"canvas-secondary-tools",role:"group",ariaLabel:"Scene shortcuts"},palette,cube,lamp);
- cube.onclick=()=>activate("optics");lamp.onclick=()=>activate("edge");
+ cube.onclick=()=>activate("optics");lamp.onclick=()=>activate("controls");
  let current="text",railSelected=true,backdropReturn=null;
+ function updateControlMode(){window.dispatchEvent(new CustomEvent("dofinances:canvas-control-mode",{detail:current==="controls"?model.control:null}));}
  function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&railSelected));}
  function showPages(){
   drawer.dataset.section=current;
-  advancedLabel.hidden=current==="backdrop";
+  advancedLabel.hidden=current==="backdrop"||current==="controls";
   panel.setAttribute("aria-label",groups.find(g=>g.key===current)?.title||"Material settings");
   for(const g of groups)g.page.hidden=g.key!==current;
-  paginate();syncNav();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
+  paginate();syncNav();updateControlMode();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
  function activate(key,open=true){
   if(current!==key){
@@ -384,7 +386,7 @@ export function mountCanvasLab(){
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
  function group(key,title){
-  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",edge:"sun",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",controls:"controls",optics:"lens",adaptive:"graph",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
   button.onclick=()=>{if(!popped&&current===key&&railSelected&&drawer.dataset.open==="true"){railSelected=false;syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
@@ -485,11 +487,22 @@ export function mountCanvasLab(){
   const picker=mountColorPopover({trigger,label:"Tint and color",signal,read:()=>{const t=model.tint;return {kind:"tint",first:t.hex,...t};},write:patch=>{for(const [k,v] of Object.entries(patch))model.tint[k==="first"?"hex":k]=v;if(!Object.hasOwn(patch,"enabled"))model.tint.enabled=true;sync();commit();}});
   const paint=()=>picker.refresh();paint.dispose=()=>picker.dispose();painters.push(paint);
  }
- const edge=group("edge","Edges");
- slider(edge,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
- slider(edge,"Intensity","intensity",0,2,.01,"Brightness of the highlight.");slider(edge,"Thickness","thickness",.05,4,.01,"Width of the highlight band.");slider(edge,"Falloff","falloff",.1,4,.01,"How sharply the highlight fades.");slider(edge,"Light gain","gain",0,1.8,.01,"Fixed illumination strength.","fields");
  const optics=group("optics","Optics");
+ const heading=label=>el("span",{className:"canvas-choice-heading",textContent:label});
+ optics.append(heading("Edges"));
+ slider(optics,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
+ slider(optics,"Intensity","intensity",0,2,.01,"Brightness of the highlight.");slider(optics,"Thickness","thickness",.05,4,.01,"Width of the highlight band.");slider(optics,"Falloff","falloff",.1,4,.01,"How sharply the highlight fades.");slider(optics,"Light gain","gain",0,1.8,.01,"Fixed illumination strength.","fields");
+ optics.append(el("hr",{className:"canvas-shape-divider"}),heading("Refraction and backdrop"));
  slider(optics,"Refraction","refractionStrength",0,3,.01,"Displacement of the backdrop.");slider(optics,"Depth","refractionDepth",.05,4,.01,"Depth of the refractive envelope.");slider(optics,"Blur offset","blur",-8,8,.1,"Changes the source mip level.");slider(optics,"Exposure","exposure",0,4,.01,"Brightness of sampled background.");
+ const controls=group("controls","Controls");
+ const controlRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Native controls"});
+ const controlButtons=CONTROL_CHOICES.map(c=>{
+  const b=choice(c.label,c.icon);b.dataset.controlChoice=c.id;
+  b.onclick=()=>{if(model.control!==c.id){model.control=c.id;sync();updateControlMode();deferPersistence();}};return b;
+ });
+ for(let i=0;i<controlButtons.length;i+=4)controlRows.append(el("div",{className:"canvas-choice-row canvas-material-row"},...controlButtons.slice(i,i+4)));
+ controls.append(controlRows);
+ painters.push(()=>{for(const b of controlButtons)b.setAttribute("aria-pressed",String(b.dataset.controlChoice===model.control));});
  const adaptive=group("adaptive","Adaptive");
  painters.push(mountAdaptive(adaptive,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
  let backdropHost=null;if(!popped){tabs.append(el("hr"));backdropHost=group("backdrop","Backdrop");}
@@ -511,7 +524,7 @@ export function mountCanvasLab(){
  const statusObserver=new MutationObserver(schedulePagination);
  for(const node of [status,panel.querySelector(".canvas-color-status")].filter(Boolean))statusObserver.observe(node,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
  paginate();
- window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY&&!dirty){model=readSpecimen();sync();apply();}},{signal});
+ window.addEventListener("storage",e=>{if(e.key===CANVAS_MATERIAL_KEY&&!dirty){model=readSpecimen();sync();updateControlMode();apply();}},{signal});
  disposeLab=()=>{
   persist();lifetime.abort();inspectorMotion?.cancel();paginationObserver.disconnect();statusObserver.disconnect();
   for(const paint of painters)paint.dispose?.();

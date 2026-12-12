@@ -765,7 +765,7 @@ try{
     await evalJS('(()=>{const n=document.querySelector(".canvas-inspector-field select");n.value="Arial";n.dispatchEvent(new Event("change"))})()');
     await until('document.querySelector(".canvas-inspector-field select").value==="Arial"&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontFamily==="Arial"',"Inspector font family reaches specimen");
 
-    await evalJS('document.querySelector("#canvas-tool-rail [data-section=edge]").click()');
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=optics]").click()');
     await evalJS('(()=>{const i=document.querySelector("[data-material-key=intensity]");i.value=".55";i.dispatchEvent(new Event("change"));})()');
     await until('document.querySelector("[data-canvas-specimen]").__studioMosaic.material.intensity===.55',"Standalone material lanes updated");
     assert.equal(await evalJS('localStorage.getItem("dofinances.studio.mosaic.states.v1")'),oldLanding);
@@ -823,7 +823,7 @@ try{
       await until('!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Expansion finished");
       await evalJS("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
       const restored=await evalJS(inspectorRead);assert.ok(restored.width===before.width&&restored.height===before.height&&restored.section===before.section&&!restored.inert,JSON.stringify({before,restored,width,height}));
-      for(const key of ["text","tint","edge","optics","adaptive","backdrop"]){
+      for(const key of ["text","tint","optics","adaptive","backdrop"]){
         await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=document.querySelector("#canvas-tool-rail [data-section='+key+']");if(d.dataset.open!=="true"||d.dataset.section!=='+JSON.stringify(key)+')b.click()})()');await pause(280);
         const a=await evalJS(auditCanvas);
         assert.ok(!a.pageOverflow&&!a.overflow.length&&!a.outside.length&&!a.overlaps.length&&a.hit,JSON.stringify({key,...a}));
@@ -879,8 +879,26 @@ try{
     assert.ok(await evalJS('!document.getElementById("canvas-review-all")&&document.querySelectorAll("#canvas-tool-rail .canvas-secondary-tools button").length===3'),"Review removed; three lower tools");
     await evalJS('document.querySelector("#canvas-tool-rail [data-shortcut=optics]").click()');
     assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").dataset.section'),"optics");
-    await evalJS('document.querySelector("#canvas-tool-rail [data-shortcut=edge]").click()');
-    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").dataset.section'),"edge");
+    await evalJS('document.querySelector("#canvas-tool-rail [data-shortcut=controls]").click()');
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").dataset.section'),"controls");
+    // Native controls replace the specimen without changing its authored settings.
+    const originalSpecimen=await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)');
+    const choices=await evalJS('Array.from(document.querySelectorAll("[data-control-choice]"),b=>b.dataset.controlChoice)');
+    assert.deepEqual(choices,["button","clear-button","prominent-button","segmented","glass-segmented","toolbar-segmented","slider","dropdown","toggle","glass-toggle","command-menu"]);
+    const preview='document.getElementById("canvas-native-control-preview")';
+    for(const id of choices){
+      await evalJS('document.querySelector("[data-control-choice='+id+']").click()');
+      await until(preview+'?.dataset.mountedChoice==='+JSON.stringify(id)+'&&'+preview+'?.dataset.status==="ready"',"Native control preview "+id,360);
+      assert.ok(await evalJS('document.body.dataset.canvasTarget==="control"&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).display==="none"&&'+preview+'.querySelector("[data-lp26-control]")&&'+preview+'.querySelector("canvas")'),"Package control replaces specimen");
+      assert.equal(await evalJS('document.querySelectorAll("[data-control-choice][aria-pressed=true]").length'),1);
+      if(id==="toggle"){
+        await evalJS(preview+'.querySelector("[role=switch]").click()');
+        await until(preview+'.querySelector("[role=switch]").getAttribute("aria-checked")==="false"',"Native toggle interaction");
+      }
+    }
+    assert.equal(await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)'),originalSpecimen);
+    await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
+    await until('document.body.dataset.canvasTarget==="specimen"&&'+preview+'.hidden&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).display!=="none"',"Restore original specimen");
     await evalJS('document.querySelector("#canvas-tool-rail [data-backdrop=spectrum]").click()');
     await until('document.body.dataset.canvasBackdrop==="spectrum"',"Palette selects color boundaries");
     await evalJS('document.querySelector("#canvas-tool-rail .mosaic-simple-tabs [data-section=backdrop]").click()');
@@ -944,10 +962,10 @@ try{
     await evalJS('document.querySelector("#canvas-bottom-tint .canvas-picker-trigger").click()');
     await dragCanvasRange('.canvas-color-popover:not([hidden]) input[aria-label="Alpha slider"]','document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]>.65&&document.querySelector("[data-canvas-specimen]").__studioMosaic.rgba[3]<.98');
     await evalJS('document.querySelector(".canvas-color-popover:not([hidden]) [aria-label=\\\"Close color selector\\\"]").click()');
-    await evalJS('document.querySelector("#canvas-tool-rail [data-section=edge]").click()');await pause(80);
-    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height'),fixedInspector,"Switching tools retains mobile inspector height");
-    await dragCanvasRange('.mosaic-simple-page[data-section=edge] input[aria-label=Intensity]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.intensity>1.4');
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=optics]").click()');await pause(80);
+    assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").getBoundingClientRect().height'),fixedInspector,"Switching tools retains mobile inspector height");
+    await dragCanvasRange('.mosaic-simple-page[data-section=optics] input[aria-label=Intensity]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.intensity>1.4');
+    await evalJS('(()=>{const b=document.querySelector(".mosaic-simple-page[data-section=optics] input[aria-label=Refraction]");if(!b.getClientRects().length){const n=document.querySelector(".canvas-control-pages button[aria-label=\\\"Next control page\\\"]");if(!n.disabled)n.click();}})()');await pause(80);
     await dragCanvasRange('.mosaic-simple-page[data-section=optics] input[aria-label=Refraction]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.refractionStrength>2');
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');await pause(80);
     await dragCanvasRange('#canvas-scale-panel input[aria-label=Scale]','Number(document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value)>2');

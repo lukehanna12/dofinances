@@ -1,6 +1,7 @@
 import {iconButton,mountColorPopover,hsvToRGB} from "./canvas-controls.js";
 import {CANVAS_WALLPAPERS} from "./canvas-wallpapers.js";
 import {mountWallpaperGalleryActions} from "./canvas-gallery-actions.js";
+import {mountControlPreview} from "./canvas-control-preview.js";
 import {paddedObjectBounds,objectDragBounds,containsPoint,cornerResize,measureObjectInk,projectObjectInk,unionObjectInk} from "./canvas-object-geometry.js";
 // Canvas-only visual qualification. The source image is registered in the
 // actual WebGPU scene, never painted over a finished glass result.
@@ -97,7 +98,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,galleryActions.root,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
- let revision=0,sourceKey=null;
+ let revision=0,sourceKey=null,controlPreview=null;
  const readColors=()=>cfg.backdrop==="gradient"?{kind:"gradient",first:cfg.gradientFirst,second:cfg.gradientSecond,rainbow:cfg.gradientRainbow}:cfg.backdrop==="bands"?{kind:"steps",first:cfg.stepsColor,rainbow:cfg.stepsRainbow}:cfg.backdrop==="checker"?{kind:"checker",first:cfg.checkerFirst,second:cfg.checkerSecond}:{kind:"flat",first:cfg.color};
  const writeColors=patch=>{const keys=cfg.backdrop==="gradient"?{first:"gradientFirst",second:"gradientSecond",rainbow:"gradientRainbow"}:cfg.backdrop==="bands"?{first:"stepsColor",rainbow:"stepsRainbow"}:cfg.backdrop==="checker"?{first:"checkerFirst",second:"checkerSecond"}:{first:"color"};for(const [k,v] of Object.entries(patch))if(keys[k])cfg[keys[k]]=v;sync();};
  const pickers=[colorTrigger,inspectorTrigger].map(trigger=>mountColorPopover({trigger,read:readColors,write:writeColors,label:"Backdrop colors",signal}));
@@ -119,7 +120,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
    window.__dashboardGpuControls?.invalidateBackdrop();
   }
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}
-  window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
+  controlPreview?.refresh();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
  for(const n of [backdrop,inspectorSelect])n.onchange=()=>{cfg.backdrop=n.value;sync();};
  for(const n of [color,inspectorColor])n.oninput=n.onchange=()=>{writeColors({first:n.value});};
@@ -212,7 +213,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   for(const [key,value] of Object.entries(values))document.body.style.setProperty(key,value);
   zoomLabel.textContent=Math.round(view.zoom*100)+"%";minus.disabled=view.zoom<=VIEW_MIN;plus.disabled=view.zoom>=VIEW_MAX;
   surface.dataset.zoom=String(view.zoom);surface.dataset.panX=String(view.x);surface.dataset.panY=String(view.y);
-  window.dispatchEvent(new Event("dofinances:canvas-layout"));updateBox();
+  window.dispatchEvent(new Event("dofinances:canvas-layout"));updateBox();controlPreview?.refresh();
  }
  function scheduleView(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;renderView();});}
  function zoomAt(factor,anchor){if(!stage)return;view=limitCanvasView(zoomCanvasView(view,stage,anchor||stage,factor),stage);scheduleView();}
@@ -246,6 +247,12 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  surface.addEventListener("blur",()=>{delete surface.dataset.pointerFocus;});
  surface.addEventListener("keydown",e=>{if(e.target===editor)return;if(e.key==="Escape"){select(false);return;}if(e.key==="Enter"){e.preventDefault();select(true);openEditor();return;}if(selected&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key.length===1||e.key==="Backspace")){e.preventDefault();openEditor();if(e.key==="Backspace")editor.value=editor.value.slice(0,-1);else editor.value+=e.key;writeText?.(editor.value);editor.setSelectionRange(editor.value.length,editor.value.length);}});
  window.addEventListener("keydown",e=>{if(!e.metaKey||e.altKey||e.ctrlKey||e.shiftKey&&!["+" ,"="].includes(e.key))return;if(["+","=","-"].includes(e.key)){e.preventDefault();zoomAt(e.key==="-"?1/1.25:1.25);}}, {signal});
+ controlPreview=mountControlPreview({surface,signal,source:()=>({url:cfg.backdrop==="photo"?cfg.wallpaper:sourceKey?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(sourceKey):null,fit:cfg.backdrop==="photo"?"cover":"fill"})});
+ window.addEventListener("dofinances:canvas-control-mode",e=>{
+  const active=e.detail!=null,was=document.body.dataset.canvasTarget==="control";
+  if(active!==was){select(false);surface.inert=active;document.body.dataset.canvasTarget=active?"control":"specimen";window.dispatchEvent(new Event("dofinances:canvas-layout"));window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));}
+  controlPreview.select(e.detail);
+ },{signal});
  const specimenObserver=new ResizeObserver(updateBox);specimenObserver.observe(specimen);
  window.addEventListener("dofinances:studio-mosaic-change",updateBox,{signal});
  function positionSpecimen(){
@@ -276,7 +283,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  window.addEventListener("dofinances:canvas-panel-moved",positionSpecimen,{signal});
  window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true,signal});positionSpecimen();
  return ()=>{
-  lifetime.abort();for(const p of pickers)p.dispose();observer.disconnect();attributes.disconnect();specimenObserver.disconnect();if(frame)cancelAnimationFrame(frame);
+  lifetime.abort();controlPreview?.dispose();for(const p of pickers)p.dispose();observer.disconnect();attributes.disconnect();specimenObserver.disconnect();if(frame)cancelAnimationFrame(frame);
   revision++;image.onload=null;for(const node of [image,root,surface,tools,bottomTint].filter(Boolean))node.remove();
   for(const key of ["--studio-nav-center","--canvas-header-bottom","--canvas-footer-height","--canvas-stage-width","--canvas-stage-height","--canvas-live-center","--canvas-specimen-x","--canvas-specimen-y","--canvas-view-zoom"])document.body.style.removeProperty(key);
   delete document.body.dataset.canvasBackdrop;
