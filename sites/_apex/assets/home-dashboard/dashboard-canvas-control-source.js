@@ -2,6 +2,13 @@
 // viewport-resolution source-painter raster. The same immutable mapping
 // and encoded veil are delivered to the mounted LP26 ContinuousScene.
 const VEIL_RGB=Object.freeze([19,20,21]);
+// Only this SHA-addressed original exceeds the published LP26 shell budget.
+// 12,332,100 pixels leaves a 250,812-pixel margin below 12,582,912.
+// Keep the original catalog URL, crop and non-Controls rendering intact.
+const FJORD_URL="https://dofinances.com/wallpapers/937fc1cdf4756a9ceb0da7772e4a8fcff3b197f3ed8904d898e3923ccb29b386.jpg";
+export function controlBackdropSize(url,width,height){
+ return url===FJORD_URL&&width===3856&&height===3474?[3700,3333]:[width,height];
+}
 const shader=`
 struct Inputs { uv:vec4<f32>, veil:vec4<f32> }
 @group(0) @binding(0) var source:texture_2d<f32>;
@@ -44,10 +51,9 @@ export function createCanvasControlSource(device,defaultImage,onReady,onError){
  let current=null,owned=null,ownedURL=null,pixels=null,pipeline=null,pipelinePending=null,pipelineError=null,uniform=null,group=null,bound=null,disposed=false;
  function releaseImage(){if(owned){owned.destroy();owned=null;ownedURL=null;}pixels=null;group=null;bound=null;}
  function clear(){releaseImage();current=null;}
- function upload(image){
-  const width=image.naturalWidth,height=image.naturalHeight;
+ function upload(image,width,height){
   if(width>device.limits.maxTextureDimension2D||height>device.limits.maxTextureDimension2D)throw RangeError("Authored backdrop exceeds GPU texture dimensions");
-  // One authoritative original-size decode for both renderers. In
+  // One authoritative decode at the admitted source size for both renderers. In
   // particular, do not import a mutable HTMLImageElement into WebGPU
   // independently of the CPU scene; some browsers retain the previous
   // decoded image when a rapidly changed SVG is externally imported.
@@ -55,7 +61,8 @@ export function createCanvasControlSource(device,defaultImage,onReady,onError){
   let raw;
   try{
    const ctx=c.getContext("2d",{willReadFrequently:true,colorSpace:"srgb"});if(!ctx)throw Error("Original backdrop decode unavailable");
-   ctx.drawImage(image,0,0);raw=ctx.getImageData(0,0,width,height).data;
+   if(width!==image.naturalWidth||height!==image.naturalHeight){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";}
+   ctx.drawImage(image,0,0,width,height);raw=ctx.getImageData(0,0,width,height).data;
   }finally{c.width=c.height=0;}
   const texture=device.createTexture({label:"Original Controls backdrop",size:[width,height,1],format:"rgba8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
   try{
@@ -90,11 +97,13 @@ export function createCanvasControlSource(device,defaultImage,onReady,onError){
   const visibleRect=rectOf(custom?node:canvas),box=rectOf(canvas);
   if(!(visibleRect[2]>0&&visibleRect[3]>0&&box[2]>0&&box[3]>0))return current;
   const rect=controlBackdropRect(visibleRect,image.naturalWidth,image.naturalHeight,custom?getComputedStyle(node).objectFit:"cover",custom?null:coverUV);
-  const receipt={revision,url:image.currentSrc||image.src,fit:"fill",rect,visibleRect,veil:custom?null:{opacity:veilOpacity,rgb:[...VEIL_RGB]},viewport,sourceSize:[image.naturalWidth,image.naturalHeight],sampling:"original-texel-linear-light"};
+  const url=image.currentSrc||image.src,sourceSize=controlBackdropSize(url,image.naturalWidth,image.naturalHeight);
+  const resized=sourceSize[0]!==image.naturalWidth||sourceSize[1]!==image.naturalHeight;
+  const receipt={revision,url,fit:"fill",rect,visibleRect,veil:custom?null:{opacity:veilOpacity,rgb:[...VEIL_RGB]},viewport,sourceSize,sampling:resized?"downsampled-texel-linear-light":"original-texel-linear-light"};
   const key=JSON.stringify(receipt);
   if(current?.key===key)return current;
   if(ownedURL!==receipt.url||!owned){
-   const next=upload(image);releaseImage();owned=next.texture;pixels=next.pixels;ownedURL=receipt.url;
+   const next=upload(image,...sourceSize);releaseImage();owned=next.texture;pixels=next.pixels;ownedURL=receipt.url;
   }
   const texture=owned;
   if(!pipeline)throw Error("Original backdrop pipeline not prepared");

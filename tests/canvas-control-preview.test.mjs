@@ -49,11 +49,23 @@ test("default authored veil is applied in encoded color before LP26 linear decod
  const expected=Array.from(bytes,(v,i)=>i%4===3?v/255:decode(v/255*(1-veil.opacity)+veil.rgb[i%4]/255*veil.opacity));
  assert.deepEqual([...decodeControlBackdrop(bytes,decode,veil)],expected);
 });
-test("every original wallpaper is either admitted at native dimensions or explicitly unsupported",async()=>{
+test("all 35 wallpapers fit the Controls budget with only the authorized fjord resized",async()=>{
  const {CANVAS_WALLPAPERS}=await import("../studio/previews/canvas-wallpapers.js");
  const unsupported=CANVAS_WALLPAPERS.filter(w=>!controlSourceSupported(w.width,w.height));
  assert.equal(CANVAS_WALLPAPERS.length,35);
  assert.deepEqual(unsupported.map(w=>[w.name,w.width,w.height]),[["Misty fjord coastal village",3856,3474]]);
+ const {controlBackdropSize}=await import("../sites/_apex/assets/home-dashboard/dashboard-canvas-control-source.js");
+ const changed=[];
+ for(const w of CANVAS_WALLPAPERS){
+  const size=controlBackdropSize(w.url,w.width,w.height);
+  assert.ok(controlSourceSupported(...size),w.name);
+  if(size[0]!==w.width||size[1]!==w.height)changed.push([w.name,...size]);
+ }
+ assert.deepEqual(changed,[["Misty fjord coastal village",3700,3333]]);
+ assert.equal(12_582_912-3700*3333,250812);
+ assert.ok(Math.abs(3700/3333/(3856/3474)-1)<.00015);
+ assert.deepEqual(controlBackdropSize("https://example.com/other.jpg",3856,3474),[3856,3474]);
+ assert.deepEqual(controlBackdropSize(unsupported[0].url,3856,3473),[3856,3473]);
  assert.equal(controlSourceSupported(2400,1600),true);
  assert.equal(controlSourceSupported(4097,1),false);
  assert.equal(controlSourceSupported(4096,3072),true);

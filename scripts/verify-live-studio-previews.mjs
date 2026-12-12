@@ -392,6 +392,17 @@ try{
     assert.deepEqual(defaultReceipt.veil.rgb,[19,20,21]);assert.equal(defaultReceipt.veil.opacity,Math.fround(.12));
     assert.deepEqual(defaultProof.sourceStep,[defaultReceipt.rect[2]/2400,defaultReceipt.rect[3]/1600]);
     assert.deepEqual(defaultProof.sourceOrigin,[defaultReceipt.rect[0]+defaultProof.sourceStep[0]/2,defaultReceipt.rect[1]+defaultProof.sourceStep[1]/2]);await probe("default photo and veil");
+    // The single oversized original is admitted only at its explicitly
+    // authorized near-limit lattice, shared by both rendering paths.
+    await evalJS('document.querySelector(".canvas-wallpaper-card[aria-label=\\\"Misty fjord coastal village\\\"]").click()');
+    await until(host+'.dataset.status==="ready"&&'+host+'.dataset.sourceSize==="3700x3333"&&'+host+'.dataset.sourceRevision==='+receipt+'?.revision',"Downsampled fjord Controls source",600);
+    const fjord=await proof(false),fjordReceipt=await evalJS(receipt);
+    assert.deepEqual(fjord.sourceSize,[3700,3333]);
+    assert.deepEqual(fjordReceipt.sourceSize,[3700,3333]);
+    assert.equal(fjordReceipt.sampling,"downsampled-texel-linear-light");
+    assert.deepEqual(fjord.sourceStep,[fjordReceipt.rect[2]/3700,fjordReceipt.rect[3]/3333]);
+    assert.equal(fjordReceipt.veil,null);
+    console.log("PASS: original fjord admitted at shared 3700x3333 Controls lattice");
     console.log("PASS: mounted Controls optical parity, real held/dragged controls, independent settings, synchronized authored backdrop and Retina lattice "+JSON.stringify({results,sourceProbes}));
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="canvas-controls"){
     const dockAlignment='(()=>{const z=document.getElementById("canvas-view-tools"),r=id=>document.getElementById(id).getBoundingClientRect(),q=[r("canvas-zoom-panel"),r("canvas-scale-panel"),z.querySelector(".canvas-grid-segments").getBoundingClientRect(),r("canvas-bottom-tint")],f=r("canvas-header-reset"),a=[...document.querySelectorAll("#canvas-material-toggles .canvas-glass-segments")].map(n=>n.getBoundingClientRect()),center=x=>x.left+x.width/2,gaps=q.slice(1).map((x,i)=>x.left-q[i].right);return {gaps,spread:Math.max(...gaps)-Math.min(...gaps),baseline:Math.max(...q.map(x=>Math.abs(x.bottom-q[0].bottom))),axis:Math.max(...[q[3],...a].map(x=>Math.abs(center(x)-center(f)))),left:Math.abs(q[0].left-z.getBoundingClientRect().left),right:Math.abs(q[3].right-z.getBoundingClientRect().right),styles:[...["canvas-zoom-panel","canvas-scale-panel","canvas-bottom-tint"].map(id=>getComputedStyle(document.getElementById(id))),getComputedStyle(z.querySelector(".canvas-grid-segments"))].map(s=>[s.backgroundColor,s.borderTopWidth,s.borderRadius])}})()';
