@@ -1262,7 +1262,7 @@ body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-shape-specific,#can
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-text-panel{flex:0 0 auto;width:auto;max-width:none;min-width:0;padding:0}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel{width:auto;gap:2px}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel button{width:27px;height:30px;min-height:30px}
-body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel button svg{width:14px;height:14px}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel button svg{width:18px;height:18px}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific :is(.canvas-mobile-details,[data-compact-key=size]){flex:0 0 43px;min-width:0}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific .canvas-mobile-details{display:block}
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-weight-panel,
@@ -1274,4 +1274,17 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific>:is(.canv
  body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-shape-specific,#canvas-text-specific) :is(input[type=number],select),
  body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel button{height:36px;min-height:36px}
  body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific[data-uneven=true] .canvas-compact-field:not(.canvas-shape-variant){min-width:34px}
+}
+
+/* Reserve the most width for the variant and typeface; compact numeric cells
+   still show three digits at touch font sizes. Keep the fallback one-dimensional. */
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific[data-uneven=true] .canvas-compact-field:not(.canvas-shape-variant) input{padding-inline:1px}
+@media(min-width:1000px){
+ body[data-studio-canvas=true]:not([data-mosaic-popout=true]):has(#studio-mosaic-drawer[data-section=text]){--canvas-inspector-width:360px}
+ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific .canvas-shape-variant{min-width:100px}
+}
+@media(max-width:350px){
+ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific{gap:3px}
+ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific[data-uneven=true] .canvas-compact-field:not(.canvas-shape-variant){min-width:30px}
+ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific .canvas-shape-variant{min-width:70px}
 }

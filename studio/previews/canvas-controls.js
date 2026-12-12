@@ -179,7 +179,7 @@ export function mountCanvasControls({read,write,textHost,scaleHost}){
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.append(styles);
  scaleHost.append(vertical);bindCanvasRanges(scaleHost);const syncGrid=mountGridChoices(scaleHost,()=>read().fields.grid,n=>write("fields","grid",n));textHost.append(weightPanel,familyField);
- const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"}));
+ const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Size"}));
  sizeField.append(size);mobileDetails.append(sizeField);
  textHost.prepend(toolbar,mobileDetails);
  function sync(){
