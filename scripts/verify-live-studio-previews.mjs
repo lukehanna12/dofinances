@@ -309,7 +309,7 @@ try{
           while(sidebar.dataset.open!=="true"&&performance.now()-start<15000)await new Promise(requestAnimationFrame);
           observer.disconnect();return {samples,finish:b.dataset.lp26NotificationClose,open:sidebar.dataset.open};
         })()`);
-        assert.equal(trace.finish,"dismissed");assert.equal(trace.open,"true");assert.ok(trace.samples.some(s=>s.p>0&&s.p<1),"Intermediate native pose");
+        assert.equal(trace.finish,"dismissed");assert.equal(trace.open,"true");assert.ok(trace.samples.some(s=>s.p>0&&s.p<1),"Intermediate native pose: "+JSON.stringify({docked,trace}));
         for(const sample of trace.samples){
           assert.equal(sample.transition,"none");assert.equal(sample.sidebar,"false");
           assert.ok(sample.actual.every((v,i)=>Math.abs(v-sample.expected[i])<.0001),JSON.stringify(sample));
