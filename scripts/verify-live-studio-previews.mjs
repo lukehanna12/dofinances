@@ -318,6 +318,81 @@ try{
       await until('(()=>{const s='+snapshot+';return s.scroll===0&&Math.abs(s.hero-'+before.hero+')<1&&Math.abs(s.photo-'+before.photo+')<1})()',"Fixed photo restored "+path,360);
       console.log("PASS: fixed artwork, scrolling title, glass band and body "+path+" "+width+"x"+height+" @"+density+(requireGPU?" GPU":" DOM"));
     }
+  }else if(process.env.DOFINANCES_SMOKE_TARGET==="canvas-native-optics"){
+    const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
+    await cmd("Emulation.setDeviceMetricsOverride",{width:960,height:720,deviceScaleFactor:1,mobile:false});
+    await cmd("Page.navigate",{url:origin+"/canvas?"+gpuQuery+"canvas-control-proof=1&glass-source-proof=1&release="+(process.env.GITHUB_SHA||Date.now())});
+    await waitGPU("Canvas native control optical source",360);
+    await until('!!document.getElementById("canvas-native-control-preview")',"Control preview mounted",360);
+    const host='document.getElementById("canvas-native-control-preview")',receipt='document.body.__studioCanvasBackdropReceipt';
+    const ready=async id=>until(host+'?.dataset.mountedChoice==='+JSON.stringify(id)+'&&'+host+'.dataset.status==="ready"&&'+host+'.dataset.sourceRevision==='+receipt+'?.revision',"Committed native control "+id,360);
+    const choice=async (category,id=category)=>{await evalJS('document.querySelector("[data-control-choice='+category+']").click()');await evalJS('document.querySelector("[data-control-variant='+id+']")?.click()');await ready(id);};
+    const proof=compare=>evalJS(host+'.__controlProof({compare:'+compare+'})');
+    const results=[],sourceProbes=[];
+    async function probe(label){
+      const r=await evalJS(host+'.__controlProof({sourceProbe:true})');
+      assert.equal(r.sourceProbe.sampling,"original-texel-linear-light");
+      assert.equal(r.sourceProbe.channels,28);
+      // The compositor stores f32 shader results in an RGBA16Float scene.
+      // One binary16 ULP near white plus f32 coordinate error is allowed;
+      // the package continues using binary64 source operands.
+      assert.ok(r.sourceProbe.maxDelta<=.001,label+" source mismatch "+JSON.stringify(r.sourceProbe));
+      sourceProbes.push({label,channels:r.sourceProbe.channels,maxDelta:r.sourceProbe.maxDelta});console.log("PASS: "+label+" source max error "+r.sourceProbe.maxDelta);
+    }
+    async function exact(label){
+      const r=await proof(true);assert.ok(r.words>0&&r.mismatches===0,label+" "+JSON.stringify(r));results.push({label,words:r.words,pixelRatio:r.pixelRatio,phase:r.phase,scheme:r.scheme,windowActive:r.windowActive});console.log("PASS: "+label+" "+r.words+" exact presented channels");return r;
+    }
+    await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=checker]").click();document.querySelector("#canvas-tool-rail [data-section=controls]").click()');
+    const specimen=await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)');
+    await choice("slider");
+    let r=await exact("slider resting, 1x");await probe("checker backdrop");
+    assert.ok(r.thumb&&r.pixelRatio===1&&r.windowActive&&r.scheme==="dark");
+    await mouse("mouseMoved",...r.thumb);await mouse("mousePressed",...r.thumb,"left",1);
+    try{
+      await until('(async()=>{const r=await '+host+'.__controlProof();return r.tracking&&r.profiles.includes("slider-thumb")&&r.pose.thumbMaterial===1})()',"Lifted slider settles",360);
+      r=await exact("slider held, 1x");
+      await mouse("mouseMoved",r.rect[0]+r.rect[2]*.7,r.thumb[1],"left",1);
+      await until('(async()=>{const r=await '+host+'.__controlProof();return r.tracking&&r.value>.6&&r.pose.thumbMaterial===1})()',"Real slider drag",360);
+      r=await exact("slider dragged, 1x");
+    }finally{await mouse("mouseReleased",r.thumb[0],r.thumb[1],"left",0);}
+    await choice("toggle");
+    r=await exact("ordinary toggle resting, 1x");
+    const hold=async label=>{
+      const p=await proof(false);assert.ok(p.thumb,label+" has thumb");
+      await mouse("mouseMoved",...p.thumb);await mouse("mousePressed",...p.thumb,"left",1);
+      try{
+        await until('(async()=>{const r=await '+host+'.__controlProof();return r.pressed&&r.profiles.includes("slider-thumb")&&r.pose.thumbMaterial===1})()',label+" lifted",360);
+        await exact(label);
+      }finally{await mouse("mouseReleased",...p.thumb,"left",0);}
+    };
+    await hold("ordinary toggle held, 1x");
+    await cmd("Emulation.setDeviceMetricsOverride",{width:960,height:720,deviceScaleFactor:2,mobile:false});
+    await until("devicePixelRatio===2","Retina viewport");
+    await choice("toggle","glass-toggle");
+    await evalJS('document.querySelector("[data-control-setting=scheme][data-control-setting-value=light]").click()');
+    await until(host+'.dataset.scheme==="light"&&'+host+'.dataset.status==="ready"',"Light control scheme",360);
+    r=await exact("glass toggle light, 2x");assert.equal(r.pixelRatio,2);
+    await hold("glass toggle light held, 2x");
+    await evalJS('document.querySelector("[data-control-setting=windowActive][data-control-setting-value=false]").click()');
+    await until(host+'.dataset.windowActive==="false"&&'+host+'.dataset.status==="ready"',"Inactive control activity",360);
+    r=await exact("glass toggle light inactive, 2x");assert.equal(r.windowActive,false);
+    assert.equal(await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)'),specimen,"Controls settings do not change specimen");
+    const previous=r.sourceRevision;
+    assert.ok(await evalJS('(()=>{const h='+host+';document.querySelector("#mosaic-canvas-study [data-backdrop=bands]").click();document.querySelector("#mosaic-canvas-study [data-backdrop=gradient]").click();return h.dataset.status==="loading"&&h.querySelector(".canvas-control-preview-content").style.visibility==="hidden"})()'),"New source immediately hides stale control");
+    await until(host+'.dataset.status==="ready"&&'+host+'.dataset.sourceRevision!=='+JSON.stringify(previous)+'&&'+host+'.dataset.sourceRevision==='+receipt+'?.revision&&document.body.dataset.canvasBackdrop==="gradient"',"Latest backdrop commits",360);
+    r=await exact("rapid backdrop replacement, 2x");
+    assert.equal(await evalJS(receipt+'.veil'),null,"Custom authored backdrop must not acquire default veil");await probe("gradient backdrop");
+    // The original wallpaper is still full resolution and uses the same
+    // authored veil and cover mapping reported by the compositor.
+    await cmd("Emulation.setDeviceMetricsOverride",{width:960,height:720,deviceScaleFactor:1,mobile:false});
+    await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click();document.querySelector("#canvas-tool-rail [data-section=controls]").click()');
+    await choice("toggle");
+    const defaultProof=await proof(false),defaultReceipt=await evalJS(receipt);
+    assert.deepEqual(defaultProof.sourceSize,[2400,1600]);
+    assert.deepEqual(defaultReceipt.veil.rgb,[19,20,21]);assert.equal(defaultReceipt.veil.opacity,Math.fround(.12));
+    assert.deepEqual(defaultProof.sourceStep,[defaultReceipt.rect[2]/2400,defaultReceipt.rect[3]/1600]);
+    assert.deepEqual(defaultProof.sourceOrigin,[defaultReceipt.rect[0]+defaultProof.sourceStep[0]/2,defaultReceipt.rect[1]+defaultProof.sourceStep[1]/2]);await probe("default photo and veil");
+    console.log("PASS: mounted Controls optical parity, real held/dragged controls, independent settings, synchronized authored backdrop and Retina lattice "+JSON.stringify({results,sourceProbes}));
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="canvas-controls"){
     const dockAlignment='(()=>{const z=document.getElementById("canvas-view-tools"),r=id=>document.getElementById(id).getBoundingClientRect(),q=[r("canvas-zoom-panel"),r("canvas-scale-panel"),z.querySelector(".canvas-grid-segments").getBoundingClientRect(),r("canvas-bottom-tint")],f=r("canvas-header-reset"),a=[...document.querySelectorAll("#canvas-material-toggles .canvas-glass-segments")].map(n=>n.getBoundingClientRect()),center=x=>x.left+x.width/2,gaps=q.slice(1).map((x,i)=>x.left-q[i].right);return {gaps,spread:Math.max(...gaps)-Math.min(...gaps),baseline:Math.max(...q.map(x=>Math.abs(x.bottom-q[0].bottom))),axis:Math.max(...[q[3],...a].map(x=>Math.abs(center(x)-center(f)))),left:Math.abs(q[0].left-z.getBoundingClientRect().left),right:Math.abs(q[3].right-z.getBoundingClientRect().right),styles:[...["canvas-zoom-panel","canvas-scale-panel","canvas-bottom-tint"].map(id=>getComputedStyle(document.getElementById(id))),getComputedStyle(z.querySelector(".canvas-grid-segments"))].map(s=>[s.backgroundColor,s.borderTopWidth,s.borderRadius])}})()';
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";

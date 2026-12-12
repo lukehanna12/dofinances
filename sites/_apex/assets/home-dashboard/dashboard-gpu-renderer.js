@@ -45,6 +45,7 @@ import {TRACK_SECONDS,phaseAtSeconds,trackPosition,trackSideOpacity} from "./das
 import {publicIconSpatialAlpha,currentPublicLogoOvalRadius,currentHomeAperture} from "./dashboard-public-icon-fade.js";
 import {resolveDropdownMaterial,dropdownMaterialLanes,dropdownRowBounds} from "./dashboard-glass-dropdown.js";
 import {createGlassSourcePainter,sourceNodesForPane} from "./dashboard-glass-source-paint.js";
+import {createCanvasControlSource} from "./dashboard-canvas-control-source.js";
 import {studioLogoSampling,createStudioLogoEmission} from "./dashboard-studio-logo-emission.js";
 import {createNativeForegroundOcclusion} from "./dashboard-glass-native-occlusion.js";
 import {createVectorCoverageAtlas,preloadVectorCoverage} from "./dashboard-glass-vector-coverage.js";
@@ -712,6 +713,14 @@ async function initialize(){
     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
   });
   const sourcePainter=createGlassSourcePainter(device,format);
+  function canvasSourceError(error){
+    if(document.body.dataset.canvasTarget!=="control")return;
+    const body=document.body,message=String(error.message??error);
+    delete body.__studioCanvasBackdropReceipt;delete body.__studioCanvasBackdropPixels;
+    if(body.__studioCanvasBackdropError===message)return;
+    body.__studioCanvasBackdropError=message;window.dispatchEvent(new Event("dofinances:canvas-backdrop-committed"));
+  }
+  const canvasControlSource=createCanvasControlSource(device,img,()=>{scenePending=true;requestRender();},canvasSourceError);let canvasOriginal=null;
   let studioEmission=document.body.dataset.studioCanvas!=="true"&&studioLogoSampling(document.body)?await createStudioLogoEmission(device,format):null;
   async function switchStudioSurface(){
     if(stopped)return;
@@ -1121,7 +1130,17 @@ async function initialize(){
   }
   function syncBaseSources(){
     const views=sourceViews();
-    baseSourceEntries=[...document.querySelectorAll('[data-glass-paint="scene"]')].map(n=>sourcePainter.sync(n,"scene",views)).filter(Boolean);
+    const body=document.body,node=document.getElementById("mosaic-canvas-backdrop"),active=body.dataset.studioCanvas==="true"&&body.dataset.canvasTarget==="control";
+    const revision=body.dataset.canvasBackdropRevision;
+    let next=null;
+    try{next=canvasControlSource.prepare({active,revision,ready:revision===body.dataset.canvasBackdropReadyRevision,node,canvas,
+      coverUV:[uniform[4],uniform[5]],veilOpacity:uniform[6],viewport:[innerWidth,innerHeight,devicePixelRatio,window.visualViewport?.width??innerWidth,window.visualViewport?.height??innerHeight]});}
+    catch(error){canvasSourceError(error);}
+    if(next?.key!==canvasOriginal?.key)scenePending=true;
+    canvasOriginal=next;
+    if(!active){delete body.__studioCanvasBackdropReceipt;delete body.__studioCanvasBackdropPixels;delete body.__studioCanvasBackdropError;}
+    if(canvasOriginal&&node){sourcePainter.forget(node);if(!node.hidden&&node.getAttribute("data-glass-paint-owned")!=="scene")node.setAttribute("data-glass-paint-owned","scene");}
+    baseSourceEntries=[...document.querySelectorAll('[data-glass-paint="scene"]')].filter(n=>!canvasOriginal||n!==node).map(n=>sourcePainter.sync(n,"scene",views)).filter(Boolean);
     baseSourceDependencies.begin();
     for(const entry of baseSourceEntries){
       baseSourceDependencies.add(entry.revision);
@@ -2223,14 +2242,16 @@ async function initialize(){
     rebindGlassGroups();
   }
   function buildScene(){
+    const original=canvasOriginal;
+    if(original)device.pushErrorScope("validation");
+    try{
     const encoder=device.createCommandEncoder({label:"Scene & full real mip chain"});
     const pass=encoder.beginRenderPass({colorAttachments:[{
       view:scene.createView({baseMipLevel:0,mipLevelCount:1}),
       loadOp:"clear",clearValue:[0.04,0.04,0.04,1],storeOp:"store"
     }]});
-    pass.setPipeline(backdropPipeline);
-    pass.setBindGroup(0,backgroundGroup);
-    pass.draw(3);
+    if(canvasOriginal)canvasOriginal.draw(pass);
+    else{pass.setPipeline(backdropPipeline);pass.setBindGroup(0,backgroundGroup);pass.draw(3);}
     sourcePainter.draw(pass,baseSourceEntries,continuous?"base":"scene","offscreen");
     pass.end();
     for(let level=1;level<scene.mipLevelCount;level++){
@@ -2242,8 +2263,10 @@ async function initialize(){
       next.end();
     }
     device.queue.submit([encoder.finish()]);
+    }finally{if(original)original.validation=device.popErrorScope();}
     scenePending=false;
     audit.sceneBuilds++;
+    if(canvasOriginal)audit.canvasControlSource={revision:canvasOriginal.receipt.revision,build:audit.sceneBuilds,baseEntries:baseSourceEntries.length,sourceSize:canvasOriginal.receipt.sourceSize,firstRGBA:Array.from(canvasOriginal.pixels.bytes.subarray(0,4))};
   }
   function renderProjectRegionCapture(encoder){
     if(!audit.projectGlass?.regions?.length||!projectRegionBaseView)return;
@@ -2501,6 +2524,23 @@ async function initialize(){
       if(group&&homeVisibleRuns(slot,1).length){pass.setBindGroup(0,group);pass.draw(6,1,0,slot);}
     }
   }
+  // Publish only the original source actually used in the completed
+  // compositor generation; the adapter never reads displayed pixels.
+  let canvasBackdropPending=null;
+  function acknowledgeCanvasBackdrop(){
+    const body=document.body,frame=canvasOriginal;
+    if(body.dataset.studioCanvas!=="true"||body.dataset.canvasTarget!=="control"||!frame||frame.receipt.revision!==body.dataset.canvasBackdropReadyRevision||frame.receipt.revision!==body.dataset.canvasBackdropRevision)return;
+    const {key,receipt,pixels}=frame;
+    if(!frame.validation||canvasBackdropPending===key||JSON.stringify(body.__studioCanvasBackdropReceipt)===JSON.stringify(receipt))return;
+    canvasBackdropPending=key;
+    Promise.all([frame.validation,device.queue.onSubmittedWorkDone()]).then(([validation])=>{
+      if(canvasBackdropPending!==key||stopped||canvasOriginal?.key!==key||body.dataset.canvasTarget!=="control"||body.dataset.canvasBackdropRevision!==receipt.revision||body.dataset.canvasBackdropReadyRevision!==receipt.revision)return;
+      if(validation){canvasSourceError(validation);return;}
+      delete body.__studioCanvasBackdropError;
+      body.__studioCanvasBackdropPixels=pixels;
+      body.__studioCanvasBackdropReceipt=Object.freeze(receipt);window.dispatchEvent(new Event("dofinances:canvas-backdrop-committed"));
+    },fallback).finally(()=>{if(canvasBackdropPending===key)canvasBackdropPending=null;});
+  }
   function render(){
     if(!optics.ensure())return false;
     if(mosaicLayoutDirty&&!mosaicCanDefer())rebuild();
@@ -2712,6 +2752,7 @@ async function initialize(){
     drawStudioSidebar(encoder,panes);
     drawTemplateSearch(encoder,"full");
     device.queue.submit([encoder.finish()]);
+    acknowledgeCanvasBackdrop();
     audit.storageUploads=storageWriter.stats();
     audit.frameCount++;
     audit.focusedTile=interaction.focusedTile;
@@ -2900,7 +2941,7 @@ async function initialize(){
   function dispose(){
     tileBuffer?.destroy();tintTileBuffer?.destroy();materialBuffer?.destroy();regionBuffer?.destroy();artworkAtlas.dispose();iconBuffer?.destroy();referenceIconBuffer?.destroy();referenceCoverage?.dispose();referenceGlyphTexture?.destroy();silhouetteAtlas.dispose();continuous?.dispose();
     studioClock?.owner?.removeAttribute("data-glass-text-ready");studioClock?.texture?.destroy();for(const clock of extraClocks.values())clock.texture.destroy();extraClocks.clear();glyphMaskOwner?.removeAttribute("data-glass-text-ready");glyphMaskTexture.destroy();if(glyphAlphaTexture!==glyphMaskTexture)glyphAlphaTexture?.destroy();emptyDetail.destroy();detailGroups.clear();
-    scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();nativeOcclusion.clear();
+    scene?.destroy();compositeScene?.destroy();projectRegionScene?.destroy();secondRouteScene?.destroy();retainedRoute?.destroy();sourcePainter.dispose();canvasControlSource.dispose();nativeOcclusion.clear();
     offscreenFrame?.destroy();offscreenRouteFrame?.destroy();photo.destroy();studioEmission?.dispose();
     templateTopbar?.dispose();
     studioNavOffscreen?.destroy();studioNavGlobals?.destroy();studioNavTopbar?.destroy();studioNavCanvas?.remove();studioNavButton?.removeAttribute("data-studio-glass-ready");

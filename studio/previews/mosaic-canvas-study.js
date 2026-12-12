@@ -100,7 +100,7 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
  if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,galleryViewport,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
- let revision=0,sourceKey=null,controlPreview=null;
+ let revision=0,sourceKey=undefined,controlPreview=null,sourceFailure=null;
  const readColors=()=>cfg.backdrop==="gradient"?{kind:"gradient",first:cfg.gradientFirst,second:cfg.gradientSecond,rainbow:cfg.gradientRainbow}:cfg.backdrop==="bands"?{kind:"steps",first:cfg.stepsColor,rainbow:cfg.stepsRainbow}:cfg.backdrop==="checker"?{kind:"checker",first:cfg.checkerFirst,second:cfg.checkerSecond}:{kind:"flat",first:cfg.color};
  const writeColors=patch=>{const keys=cfg.backdrop==="gradient"?{first:"gradientFirst",second:"gradientSecond",rainbow:"gradientRainbow"}:cfg.backdrop==="bands"?{first:"stepsColor",rainbow:"stepsRainbow"}:cfg.backdrop==="checker"?{first:"checkerFirst",second:"checkerSecond"}:{first:"color"};for(const [k,v] of Object.entries(patch))if(keys[k])cfg[keys[k]]=v;sync();};
  const pickers=[colorTrigger,inspectorTrigger].map(trigger=>mountColorPopover({trigger,read:readColors,write:writeColors,label:"Backdrop colors",signal}));
@@ -112,14 +112,26 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
   const photo=cfg.backdrop==="photo";
   const next=photo?(cfg.wallpaper===defaults.wallpaper?null:cfg.wallpaper):backdropSVG(cfg.backdrop,cfg.color,innerWidth,innerHeight,cfg);
   if(next!==sourceKey){sourceKey=next;const token=++revision;
+   sourceFailure=null;delete document.body.__studioCanvasBackdropError;
+   document.body.dataset.canvasBackdropRevision=String(token);
+   delete document.body.dataset.canvasBackdropReadyRevision;
+   controlPreview?.refresh();
+   const ready=()=>{
+    if(token!==revision)return;
+    document.body.dataset.canvasBackdropReadyRevision=String(token);
+    window.__dashboardGpuControls?.invalidateBackdrop();controlPreview?.refresh();
+   };
+   const failed=()=>{
+    if(token!==revision)return;sourceKey=undefined;sourceFailure="The selected backdrop could not be decoded. Choose it again.";
+    gallery.dataset.loadError="true";gallery.setAttribute("aria-label","Wallpaper images. Selected image could not be loaded; choose again.");controlPreview?.refresh();
+   };
    if(next){
     const candidate=new Image();candidate.crossOrigin="anonymous";
-    candidate.onload=()=>{if(token!==revision)return;image.onload=()=>{if(token!==revision)return;image.hidden=false;image.setAttribute("data-glass-paint","scene");window.__dashboardGpuControls?.invalidateBackdrop();};image.src=candidate.src;};
-    candidate.onerror=()=>{if(token!==revision)return;sourceKey=null;gallery.dataset.loadError="true";gallery.setAttribute("aria-label","Wallpaper images. Selected image could not be loaded; choose again.");};
+    candidate.onload=()=>{if(token!==revision)return;image.onload=()=>{if(token!==revision)return;image.hidden=false;image.setAttribute("data-glass-paint","scene");ready();};image.onerror=failed;image.src=candidate.src;};
+    candidate.onerror=failed;
     delete gallery.dataset.loadError;gallery.setAttribute("aria-label","Wallpaper images");
     candidate.src=photo?next:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(next);
-   }else{image.onload=null;image.removeAttribute("data-glass-paint");image.hidden=true;image.removeAttribute("src");}
-   window.__dashboardGpuControls?.invalidateBackdrop();
+   }else{image.onload=null;image.onerror=null;image.removeAttribute("data-glass-paint");image.hidden=true;image.removeAttribute("src");ready();}
   }
   try{sessionStorage.setItem(KEY,JSON.stringify(cfg));}catch{}
   controlPreview?.refresh();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
@@ -259,11 +271,21 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
  rotateButton.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home"].includes(e.key))return;e.preventDefault();e.stopPropagation();const t=transform();writeTransform?.({...t,rotation:e.key==="Home"?0:normalizeRotation(t.rotation+ (["ArrowRight","ArrowUp"].includes(e.key)?1:-1)*(e.shiftKey?90:1))});});
  surface.addEventListener("keydown",e=>{if(e.target===editor||e.target===rotateButton)return;if(e.key==="Escape"){select(false);return;}if(e.key==="Enter"){e.preventDefault();select(true);openEditor();return;}if(selected&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key.length===1||e.key==="Backspace")){e.preventDefault();openEditor();if(e.key==="Backspace")editor.value=editor.value.slice(0,-1);else editor.value+=e.key;writeText?.(editor.value);editor.setSelectionRange(editor.value.length,editor.value.length);}});
  window.addEventListener("keydown",e=>{if(!e.metaKey||e.altKey||e.ctrlKey||e.shiftKey&&!["+" ,"="].includes(e.key))return;if(["+","=","-"].includes(e.key)){e.preventDefault();zoomAt(e.key==="-"?1/1.25:1.25);}}, {signal});
- controlPreview=mountControlPreview({surface,signal,source:()=>({url:cfg.backdrop==="photo"?cfg.wallpaper:sourceKey?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(sourceKey):null,fit:cfg.backdrop==="photo"?"cover":"fill"})});
+ controlPreview=mountControlPreview({surface,signal,source:()=>{
+  if(sourceFailure||document.body.__studioCanvasBackdropError)return {ready:false,error:sourceFailure??document.body.__studioCanvasBackdropError};
+  const receipt=document.body.__studioCanvasBackdropReceipt;
+  const viewport=[innerWidth,innerHeight,devicePixelRatio,visualViewport?.width??innerWidth,visualViewport?.height??innerHeight];
+  if(!receipt||receipt.revision!==String(revision)||receipt.viewport.some((v,i)=>v!==viewport[i]))return {ready:false};
+  if(!image.hidden){
+   const r=image.getBoundingClientRect();
+   if(receipt.visibleRect.some((v,i)=>v!==[r.left,r.top,r.width,r.height][i])||receipt.url!==image.currentSrc)return {ready:false};
+  }
+  return {...receipt,ready:true,pixels:document.body.__studioCanvasBackdropPixels};
+ }});
  window.addEventListener("dofinances:canvas-control-mode",e=>{
   const active=e.detail!=null,was=document.body.dataset.canvasTarget==="control";
-  if(active!==was){select(false);surface.inert=active;document.body.dataset.canvasTarget=active?"control":"specimen";window.dispatchEvent(new Event("dofinances:canvas-layout"));window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));}
-  controlPreview.select(e.detail);
+  if(active!==was){select(false);surface.inert=active;document.body.dataset.canvasTarget=active?"control":"specimen";delete document.body.__studioCanvasBackdropReceipt;delete document.body.__studioCanvasBackdropPixels;delete document.body.__studioCanvasBackdropError;window.__dashboardGpuControls?.invalidateBackdrop();window.dispatchEvent(new Event("dofinances:canvas-layout"));window.dispatchEvent(new CustomEvent("dofinances:studio-mosaic-change",{detail:{urgent:true}}));}
+  controlPreview.select(typeof e.detail==="object"?e.detail?.id:e.detail,typeof e.detail==="object"?e.detail?.settings:undefined);
  },{signal});
  const specimenObserver=new ResizeObserver(updateBox);specimenObserver.observe(specimen);
  window.addEventListener("dofinances:studio-mosaic-change",updateBox,{signal});
@@ -300,8 +322,8 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
  window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true,signal});positionSpecimen();
  return ()=>{
   lifetime.abort();controlPreview?.dispose();for(const p of pickers)p.dispose();observer.disconnect();attributes.disconnect();specimenObserver.disconnect();if(frame)cancelAnimationFrame(frame);
-  revision++;image.onload=null;for(const node of [image,root,surface,tools,bottomTint,materialToggles].filter(Boolean))node.remove();
+  revision++;image.onload=null;image.onerror=null;for(const node of [image,root,surface,tools,bottomTint,materialToggles].filter(Boolean))node.remove();
   for(const key of ["--studio-nav-center","--canvas-header-bottom","--canvas-footer-height","--canvas-stage-width","--canvas-stage-height","--canvas-live-center","--canvas-specimen-x","--canvas-specimen-y","--canvas-view-zoom"])document.body.style.removeProperty(key);
-  delete document.body.dataset.canvasBackdrop;
+  delete document.body.dataset.canvasBackdrop;delete document.body.dataset.canvasBackdropRevision;delete document.body.dataset.canvasBackdropReadyRevision;delete document.body.__studioCanvasBackdropReceipt;delete document.body.__studioCanvasBackdropPixels;delete document.body.__studioCanvasBackdropError;
  };
 }

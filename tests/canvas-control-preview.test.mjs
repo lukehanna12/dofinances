@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CONTROL_CHOICES,CONTROL_CATEGORIES,normalizeControl,controlCategory,selectControlCategory,selectControlVariant,controlConfig,sourceGeometry} from "../studio/previews/canvas-control-preview.js";
+import {CONTROL_CHOICES,CONTROL_CATEGORIES,normalizeControl,controlCategory,selectControlCategory,selectControlVariant,controlConfig,sourceGeometry,normalizeControlSettings,controlSourceSupported,decodeControlBackdrop} from "../studio/previews/canvas-control-preview.js";
 test("native control gallery covers package control kinds, including all three button appearances",()=>{
  assert.deepEqual([...new Set(CONTROL_CHOICES.map(c=>c.kind))],["button","segmented","glass-segmented","toolbar-segmented","slider","dropdown","toggle","glass-toggle","command-menu"]);
  assert.equal(new Set(CONTROL_CHOICES.map(c=>c.id)).size,11);
@@ -26,4 +26,45 @@ test("six inspector categories partition all eleven native control variants with
  assert.equal(selectControlVariant("clear-button","glass-toggle"),"clear-button");
  assert.equal(selectControlCategory("glass-toggle","invalid"),"glass-toggle");
  assert.equal(controlCategory("invalid").id,"button");
+});
+
+test("independent Controls settings are admitted by package layout without specimen overrides",()=>{
+ assert.deepEqual(normalizeControlSettings(),{scheme:"dark",windowActive:true});
+ assert.deepEqual(normalizeControlSettings({scheme:"invalid",windowActive:0}),{scheme:"dark",windowActive:true});
+ for(const c of CONTROL_CHOICES){
+  const q=controlConfig(c.id,240,{scheme:"light",windowActive:false});
+  assert.equal(q.scheme,"light");assert.deepEqual(q.layout,{windowActive:false});
+  assert.equal(q.style,c.style??"regular");
+ }
+});
+test("source geometry retains authored crop and nonzero scene origin",()=>{
+ assert.deepEqual(sourceGeometry(100,50,100,100,"cover",12,27),{origin:[-37,28],step:[2,2]});
+ assert.deepEqual(sourceGeometry(100,50,100,100,"fill",12,27),{origin:[12.5,28],step:[1,2]});
+});
+test("default authored veil is applied in encoded color before LP26 linear decoding",()=>{
+ const decode=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
+ const bytes=Uint8ClampedArray.of(0,128,255,255,255,12,0,128);
+ assert.deepEqual([...decodeControlBackdrop(bytes,decode)],[decode(0),decode(128/255),decode(1),1,decode(1),decode(12/255),decode(0),128/255]);
+ const veil={opacity:Math.fround(.12),rgb:[19,20,21]};
+ const expected=Array.from(bytes,(v,i)=>i%4===3?v/255:decode(v/255*(1-veil.opacity)+veil.rgb[i%4]/255*veil.opacity));
+ assert.deepEqual([...decodeControlBackdrop(bytes,decode,veil)],expected);
+});
+test("every original wallpaper is either admitted at native dimensions or explicitly unsupported",async()=>{
+ const {CANVAS_WALLPAPERS}=await import("../studio/previews/canvas-wallpapers.js");
+ const unsupported=CANVAS_WALLPAPERS.filter(w=>!controlSourceSupported(w.width,w.height));
+ assert.equal(CANVAS_WALLPAPERS.length,35);
+ assert.deepEqual(unsupported.map(w=>[w.name,w.width,w.height]),[["Misty fjord coastal village",3856,3474]]);
+ assert.equal(controlSourceSupported(2400,1600),true);
+ assert.equal(controlSourceSupported(4097,1),false);
+ assert.equal(controlSourceSupported(4096,3072),true);
+ assert.equal(controlSourceSupported(4096,3073),false);
+});
+
+test("compositor maps full original cover and fill lattices without a viewport raster",async()=>{
+ const {controlBackdropRect}=await import("../sites/_apex/assets/home-dashboard/dashboard-canvas-control-source.js");
+ assert.deepEqual(controlBackdropRect([12,27,100,100],100,50,"cover"),[-38,27,200,100]);
+ assert.deepEqual(controlBackdropRect([12,27,100,100],100,50,"fill"),[12,27,100,100]);
+ assert.deepEqual(controlBackdropRect([12,27,100,100],100,50,"cover",[.5,1]),[-38,27,200,100]);
+ assert.throws(()=>controlBackdropRect([0,0,100,100],100,50,"cover",[0,1]),/Invalid cover/);
+ assert.throws(()=>decodeControlBackdrop(Uint8Array.of(0,0,0,128),x=>x,null,true),/opaque/);
 });
