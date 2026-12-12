@@ -16,5 +16,6 @@ test("Canvas shape and material selections are independent and old specimens mig
  let args;const api=(...a)=>{args=a;return [{kind:0,points:[[0,0]]},{kind:4,points:[]}]};
  canvasShapePath(api,defaultCanvasShape("equalUneven"));assert.deepEqual(args,["uneven-continuous",[0,0,240,120],[24,24,24,24]]);
  canvasShapePath(api,defaultCanvasShape("uneven-circular"));assert.deepEqual(args,["uneven-circular",[0,0,240,120],[36,12,30,6]]);
- for(const style of ["identity","widget","dock","window","notification"])for(const active of [false,true])for(const scheme of ["dark","light"])assert.equal(canvasGlassTag({style,active,scheme}),canvasGlassTag({style:"clear",active,scheme}));
+ for(const [style,base] of Object.entries({clear:3,regular:7,widget:11,dock:15,notification:19,window:23}))for(const [ai,active] of [false,true].entries())for(const [si,scheme] of ["dark","light"].entries())assert.equal(canvasGlassTag({style,active,scheme}),base+ai*2+si);
+ assert.equal(canvasGlassTag({style:"identity"}),27);
 });

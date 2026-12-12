@@ -984,7 +984,7 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-wallpaper-action svg{po
 /* Material selector: the inspector owns only the three independent state axes.
    Tint editing lives in the perimeter popover. */
 body[data-studio-canvas=true] #studio-mosaic-lab #canvas-theme-panel.canvas-glass-panel{
- display:grid;gap:10px;padding:0;border:0;background:transparent;box-shadow:none;
+ display:grid;gap:15px;padding:0;border:0;background:transparent;box-shadow:none;
 }
 .canvas-glass-row{display:grid;gap:5px;min-width:0}
 .canvas-glass-row>span{font-size:11px;font-weight:600}
@@ -1145,7 +1145,7 @@ body[data-studio-canvas=true] #canvas-scale-panel input[type=range]::-webkit-sli
 body[data-studio-canvas=true] #canvas-scale-panel input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:#3f3f46}
 body[data-studio-canvas=true] #canvas-scale-panel input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#f5f5f5;border:1px solid #a3a3a3}
 body[data-studio-canvas=true] #canvas-scale-panel .canvas-scale-tick{
- position:absolute;left:calc(27.272727% + 4.090909px);top:50%;transform:translate(-50%,-50%);width:1px;height:14px;background:#a1a1aa;pointer-events:none;
+ position:absolute;left:calc(27.272727% + 4.090909px);top:50%;transform:translate(-50%,-50%);width:1px;height:14px;background:#85858e;pointer-events:none;
 }
 body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments{flex:none;gap:2px;padding:2px;background:var(--canvas-tab)}
 body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments button{width:26px;height:26px;min-height:26px;padding:0}
@@ -1191,10 +1191,43 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice{
  display:grid;grid-template-rows:auto 1fr;justify-items:center;align-items:start;gap:3px;min-width:0;color:var(--canvas-muted);
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice>button.canvas-choice{
- display:grid;place-items:center;gap:0;width:100%;max-width:54px;aspect-ratio:1;padding:3px;
+ display:grid;place-items:center;gap:0;width:100%;max-width:81px;aspect-ratio:1;padding:3px;border-radius:9px;
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice>button.canvas-choice>svg{
- display:block;width:32px;height:32px;max-width:100%;max-height:100%;margin:0;stroke-width:2;
+ display:block;width:48px;height:48px;max-width:100%;max-height:100%;margin:0;stroke-width:2;
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice:has(>button:hover){color:var(--canvas-ink)}
 body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice:has(>button[aria-pressed=true]){color:#fff}
+
+/* Larger Material tiles preserve the heading's top anchor and centered columns.
+   On constrained sheets the tiles contract together, never overflow. */
+body[data-studio-canvas=true] #canvas-theme-panel .canvas-choice-rows{gap:15px}
+body[data-studio-canvas=true] #canvas-theme-panel .canvas-choice-row{grid-template-columns:repeat(4,minmax(0,81px))}
+body[data-studio-canvas=true] #canvas-theme-panel .canvas-material-choice>button.canvas-choice>svg>*{
+ vector-effect:non-scaling-stroke;stroke-width:2.6666667px;
+}
+@media(min-width:1000px){
+ body[data-studio-canvas=true]:not([data-mosaic-popout=true]):has(#studio-mosaic-drawer[data-section=tint]){--canvas-inspector-width:360px}
+}
+body[data-studio-canvas=true] #canvas-view-tools{
+ width:var(--canvas-tools-available,calc(100vw - 60px));max-width:var(--canvas-tools-available,calc(100vw - 60px));
+ display:flex;align-items:center;gap:0;padding:0;background:transparent;border:0;box-shadow:none;pointer-events:none;
+}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-zoom-panel{
+ display:flex;align-items:center;flex:none;gap:3px;padding:4px;border:1px solid var(--canvas-line);border-radius:7px;background:var(--canvas-panel);pointer-events:auto;
+}
+body[data-studio-canvas=true] #canvas-view-tools .canvas-style-scale{
+ flex:1 1 0;justify-content:center;gap:8px;min-width:0;pointer-events:none;
+}
+body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel{pointer-events:auto}
+body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments{
+ pointer-events:auto;background:var(--canvas-panel);border:1px solid var(--canvas-line);border-radius:7px;padding:4px;gap:2px;
+}
+@media(max-width:420px){
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-zoom-panel{gap:1px;padding:2px}
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-zoom-panel>button{width:24px;height:28px;min-height:28px}
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-zoom-panel>output{width:30px}
+ body[data-studio-canvas=true] #canvas-view-tools .canvas-style-scale{gap:4px}
+ body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments{padding:2px;gap:1px}
+ body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments button{width:20px}
+}

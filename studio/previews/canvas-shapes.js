@@ -24,4 +24,4 @@ export function canvasShapeCommands(api,s){
  return api(k,[0,0,w,h],radii);
 }
 export function canvasShapePath(api,s){return canvasShapeCommands(api,s)?.map(({kind,points})=>["M","L","Q","C","Z"][kind]+points.map(p=>p.join(" ")).join(" ")).join(" ")??"";}
-export function isCapturedCapsule(s,style){return style!=="clock"&&s.kind==="capsule-circular"&&s.width===240&&s.height===48;}
+export function isCapturedCapsule(s,style){return ["clear","regular","window"].includes(style)&&s.kind==="capsule-circular"&&s.width===240&&s.height===48;}

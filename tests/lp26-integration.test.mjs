@@ -87,16 +87,22 @@ test("qualified package serves both origins; all Studio routes use the qualified
   }
   const {loadKernels,windowGeometry}=await import(pathToFileURL(join(studio,"assets/home-dashboard/studio-lp26-kernels.js")));
   const {windows}=await loadKernels();
-  assert.equal(windows.length,8);
+  assert.equal(windows.length,24);
   const {canvasGlassTag,normalizeCanvasGlass,freshSpecimen}=await import("../studio/previews/mosaic-lab.js");
   assert.equal(canvasGlassTag(freshSpecimen().glass),2);
   assert.deepEqual(normalizeCanvasGlass({style:"bad",active:"false",scheme:"bad"}),freshSpecimen().glass);
   for(const [i,{style,scheme,active,uniforms,bleed}] of windows.entries()){
-   const native=lib.nativeWindowCapturedBinding({style,scheme,active});
+   if(["widget","dock","notification"].includes(style)){
+    const native=lib.nativeShellCapturedBinding(style!=="dock"&&!active?style+"-subdued":style,scheme);
+    assert.deepEqual(uniforms,JSON.parse(JSON.stringify(native.uniforms)));assert.deepEqual(bleed,JSON.parse(JSON.stringify(native.bleed)));
+    assert.equal(canvasGlassTag({style,scheme,active}),i+3);assert.equal(windowGeometry[i],null);continue;
+   }
+   const windowStyle=style==="window"?"regular":style;
+   const native=lib.nativeWindowCapturedBinding({style:windowStyle,scheme,active});
    assert.deepEqual(uniforms,JSON.parse(JSON.stringify(native.uniforms)));
    assert.deepEqual(bleed,JSON.parse(JSON.stringify(native.bleed)));
    assert.equal(canvasGlassTag({style,scheme,active}),i+3);
-   const surface=lib.glassEffect({rect:[0,0,...native.size],glass:new lib.Glass({style,scheme}),shape:"capsule",windowActive:active});
+   const surface=lib.glassEffect({rect:[0,0,...native.size],glass:new lib.Glass({style:windowStyle,scheme}),shape:"capsule",windowActive:active});
    assert.deepEqual(windowGeometry[i],JSON.parse(JSON.stringify(surface.geometry)));
    assert.equal(windowGeometry[i].renderMode,6);
    assert.equal(windowGeometry[i].radius,24);

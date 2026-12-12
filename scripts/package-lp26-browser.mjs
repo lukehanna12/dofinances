@@ -23,6 +23,16 @@ export async function packageLP26(output){
    return {style,active,scheme,uniforms,bleed,geometry:surface.geometry};
   })));
   const windows=windowProfiles(packageApi);
+  // Package-owned shell endpoint captures; activity selects the admitted
+  // subdued Widget/Notification variants. Dock has no subdued capture.
+  for(const style of ["widget","dock","notification"])for(const active of [false,true])for(const scheme of ["dark","light"]){
+   const kind=style!=="dock"&&!active?style+"-subdued":style;
+   const {uniforms,bleed,geometry}=packageApi.nativeShellCapturedBinding(kind,scheme);
+   windows.push({style,active,scheme,uniforms,bleed,geometry:null,shellGeometry:geometry,binding:"nativeShellCapturedBinding",kind});
+  }
+  // The package supplies window material via its Regular window endpoints,
+  // not a distinct public Glass.window style.
+  for(const w of windows.slice(4,8))windows.push({...w,style:"window",binding:"nativeWindowCapturedBinding"});
   const prelinked=typeof packageApi.linkPortableFragmentKernels==="function";
   const receipt={version:release.version,sourceCommit:release.sourceCommit};
   const header="export const release="+JSON.stringify(receipt)+";\nexport const prelinked="+JSON.stringify(prelinked)+";\nexport const windowGeometry="+JSON.stringify(windows.map(w=>w.geometry))+";\n";

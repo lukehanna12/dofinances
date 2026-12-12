@@ -19,7 +19,10 @@ export function normalizeCanvasGlass(value){
 }
 export function canvasGlassTag(value){
  const {style,active,scheme}=normalizeCanvasGlass(value);
- return style==="clock"?2:3+(style==="regular"?4:0)+(active?2:0)+(scheme==="light"?1:0);
+ if(style==="clock")return 2;
+ if(style==="identity")return 27;
+ const base={clear:3,regular:7,widget:11,dock:15,notification:19,window:23}[style];
+ return base+(active?2:0)+(scheme==="light"?1:0);
 }
 export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},shape:defaultCanvasShape(),control:normalizeControl(),fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
 // Reset only the state owned by the selected inspector, including hidden pages.
@@ -215,7 +218,7 @@ export function mountCanvasLab(){
   specimen.dataset.canvasCapturedCapsule=String(captured);
   // The existing destination field transports both text and native outlines.
   // Its clock-text marker selects coverage, while the region tag selects optics.
-  specimen.setAttribute("data-glass-material",captured?(model.glass.style==="regular"?"regular":"clear"):"clock-text");
+  specimen.setAttribute("data-glass-material",captured?(["regular","window"].includes(model.glass.style)?"regular":"clear"):"clock-text");
   if(captured){specimen.removeAttribute("data-glass-text");specimen.removeAttribute("data-glass-text-ready");}
   else specimen.setAttribute("data-glass-text","clock-text");
   if(isText){delete specimen.dataset.canvasShapePath;specimen.style.removeProperty("--canvas-shape-width");specimen.style.removeProperty("--canvas-shape-height");}
@@ -338,7 +341,7 @@ export function mountCanvasLab(){
  function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&railSelected));}
  function showPages(){
   drawer.dataset.section=current;
-  advancedLabel.hidden=["backdrop","controls","coe","shine"].includes(current);
+  advancedLabel.hidden=["backdrop","controls","coe","shine","tint"].includes(current);
   panel.setAttribute("aria-label",groups.find(g=>g.key===current)?.title||"Material settings");
   inspectorReset.disabled=["coe","shine"].includes(current);
   for(const g of groups)g.page.hidden=g.key!==current;

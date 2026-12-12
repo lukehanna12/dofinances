@@ -139,7 +139,7 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
  const plus=icon("canvas-zoom-in","Zoom in",'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6m-3-3v6"/>');
  const resetView=icon("canvas-reset-view","Reset view",'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>');
  const zoomLabel=make("output",{textContent:"100%"});zoomLabel.setAttribute("aria-label","Canvas zoom");
- minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");tools.append(minus,zoomLabel,plus,resetView);if(resetButton){
+ minus.setAttribute("aria-keyshortcuts","Meta+Minus");plus.setAttribute("aria-keyshortcuts","Meta+Plus");const zoomPanel=make("div",{id:"canvas-zoom-panel",className:"canvas-control-panel"});zoomPanel.append(minus,zoomLabel,plus,resetView);tools.append(zoomPanel);if(resetButton){
   resetButton.id="canvas-header-reset";actions.append(resetButton);
   const glyph=resetButton.querySelector("svg"),reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
   // The dedicated refresh glyph is authored in canvas-controls: the

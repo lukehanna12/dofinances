@@ -389,7 +389,7 @@ try{
     assert.deepEqual([advanced.background,advanced.foreground,advanced.muted],["rgb(24, 24, 27)","rgb(137, 137, 147)","rgb(133, 133, 143)"]);
     await evalJS('document.querySelector(".canvas-advanced-toggle input").click()');
     assert.equal(await evalJS('document.getElementById("studio-mosaic-lab").dataset.showAdvanced'),String(!advanced.checked));
-    const dock=await evalJS('(()=>{const z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {delta:Math.abs(z.bottom-t.bottom),right:t.left>z.right}})()');
+    const dock=await evalJS('(()=>{const z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {delta:Math.abs(z.bottom-t.bottom),right:t.left>=z.right}})()');
     assert.ok(dock.delta<1&&dock.right,JSON.stringify(dock));
     const verifySwatchOutline=async(id,radius)=>{
       const result=await evalJS('(()=>{const n=document.querySelector("#'+id+' .canvas-tint-swatch"),i=n.querySelector(".canvas-picker-trigger");const read=()=>{const c=n.querySelector("span"),s=getComputedStyle(c),w=getComputedStyle(n),r=c.getBoundingClientRect();return {width:s.borderTopWidth,color:s.borderTopColor,radius:s.borderRadius,outline:w.outlineStyle,rect:[r.x,r.y,r.width,r.height],outer:w.borderTopWidth,background:w.backgroundColor}};i.blur();const rest=read();i.focus({preventScroll:true});const focused=read();i.blur();return {rest,focused,restored:read()}})()');
@@ -523,7 +523,7 @@ try{
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(150);
     await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click()');
     await until('document.getElementById("studio-mosaic-drawer").dataset.section==="backdrop"&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Mobile gallery opens");
-    const mobile=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {page:document.documentElement.scrollWidth<=innerWidth,drawer:d.scrollWidth<=d.clientWidth+1,aligned:Math.abs(z.bottom-t.bottom)<1&&t.left>z.right}})()');
+    const mobile=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),z=document.getElementById("canvas-view-tools").getBoundingClientRect(),t=document.getElementById("canvas-bottom-tint").getBoundingClientRect();return {page:document.documentElement.scrollWidth<=innerWidth,drawer:d.scrollWidth<=d.clientWidth+1,aligned:Math.abs(z.bottom-t.bottom)<1&&t.left>=z.right}})()');
     assert.ok(Object.values(mobile).every(Boolean),JSON.stringify(mobile));
     const mobileGallery=await evalJS(gallerySnapshot);
     await verifyTintSwatch();
@@ -682,7 +682,7 @@ try{
       await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value='+style+']").click()');
       await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.style==='+JSON.stringify(style)+'&&window.__dashboardWebGPU?.themesLP26?.canvasGeometry?.shape==="text"&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible===true',"Text renders "+style);
       assert.equal(await evalJS('document.querySelectorAll("[data-glass-choice=style][aria-pressed=true]").length'),1);
-      if(style!=="regular")assert.ok(await evalJS('window.__dashboardWebGPU.themesLP26.canvasMaterial.tag>=3&&window.__dashboardWebGPU.themesLP26.canvasMaterial.tag<=6'),"Temporary style uses Clear binding");
+      const binding=await evalJS("window.__dashboardWebGPU.themesLP26.canvasMaterial");assert.equal(binding.binding,style==="identity"?"Glass.identity":["widget","dock","notification"].includes(style)?"nativeShellCapturedBinding":"nativeWindowCapturedBinding");assert.equal(binding.tag,style==="identity"?27:({clear:3,regular:7,widget:11,dock:15,notification:19,window:23}[style]+(binding.active?2:0)+(binding.scheme==="light"?1:0)));
     }
     await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value=clock]").click()');
     await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag===2',"Restore clock after shape coverage checks");
@@ -858,7 +858,7 @@ try{
           const glass=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel");return {pages:Number(d.dataset.controlPages),count:p.querySelectorAll("[data-glass-choice=style]").length,visible:[...p.querySelectorAll("button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden,groups:p.querySelectorAll("[role=group]").length,duplicateTint:p.querySelectorAll("input").length}})()');
           assert.ok(glass.count===8&&glass.groups===1&&glass.duplicateTint===0,JSON.stringify({width,height,glass}));
           const materialChoices=await evalJS('(()=>[...document.querySelectorAll("#canvas-theme-panel .canvas-material-choice")].map(n=>{const b=n.firstElementChild,s=b.querySelector("svg"),c=n.lastElementChild;if(!b.getClientRects().length)return null;const r=b.getBoundingClientRect(),g=s.getBoundingClientRect(),t=c.getBoundingClientRect(),cs=getComputedStyle(c);return {label:c.textContent===b.getAttribute("aria-label")&&c===b.nextElementSibling&&!b.textContent,below:t.top>=r.bottom,center:Math.max(Math.abs(r.x+r.width/2-g.x-g.width/2),Math.abs(r.y+r.height/2-g.y-g.height/2)),width:g.width,height:g.height,stroke:parseFloat(getComputedStyle(s).strokeWidth),font:cs.fontSize,weight:cs.fontWeight,color:cs.color,buttonColor:getComputedStyle(b).color}}).filter(Boolean))()');
-          assert.ok(materialChoices.length&&materialChoices.every(c=>c.label&&c.below&&c.center<.5&&c.width>20&&c.width===c.height&&c.stroke===2&&c.font==="9px"&&c.weight==="500"&&c.color===c.buttonColor),JSON.stringify({width,height,materialChoices}));
+          assert.ok(materialChoices.length&&materialChoices.every(c=>c.label&&c.below&&c.center<.5&&c.width>=40&&c.width===c.height&&c.stroke===2&&c.font==="9px"&&c.weight==="500"&&c.color===c.buttonColor),JSON.stringify({width,height,materialChoices}));
         }
         const reached=new Set();
         const total=await evalJS('document.querySelectorAll("#studio-mosaic-lab [data-canvas-page-item]").length');
