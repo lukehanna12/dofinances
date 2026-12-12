@@ -652,6 +652,14 @@ try{
         windowProofs.set(tag,proof.digest);
       }
     }
+    // The Window choice is the Apps panel material on an independent native path.
+    for(const [ai,active] of [false,true].entries())for(const [ci,scheme] of ["dark","light"].entries()){
+      for(const [key,value] of Object.entries({style:"window",active,scheme}))await evalJS('Array.from(document.querySelectorAll("[data-glass-choice]")).find(b=>b.dataset.glassChoice==='+JSON.stringify(key)+'&&b.dataset.glassValue==='+JSON.stringify(String(value))+').click()');
+      const tag=23+ai*2+ci;
+      await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag==='+tag+'&&window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.nativeProfile==="apps"&&window.__dashboardWebGPU?.themesLP26?.canvasGeometry?.shape==="capsule-circular"&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible===true',"Apps panel material "+active+" "+scheme);
+      assert.deepEqual(await evalJS("window.__dashboardWebGPU.themesLP26.canvasMaterial"),{tag,style:"window",active,scheme,binding:"nativeShellCapturedBinding",nativeProfile:"apps"});
+      assert.equal(await evalJS("window.__dashboardWebGPU.themesLP26.canvasGeometry.glyphMask"),true);
+    }
     if(windowProofAvailable){
       for(const [a,b] of [[3,4],[3,5],[4,6],[7,8],[7,9],[8,10],[9,10],[3,7],[5,9]])assert.notEqual(windowProofs.get(a),windowProofs.get(b),"Distinct LP26 window endpoint pixels "+a+"/"+b);
     }
@@ -680,11 +688,11 @@ try{
       await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value='+style+']").click()');
       await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.style==='+JSON.stringify(style)+'&&window.__dashboardWebGPU?.themesLP26?.canvasGeometry?.shape==="text"&&window.__dashboardWebGPU?.canvasStudy?.specimenVisible===true',"Text renders "+style);
       assert.equal(await evalJS('document.querySelectorAll("[data-glass-choice=style][aria-pressed=true]").length'),1);
-      const binding=await evalJS("window.__dashboardWebGPU.themesLP26.canvasMaterial");assert.equal(binding.binding,style==="identity"?"Glass.identity":["widget","dock","notification"].includes(style)?"nativeShellCapturedBinding":"nativeWindowCapturedBinding");assert.equal(binding.tag,style==="identity"?27:({clear:3,regular:7,widget:11,dock:15,notification:19,window:23}[style]+(binding.active?2:0)+(binding.scheme==="light"?1:0)));
+      const binding=await evalJS("window.__dashboardWebGPU.themesLP26.canvasMaterial");assert.equal(binding.binding,style==="identity"?"Glass.identity":["widget","dock","notification","window"].includes(style)?"nativeShellCapturedBinding":"nativeWindowCapturedBinding");assert.equal(binding.tag,style==="identity"?27:({clear:3,regular:7,widget:11,dock:15,notification:19,window:23}[style]+(binding.active?2:0)+(binding.scheme==="light"?1:0)));
     }
     await evalJS('document.querySelector("[data-glass-choice=style][data-glass-value=clock]").click()');
     await until('window.__dashboardWebGPU?.themesLP26?.canvasMaterial?.tag===2',"Restore clock after shape coverage checks");
-    console.log("PASS: all eight package window material states and original clock glass");
+    console.log("PASS: all eight package window material states, Apps panel capture in both appearances and activity selections, and original clock glass");
     assert.equal(await evalJS('document.querySelectorAll("#mosaic-canvas-study select").length'),0);
     assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#mosaic-canvas-study [data-backdrop]"),o=>o.dataset.backdrop)'),["photo","color","gradient","bands","checker"],"Redundant pure colors removed from Canvas backdrop choices");
     assert.equal(await evalJS('!!document.querySelector(".mosaic-state-tabs,[data-clock-target]")'),false);

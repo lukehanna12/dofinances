@@ -11,6 +11,8 @@ test("Canvas shape and material selections are independent and old specimens mig
  assert.deepEqual(canvasShapeSize({...defaultCanvasShape("circle"),width:80,height:160}),[80,80]);
  assert.equal(isCapturedCapsule(defaultCanvasShape("capsule-circular"),"clock"),false);
  assert.equal(isCapturedCapsule(defaultCanvasShape("capsule-circular"),"clear"),true);
+ assert.equal(isCapturedCapsule(defaultCanvasShape("capsule-circular"),"regular"),true);
+ assert.equal(isCapturedCapsule(defaultCanvasShape("capsule-circular"),"window"),false);
  assert.equal(canvasShapePath(()=>{throw Error("No path for text");},defaultCanvasShape("text")),"");
  assert.equal(canvasShapePath(()=>{throw Error("Triangle uses explicit path");},defaultCanvasShape("triangle")),"M120 0 L240 120 L0 120 Z");
  let args;const api=(...a)=>{args=a;return [{kind:0,points:[[0,0]]},{kind:4,points:[]}]};

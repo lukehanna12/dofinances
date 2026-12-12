@@ -30,12 +30,17 @@ export async function packageLP26(output){
    const {uniforms,bleed,geometry}=packageApi.nativeShellCapturedBinding(kind,scheme);
    windows.push({style,active,scheme,uniforms,bleed,geometry:null,shellGeometry:geometry,binding:"nativeShellCapturedBinding",kind});
   }
-  // The package supplies window material via its Regular window endpoints,
-  // not a distinct public Glass.window style.
-  for(const w of windows.slice(4,8))windows.push({...w,style:"window",binding:"nativeWindowCapturedBinding"});
+  // Canvas Window denotes the Dock-launched macOS Apps panel, not
+  // an ordinary app window or an alias for SwiftUI Regular glass.
+  // The package admits only one Apps profile per appearance (no subdued).
+  for(const active of [false,true])for(const scheme of ["dark","light"]){
+   const kind="apps";
+   const {uniforms,bleed,geometry}=packageApi.nativeShellCapturedBinding(kind,scheme);
+   windows.push({style:"window",active,scheme,uniforms,bleed,geometry:null,shellGeometry:geometry,binding:"nativeShellCapturedBinding",kind});
+  }
   const prelinked=typeof packageApi.linkPortableFragmentKernels==="function";
   const receipt={version:release.version,sourceCommit:release.sourceCommit};
-  const header="export const release="+JSON.stringify(receipt)+";\nexport const prelinked="+JSON.stringify(prelinked)+";\nexport const windowGeometry="+JSON.stringify(windows.map(w=>w.geometry))+";\n";
+  const header="export const release="+JSON.stringify(receipt)+";\nexport const prelinked="+JSON.stringify(prelinked)+";\nexport const windowGeometry="+JSON.stringify(windows.map(w=>w.geometry))+";\nexport const shellKinds="+JSON.stringify(windows.map(w=>w.kind??null))+";\n";
   let module;
   if(prelinked){
     const kernels=packageApi.linkPortableFragmentKernels(readFileSync(join(dir,"browser/air-optics.wgsl"),"utf8"),readFileSync(join(dir,"browser/native-appearance.wgsl"),"utf8"),{optimize:true});

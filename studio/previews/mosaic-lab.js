@@ -218,7 +218,7 @@ export function mountCanvasLab(){
   specimen.dataset.canvasCapturedCapsule=String(captured);
   // The existing destination field transports both text and native outlines.
   // Its clock-text marker selects coverage, while the region tag selects optics.
-  specimen.setAttribute("data-glass-material",captured?(["regular","window"].includes(model.glass.style)?"regular":"clear"):"clock-text");
+  specimen.setAttribute("data-glass-material",captured?(model.glass.style==="regular"?"regular":"clear"):"clock-text");
   if(captured){specimen.removeAttribute("data-glass-text");specimen.removeAttribute("data-glass-text-ready");}
   else specimen.setAttribute("data-glass-text","clock-text");
   if(isText){delete specimen.dataset.canvasShapePath;specimen.style.removeProperty("--canvas-shape-width");specimen.style.removeProperty("--canvas-shape-height");}

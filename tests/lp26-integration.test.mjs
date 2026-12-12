@@ -85,19 +85,30 @@ test("qualified package serves both origins; all Studio routes use the qualified
   for(const path of ["/landing-page","/canvas","/project-template","/themes"]){
    assert.equal(rendererProfile.requiresLinkedOptics({dataset:{}},path,""),true,path);
   }
-  const {loadKernels,windowGeometry}=await import(pathToFileURL(join(studio,"assets/home-dashboard/studio-lp26-kernels.js")));
+  const {loadKernels,windowGeometry,shellKinds}=await import(pathToFileURL(join(studio,"assets/home-dashboard/studio-lp26-kernels.js")));
   const {windows}=await loadKernels();
   assert.equal(windows.length,24);
   const {canvasGlassTag,normalizeCanvasGlass,freshSpecimen}=await import("../studio/previews/mosaic-lab.js");
   assert.equal(canvasGlassTag(freshSpecimen().glass),2);
   assert.deepEqual(normalizeCanvasGlass({style:"bad",active:"false",scheme:"bad"}),freshSpecimen().glass);
-  for(const [i,{style,scheme,active,uniforms,bleed}] of windows.entries()){
-   if(["widget","dock","notification"].includes(style)){
-    const native=lib.nativeShellCapturedBinding(style!=="dock"&&!active?style+"-subdued":style,scheme);
+  for(const [i,{style,scheme,active,uniforms,bleed,kind,binding,shellGeometry}] of windows.entries()){
+   if(["widget","dock","notification","window"].includes(style)){
+    const expectedKind=style==="window"?"apps":style!=="dock"&&!active?style+"-subdued":style;
+    assert.equal(kind,expectedKind);assert.equal(shellKinds[i],expectedKind);assert.equal(binding,"nativeShellCapturedBinding");
+    const native=lib.nativeShellCapturedBinding(expectedKind,scheme);
+    assert.deepEqual(shellGeometry,JSON.parse(JSON.stringify(native.geometry)));
+    assert.equal(rendererProfile.canvasWindowSurface({hasAttribute:k=>k==="data-canvas-specimen",dataset:{canvasGlassTag:String(i+3),canvasCapturedCapsule:"true"}}),null);
+    if(style==="window"){
+     const regular=lib.nativeWindowCapturedBinding({style:"regular",scheme,active});
+     assert.notDeepEqual(uniforms,JSON.parse(JSON.stringify(regular.uniforms)));
+     const gallery=lib.appsGallery({scheme});
+     assert.equal(gallery.layers.find(l=>l.id==="apps-panel").nativeProfile,expectedKind);
+    }
     assert.deepEqual(uniforms,JSON.parse(JSON.stringify(native.uniforms)));assert.deepEqual(bleed,JSON.parse(JSON.stringify(native.bleed)));
     assert.equal(canvasGlassTag({style,scheme,active}),i+3);assert.equal(windowGeometry[i],null);continue;
    }
-   const windowStyle=style==="window"?"regular":style;
+   assert.equal(shellKinds[i],null);
+   const windowStyle=style;
    const native=lib.nativeWindowCapturedBinding({style:windowStyle,scheme,active});
    assert.deepEqual(uniforms,JSON.parse(JSON.stringify(native.uniforms)));
    assert.deepEqual(bleed,JSON.parse(JSON.stringify(native.bleed)));

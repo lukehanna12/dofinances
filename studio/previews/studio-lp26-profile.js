@@ -1,7 +1,7 @@
 // Studio-only host contract. The package remains the source of optical math.
 import {linkThemesLP26} from "./themes-lp26-link.mjs";
 import {createProjectTemplateTopbar} from "../project-template-topbar.mjs";
-import {release,prelinked,loadKernels,windowGeometry} from "./studio-lp26-kernels.js";
+import {release,prelinked,loadKernels,windowGeometry,shellKinds} from "./studio-lp26-kernels.js";
 function templateOpticalHost(host,continuous){
  const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error("Studio Template optics contract changed: "+a);return s.replace(a,b);};
  // The Template hero's top-only optical boundary is a host geometry choice.
@@ -38,7 +38,7 @@ export const rendererProfile=Object.freeze({
  },
  canvasWindowSurface(node){
   const tag=Number(node?.dataset?.canvasGlassTag);
-  return node?.hasAttribute("data-canvas-specimen")&&Number.isInteger(tag)&&(tag>=3&&tag<=10||tag>=23&&tag<=26)&&(node.dataset.canvasCapturedCapsule==="true"||node.dataset.canvasCapturedCapsule===undefined)?windowGeometry[tag-3]:null;
+  return node?.hasAttribute("data-canvas-specimen")&&Number.isInteger(tag)&&(tag>=3&&tag<=10)&&(node.dataset.canvasCapturedCapsule==="true"||node.dataset.canvasCapturedCapsule===undefined)?windowGeometry[tag-3]:null;
  },
  finishRegions({panes,regions,regionData,tileCount,regionFloats,audit,sceneTop,geometry,body}){
   // The lower-layer mosaic occupies the slots before the DOM panes.
@@ -54,7 +54,8 @@ export const rendererProfile=Object.freeze({
   audit.themesLP26.mosaicSurfaces=tileCount;
   const specimenIndex=panes.findIndex(node=>node.hasAttribute("data-canvas-specimen"));
   if(specimenIndex>=0){const node=panes[specimenIndex],tag=regionData[(tileCount+specimenIndex)*regionFloats+19];
-   audit.themesLP26.canvasMaterial={tag,style:node.dataset?.canvasGlassStyle??"clock",active:node.dataset?.canvasGlassActivity!=="inactive",scheme:node.dataset?.canvasGlassScheme??"dark",binding:tag===2?"nativeClockGlassProfile":tag===27?"Glass.identity":tag>=11&&tag<=22?"nativeShellCapturedBinding":"nativeWindowCapturedBinding"};
+   audit.themesLP26.canvasMaterial={tag,style:node.dataset?.canvasGlassStyle??"clock",active:node.dataset?.canvasGlassActivity!=="inactive",scheme:node.dataset?.canvasGlassScheme??"dark",binding:tag===2?"nativeClockGlassProfile":tag===27?"Glass.identity":tag>=11&&tag<=26?"nativeShellCapturedBinding":"nativeWindowCapturedBinding"};
+   if(shellKinds[tag-3])audit.themesLP26.canvasMaterial.nativeProfile=shellKinds[tag-3];
    const shape=rendererProfile.canvasWindowSurface(node);
    if(shape){
     const rect=geometry?.get(node)?.rect??node.getBoundingClientRect(),scale=rect.width/shape.width;
