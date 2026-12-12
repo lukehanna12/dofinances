@@ -29,6 +29,7 @@ export function prepareTemplateNavigation(source){
  source=once(source,"const el=(tag,cls,text)=>{", "export "+compactSectionTargets.toString()+"\nconst el=(tag,cls,text)=>{");
  source=once(source,"  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=stacked()?nav.offsetHeight+16:24;\n    return Math.max(0,target-offset);\n  }\n","  const compactTemplate=root.dataset.projectDetail===\"project-template\";\n  const compactTargets=(tops,offset)=>compactSectionTargets(tops,offset,Math.max(0,scroll.scrollHeight-scroll.clientHeight));\n  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=(stacked()?nav.offsetHeight+16:24);\n    if(compactTemplate){\n      const origin=root.getBoundingClientRect().top;\n      return compactTargets(sections.map(s=>s.getBoundingClientRect().top-origin),offset)[index];\n    }\n    return Math.max(0,target-offset);\n  }\n");
  source=once(source,"    const {active,progress}=sectionRailState(tops,probe,atEnd);","    const position=viewport.top-origin.top;\n    const {active,progress}=compactTemplate\n      ?sectionRailState(compactTargets(tops.map(top=>top+position),(isStacked?nav.offsetHeight+16:24)),position+2,atEnd)\n      :sectionRailState(tops,probe,atEnd);");
+ source=once(source,'  scroll.addEventListener("project-scroll-presented",update,{signal});','  scroll.addEventListener("project-scroll-presented",update,{signal});\n  scroll.addEventListener("studio-title-rail-layout",update,{signal});');
  source=once(source,'const inset=isStacked?0:24;','const inset=isStacked?0:compactTemplate?Math.max(24,parseFloat(root.style.getPropertyValue("--studio-title-rail-inset"))||0):24;');
  return source;
 }
@@ -247,7 +248,8 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
    // Match the glass clock's centered font-box baseline. Preserve the
    // actual ink-to-ink gap from the authored 1037px layout, not its scaled
    // line-box margin. Recompute after font load and responsive reflow.
-   if(ctx&&lines.length===2&&!title.hasAttribute("data-studio-title-arc")&&window.matchMedia("(max-width:748px)").matches){
+   if(title.hasAttribute("data-studio-title-arc"))return;
+   if(ctx&&lines.length===2&&window.matchMedia("(max-width:748px)").matches){
     const edges=(line,size,height)=>{
      const s=getComputedStyle(line);
      ctx.font=s.fontStyle+" "+s.fontWeight+" "+size+"px "+s.fontFamily;
@@ -300,7 +302,7 @@ body.public-home[data-studio-detail-route="project-template"][data-studio-topbar
   pointer-events:none;margin:0;padding:0;transform:none!important;translate:none!important;transition:none!important;
 }
 html:has(body[data-studio-detail-route="project-template"]),body[data-studio-detail-route="project-template"]{overscroll-behavior:none}
-body[data-studio-detail-route="project-template"] #public-route-content{overscroll-behavior:contain;scrollbar-width:none;background:#050505}
+body.public-home[data-studio-detail-route="project-template"] > #public-route-content:has(.public-project-detail){overscroll-behavior:contain;scrollbar-width:none;background:#050505}
 body[data-studio-detail-route="project-template"] #public-route-content::-webkit-scrollbar{display:none}
 body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu::after{
   content:"";position:absolute;left:0;right:0;top:100%;height:1px;
