@@ -235,13 +235,14 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
  // base size for real 1.3125em and 2em font sizes. No horizontal transforms.
  const titlePath=join(assets,"public-projects-title.js");
  let titleSource=readFileSync(titlePath,"utf8");
- titleSource=once(titleSource,'   title.style.fontSize="100px";',`   const template=root.dataset.projectDetail==="project-template"&&lines.length===2;
+ titleSource=once(titleSource,'   title.style.fontSize="100px";',`   const template=root.dataset.projectDetail==="project-template";
    if(template)title.dataset.studioTemplateMeasuring="";
    title.style.fontSize="100px";`);
  titleSource=once(titleSource,'   title.style.removeProperty("font-size");',`   title.style.removeProperty("font-size");
    if(template)delete title.dataset.studioTemplateMeasuring;`);
  titleSource=once(titleSource,'     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));',`     card.style.setProperty("--project-detail-heading-fit",String(100/(Math.max(...widths)+cap)));
-     if(template){
+     if(template)card.style.setProperty("--studio-template-final-fit",String(100/widths.at(-1)));
+     if(template&&lines.length===2){
       const width=Math.max(widths[0]*1.3125,widths[1]*2);
       card.style.setProperty("--studio-template-title-fit",String(100/(width+cap)));
      }`);
@@ -374,6 +375,28 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
 .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:nth-of-type(2){
   font-size:calc(102.739 * var(--studio-study-unit));line-height:1.11087318350383;
   margin-top:calc(-8.78 * var(--studio-study-unit));
+}
+/* Compact navigation is the existing mobile-view boundary. Measure the
+ * final line at 100px in its actual font; both lines use one true font scale.
+ * The signed line-box gap at 1037px is -8.78px, not a scaled margin.
+ * The bottom-anchored title therefore moves preceding lines as it grows. */
+@media(max-width:748px){
+  .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]){
+    --studio-template-mobile-final-size:calc(60vw * var(--studio-template-final-fit));
+  }
+  .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:not(:last-of-type){
+    font-size:calc(var(--studio-template-mobile-final-size,calc(102.739 * var(--studio-study-unit))) * 75.7212 / 102.739);
+    line-height:1.1243878860873837;
+  }
+  .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line:last-of-type{
+    font-size:var(--studio-template-mobile-final-size,calc(102.739 * var(--studio-study-unit)));
+    line-height:1.11087318350383;
+    margin-inline-start:0;
+    margin-top:0;
+  }
+  .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line + .project-showcase-title-line{
+    margin-top:-8.78px;
+  }
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-number{
   position:absolute;right:calc(31.715625px - 3.585625 * var(--studio-study-icon-unit) + var(--studio-study-inset-extra));
