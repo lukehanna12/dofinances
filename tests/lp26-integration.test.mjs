@@ -133,10 +133,13 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.match(fragment,/base=lpThemeClockBase\(/);
   assert.match(readFileSync(join(studio,"assets/public-project-detail-nav.js"),"utf8"),/compactSectionTargets/);
   assert.doesNotMatch(readFileSync(join(studio,"assets/home-dashboard/themes-lp26-link.mjs"),"utf8"),/templateTopOnly/);
-  assert.ok(fragment.includes("let templateTopOnly=split && region.face0.w>0.5;"));
-  assert.ok(fragment.includes("if(templateTopOnly || topDistance>signed)"));
-  assert.ok(fragment.includes("let clearInnerHeight=select(min(20.0,0.36*clearD)*pointScale,region.params.x,templateTopOnly);"));
-  assert.ok(fragment.includes("let rim=select(exp(-abs(silhouetteSigned)*1.16),0.0,templateTopOnly);"));
+  assert.ok(fragment.includes("let templateBand=region.params.x>0.0 && region.face0.w>0.5;"));
+  assert.ok(fragment.includes("vec4<f32>(-bandRadius,-bandRadius,0.0,0.0)"));
+  assert.ok(fragment.includes("let q=lpWindowQuery(3.0,signed,field.yz,baseUV,backdropExtent,pointScale);"));
+  assert.ok(fragment.includes("lpSourceCanvas=false;lpSourceRaw=true;lpSourceBias=0.0;"));
+  assert.ok(fragment.includes("vec4<f32>(0.0,0.0,0.0,1.0),0.60)"));
+  assert.ok(fragment.includes("region.optics.y>0.5 && !templateBand"));
+  assert.doesNotMatch(fragment,/templateTopOnly/);
   assert.doesNotMatch(fragment,/tile\.properties\.y==-10\.0/);
   assert.match(shader,/if\(windowTag>2\.5\)\{q=lpWindowQuery\(/);
   assert.match(fragment,/lpThemeSurface\([^;]+region\.face2\.w,region\.face1\.x\)/);
