@@ -281,7 +281,7 @@ test("Canvas checkerboard keeps square cells at the actual viewport aspect ratio
  const read=p=>readFileSync(new URL("../studio/previews/"+p,import.meta.url),"utf8");
  const controls=read("canvas-controls.js"),lab=read("mosaic-lab.js"),study=read("mosaic-canvas-study.js");
  assert.match(controls,/canvas-bottom-tint/);assert.match(study,/canvas-backdrop-color/);assert.match(study,/label.prepend\(colorGroup\)/);assert.doesNotMatch(controls,/saveButton/);
- assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?\[reset,close\]:\[collapse,pop\]/);
+ assert.doesNotMatch(lab,/slider\(tint,"Tint strength"/);assert.match(lab,/popped\?reset:collapse,inspectorActions/);
  assert.match(study,/document\.body\.append\(surface,tools\)/);assert.match(study,/canvas-header-reset/);assert.doesNotMatch(lab,/canvas-review-all/);assert.doesNotMatch(lab,/canvas-secondary-tools/);assert.match(study,/canvas-backdrop-segments/);assert.match(study,/segments\.forEach/);assert.match(controls,/textHost\.prepend\(toolbar,mobileDetails\)/);assert.match(study,/footerTop=Math\.min\(tools\.getBoundingClientRect\(\)\.top,!mobile&&!expanded&&inspector\?inspector\.top:Infinity\)/);assert.match(controls,/picker-rows/);assert.match(controls,/\["R","G","B"\]\.map/);assert.match(controls,/field\("Alpha",0,1,\.01/);assert.doesNotMatch(controls,/canvas-color-channels/);assert.match(lab,/group\("tint","Style"\)/);assert.match(lab,/group\("text","Shape"\)/);assert.match(lab,/CANVAS_STYLES\.map/);assert.match(lab,/\["Activity","active"/);assert.match(lab,/\["Appearance","scheme"/);
  });
 
@@ -346,4 +346,18 @@ test("Canvas restores the original Typography glyph and its shared stroke weight
  const {TYPOGRAPHY_GLYPH,CANVAS_ICON_STROKE}=await import("../studio/previews/canvas-controls.js");
  assert.equal(TYPOGRAPHY_GLYPH,"<polyline points=\"4 7 4 4 20 4 20 7\" /> <line x1=\"9\" x2=\"15\" y1=\"20\" y2=\"20\" /> <line x1=\"12\" x2=\"12\" y1=\"4\" y2=\"20\" />");
  assert.equal(CANVAS_ICON_STROKE,1.7);
+});
+
+test("Inspector reset resets all owned settings without changing other views",async()=>{
+ const {freshSpecimen,resetInspectorModel}=await import("../studio/previews/mosaic-lab.js");
+ const m=freshSpecimen(),d=freshSpecimen();
+ m.material.intensity=.55;m.material.refractionStrength=2;m.material.edge=[.5,1,1,1,1];m.material.brightness=[1,1,1,1,2];m.fields.gain=.2;
+ m.fields.text="Keep this";m.fields.font="Arial";m.fields.scale=2;m.fields.grid=3;m.tint.hex="#ff0000";
+ resetInspectorModel(m,"optics");
+ assert.deepEqual(m.material,d.material);assert.equal(m.fields.gain,d.fields.gain);
+ assert.equal(m.fields.text,"Keep this");assert.equal(m.fields.font,"Arial");assert.equal(m.fields.scale,2);assert.equal(m.tint.hex,"#ff0000");
+ resetInspectorModel(m,"text");assert.deepEqual(m.shape,d.shape);assert.equal(m.fields.font,d.fields.font);assert.equal(m.fields.text,"Keep this");assert.equal(m.fields.scale,2);
+ resetInspectorModel(m,"tint");assert.deepEqual(m.glass,d.glass);assert.equal(m.fields.scale,d.fields.scale);assert.equal(m.fields.grid,d.fields.grid);assert.equal(m.tint.hex,"#ff0000");
+ resetInspectorModel(m,"tint",{includeTint:true});assert.deepEqual(m.tint,d.tint);
+ m.control="other";resetInspectorModel(m,"controls");assert.equal(m.control,d.control);
 });

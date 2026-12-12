@@ -780,12 +780,12 @@ body[data-studio-canvas=true] #canvas-tool-rail button[aria-pressed=true]{
 }
 body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-toolbar{align-items:flex-start}
 body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions{align-items:flex-start;gap:7px;margin-left:auto}
-body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse),
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse,.canvas-inspector-reset),
 body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand{
  box-sizing:border-box;display:grid;place-items:center;padding:0;width:23px;height:23px;min-height:23px;border:1px solid var(--canvas-line);background:var(--canvas-control);color:#898993;border-radius:5px
 }
-body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse) svg{width:13px;height:13px}
-body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse):hover,
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse,.canvas-inspector-reset) svg{width:13px;height:13px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-actions :is(.canvas-inspector-popout,.canvas-inspector-collapse,.canvas-inspector-reset):hover,
 body[data-studio-canvas=true] #studio-mosaic-drawer>.canvas-inspector-expand:hover{background:var(--canvas-tab);color:#d4d4d8}
 /* Reserve a real footer in the pagination measurement, not an overlay
    that could cover the last row. Unused height belongs above the footer. */
@@ -1089,7 +1089,7 @@ body[data-studio-canvas=true] #canvas-tool-rail button{max-height:var(--canvas-r
 
 /* Preserve the full Adaptive graph and footer on the shortest portrait sheet. */
 @media(max-width:599px) and (max-height:650px){
- body[data-studio-canvas=true] #studio-mosaic-drawer[data-section=adaptive] #studio-mosaic-lab{gap:4px;padding-bottom:8px}
+ body[data-studio-canvas=true] #studio-mosaic-drawer[data-section=optics][data-control-page="3"] #studio-mosaic-lab{gap:4px;padding-bottom:8px}
 }
 
 /* Both left panels retain the normal 42px width and 3px button inset.
@@ -1097,4 +1097,31 @@ body[data-studio-canvas=true] #canvas-tool-rail button{max-height:var(--canvas-r
    extra horizontal whitespace or clipping the bottom of the rail. */
 body[data-studio-canvas=true] #canvas-tool-rail :is(.mosaic-simple-tabs,.canvas-independent-controls){
  width:min(100%,calc(min(var(--canvas-rail-button,36px),36px) + 6px));padding:3px;
+}
+
+/* The scoped reset shares the inspector popout's exact control chrome. */
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-inspector-actions{display:flex;align-items:center;gap:7px;margin-left:auto}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-inspector-reset:disabled{opacity:.32;cursor:default}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-pages button{display:grid;place-items:center;padding:0}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-control-pages button>svg{display:block;margin:0;width:18px;height:18px}
+/* Match the authenticated Collection refresh control: same Lucide path,
+   square target, neutral surface, border, radius and idle stroke. */
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-main{padding:6px 6px 5px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading{padding:0 0 12px}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading button.mosaic-adaptive-reset{
+ box-sizing:border-box;width:32px;min-width:32px;height:32px;min-height:32px;flex:none;
+ display:grid;place-items:center;padding:0;gap:0;background:#171717;color:#fafafa;border:1px solid #262626;border-radius:10px;
+ transition:color .2s,background .2s,border-color .2s,transform .2s;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading button.mosaic-adaptive-reset:hover{background:#262626;border-color:#525252}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading button.mosaic-adaptive-reset:active{transform:translateY(1px)}
+body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-reset>svg{width:14px;height:14px;stroke-width:1.7}
+@media(max-width:840px){
+ body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading button.mosaic-adaptive-reset{width:30px;min-width:30px;height:30px;min-height:30px}
+}
+@media(max-height:650px){
+ body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics]>.mosaic-simple-grid{gap:3px}
+ body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics] .mosaic-simple-control,
+ body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics] .mosaic-slider-pair input[type=number]{min-height:24px}
+ body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading{padding-bottom:12px}
 }

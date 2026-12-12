@@ -22,6 +22,26 @@ export function canvasGlassTag(value){
  return style==="clock"?2:3+(style==="regular"?4:0)+(active?2:0)+(scheme==="light"?1:0);
 }
 export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},shape:defaultCanvasShape(),control:normalizeControl(),fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
+// Reset only the state owned by the selected inspector, including hidden pages.
+export function resetInspectorModel(model,section,{includeTint=false}={}){
+ const defaults=freshSpecimen();
+ switch(section){
+  case "tint":
+   model.glass=defaults.glass;
+   for(const key of ["scale","grid"])model.fields[key]=defaults.fields[key];
+   if(includeTint)model.tint=defaults.tint;
+   break;
+  case "text":
+   model.shape=defaults.shape;
+   for(const key of ["size","font","weight","bold","italic","underline"])model.fields[key]=defaults.fields[key];
+   break;
+  case "optics":
+   model.material=defaults.material;model.fields.gain=defaults.fields.gain;
+   break;
+  case "controls":model.control=defaults.control;break;
+ }
+ return model;
+}
 export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={glass:normalizeCanvasGlass(v.glass),shape:normalizeCanvasShape(v.shape,normalizeCanvasGlass(v.glass).style),control:normalizeControl(v.control),fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
  const numeric=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null&&n!==""?Math.max(min,Math.min(max,Number(n))):fallback;
  m.fields.text=typeof m.fields.text==="string"?m.fields.text.slice(0,160):d.fields.text;
@@ -51,7 +71,8 @@ function mountAdaptive(grid,read,write){
  const ns="http://www.w3.org/2000/svg";
  const svgEl=(tag,attrs={},text)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;};
  const root=el("div",{className:"mosaic-adaptive-editor"}),nav=el("div",{className:"mosaic-adaptive-nav",role:"group",ariaLabel:"Adaptive response functions"});
- const title=el("h3"),reset=el("button",{type:"button",textContent:"Reset curve",className:"mosaic-adaptive-reset"});
+ const title=el("h3"),reset=el("button",{type:"button",ariaLabel:"Reset curve",className:"mosaic-adaptive-reset"});
+ reset.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>';
  const svg=svgEl("svg",{class:"mosaic-adaptive-graph","aria-label":"Adaptive response curve"});
  const fields=el("div",{className:"mosaic-adaptive-fields"}),plot=el("div",{className:"mosaic-adaptive-plot"},svg,fields);
  const start=el("span"),end=el("span");
@@ -292,21 +313,35 @@ export function mountCanvasLab(){
  try{advanced.checked=sessionStorage.getItem("dofinances.studio.canvas.advanced")==="true";}catch{}
  function syncAdvanced(){panel.dataset.showAdvanced=String(advanced.checked);try{sessionStorage.setItem("dofinances.studio.canvas.advanced",String(advanced.checked));}catch{}}
  advanced.onchange=syncAdvanced;syncAdvanced();
- const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-actions"},...(popped?[reset,close]:[collapse,pop])));
+ const inspectorReset=iconButton("reset","Reset active inspector");
+ inspectorReset.classList.add("canvas-inspector-reset");
+ inspectorReset.onclick=()=>{
+  if(current==="backdrop"){panel.querySelector('[data-section=backdrop] button[aria-label="Reset backdrop"]')?.click();return;}
+  resetInspectorModel(model,current,{includeTint:popped});sync();showPages();commit();
+ };
+ const inspectorActions=el("div",{className:"canvas-inspector-actions"},inspectorReset,popped?close:pop);
+ const toolbar=el("header",{className:"mosaic-toolbar"},el("div",{className:"mosaic-actions"},popped?reset:collapse,inspectorActions));
  const tabs=el("div",{className:"mosaic-simple-tabs",role:"group",ariaLabel:"Material settings"});
  const content=el("div",{className:"mosaic-simple-content"}),groups=[],painters=[];
- const previous=el("button",{type:"button",textContent:"‹",ariaLabel:"Previous control page"}),next=el("button",{type:"button",textContent:"›",ariaLabel:"Next control page"}),pageLabel=el("output",{ariaLive:"polite"}),pager=el("nav",{className:"canvas-control-pages",ariaLabel:"Control pages",hidden:true},previous,pageLabel,next);
+ const pageButton=(label,path)=>{
+  const b=el("button",{type:"button",ariaLabel:label});
+  b.setAttribute("data-studio-tooltip-disabled","");
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+  return b;
+ };
+ const previous=pageButton("Previous control page","m15 6-6 6 6 6"),next=pageButton("Next control page","m9 6 6 6-6 6"),pageLabel=el("output",{ariaLive:"polite"}),pager=el("nav",{className:"canvas-control-pages",ariaLabel:"Control pages",hidden:true},previous,pageLabel,next);
  const footer=el("footer",{className:"canvas-inspector-footer"},pager,advancedLabel);
  panel.append(toolbar,...(popped?[tabs]:[]),content,status,footer);drawer.replaceChildren(panel,...(popped?[]:[expand]));
  const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
  if(!popped){rail.append(tabs);document.body.append(rail);}
  let current="text",railSelected=true,backdropReturn=null;
  function updateControlMode(){window.dispatchEvent(new CustomEvent("dofinances:canvas-control-mode",{detail:current==="controls"?model.control:null}));}
- function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String((g.key===current||g.key==="optics"&&current==="adaptive")&&railSelected));}
+ function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&railSelected));}
  function showPages(){
   drawer.dataset.section=current;
   advancedLabel.hidden=["backdrop","controls","coe","shine"].includes(current);
-  panel.setAttribute("aria-label",current==="adaptive"?"Optics — Adaptive":groups.find(g=>g.key===current)?.title||"Material settings");
+  panel.setAttribute("aria-label",groups.find(g=>g.key===current)?.title||"Material settings");
+  inspectorReset.disabled=["coe","shine"].includes(current);
   for(const g of groups)g.page.hidden=g.key!==current;
   paginate();syncNav();updateControlMode();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
@@ -341,11 +376,10 @@ export function mountCanvasLab(){
   const selected=pages[pageIndex]||[];
   for(const item of pages.flat())item.toggleAttribute("data-canvas-page-hidden",!selected.includes(item));
   anchor=selected[0]||null;
-  const optical=current==="optics"||current==="adaptive";
-  pager.hidden=!optical&&pages.length<=1;
-  pageLabel.textContent=optical?(current==="optics"?"1 / 2":"2 / 2")+(pages.length>1?" · "+(pageIndex+1)+"/"+pages.length:""):(pageIndex+1)+" / "+Math.max(1,pages.length);
-  previous.disabled=pageIndex===0&&current!=="adaptive";
-  next.disabled=pageIndex>=pages.length-1&&current!=="optics";
+  pager.hidden=pages.length<=1;
+  pageLabel.textContent=(pageIndex+1)+" / "+Math.max(1,pages.length);
+  previous.disabled=pageIndex===0;
+  next.disabled=pageIndex>=pages.length-1;
   drawer.dataset.controlPage=String(pageIndex+1);drawer.dataset.controlPages=String(Math.max(1,pages.length));
  }
  function paginate(){
@@ -358,6 +392,13 @@ export function mountCanvasLab(){
   const rows=pageItems(group.page.querySelector(".mosaic-simple-grid"));
   for(const n of rows)n.dataset.canvasPageItem="";
   panel.dataset.paginated="true";
+  if(current==="optics"){
+   // Stable semantic pages: Edges, Refraction and Adaptive. No nested pager.
+   pages=opticalPages;
+   const found=pages.findIndex(a=>a.includes(preferred));
+   showControlPage(found>=0?found:pageIndex);
+   return;
+  }
   pager.hidden=true;
   const fits=()=>panel.getBoundingClientRect().height<=drawer.clientHeight+.5;
   if(fits()){pages=[rows];showControlPage(0);return;}
@@ -379,14 +420,12 @@ export function mountCanvasLab(){
  }
  function stepPage(delta){
   const target=pageIndex+delta;
-  if(target>=0&&target<pages.length){showControlPage(target);return;}
-  if(current==="optics"&&delta>0)activate("adaptive");
-  else if(current==="adaptive"&&delta<0){activate("optics");showControlPage(pages.length-1);}
+  if(target>=0&&target<pages.length)showControlPage(target);
  }
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
  function group(key,title){
-  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",controls:"controls",optics:"lens",adaptive:"graph",coe:"cube",shine:"lamp",backdrop:"image"})[key],title);
+  const page=el("section",{className:"mosaic-simple-page"}),button=popped?el("button",{type:"button",textContent:title}):iconButton(({text:"shape",tint:"cube",controls:"controls",optics:"lens",coe:"cube",shine:"lamp",backdrop:"image"})[key],title);
   page.dataset.section=key;button.dataset.section=key;
   button.onclick=()=>{if(!popped&&current===key&&railSelected&&drawer.dataset.open==="true"){railSelected=false;syncNav();}else activate(key);};
   tabs.append(button);content.append(page);
@@ -495,7 +534,8 @@ export function mountCanvasLab(){
  optics.append(heading("Edges"));
  slider(optics,"Edge color","colorPreservation",0,2,.01,"Retention of the colored optical edge.");
  slider(optics,"Intensity","intensity",0,2,.01,"Brightness of the highlight.");slider(optics,"Thickness","thickness",.05,4,.01,"Width of the highlight band.");slider(optics,"Falloff","falloff",.1,4,.01,"How sharply the highlight fades.");slider(optics,"Light gain","gain",0,1.8,.01,"Fixed illumination strength.","fields");
- optics.append(el("hr",{className:"canvas-shape-divider"}),heading("Refraction and backdrop"));
+ const edgePage=[...optics.children];
+ optics.append(heading("Refraction and backdrop"));
  slider(optics,"Refraction","refractionStrength",0,3,.01,"Displacement of the backdrop.");slider(optics,"Depth","refractionDepth",.05,4,.01,"Depth of the refractive envelope.");slider(optics,"Blur offset","blur",-8,8,.1,"Changes the source mip level.");slider(optics,"Exposure","exposure",0,4,.01,"Brightness of sampled background.");
  const controls=group("controls","Controls");
  const controlRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Native controls"});
@@ -506,8 +546,9 @@ export function mountCanvasLab(){
  for(let i=0;i<controlButtons.length;i+=4)controlRows.append(el("div",{className:"canvas-choice-row canvas-material-row"},...controlButtons.slice(i,i+4)));
  controls.append(controlRows);
  painters.push(()=>{for(const b of controlButtons)b.setAttribute("aria-pressed",String(b.dataset.controlChoice===model.control));});
- const adaptive=group("adaptive","Adaptive");
- painters.push(mountAdaptive(adaptive,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
+ const refractionPage=[...optics.children].slice(edgePage.length);
+ painters.push(mountAdaptive(optics,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
+ const opticalPages=[edgePage,refractionPage,[optics.lastElementChild]];
  // Reserved inspector views intentionally contain no property controls.
  group("coe","COE");group("shine","Shine");
  let backdropHost=null;if(!popped)backdropHost=group("backdrop","Backdrop");
