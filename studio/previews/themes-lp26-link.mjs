@@ -14,7 +14,7 @@ function clockMatrices(p){return p.matrices.map((m,i)=>"const lpClockMatrix"+i+"
 // The linked kernel still performs every optical operation; only source
 // coordinates and coverage are owned by the site's persistent renderer.
 export function windowProfileWGSL(windows){
- if(!Array.isArray(windows)||windows.length!==24)throw Error("Missing LP26 window endpoints");
+ if(!Array.isArray(windows)||![8,24].includes(windows.length))throw Error("Missing LP26 window endpoints");
  const data=windows.flatMap(({uniforms:u,bleed:b},i)=>{
   const style=["clear","regular","widget","dock","notification","window"][Math.floor(i/4)],active=(i%4)>=2,scheme=i%2?"light":"dark";
   if(windows[i].style!==style||windows[i].active!==active||windows[i].scheme!==scheme)throw Error("LP26 window endpoint order");
@@ -38,7 +38,7 @@ export function windowProfileWGSL(windows){
  return `
 const lpWindowBindings=array<vec4<f32>,${data.length}>(${data.map(vec).join(",")});
 fn lpWindowQuery(tag:f32,signed:f32,normal:vec2<f32>,uv:vec2<f32>,extent:vec2<f32>,scale:f32)->lpAir_Query{
- let i=(u32(clamp(tag,3.0,26.0))-3u)*20u;
+ let i=(u32(clamp(tag,3.0,${(windows.length+2).toFixed(1)}))-3u)*20u;
  var q:lpAir_Query;
  q.point=vec4<f32>(uv,normal);q.shape=vec4<f32>(signed/scale,signed/scale,1.0,1.0);
  q.normalMatrix=vec4<f32>(scale/extent.x,0.0,0.0,scale/extent.y);
