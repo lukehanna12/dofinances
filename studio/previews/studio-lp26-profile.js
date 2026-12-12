@@ -26,6 +26,12 @@ export const rendererProfile=Object.freeze({
   // The lower-layer mosaic occupies the slots before the DOM panes.
   // Tag these too, including both their display and optical underlay draws.
   for(let i=0;i<tileCount;i++)regionData[i*regionFloats+19]=1;
+  // Reserve face0.w only on the Template hero region for its top-only
+  // optical boundary. Window specimen tint uses this lane on different panes.
+  for(let i=0;i<panes.length;i++){
+   const node=panes[i],at=(tileCount+i)*regionFloats;
+   if(node.hasAttribute("data-project-detail-hero")&&node.dataset?.projectSlug==="project-template"&&regionData[at]>0)regionData[at+11]=1;
+  }
   if(!audit.themesLP26)return;
   audit.themesLP26.mosaicSurfaces=tileCount;
   const specimenIndex=panes.findIndex(node=>node.hasAttribute("data-canvas-specimen"));

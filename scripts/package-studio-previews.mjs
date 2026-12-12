@@ -47,6 +47,18 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   const dash=join(assets,"home-dashboard");
   const shader=join(dash,"dashboard-gpu-glass.wgsl");
   let mosaicShader=prepareMosaicShader(readFileSync(shader,"utf8"));
+  // Template only: keep the real silhouette for coverage, but give the
+  // title band a single inward-facing optical boundary. LP26 still evaluates
+  // its unmodified Clear lens and blur operands; no synthetic corner normal.
+  mosaicShader=once(mosaicShader,
+    "  let silhouetteSigned=signed;",
+    "  let silhouetteSigned=signed;\n  let templateTopOnly=split && region.face0.w>0.5;");
+  mosaicShader=once(mosaicShader,
+    "if(topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}",
+    "if(templateTopOnly || topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}");
+  mosaicShader=once(mosaicShader,
+    "let rim=exp(-abs(silhouetteSigned)*1.16);",
+    "let rim=select(exp(-abs(silhouetteSigned)*1.16),0.0,templateTopOnly);");
   // The three centered landing controls share a single GPU pigment/optics
   // fragment on touch devices. Only change its resting color, not coverage,
   // refraction, tint transition, or the clock-text material.

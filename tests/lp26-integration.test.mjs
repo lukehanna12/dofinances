@@ -40,6 +40,11 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.match(css,/font-size:calc\(75\.7212 \* var\(--studio-study-unit\)\)/);
   assert.match(css,/font-size:calc\(102\.739 \* var\(--studio-study-unit\)\)/);
   assert.match(css,/studio-template-watermark/);
+  assert.ok(css.includes("--studio-study-icon-unit:clamp(0px,calc((100vw - 320px) / 717),1px)"));
+  assert.ok(css.includes("26.96875px + 46.57125 * var(--studio-study-icon-unit)"));
+  assert.ok(css.includes("31.715625px - 3.585625 * var(--studio-study-icon-unit)"));
+  assert.ok(Math.abs(26.96875+46.57125-73.54)<1e-10);
+  assert.ok(Math.abs(31.715625-3.585625-28.13)<1e-10);
   assert.match(renderer,/drawTemplateSearch\(encoder,"route-only"\)/);
   assert.match(css,/gap:calc\(15\.5 \* var\(--studio-study-unit\)\)/);
   assert.doesNotMatch(css,/--studio-template-line-scales|scaleX\(/);
@@ -88,6 +93,9 @@ test("qualified package serves both origins; all Studio routes use the qualified
   const shader=await rendererProfile.link(readFileSync(join(studio,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),{device:{},continuous:false,audit});
   const fragment=shader.slice(shader.indexOf("fn fsGlass("),shader.indexOf("var<private> lpSourceRaw"));
   assert.match(fragment,/base=lpThemeClockBase\(/);
+  assert.ok(fragment.includes("let templateTopOnly=split && region.face0.w>0.5;"));
+  assert.ok(fragment.includes("if(templateTopOnly || topDistance>signed)"));
+  assert.ok(fragment.includes("let rim=select(exp(-abs(silhouetteSigned)*1.16),0.0,templateTopOnly);"));
   assert.doesNotMatch(fragment,/tile\.properties\.y==-10\.0/);
   assert.match(shader,/if\(windowTag>2\.5\)\{q=lpWindowQuery\(/);
   assert.match(fragment,/lpThemeSurface\([^;]+region\.face2\.w,region\.face1\.x\)/);
@@ -101,6 +109,11 @@ test("qualified package serves both origins; all Studio routes use the qualified
   rendererProfile.finishRegions({panes:nodes,regions:[],regionData,tileCount:2,regionFloats:24,audit,body:{dataset:{}}});
   assert.deepEqual([regionData[19],regionData[43],regionData[67],regionData[91]],[1,1,1,2]);
   assert.equal(audit.themesLP26.mosaicSurfaces,2);
+  const heroes=["project-template","themes","latexcel"].map(projectSlug=>({dataset:{projectSlug},hasAttribute:n=>n==="data-project-detail-hero"}));
+  const heroRegions=new Float32Array(3*24);
+  heroes.forEach((node,i)=>heroRegions[i*24]=88);
+  rendererProfile.finishRegions({panes:heroes,regions:[],regionData:heroRegions,tileCount:0,regionFloats:24,audit:{},body:{dataset:{}}});
+  assert.deepEqual([heroRegions[11],heroRegions[35],heroRegions[59]],[1,0,0]);
   assert.deepEqual(audit.themesLP26.activeSurfaces,["wordmark","specimen"]);
   assert.match(profile,/data-project-detail-hero/);
   assert.match(profile,/data-project-detail-clock/);

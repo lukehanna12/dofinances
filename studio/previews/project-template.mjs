@@ -305,6 +305,9 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
  * the reference typography and use the original inset progression. */
 .public-project-detail[data-project-detail="project-template"]{
   --studio-study-unit:min(1px,calc(100vw / 1037));
+  /* 320px: measured LaTeXceL icon (26.96875px), centered on the existing
+   * GitHub logo (45.2px from the right). 1037px: original approved anchor. */
+  --studio-study-icon-unit:clamp(0px,calc((100vw - 320px) / 717),1px);
   --studio-study-inset-extra:max(0px,calc(var(--project-detail-inset) - 31.11px));
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-detail-heading{
@@ -327,9 +330,9 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
   margin-top:calc(-8.78 * var(--studio-study-unit));
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-number{
-  position:absolute;right:calc(28.13 * var(--studio-study-unit) + var(--studio-study-inset-extra));
+  position:absolute;right:calc(31.715625px - 3.585625 * var(--studio-study-icon-unit) + var(--studio-study-inset-extra));
   bottom:calc(20.45 * var(--studio-study-unit));translate:none;
-  --project-detail-icon-size:calc(73.54 * var(--studio-study-unit));
+  --project-detail-icon-size:calc(26.96875px + 46.57125 * var(--studio-study-icon-unit));
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-badges{
   position:absolute;left:calc(42.41 * var(--studio-study-unit) + var(--studio-study-inset-extra));
