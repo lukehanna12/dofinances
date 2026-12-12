@@ -272,7 +272,7 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
   document.body.style.setProperty("--studio-nav-center",(headerRect.top+headerRect.height/2)+"px");
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
   const mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;
-  const inspector=drawer?.getBoundingClientRect(),expanded=drawer?.dataset.open==="true"||drawer?.hasAttribute("data-inspector-animating"),railRect=rail.getBoundingClientRect();
+  const inspector=drawer?.getBoundingClientRect(),expanded=drawer?.dataset.open==="true"||drawer?.hasAttribute("data-inspector-animating");
   const bottom=mobile&&inspector?inspector.top-8:innerHeight-8;
   // One measured axis owns the refresh, appearance, activity and tint centers.
   // The four bottom panels share a single layout container and equal edge gaps.
@@ -281,6 +281,10 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,mate
   tools.style.right="calc("+(innerWidth-axis)+"px - var(--canvas-dock-size) / 2)";
   if(materialToggles&&resetRect){materialToggles.style.left=axis+"px";materialToggles.style.top=(resetRect.bottom+8)+"px";}
   const railAvailable=Math.max(0,bottom-tools.offsetHeight-headerRect.bottom-16);rail.style.maxHeight=railAvailable+"px";rail.style.setProperty("--canvas-rail-button",Math.max(20,Math.min(36,Math.floor((railAvailable-40)/6)))+"px");
+  // Measure after updating the rail's responsive button size and dock.
+  // Reading the previous rail width here leaves the specimen one layout
+  // behind until a later ResizeObserver or backdrop selection.
+  const railRect=rail.getBoundingClientRect();
   const footerTop=Math.min(tools.getBoundingClientRect().top,!mobile&&!expanded&&inspector?inspector.top:Infinity);
   document.body.style.setProperty("--canvas-footer-height","0px");
   const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:railRect.right,inspector:mobile||expanded?inspector:null,mobile});

@@ -94,11 +94,20 @@
     if(phase!=="closed"||!b||b.hidden||!b.isConnected)return;
     setPhase("dismissing");b.inert=true;
     if(reduced.matches){showSidebar(true);return;}
-    const token=++notificationAnimation;
-    const current=()=>token===notificationAnimation&&phase==="dismissing"&&b.isConnected&&(b===button||b===detailBack());
+    const token=++notificationAnimation,detail=b!==button,root=detail?document.querySelector(".public-project-detail"):null;
+    // A deep-link scroll or responsive reflow can hand the same logical
+    // back action from the hero to its docked counterpart mid-dismissal.
+    // Retain the native animation state and transfer only the DOM pose.
+    const current=()=>token===notificationAnimation&&phase==="dismissing"&&(detail?root?.isConnected&&root===document.querySelector(".public-project-detail")&&!!detailBack():button.isConnected);
+    function activeBack(){
+      const next=detail?detailBack():button;
+      if(next!==b){clearNotificationPose(b);b=next;b.inert=true;}
+      return b;
+    }
     try{
       const lp=await notificationModule();
       if(!current()){if(token===notificationAnimation&&phase==="dismissing")showSidebar(true);return;}
+      activeBack();
       let state=lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive");
       state=lp.advanceNotification(state,"close");
       const duration=lp.notificationDuration(state.reason),rect=b.getBoundingClientRect();
@@ -108,13 +117,22 @@
       b.dataset.lp26NotificationClose="active";
       function step(now){
         if(!current()){if(token===notificationAnimation&&phase==="dismissing")showSidebar(true);return;}
+        activeBack();
         const progress=Math.min(1,Math.max(0,(now-start)/duration)),pose=lp.notificationPose(state,progress,rect.width,rect.height);
+        b.dataset.lp26NotificationDuration=String(duration);
+        b.dataset.lp26NotificationClose="active";
         b.style.opacity=String(pose.opacity);
         b.style.transform="translate("+pose.translation[0]+"px,"+pose.translation[1]+"px) scale("+pose.scale.join(",")+")";
         b.dataset.lp26NotificationProgress=String(progress);
         wake();
         if(progress<1)requestAnimationFrame(step);
-        else{state=lp.advanceNotification(state,"finish");b.dataset.lp26NotificationClose=state.phase;showSidebar(true);}
+        else{
+          state=lp.advanceNotification(state,"finish");
+          // Both physical representations describe the completed logical
+          // action; a later dock handoff must not erase its receipt.
+          for(const n of detail?detailBacks():[b]){n.dataset.lp26NotificationClose=state.phase;n.dataset.lp26NotificationProgress="1";n.dataset.lp26NotificationDuration=String(duration);}
+          showSidebar(true);
+        }
       }
       step(start);
     }catch(error){console.error("LP26 notification animation unavailable",error);if(token===notificationAnimation&&phase==="dismissing")showSidebar(true);}

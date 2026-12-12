@@ -981,12 +981,12 @@ try{
     // A viewport change can reach the header before ResizeObserver has
     // published the corresponding stage. Match the real settled mobile
     // rectangle in both states, not a desktop/transition-era CSS snapshot.
-    const mobileStage=open=>'(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=id=>document.getElementById(id).getBoundingClientRect(),h=r("mosaic-canvas-study"),rail=r("canvas-tool-rail"),tools=r("canvas-view-tools"),sheet=d.getBoundingClientRect(),left=rail.right+12,top=h.bottom+10,right=Math.max(left+40,innerWidth-12),bottom=Math.max(top+40,Math.min(innerHeight,tools.top,sheet.top)-10),s=getComputedStyle(document.body);return innerWidth===390&&innerHeight===844&&matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches&&d.dataset.open==='+JSON.stringify(String(open))+'&&!d.hasAttribute("data-inspector-animating")&&h.right<=390.5&&Math.abs(parseFloat(s.getPropertyValue("--canvas-stage-width"))-(right-left))<.15&&Math.abs(parseFloat(s.getPropertyValue("--canvas-stage-height"))-(bottom-top))<.15&&Math.abs(parseFloat(s.getPropertyValue("--canvas-live-center"))-(top+bottom)/2)<.15})()';
-    const settledMobile=async open=>{
-      await until(mobileStage(open),"Mobile "+(open?"open":"closed")+" inspector and actual stage geometry");
+    const mobileStage=(open,width=390)=>'(()=>{const d=document.getElementById("studio-mosaic-drawer"),r=id=>document.getElementById(id).getBoundingClientRect(),h=r("mosaic-canvas-study"),rail=r("canvas-tool-rail"),tools=r("canvas-view-tools"),sheet=d.getBoundingClientRect(),left=rail.right+12,top=h.bottom+10,right=Math.max(left+40,innerWidth-12),bottom=Math.max(top+40,Math.min(innerHeight,tools.top,sheet.top)-10),s=getComputedStyle(document.body);return innerWidth==='+width+'&&innerHeight===844&&matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches&&d.dataset.open==='+JSON.stringify(String(open))+'&&!d.hasAttribute("data-inspector-animating")&&h.right<=innerWidth+.5&&Math.abs(parseFloat(s.getPropertyValue("--canvas-specimen-x"))-(left+right)/2)<.15&&Math.abs(parseFloat(s.getPropertyValue("--canvas-stage-width"))-(right-left))<.15&&Math.abs(parseFloat(s.getPropertyValue("--canvas-stage-height"))-(bottom-top))<.15&&Math.abs(parseFloat(s.getPropertyValue("--canvas-live-center"))-(top+bottom)/2)<.15})()';
+    const settledMobile=async (open,width=390)=>{
+      await until(mobileStage(open,width),"Mobile "+(open?"open":"closed")+" inspector and actual stage geometry");
       // ResizeObserver, pagination and viewport media changes can each
       // trigger another layout. Require the same geometry across two RAFs.
-      const stable='(async()=>{const read=()=>JSON.stringify('+perimeter+');const before=read();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return before===read()&&('+mobileStage(open)+')})()';
+      const stable='(async()=>{const read=()=>JSON.stringify('+perimeter+');const before=read();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return before===read()&&('+mobileStage(open,width)+')})()';
       await until(stable,"Stable mobile inspector geometry");
       return evalJS(perimeter);
     };
@@ -999,7 +999,16 @@ try{
     await pause(180);
     for(const width of [320,390,430]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:844,deviceScaleFactor:1,mobile:true});
-      await until("innerWidth==="+width,"Mobile viewport "+width);await pause(200);
+      await until("innerWidth==="+width,"Mobile viewport "+width);
+      await evalJS("document.fonts.ready.then(()=>true)");
+      // Establish the reference only after the new viewport's actual
+      // geometry (including specimen fit) has settled; do not let a later
+      // scene update become the first measurement of the resized stage.
+      await settledMobile(true,width);
+      const specimenFit='(()=>{const n=document.querySelector("[data-canvas-specimen]"),s=getComputedStyle(document.body),w=parseFloat(s.getPropertyValue("--canvas-stage-width")),h=parseFloat(s.getPropertyValue("--canvas-stage-height")),fit=Math.min(1,w/Math.max(1,n.offsetWidth),h/Math.max(1,n.offsetHeight)),zoom=Number(s.getPropertyValue("--canvas-view-zoom"))||1;return Math.abs(Number(n.dataset.canvasBaseScale)-fit*zoom)<1e-9})()';
+      await until(specimenFit,"Specimen fit at "+width+"px");
+      const stableLayout='(async()=>{const a=JSON.stringify('+canvasLayout+');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return a===JSON.stringify('+canvasLayout+')&&('+mobileStage(true,width)+')&&('+specimenFit+')})()';
+      await until(stableLayout,"Stable complete mobile reference at "+width+"px");
       const base=await evalJS(canvasLayout);
       for(const value of ["photo","color","gradient","bands","checker"]){
         await evalJS('(()=>{document.querySelector("[data-backdrop="+'+JSON.stringify(value)+'+"]").click()})()');
@@ -1994,8 +2003,11 @@ try{
   assert.deepEqual(await evalJS('window.__dashboardWebGPU.themesLP26.activeSurfaces.slice().sort()'),["back","clock","hero-and-icon"]);
   await evalJS('document.getElementById("studio-preview-collapse").click()');
   await until('document.body.dataset.studioNavPhase==="closed"',"Direct template sidebar closed");
-  await evalJS('document.querySelector("[data-project-detail-back]").click()');
+  const directBack='document.querySelector(document.body.hasAttribute("data-studio-template-docked")?"[data-studio-template-dock-back]":"[data-project-detail-back]")';
+  await until('(()=>{const b='+directBack+';return b&&!b.inert&&!b.hidden&&b.getClientRects().length>0})()',"Direct template active back chip");
+  await evalJS(directBack+'.click()');
   await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector(document.body.hasAttribute("data-studio-template-docked")?"[data-studio-template-dock-back]":"[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"Direct template back opens sidebar");
+  console.log("PASS: direct Project Template deep-link back uses the active optical chip and opens the persistent sidebar");
 
   }
   }else{
