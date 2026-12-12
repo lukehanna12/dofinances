@@ -95,10 +95,16 @@ try{
     const cpu=process.env.DOFINANCES_SMOKE_NO_GPU==="1";
     await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
     await until('!!document.querySelector("[data-project-detail=project-template].is-settled")',"Template route mounted",360);
-    const layout='(()=>{const t=document.querySelector("[data-project-detail-clock]"),lines=[...t.querySelectorAll(".project-showcase-title-line")],b=document.querySelector(".project-detail-badges"),br=b.getBoundingClientRect(),r=lines.map(n=>n.getBoundingClientRect()),size=parseFloat(getComputedStyle(t).fontSize);return {base:size,ratios:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)/size),transforms:lines.map(n=>getComputedStyle(n).transform),sizes:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)),stagger:r[0].left>br.left&&br.left>r[1].left,stacked:r[0].top<r[1].top&&r[1].bottom<=br.top+.5,fit:r[1].right<=innerWidth+.5,width:innerWidth};})()';
+    const layout='(()=>{const t=document.querySelector("[data-project-detail-clock]"),lines=[...t.querySelectorAll(".project-showcase-title-line")],b=document.querySelector(".project-detail-badges"),br=b.getBoundingClientRect(),r=lines.map(n=>n.getBoundingClientRect()),size=parseFloat(getComputedStyle(t).fontSize);return {base:size,ratios:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)/size),transforms:lines.map(n=>getComputedStyle(n).transform),sizes:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)),stagger:r[0].left>br.left&&br.left>r[1].left,stacked:r[0].top<r[1].top&&r[1].bottom<=br.top+.5,fit:r[1].right<=innerWidth+.5,width:innerWidth,finalWidth:r.at(-1).width,lineGap:r[1].top-r[0].bottom};})()';
     function verifyTitle(q){
       assert.deepEqual(q.transforms,["none","none"]);assert.ok(q.stagger&&q.stacked&&q.fit,JSON.stringify(q));
-      const k=Math.min(1,q.width/1037);assert.ok(Math.abs(q.sizes[0]-75.7212*k)<.02&&Math.abs(q.sizes[1]-102.739*k)<.02,JSON.stringify(q));
+      if(q.width<=748){
+        assert.ok(Math.abs(q.finalWidth-q.width*.6)<.5,JSON.stringify(q));
+        assert.ok(Math.abs(q.sizes[0]-q.sizes[1]*75.7212/102.739)<.02,JSON.stringify(q));
+        assert.ok(Math.abs(q.lineGap+8.78)<.05,JSON.stringify(q));
+      }else{
+        const k=Math.min(1,q.width/1037);assert.ok(Math.abs(q.sizes[0]-75.7212*k)<.02&&Math.abs(q.sizes[1]-102.739*k)<.02,JSON.stringify(q));
+      }
     }
     await until('!!document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredFont',"Actual font measured");
     verifyTitle(await evalJS(layout));
@@ -132,11 +138,17 @@ try{
     near(study.icon[0],study.contentWidth-101.67);near(study.icon[1]+study.icon[3]/2,study.band[1]+study.band[3]/2);near(study.icon[2],73.54);near(study.icon[3],73.54);
     near(study.artwork[0],0);near(study.artwork[1],44);near(study.artwork[2],study.contentWidth);
     console.log("PASS: approved 1037px stagger, badge average and spacing, navigation height and artwork",JSON.stringify(study));
+    for(const width of [748,600,390]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height:923,deviceScaleFactor:1,mobile:false});
+      await until(`document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="${width}"`,"Mobile title viewport measured");
+      verifyTitle(await evalJS(layout));
+    }
     // Restore the original compact overflow layout, keeping the independent
     // icon-size and horizontal-alignment preferences and new vertical center.
     await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:false});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="320"',"Compact viewport measured");
     await until('document.querySelector("#global-menu").dataset.customOverflow==="true"',"Original compact overflow restored");
+    verifyTitle(await evalJS(layout));
     const mobileIcon=await evalJS('(()=>{const i=document.querySelector(".project-detail-hero .project-showcase-number").getBoundingClientRect(),b=document.querySelector(".project-showcase-regular-boundary").getBoundingClientRect(),g=document.querySelector("#studio-custom-github svg").getBoundingClientRect();return {width:i.width,center:i.top+i.height/2,bandCenter:b.top+b.height/2,x:i.left+i.width/2,github:g.left+g.width/2}})()');
     assert.ok(Math.abs(mobileIcon.width-26.96875)<.1&&Math.abs(mobileIcon.center-mobileIcon.bandCenter)<.1&&Math.abs(mobileIcon.x-mobileIcon.github)<1,JSON.stringify(mobileIcon));
     await cmd("Emulation.setDeviceMetricsOverride",{width:1037,height:923,deviceScaleFactor:2,mobile:false});
@@ -1916,10 +1928,14 @@ try{
   await evalJS('window.__studioTemplateShell=document.getElementById("cta6-mosaic");window.__studioTemplateDismiss=null;window.addEventListener("dofinances:home-dismiss",e=>{window.__studioTemplateDismiss=e.detail.durationMs},{once:true});document.querySelector("[data-studio-projects-clock]").click()');
   assert.equal(await evalJS("window.__studioTemplateDismiss"),440);
   await until('location.pathname==="/project-template"&&window.__dofPublicRouter?.state==="project-template"&&!!document.querySelector("[data-project-detail=project-template].is-settled")',"Studio project template enters");
-  const templateTitleLayout=await evalJS(`(()=>{const t=document.querySelector('[data-project-detail="project-template"] .project-showcase-title'),ls=[...t.querySelectorAll(".project-showcase-title-line")],b=t.closest(".project-showcase-upper").querySelector(".project-detail-badges"),rs=ls.map(n=>n.getBoundingClientRect()),br=b.getBoundingClientRect(),base=parseFloat(getComputedStyle(t).fontSize);return {words:ls.map(n=>n.textContent),transforms:ls.map(n=>getComputedStyle(n).transform),sizes:ls.map(n=>parseFloat(getComputedStyle(n).fontSize)),width:innerWidth,lefts:[rs[0].left,rs[1].left,br.left],vertical:rs[0].top<rs[1].top&&rs[1].bottom<=br.top+.5,inside:rs[1].right<=t.closest(".project-detail-hero").getBoundingClientRect().right+.5};})()`);
+  const templateTitleLayout=await evalJS(`(()=>{const t=document.querySelector('[data-project-detail="project-template"] .project-showcase-title'),ls=[...t.querySelectorAll(".project-showcase-title-line")],b=t.closest(".project-showcase-upper").querySelector(".project-detail-badges"),rs=ls.map(n=>n.getBoundingClientRect()),br=b.getBoundingClientRect(),base=parseFloat(getComputedStyle(t).fontSize);return {words:ls.map(n=>n.textContent),transforms:ls.map(n=>getComputedStyle(n).transform),sizes:ls.map(n=>parseFloat(getComputedStyle(n).fontSize)),width:innerWidth,finalWidth:rs.at(-1).width,lineGap:rs[1].top-rs[0].bottom,lefts:[rs[0].left,rs[1].left,br.left],vertical:rs[0].top<rs[1].top&&rs[1].bottom<=br.top+.5,inside:rs[1].right<=t.closest(".project-detail-hero").getBoundingClientRect().right+.5};})()`);
   assert.deepEqual(templateTitleLayout.words,["Project","Template"]);assert.deepEqual(templateTitleLayout.transforms,["none","none"]);
   const studyScale=Math.min(1,templateTitleLayout.width/1037);
-  assert.ok(Math.abs(templateTitleLayout.sizes[0]-75.7212*studyScale)<.02&&Math.abs(templateTitleLayout.sizes[1]-102.739*studyScale)<.02,"Actual font sizes");
+  if(templateTitleLayout.width<=748){
+    assert.ok(Math.abs(templateTitleLayout.finalWidth-templateTitleLayout.width*.6)<.5,"60% final line");
+    assert.ok(Math.abs(templateTitleLayout.sizes[0]-templateTitleLayout.sizes[1]*75.7212/102.739)<.02,"Shared true font scale");
+    assert.ok(Math.abs(templateTitleLayout.lineGap+8.78)<.05,"Reference line gap");
+  }else assert.ok(Math.abs(templateTitleLayout.sizes[0]-75.7212*studyScale)<.02&&Math.abs(templateTitleLayout.sizes[1]-102.739*studyScale)<.02,"Actual font sizes");
   assert.ok(templateTitleLayout.lefts[0]>templateTitleLayout.lefts[2]&&templateTitleLayout.lefts[2]>templateTitleLayout.lefts[1],"Preserve authored stagger");
   assert.ok(templateTitleLayout.vertical&&templateTitleLayout.inside,"Stacked title fits before badges");
   await until('!!document.querySelector("#global-menu [data-studio-template-search]")',"Template reuses project search");
