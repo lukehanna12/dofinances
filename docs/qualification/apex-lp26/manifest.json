@@ -98,6 +98,27 @@
     "uncompressedBytes": 8944
   },
   {
+    "file": "cache-final-transition-desktop.json.gz",
+    "sha256": "536f1a0c39c9d69d1b33747519e04da8a9b668604c52bfec73683862ecf96e08",
+    "uncompressedSHA256": "fa5ca99af16304dfab674984772406bc5488029c09e0b257e8caaf46536dbd28",
+    "bytes": 17158,
+    "uncompressedBytes": 389849
+  },
+  {
+    "file": "cache-final-transition-phone.json.gz",
+    "sha256": "cc0f7a6cde7023c585a2f99356a0703afc6eba612ec7807732e215c5fe359f08",
+    "uncompressedSHA256": "2236df497dabf3a7fea67dfea685e550bca8ef8b8049db8dd283dcbb310cbca2",
+    "bytes": 17335,
+    "uncompressedBytes": 404451
+  },
+  {
+    "file": "cache-final-with-transitions-report.json.gz",
+    "sha256": "2d158413a34fe3fbf13987ead3bdc080a02dcfb30ecdf9d68e8aaf2d3b74411f",
+    "uncompressedSHA256": "88e013c5563cd9b1240db91140d1aa162d6bb06ad3fd99e3039e1356a346882a",
+    "bytes": 28518,
+    "uncompressedBytes": 485780
+  },
+  {
     "file": "cache-input-phone-pilot.json.gz",
     "sha256": "5e8f51d3c0ca5742b1f76fe3a3b731314a29b97f6c8ded20dcaf8da41b473681",
     "uncompressedSHA256": "a6f022959073c4c16780461e9136f0f37d410a3eb1f49965baf5503403210b9f",
