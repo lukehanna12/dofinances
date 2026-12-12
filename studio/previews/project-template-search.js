@@ -62,7 +62,8 @@ export function mountTemplateSearch(host){
   const top=outlet.getBoundingClientRect().top+t.top-origin.top-outlet.scrollTop;
   const h=heroBack.offsetHeight||36;
   const restingBottom=outlet.getBoundingClientRect().top+head.offsetLeft+h;
-  const next=top<=restingBottom+h;
+  // All three controls share the same half-button-height handoff threshold.
+  const next=top<=restingBottom+h/2;
   if(next===docked&&bar.hasAttribute("data-studio-template-docked")===next)return;
   docked=next;
   bar.toggleAttribute("data-studio-template-docked",next);

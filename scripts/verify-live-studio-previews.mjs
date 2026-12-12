@@ -149,8 +149,12 @@ try{
     await evalJS('document.getElementById("public-route-content").scrollTop=60');
     await until('Math.abs(document.querySelector("[data-project-detail-back]").getBoundingClientRect().top-'+restBack+')<.5',"Glass back remains fixed");
     assert.deepEqual(await evalJS(header),initial);
-    await evalJS('document.getElementById("public-route-content").scrollTop=240');
-    await until('document.getElementById("global-menu").hasAttribute("data-studio-template-docked")',"Title approaches pinned back");
+    const threshold=await evalJS('(()=>{const t=document.querySelector(".project-showcase-title").getBoundingClientRect(),b=document.querySelector("[data-project-detail-back]").getBoundingClientRect(),r=document.querySelector(".public-project-detail").getBoundingClientRect(),o=document.getElementById("public-route-content");return o.getBoundingClientRect().top+t.top-r.top-b.bottom-b.height/2})()');
+    await evalJS('document.getElementById("public-route-content").scrollTop='+Math.floor(threshold-4));
+    await until('Math.abs(document.getElementById("public-route-content").scrollTop-'+Math.floor(threshold-4)+')<2',"Approach half-height threshold");
+    assert.ok(await evalJS('!document.getElementById("global-menu").hasAttribute("data-studio-template-docked")'),"Remain undocked just before half-height threshold");
+    await evalJS('document.getElementById("public-route-content").scrollTop='+Math.ceil(threshold+4));
+    await until('document.getElementById("global-menu").hasAttribute("data-studio-template-docked")',"Title approaches pinned back within half-height");
     assert.equal((await evalJS(header)).h,80);
     const dock=await evalJS('(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),b=r("[data-studio-template-dock-back]"),s=r("[data-studio-template-search]"),g=r("[data-studio-template-dock-github]"),p=r(".studio-template-dock-logo");return {mirror:Math.abs(b.left+s.right-innerWidth),backY:b.top-s.top,gitX:g.left-s.left,projectY:(p.top+p.height/2)-(g.top+g.height/2),ratio:p.height/g.height,gap:g.left-p.right,thin:decodeURIComponent(getComputedStyle(document.querySelector(".studio-template-dock-logo")).maskImage).includes("stroke-width="+String.fromCharCode(34)+"1"+String.fromCharCode(34))}})()');
     assert.ok(dock.mirror<1&&Math.abs(dock.backY)<.1&&Math.abs(dock.gitX)<.1&&Math.abs(dock.projectY)<.1&&Math.abs(dock.ratio-1)<.01&&Math.abs(dock.gap-12)<.1&&dock.thin,JSON.stringify(dock));
