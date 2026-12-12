@@ -32,57 +32,109 @@ export function mountTemplateSearch(host){
  input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-controls",results.id);input.setAttribute("aria-expanded","false");
  searchWrap.append(results);original.replaceWith(searchWrap);
  const root=host.querySelector('[data-project-detail="project-template"]'),outlet=root.closest("#public-route-content");
- const heroBack=root.querySelector("[data-project-detail-back]"),title=root.querySelector(".project-showcase-title"),marker=root.querySelector(".project-showcase-number img"),head=heroBack.parentElement;
- const dockBack=document.createElement("button"),dockGit=document.createElement("a"),dockLogo=document.createElement("span");
+ const heroBack=root.querySelector("[data-project-detail-back]"),title=root.querySelector(".project-showcase-title"),head=heroBack.parentElement;
+ const dockBack=document.createElement("button"),dockGit=document.createElement("a"),gitSlot=document.createElement("span");
  for(const n of [dockBack,dockGit]){n.className="public-projects-tool-button studio-template-dock-glass";n.dataset.publicProjectGlass="search";n.dataset.studioTooltipDisabled="";}
  dockBack.type="button";dockBack.dataset.studioTemplateDockBack="";dockBack.setAttribute("aria-label",heroBack.getAttribute("aria-label"));dockBack.innerHTML=heroBack.innerHTML;
  dockGit.dataset.studioTemplateDockGithub="";dockGit.setAttribute("aria-label","GitHub profile");dockGit.target="_blank";dockGit.rel="noopener noreferrer";
- dockLogo.className="studio-template-dock-logo";dockLogo.setAttribute("aria-hidden","true");
- bar.append(dockBack,dockGit,dockLogo);
- const originalOpacity=marker.dataset.glassSilhouetteOpacity;
- let docked=false,chromeTimer=0,lastGeometry="";
+ gitSlot.className="studio-template-github-slot";gitSlot.append(dockGit);searchWrap.after(gitSlot);bar.append(dockBack);
+ const githubPosition=document.getElementById("studio-custom-github-position"),heroGit=document.getElementById("studio-custom-github");
+ if(heroGit){dockGit.href=heroGit.href;dockGit.append(heroGit.querySelector("svg").cloneNode(true));}
+ let docked=false,chromeTimer=0,lastGeometry="",raf=0,lastTime=0,phase=0,target=0,lp=null,notification=null,duration=440,overlap=0;
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)");
  const set=(node,key,value)=>{if(node.style.getPropertyValue(key)!==value)node.style.setProperty(key,value);};
  function measure(){
   const r=searchWrap.getBoundingClientRect(),b=bar.getBoundingClientRect(),g=templateDockGeometry({barLeft:b.left,barWidth:b.width,searchLeft:r.left,searchWidth:r.width});
   const key=[r.left,r.width,r.top,b.width].join(":");
   if(key!==lastGeometry){lastGeometry=key;
    set(searchWrap,"--studio-template-search-width",Math.max(0,r.left-18)+"px");
-   set(searchWrap,"--studio-template-dock-search-limit",g.width+"px");
-   set(bar,"--studio-template-dock-left",g.left-b.left+"px");
-   set(bar,"--studio-template-dock-right",g.rightInset+"px");
+   set(searchWrap,"--studio-template-dock-search-limit",Math.max(0,r.left-2*searchWrap.offsetWidth-30)+"px");
+   set(bar,"--studio-template-dock-left",b.left+10+"px");
    set(bar,"--studio-template-dock-y",r.top-b.top+"px");
   }
-  const original=document.getElementById("studio-custom-github")||bar.querySelector(".public-github");
-  if(original&&!dockGit.firstElementChild){dockGit.href=original.href;dockGit.append(original.querySelector("svg").cloneNode(true));}
+ }
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ function paintPose(node,p,width,height){
+  if(!node)return;
+  const pose=lp&&notification?lp.notificationPose(notification,p,Math.max(1,width),Math.max(1,height)):{translation:[0,0],scale:[1,1],opacity:1-p};
+  node.style.opacity=String(pose.opacity);
+  node.style.transform="translate("+pose.translation[0]+"px,"+pose.translation[1]+"px) scale("+pose.scale.join(",")+")";
+  // The package exports pose (opacity/scale/translation), not a blur
+  // channel. Apply the requested blur as a host effect of the same pose.
+  node.style.filter="blur("+((1-pose.opacity)*3).toFixed(4)+"px)";
+  node.dataset.studioGithubPose=String(p);
+ }
+ function available(node,yes){
+  if(!node)return;node.inert=!yes;node.tabIndex=yes?0:-1;
+  if(yes)node.removeAttribute("aria-hidden");else node.setAttribute("aria-hidden","true");
+ }
+ function renderHandoff(){
+  const space=clamp((phase-.2)/.8),e=space*space*(3-2*space);
+  set(gitSlot,"--studio-github-slot",String(e));
+  paintPose(heroGit,clamp(phase),heroGit?.offsetWidth||23.1,heroGit?.offsetHeight||23.1);
+  paintPose(dockGit,clamp(2-phase),32,30);
+  available(heroGit,phase===0);available(dockGit,phase===2);
+  bar.dataset.studioGithubPhase=String(phase);
+  bar.dataset.studioGithubOverlap=String(overlap);
+  // At phase 1 the outgoing glyph is fully absent and the slot has reached
+  // its final width. The incoming glyph is clipped to this reserved slot.
+  measure();wake();
+ }
+ function tick(now){
+  raf=0;if(disposed)return;
+  const elapsed=Math.max(0,now-lastTime)/duration;lastTime=now;
+  if(reduced.matches)phase=target;
+  else if(phase<target)phase=Math.min(target,phase+elapsed);
+  else if(phase>target)phase=Math.max(target,phase-elapsed);
+  renderHandoff();
+  if(phase!==target)raf=requestAnimationFrame(tick);
+ }
+ function aim(next){
+  target=next;
+  if(reduced.matches||(!raf&&phase<=.2&&target<=.2)){phase=target;renderHandoff();return;}
+  if(!raf){lastTime=performance.now();raf=requestAnimationFrame(tick);}
+ }
+ function syncGithub(){
+  if(!heroGit||!githubPosition)return;
+  // Follow the image's scroll position, not the fixed header. Measure the
+  // unposed SVG box from the wrapper's actual calibrated scale.
+  const scroll=outlet.scrollTop;
+  set(githubPosition,"translate","0 "+(-scroll)+"px");
+  const frame=githubPosition.getBoundingClientRect(),scale=frame.width/githubPosition.offsetWidth;
+  const svg=heroGit.querySelector("svg"),size=svg.offsetHeight||21;
+  const logoTop=frame.top+(githubPosition.offsetHeight-size)*scale/2;
+  overlap=clamp((bar.getBoundingClientRect().bottom-logoTop)/(size*scale));
+  const next=overlap>=.05?2:.2*overlap/.05;
+  if(next===target)return;
+  // Scroll scrubs the first 20%; the remainder uses the same forward
+  // notification clock in either direction, including interrupted motion.
+  if(next===2&&phase<.2)phase=.2;
+  aim(next);
  }
  function syncDock(){
   if(disposed)return;
-  measure();
+  measure();syncGithub();
   const origin=root.getBoundingClientRect(),t=title.getBoundingClientRect();
   const top=outlet.getBoundingClientRect().top+t.top-origin.top-outlet.scrollTop;
   const h=heroBack.offsetHeight||36;
   const restingBottom=outlet.getBoundingClientRect().top+head.offsetLeft+h;
-  // All three controls share the same half-button-height handoff threshold.
   const next=top<=restingBottom+h/2;
   if(next===docked&&bar.hasAttribute("data-studio-template-docked")===next)return;
-  docked=next;
-  bar.toggleAttribute("data-studio-template-docked",next);
-  document.body.toggleAttribute("data-studio-template-docked",next);
-  marker.dataset.glassSilhouetteOpacity=next?"0":originalOpacity;
+  docked=next;bar.toggleAttribute("data-studio-template-docked",next);document.body.toggleAttribute("data-studio-template-docked",next);
   const inactive=next?heroBack:dockBack,active=next?dockBack:heroBack;
   const focused=document.activeElement===inactive;
   inactive.tabIndex=-1;inactive.inert=true;inactive.setAttribute("aria-hidden","true");
   active.tabIndex=0;active.inert=document.body.dataset.studioNavPhase!=="closed";active.removeAttribute("aria-hidden");
-  dockGit.tabIndex=next?0:-1;dockGit.inert=!next;
   if(focused&&!active.inert)active.focus({preventScroll:true});
   clearTimeout(chromeTimer);wake();chromeTimer=setTimeout(wake,200);
  }
  dockBack.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("dofinances:studio-detail-back",{detail:{button:dockBack}})),{signal});
- dockBack.tabIndex=-1;dockBack.inert=true;dockBack.setAttribute("aria-hidden","true");dockGit.tabIndex=-1;dockGit.inert=true;
+ dockBack.tabIndex=-1;dockBack.inert=true;dockBack.setAttribute("aria-hidden","true");available(dockGit,false);
+ void import("./studio-notification.mjs").then(module=>{if(disposed)return;lp=module;notification=lp.advanceNotification(lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive"),"close");duration=lp.notificationDuration(notification.reason);renderHandoff();}).catch(error=>console.error("GitHub notification pose unavailable",error));
  outlet.addEventListener("scroll",syncDock,{passive:true,signal});outlet.addEventListener("project-scroll-presented",syncDock,{signal});
- window.addEventListener("resize",syncDock,{passive:true,signal});
+ window.addEventListener("resize",syncDock,{passive:true,signal});reduced.addEventListener("change",()=>aim(target),{signal});
  document.fonts?.ready.then(()=>{if(!disposed)syncDock();});
- const resize=new ResizeObserver(()=>{syncDock();wake();});resize.observe(bar);resize.observe(searchWrap);resize.observe(title);resize.observe(bar.querySelector(".global-menu-actions"));measure();syncDock();
+ const resize=new ResizeObserver(()=>{syncDock();wake();});resize.observe(bar);resize.observe(searchWrap);resize.observe(title);resize.observe(bar.querySelector(".global-menu-actions"));if(githubPosition)resize.observe(githubPosition);measure();renderHandoff();syncDock();
  for(const n of [dockBack,dockGit,heroBack])for(const event of ["pointerover","pointerout","pointerdown","pointerup","focusin","focusout","transitionrun","transitionend","transitioncancel"])n.addEventListener(event,wake,{signal});
  const controlResize=new ResizeObserver(wake);controlResize.observe(search.searchField);controlResize.observe(searchButton);
  for(const event of ["pointerover","pointerout","pointerdown","pointerup","focusin","focusout","transitionrun","transitionend","transitioncancel"])searchWrap.addEventListener(event,wake,{signal});
@@ -115,5 +167,5 @@ export function mountTemplateSearch(host){
  },{signal});
  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&search.state!=="closed"){search.collapseSearch();event.preventDefault();}},{signal});
  document.addEventListener("pointerdown",event=>{if(search.state!=="closed"&&!searchWrap.contains(event.target))search.collapseSearch({restoreFocus:false});},{capture:true,signal});
- return {dispose(){if(disposed)return;disposed=true;clearTimeout(settleTimer);clearTimeout(chromeTimer);resize.disconnect();controlResize.disconnect();abort.abort();delete bar.dataset.studioTemplateDocked;delete document.body.dataset.studioTemplateDocked;marker.dataset.glassSilhouetteOpacity=originalOpacity;heroBack.inert=false;heroBack.tabIndex=0;heroBack.removeAttribute("aria-hidden");dockBack.remove();dockGit.remove();dockLogo.remove();for(const key of ["left","right","y"])bar.style.removeProperty("--studio-template-dock-"+key);search.dispose();if(searchWrap.isConnected)searchWrap.replaceWith(original);wake();}};
+ return {dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);clearTimeout(settleTimer);clearTimeout(chromeTimer);resize.disconnect();controlResize.disconnect();abort.abort();delete bar.dataset.studioTemplateDocked;delete document.body.dataset.studioTemplateDocked;delete bar.dataset.studioGithubPhase;delete bar.dataset.studioGithubOverlap;heroBack.inert=false;heroBack.tabIndex=0;heroBack.removeAttribute("aria-hidden");dockBack.remove();gitSlot.remove();if(githubPosition)githubPosition.style.removeProperty("translate");if(heroGit){for(const key of ["opacity","transform","filter"])heroGit.style.removeProperty(key);delete heroGit.dataset.studioGithubPose;available(heroGit,true);}for(const key of ["left","right","y"])bar.style.removeProperty("--studio-template-dock-"+key);search.dispose();if(searchWrap.isConnected)searchWrap.replaceWith(original);wake();}};
 }
