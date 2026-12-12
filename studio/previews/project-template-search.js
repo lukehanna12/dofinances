@@ -20,6 +20,68 @@ export function githubHandoffPose(phase){
  const space=clamp((phase-GITHUB_SCROLL_POSE)/(1-GITHUB_SCROLL_POSE));
  return {hero:clamp(phase),dock:clamp(2-phase),space:space*space*(3-2*space)};
 }
+// Arc in viewport coordinates; independent font sizes preserve glyph aspect.
+export function templateTitleArcPose(progress,start,end){
+ const p=clamp(progress),x=1-(1-p)*(1-p),y=p*p*(3-2*p);
+ return {x:start.x+(end.x-start.x)*x,y:start.y+(end.y-start.y)*y,scaleProgress:y};
+}
+function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
+ const hero=title.closest(".project-detail-hero"),owner=title.closest(".project-showcase-content");
+ const rail=root.querySelector(".project-detail-nav"),button=rail?.querySelector(".project-detail-nav-button");
+ const lines=[...title.querySelectorAll(".project-showcase-title-line")];
+ const desktop=matchMedia("(min-width:601px)"),reduced=matchMedia("(prefers-reduced-motion:reduce)");
+ let layout=null,key="",last="";
+ const set=(node,name,value)=>{if(node.style.getPropertyValue(name)!==value)node.style.setProperty(name,value);};
+ function clear(){
+  delete title.dataset.studioTitleArc;delete title.dataset.studioTitleArcProgress;
+  for(const k of ["--studio-title-arc-x","--studio-title-arc-y"])title.style.removeProperty(k);
+  for(const n of lines)for(const k of ["--studio-title-arc-size","--studio-title-arc-indent","--studio-title-arc-gap"])n.style.removeProperty(k);
+  root.style.removeProperty("--studio-title-rail-inset");last="";
+ }
+ function measure(){
+  clear();
+  const bounds=title.getBoundingClientRect(),parent=owner.getBoundingClientRect(),view=outlet.getBoundingClientRect(),back=heroBack.getBoundingClientRect();
+  const width=button.getBoundingClientRect().width;
+  const start={x:bounds.left-parent.left,y:bounds.top-parent.top};
+  const initial=lines.map(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return {size:parseFloat(s.fontSize),width:r.width,indent:parseFloat(s.marginInlineStart)||0,gap:parseFloat(s.marginTop)||0};});
+  if(!(width>0&&initial.every(m=>m.width>0&&m.size>0)))return null;
+  const sizes=initial.map((m,i)=>{
+   const target=width*(i===lines.length-1?.8:.75);let size=m.size*target/m.width;
+   const n=lines[i],old=n.style.fontSize;
+   // Measure the actual font at the endpoint, including kerning/tracking.
+   for(let j=0;j<3;j++){n.style.fontSize=size+"px";const w=n.getBoundingClientRect().width;if(!(w>0))break;size*=target/w;}
+   n.style.fontSize=old;return size;
+  });
+  const naturalTop=view.top+start.y+parent.top-hero.getBoundingClientRect().top;
+  const endTop=dockBack.getBoundingClientRect().bottom+8;
+  const threshold=Math.max(1,naturalTop-endTop);
+  const backThreshold=Math.max(0,naturalTop-back.bottom-back.height/2);
+  return {start,initial,sizes,threshold,backThreshold};
+ }
+ function update(force=false){
+  if(!desktop.matches||!button||!owner||!lines.length){if(layout)clear();layout=null;key="";return null;}
+  const measured=JSON.stringify([innerWidth,hero.offsetWidth,hero.offsetHeight,button.offsetWidth,document.fonts?.status,lines.map(n=>n.textContent)]);
+  if(force||!layout||key!==measured){key=measured;layout=measure();}
+  if(!layout)return null;
+  const view=outlet.getBoundingClientRect(),parent=owner.getBoundingClientRect(),dock=dockBack.getBoundingClientRect();
+  const scroll=outlet.dataset.projectScrollSync==="true"?(parseFloat(root.style.getPropertyValue("--project-presented-scroll"))||0):outlet.scrollTop;
+  const p=clamp(scroll/layout.threshold),t=reduced.matches?(p===1?1:0):p;
+  const endpoint={x:dock.left-parent.left,y:dock.bottom+8};
+  const start={x:layout.start.x,y:parent.top+scroll+layout.start.y};
+  const pose=templateTitleArcPose(t,start,endpoint);
+  const state=[t,pose.x,pose.y-parent.top,layout.sizes.join(","),layout.initial.map(m=>m.size).join(",")].join("|");
+  if(state===last)return layout.backThreshold;
+  last=state;
+  if(t===0){clear();last=state;return layout.backThreshold;}
+  title.dataset.studioTitleArc="";title.dataset.studioTitleArcProgress=String(t);
+  set(title,"--studio-title-arc-x",pose.x+"px");set(title,"--studio-title-arc-y",(pose.y-parent.top)+"px");
+  lines.forEach((n,i)=>{const m=layout.initial[i],q=pose.scaleProgress;set(n,"--studio-title-arc-size",(m.size+(layout.sizes[i]-m.size)*q)+"px");set(n,"--studio-title-arc-indent",(m.indent*(1-q))+"px");set(n,"--studio-title-arc-gap",(m.gap*(1-q))+"px");});
+  const bottom=title.getBoundingClientRect().bottom;
+  set(root,"--studio-title-rail-inset",Math.max(24,bottom-view.top+12)+"px");
+  wake();return layout.backThreshold;
+ }
+ return {update,dispose:clear};
+}
 export function mountTemplateSearch(host){
  const bar=document.getElementById("global-menu"),original=bar?.querySelector('button[aria-label="Search"]');
  if(!original)return {dispose(){}};
@@ -47,6 +109,7 @@ export function mountTemplateSearch(host){
  dockBack.type="button";dockBack.dataset.studioTemplateDockBack="";dockBack.setAttribute("aria-label",heroBack.getAttribute("aria-label"));dockBack.innerHTML=heroBack.innerHTML;
  dockGit.dataset.studioTemplateDockGithub="";dockGit.setAttribute("aria-label","GitHub profile");dockGit.target="_blank";dockGit.rel="noopener noreferrer";
  gitSlot.className="studio-template-github-slot";gitSlot.append(dockGit);searchWrap.after(gitSlot);bar.append(dockBack);
+ const titleArc=mountTitleArc({root,outlet,title,heroBack,dockBack,wake});
  const githubPosition=document.getElementById("studio-custom-github-position"),heroGit=document.getElementById("studio-custom-github");
  if(heroGit){dockGit.href=heroGit.href;dockGit.append(heroGit.querySelector("svg").cloneNode(true));}
  let docked=false,chromeTimer=0,lastGeometry="",raf=0,lastTime=0,phase=0,target=0,lp=null,notification=null,duration=440,overlap=0;
@@ -59,7 +122,7 @@ export function mountTemplateSearch(host){
    set(searchWrap,"--studio-template-search-width",Math.max(0,r.left-18)+"px");
    set(searchWrap,"--studio-template-dock-search-limit",Math.max(0,r.left-2*searchWrap.offsetWidth-30)+"px");
    const slot=gitSlot.getBoundingClientRect().width+6+parseFloat(getComputedStyle(gitSlot).marginInlineStart);
-   set(bar,"--studio-template-dock-left",Math.max(10,g.left-b.left-slot)+"px");
+   set(bar,"--studio-template-dock-left",(matchMedia("(min-width:601px)").matches?heroBack.getBoundingClientRect().left-b.left:Math.max(10,g.left-b.left-slot))+"px");
    set(bar,"--studio-template-dock-y",r.top-b.top+"px");
   }
  }
@@ -124,11 +187,12 @@ export function mountTemplateSearch(host){
  function syncDock(){
   if(disposed)return;
   measure();syncGithub();
+  const arcThreshold=titleArc.update();
   const origin=root.getBoundingClientRect(),t=title.getBoundingClientRect();
   const top=outlet.getBoundingClientRect().top+t.top-origin.top-outlet.scrollTop;
   const h=heroBack.offsetHeight||36;
   const restingBottom=outlet.getBoundingClientRect().top+head.offsetLeft+h;
-  const next=top<=restingBottom+h/2;
+  const next=arcThreshold===null?top<=restingBottom+h/2:outlet.scrollTop>=arcThreshold;
   if(next===docked&&bar.hasAttribute("data-studio-template-docked")===next)return;
   docked=next;bar.toggleAttribute("data-studio-template-docked",next);document.body.toggleAttribute("data-studio-template-docked",next);
   const inactive=next?heroBack:dockBack,active=next?dockBack:heroBack;
@@ -143,8 +207,8 @@ export function mountTemplateSearch(host){
  void import("./studio-notification.mjs").then(module=>{if(disposed)return;lp=module;notification=lp.advanceNotification(lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive"),"close");duration=lp.notificationDuration(notification.reason);renderHandoff();}).catch(error=>console.error("GitHub notification pose unavailable",error));
  outlet.addEventListener("scroll",syncDock,{passive:true,signal});outlet.addEventListener("project-scroll-presented",syncDock,{signal});
  window.addEventListener("resize",syncDock,{passive:true,signal});reduced.addEventListener("change",()=>aim(target),{signal});
- document.fonts?.ready.then(()=>{if(!disposed)syncDock();});
- const resize=new ResizeObserver(()=>{syncDock();wake();});resize.observe(bar);resize.observe(searchWrap);resize.observe(title);resize.observe(bar.querySelector(".global-menu-actions"));if(githubPosition)resize.observe(githubPosition);measure();renderHandoff();syncDock();
+ document.fonts?.ready.then(()=>{if(!disposed){titleArc.update(true);syncDock();}});
+ const resize=new ResizeObserver(()=>{syncDock();wake();});resize.observe(bar);resize.observe(searchWrap);resize.observe(title);resize.observe(root.querySelector(".project-detail-nav"));resize.observe(bar.querySelector(".global-menu-actions"));if(githubPosition)resize.observe(githubPosition);measure();renderHandoff();syncDock();
  for(const n of [dockBack,dockGit,heroBack])for(const event of ["pointerover","pointerout","pointerdown","pointerup","focusin","focusout","transitionrun","transitionend","transitioncancel"])n.addEventListener(event,wake,{signal});
  const controlResize=new ResizeObserver(wake);controlResize.observe(search.searchField);controlResize.observe(searchButton);
  for(const event of ["pointerover","pointerout","pointerdown","pointerup","focusin","focusout","transitionrun","transitionend","transitioncancel"])searchWrap.addEventListener(event,wake,{signal});
@@ -177,5 +241,5 @@ export function mountTemplateSearch(host){
  },{signal});
  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&search.state!=="closed"){search.collapseSearch();event.preventDefault();}},{signal});
  document.addEventListener("pointerdown",event=>{if(search.state!=="closed"&&!searchWrap.contains(event.target))search.collapseSearch({restoreFocus:false});},{capture:true,signal});
- return {dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);clearTimeout(settleTimer);clearTimeout(chromeTimer);resize.disconnect();controlResize.disconnect();abort.abort();delete bar.dataset.studioTemplateDocked;delete document.body.dataset.studioTemplateDocked;delete bar.dataset.studioGithubPhase;delete bar.dataset.studioGithubOverlap;heroBack.inert=false;heroBack.tabIndex=0;heroBack.removeAttribute("aria-hidden");dockBack.remove();gitSlot.remove();if(githubPosition)githubPosition.style.removeProperty("translate");if(heroGit){for(const key of ["opacity","transform","filter"])heroGit.style.removeProperty(key);delete heroGit.dataset.studioGithubPose;available(heroGit,true);}for(const key of ["left","right","y"])bar.style.removeProperty("--studio-template-dock-"+key);search.dispose();if(searchWrap.isConnected)searchWrap.replaceWith(original);wake();}};
+ return {dispose(){if(disposed)return;disposed=true;titleArc.dispose();cancelAnimationFrame(raf);clearTimeout(settleTimer);clearTimeout(chromeTimer);resize.disconnect();controlResize.disconnect();abort.abort();delete bar.dataset.studioTemplateDocked;delete document.body.dataset.studioTemplateDocked;delete bar.dataset.studioGithubPhase;delete bar.dataset.studioGithubOverlap;heroBack.inert=false;heroBack.tabIndex=0;heroBack.removeAttribute("aria-hidden");dockBack.remove();gitSlot.remove();if(githubPosition)githubPosition.style.removeProperty("translate");if(heroGit){for(const key of ["opacity","transform","filter"])heroGit.style.removeProperty(key);delete heroGit.dataset.studioGithubPose;available(heroGit,true);}for(const key of ["left","right","y"])bar.style.removeProperty("--studio-template-dock-"+key);search.dispose();if(searchWrap.isConnected)searchWrap.replaceWith(original);wake();}};
 }
