@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {PROJECT_DETAIL_SECTIONS,sectionSlug,sectionRailState,sectionNavContrast,sectionNavOpacity,sectionHash,sectionIndex,validSectionScroll} from "../sites/_apex/assets/public-project-detail-nav.js";
+import {PROJECT_DETAIL_SECTIONS,sectionSlug,sectionRailState,sectionNavContrast,sectionNavOpacity,sectionHash,sectionIndex,validSectionScroll,compactSectionTargets} from "../sites/_apex/assets/public-project-detail-nav.js";
 import {PROJECT_DETAIL_PALETTES} from "../sites/_apex/assets/public-projects-catalog.js";
 test("detail rail order and scroll interpolation",()=>{
   assert.deepEqual(PROJECT_DETAIL_SECTIONS,["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
@@ -77,4 +77,12 @@ test("canonical section hashes and reading positions are scoped to the matching 
   assert.equal(validSectionScroll(record,"/projects/bootscript",record.hash),false);
   assert.equal(validSectionScroll(record,"/projects/ozoning-board",record.hash),false);
   assert.equal(validSectionScroll(record,record.path,"#performance"),false);
+});
+
+test("compact Template section targets remain reachable without a trailing spacer",()=>{
+  assert.deepEqual(compactSectionTargets([100,400,700],24,900),[76,376,676]);
+  const targets=compactSectionTargets([100,400,700,1000,1300,1600],24,1250);
+  assert.equal(targets[3],976);assert.equal(targets[5],1250);
+  assert.ok(targets.every((t,i)=>i===0||t>targets[i-1]));
+  targets.forEach((t,i)=>assert.equal(sectionRailState(targets,t+2).active,i));
 });

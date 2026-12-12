@@ -340,6 +340,23 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
   margin:0;translate:none;gap:calc(15.5 * var(--studio-study-unit));
   max-width:calc(100% - 42.41 * var(--studio-study-unit) - var(--studio-study-inset-extra));
 }
+/* Compact 320px anchor: all four controls fit at the existing font size,
+ * centered across the viewport. Interpolate into the unchanged 749px rule. */
+@media(max-width:748px){
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
+    --studio-template-compact-unit:clamp(0px,calc((100vw - 320px) / 429),1px);
+    justify-content:safe center;box-sizing:border-box;
+    padding-inline-end:calc(8px + 111 * var(--studio-template-compact-unit));gap:0;
+  }
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control{
+    margin:0;padding-inline:calc(3px + 7 * var(--studio-template-compact-unit));
+    translate:0 calc(-1.73 * var(--studio-template-compact-unit));
+  }
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control:nth-of-type(1){margin-inline-end:calc(2px + 14.47 * var(--studio-template-compact-unit))}
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control:nth-of-type(2){margin-inline-end:calc(2px + 14.42 * var(--studio-template-compact-unit))}
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control:nth-of-type(3){margin-inline-end:calc(2px + 8.58 * var(--studio-template-compact-unit))}
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control:not(:last-child)::after{right:calc(-1px - 4 * var(--studio-template-compact-unit))}
+}
 @media(min-width:749px){
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
     justify-content:flex-start;box-sizing:border-box;padding-inline-start:max(0px,calc(233.09 * 100vw / 1037 - 60px));
@@ -366,7 +383,7 @@ body[data-studio-detail-route="project-template"] > .workspace-footer{display:no
 /* Only the body adopts FrameCN. The existing hero/title palette and GPU
  * ownership stay untouched. Keep the proven section rail and scrollport. */
 .public-projects-root.public-project-detail[data-project-detail="project-template"] .project-detail-body[data-framecn-project]{
-  background:#050505;color:#f7f7f7;
+  background:#050505;color:#f7f7f7;padding-bottom:16px;
 }
 .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav{
   color:#f7f7f7;
@@ -381,7 +398,7 @@ body[data-studio-detail-route="project-template"] > .workspace-footer{display:no
   border:0;padding-top:0;
 }
 .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-section:last-child{
-  min-height:max(260px,calc(100svh - 44px - 76px));
+  min-height:0;padding-bottom:0;
 }
 /* FrameCN sidebar row treatment, using Studio's existing section controller. */
 .public-project-detail[data-project-detail="project-template"] [data-framecn-project] .project-detail-nav-button{

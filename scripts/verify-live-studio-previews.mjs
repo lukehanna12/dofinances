@@ -128,6 +128,18 @@ try{
     near(study.icon[0],study.contentWidth-101.67);near(study.icon[1],416.66);near(study.icon[2],73.54);near(study.icon[3],73.54);
     near(study.artwork[0],0);near(study.artwork[1],44);near(study.artwork[2],study.contentWidth);
     console.log("PASS: approved 1037px stagger, badge average and spacing, navigation height and artwork",JSON.stringify(study));
+    // The compact anchor uses all four original controls, without moving
+    // Work/Contact into the overflow panel or moving the approved desktop row.
+    await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:false});
+    await until('document.querySelector("#global-menu-links")?.querySelectorAll("button").length===4',"All compact header labels fit");
+    const mobileHeader=await evalJS('(()=>{const a=[...document.querySelectorAll("#global-menu-links button")].map(n=>n.getBoundingClientRect()),s=document.querySelector(".studio-template-search").getBoundingClientRect();return {center:(a[0].left+a.at(-1).right)/2,right:a.at(-1).right,search:s.left,width:innerWidth,menu:document.querySelector("#global-menu").dataset.customOverflow}})()');
+    assert.ok(Math.abs(mobileHeader.center-mobileHeader.width/2)<1.5&&mobileHeader.right<mobileHeader.search&&mobileHeader.menu==="none",JSON.stringify(mobileHeader));
+    await cmd("Emulation.setDeviceMetricsOverride",{width:1037,height:923,deviceScaleFactor:2,mobile:false});
+    await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="1037"',"Restore reference viewport");
+    await until('!!document.querySelector("#project-section-examples [data-framecn-section]")',"Last section mounted");
+    const footerGap=await evalJS('document.querySelector(".studio-template-watermark").getBoundingClientRect().top-document.querySelector("#project-section-examples [data-framecn-section]").getBoundingClientRect().bottom');
+    assert.ok(footerGap>=0&&footerGap<=24,"Compact footer gap: "+footerGap);
+
     const header='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {x:r.x,y:r.y,w:r.width,h:r.height,line:l.top,lineHeight:l.height,position:getComputedStyle(b).position};})()';
     const water=await evalJS('(()=>{const r=document.querySelector("#public-route-content"),f=document.querySelector(".studio-template-watermark");return {top:f.getBoundingClientRect().top,viewport:r.getBoundingClientRect().bottom,inside:!!f.closest("[data-project-detail=project-template]"),position:getComputedStyle(f).position};})()');
     assert.ok(water.inside&&water.position!=="fixed"&&water.top>water.viewport,"Watermark belongs to page end");
