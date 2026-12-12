@@ -1339,3 +1339,9 @@ body[data-studio-canvas=true] #canvas-view-tools #canvas-bottom-tint .canvas-pic
  body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments button{width:20px}
  body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel{flex-basis:90px;padding-inline:5px;min-width:52px}
 }
+
+/* Touch input keeps its full capture height inside the compact dock. */
+@media(pointer:coarse),(max-width:840px) and (min-height:451px),(max-width:599px){
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel .canvas-scale-track,
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel input[type=range]{height:36px;min-height:36px}
+}

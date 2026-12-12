@@ -400,6 +400,9 @@ try{
     };
     const verifyTintSwatch=async()=>{
       await verifySwatchOutline("canvas-bottom-tint","5px");
+      // A viewport resize can precede its ResizeObserver notification by a frame.
+      // Require the same final alignment tolerances, rather than sampling stale bounds.
+      await until('(()=>{const a='+dockAlignment+';return a.spread<1&&Math.min(...a.gaps)>=0&&a.baseline<.5&&a.axis<.5&&a.left<.5&&a.right<.5})()',"Settled Canvas perimeter alignment");
       const alignment=await evalJS(dockAlignment);
       assert.ok(alignment.spread<1&&Math.min(...alignment.gaps)>=0&&alignment.baseline<.5&&alignment.axis<.5&&alignment.left<.5&&alignment.right<.5,JSON.stringify(alignment));
       assert.ok(alignment.styles.every(s=>s[0]==="rgb(9, 9, 11)"&&s[1]==="1px"&&s[2]==="7px"),JSON.stringify(alignment));
