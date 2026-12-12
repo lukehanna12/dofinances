@@ -10,7 +10,7 @@ import {serveApex} from "./apex-performance-fixture.mjs";
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const actionCode=String.raw`
-async ({from,to,action})=>{
+async ({from,to,action,homeDetailMethod="natural"})=>{
  const b=window.__apexBench,doc=b.nonce,now=()=>performance.now(),raf=()=>new Promise(r=>requestAnimationFrame(r));
  const audit=()=>window.__dashboardWebGPU,route=()=>window.__dofPublicRouter;
  const state=()=>{
@@ -59,11 +59,12 @@ async ({from,to,action})=>{
  b.transition={observeSubmission(queue,submitted){
    // A source upload may submit before the destination render. Inspect
    // the current fresh frame counter after the synchronous render turn.
-   if(firstSubmit!==null||!eligible())return;
+   if(firstSubmit!==null)return;
+   const serial=b.submits,completion=queue.onSubmittedWorkDone().then(now);
    queueMicrotask(()=>{
-     if(firstSubmit!==null||!eligible()||audit().frameCount<=latestFrame)return;
+     if(firstSubmit!==null||serial!==b.submits||!eligible()||audit().frameCount<=latestFrame)return;
      firstSubmit=submitted-start;
-     queue.onSubmittedWorkDone().then(()=>{firstComplete=now()-start;});
+     completion.then(t=>{firstComplete=t-start;});
    });
  }};
  let method=action;
@@ -80,7 +81,7 @@ async ({from,to,action})=>{
    else if(action==="home-detail"){
      const links=[...document.querySelectorAll("[data-home-project-link]")];
      const link=links.find(n=>n.dataset.projectHref===to.path&&!n.inert&&n.tabIndex===0);
-     if(link){link.click();method="actual-mosaic-link";}
+     if(link&&homeDetailMethod!=="dispatch"){link.click();method="actual-mosaic-link";}
      else{
        // Identical event emitted by the real shortcut. This measures route
        // dispatch, NOT pointer hit latency; report separately.
@@ -98,7 +99,7 @@ async ({from,to,action})=>{
      if(firstMount===null&&eligible())firstMount=observed-start;
      // The first completed frame observed after destination mount also
      // covers retained-frame copies and queued source preparation.
-     if(firstMount!==null&&firstSubmit===null&&a.frameCount>latestFrame&&b.submits>submits){firstSubmit=b.lastSubmitMs-start;b.queue.onSubmittedWorkDone().then(()=>{firstComplete=now()-start;});}
+     // Do not replace a missing first-submission fence with a later queue fence.
      latestFrame=a.frameCount;
      if(settled()&&firstComplete!==null){
        await b.queue.onSubmittedWorkDone();
@@ -123,7 +124,7 @@ async function runProfile(ctx,origin,profileName,expected,record,select){
  let current=home;
  const step=async(to,action)=>{
    if(process.env.APEX_PERF_GPU_TIMESTAMPS==="1")await js("window.__apexBench.startGpuTiming()");
-   const result=await js("("+actionCode+")("+JSON.stringify({from:current,to,action})+")");
+   const result=await js("("+actionCode+")("+JSON.stringify({from:current,to,action,homeDetailMethod:process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural"})+")");
    if(process.env.APEX_PERF_GPU_TIMESTAMPS==="1")result.gpuTiming=await js("window.__apexBench.finishGpuTiming()");
    assert.equal(result.optics,expected);record({...result,profile:profileName,variant:expected==="lp26"?"candidate":"baseline",adapter});
    current=to;
@@ -147,10 +148,11 @@ async function main(){
  const root=resolve(process.env.APEX_PERF_PAIR_DIR),out=resolve(process.env.APEX_PERF_OUTPUT||"apex-transitions.json"),profile=process.env.APEX_PERF_PROFILE||"desktop",select=process.env.APEX_TRANSITION_CASE||"all",repeats=Number(process.env.APEX_PERF_REPEATS||1);
  assert.ok(profiles[profile]&&["all","auth","gallery","shortcuts"].includes(select)&&repeats>0);
  assert.equal(process.env.APEX_PERF_PRESENTATION,"visible");
+ assert.ok(["natural","dispatch"].includes(process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural"));
  const fixtures=await Promise.all(["baseline","candidate"].map(name=>serveApex(join(root,name),join(root,"artwork"))));
  const records=[],failures=[],startups=[];
  mkdirSync(resolve(out,".."),{recursive:true});
- const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,select,repeats,records,failures,startups},null,2)+"\n");
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,select,repeats,transitionClock:"first-destination-submission-fence-v2",homeDetailMethod:process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural",records,failures,startups},null,2)+"\n");
  try{
   for(let trial=0;trial<repeats;trial++)for(const i of (trial%2?[1,0]:[0,1])){
    const expected=i?"lp26":"home";

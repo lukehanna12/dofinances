@@ -9,7 +9,8 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 import {specializeApexLink,optimizeApexHost} from "./apex-lp26/optimize-host.mjs";
 import {verifyInstalledLP26} from "./verify-lp26-dependency.mjs";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-export async function packageApexLP26(output,{releaseCandidate=false}={}){
+export async function packageApexLP26(output,{releaseCandidate=false,routePreload=false,routeFrameGate=false,stableFrameSkip=false,routeBindCache=false}={}){
+ assert.ok((!routePreload&&!routeFrameGate&&!stableFrameSkip&&!routeBindCache)||releaseCandidate,"Route preload and frame gate are release-candidate experiments");
  const dest=resolve(output),dash=join(dest,"assets/home-dashboard");
  assert.ok(existsSync(join(dash,"studio-mosaic-glass.wgsl")),"Promote the real apex shell before installing LP26");
  assert.ok(!existsSync(join(dest,"themes.html"))&&!existsSync(join(dest,"landing-page.html")),"Never migrate Studio from apex packaging");
@@ -66,7 +67,8 @@ export async function packageApexLP26(output,{releaseCandidate=false}={}){
  for(const file of ["index.html","login/index.html","projects/index.html"]){
    const path=join(dest,file),html=readFileSync(path,"utf8"),anchor="window.__dofGlassStartupSources=sources;";
    assert.equal(html.split(anchor).length,2,file);
-   const code=anchor+"\n      const variants="+JSON.stringify(prelinked)+";\n      window.__apexLP26Prelinked=deviceReady.then(({nativeF16})=>{const name=new URLSearchParams(location.search).get('apex-lp26-kernel')||"+defaultKernelLiteral+",entry=variants[name+':'+(nativeF16?'f16':'f32')];if(!entry)throw Error('Unrecognized LP26 kernel');return fetch(base+entry.file,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('LP26 shader HTTP '+r.status);return r.text()});});window.__apexLP26Prelinked.catch(()=>{});";
+   let code=anchor+"\n      const variants="+JSON.stringify(prelinked)+";\n      window.__apexLP26Prelinked=deviceReady.then(({nativeF16})=>{const name=new URLSearchParams(location.search).get('apex-lp26-kernel')||"+defaultKernelLiteral+",entry=variants[name+':'+(nativeF16?'f16':'f32')];if(!entry)throw Error('Unrecognized LP26 kernel');return fetch(base+entry.file,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('LP26 shader HTTP '+r.status);return r.text()});});window.__apexLP26Prelinked.catch(()=>{});";
+   if(routePreload)code+="\n      window.__apexLP26RoutePrelinked=deviceReady.then(({nativeF16})=>{const entry=variants['rgb-direct:'+(nativeF16?'f16':'f32')];return fetch(base+entry.file,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('LP26 route shader HTTP '+r.status);return r.text()});});window.__apexLP26RoutePrelinked.catch(()=>{});";
    writeFileSync(path,html.replace(anchor,()=>code));
  }
  cpSync(join(root,"studio/previews/themes-lp26-link.mjs"),join(dash,"themes-lp26-link.mjs"));
@@ -75,6 +77,11 @@ export async function packageApexLP26(output,{releaseCandidate=false}={}){
    const selector='get("apex-lp26-kernel")||"general"',allowList=/^if\(!\[.*\]\.includes\(kernelVariant\)\)/m;
    assert.equal(profile.split(selector).length,2);assert.ok(allowList.test(profile));
    profile=profile.replace(selector,'get("apex-lp26-kernel")||"rgb-hybrid-cache"').replace(allowList,'if(!["general","rgb-direct","rgb-hybrid-cache"].includes(kernelVariant))');
+ }
+ if(routePreload){
+   const pending="const pending=variant===kernelVariant&&globalThis.__apexLP26Prelinked;";
+   assert.equal(profile.split(pending).length,2);
+   profile=profile.replace(pending,"const pending=variant===kernelVariant?globalThis.__apexLP26Prelinked:variant===\"rgb-direct\"?globalThis.__apexLP26RoutePrelinked:null;");
  }
  writeFileSync(join(dash,"dashboard-renderer-profile.js"),profile);
  // The runtime transform module exports the same exact linker adapter.
@@ -91,6 +98,40 @@ export async function packageApexLP26(output,{releaseCandidate=false}={}){
      writeFileSync(path,source.replace(needle,'('+needle+'||"rgb-hybrid-cache")'));
    }
  }
+ if(routeFrameGate){
+   // Coalesce obsolete scheduled animation frames while an earlier frame
+   // is executing. Keep synchronous scroll, authored clocks and geometry
+   // untouched. This is a separate candidate pending native qualification.
+   const path=join(dash,"dashboard-gpu-renderer.js"),source=readFileSync(path,"utf8");
+   const gate="const gateHomeFrame=()=>!opticalAuditPaused&&(routeOutlet?.hidden||studioDetailActive());";
+   assert.equal(source.split(gate).length,2);
+   writeFileSync(path,source.replace(gate,"const gateHomeFrame=()=>!opticalAuditPaused&&(routeOutlet?.hidden||studioDetailActive()||(rendererProfile.enabled&&routeOpticsTransition()&&performance.now()>=authScrollRefreshUntil));"));
+ }
+ if(stableFrameSkip){
+   // Scroll events still submit the matching frame immediately. Only
+   // redundant scheduler refreshes may retain an identical presentation.
+   const path=join(dash,"dashboard-gpu-renderer.js");let source=readFileSync(path,"utf8");
+   const replace=(a,b)=>{assert.equal(source.split(a).length,2,a);source=source.replace(a,b);};
+   replace("function renderAuthOnly(){","function renderAuthOnly(forcePresent=false){");
+   replace("if(cachePlan){if(!cachePlan.stable)","const skipStable=cachePlan?.stable&&!forcePresent&&!sourceDiagnostics.has(\"apex-card-proof\");\n    if(skipStable){cacheStats.skipped=(cacheStats.skipped||0)+1;audit.apexAuthCache={...cacheStats};}else if(cachePlan){if(!cachePlan.stable)");
+   replace('drawTemplateSearch(encoder,"route-only");\n    device.queue.submit([encoder.finish()]);\n    audit.storageUploads=storageWriter.stats();\n    audit.frameCount++;\n    audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;', 'if(!skipStable){drawTemplateSearch(encoder,"route-only");device.queue.submit([encoder.finish()]);audit.frameCount++;audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;}\n    audit.storageUploads=storageWriter.stats();');
+   replace("function render(){\n    if(window.__dofPublicRouter", "function render(){\n    cacheSnapshot=null;\n    if(window.__dofPublicRouter");
+   replace('engine.renderAuthOnly();\n        audit.authSynchronousScrollFrames', 'engine.renderAuthOnly(true);\n        audit.authSynchronousScrollFrames');
+   writeFileSync(path,source);
+ }
+ if(routeBindCache){
+   // Reuse layer-source bind groups only while the source texture and
+   // every bound resource remain identical. The existing rebind path
+   // clears the map on resource replacement; evicted detail views are
+   // explicitly removed. No optical source pixels are cached here.
+   const path=join(dash,"dashboard-gpu-renderer.js");let source=readFileSync(path,"utf8");
+   const replace=(a,b)=>{assert.equal(source.split(a).length,2,a);source=source.replace(a,b);};
+   replace("    routeLayerSources.clear();\n    if(!routeActiveLayers.length)return;", "    for(const layer of routeLayerSources.keys())if(!routeActiveLayers.includes(layer))routeLayerSources.delete(layer);\n    if(!routeActiveLayers.length)return;");
+   replace("    const source=view=>({view,underlayGroups:new Map(),displayGroups:new Map()});\n    routeLayerSources.set(routeActiveLayers[0],source(compositeSceneView));", "    const source=(layer,texture,view)=>{const old=routeLayerSources.get(layer);if(old?.texture===texture)return old;const next={texture,view:view||texture.createView(),underlayGroups:new Map(),displayGroups:new Map()};routeLayerSources.set(layer,next);return next;};\n    source(routeActiveLayers[0],compositeScene,compositeSceneView);");
+   replace("      routeLayerSources.set(routeActiveLayers[1],source(secondRouteScene.createView()));","      source(routeActiveLayers[1],secondRouteScene);");
+   replace("for(const view of artworkAtlas.trimDetails(usedDetails)){detailGroups.delete(view);routeCompositeDetailGroups.delete(view);}","for(const view of artworkAtlas.trimDetails(usedDetails)){detailGroups.delete(view);routeCompositeDetailGroups.delete(view);for(const s of routeLayerSources.values()){s.underlayGroups.delete(view);s.displayGroups.delete(view);}}");
+   writeFileSync(path,source);
+ }
  return receipt;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await packageApexLP26(process.argv[2],{releaseCandidate:process.env.APEX_LP26_RELEASE_CANDIDATE==="1"})));
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await packageApexLP26(process.argv[2],{releaseCandidate:process.env.APEX_LP26_RELEASE_CANDIDATE==="1",routePreload:process.env.APEX_LP26_ROUTE_PRELOAD==="1",routeFrameGate:process.env.APEX_LP26_ROUTE_FRAME_GATE==="1",stableFrameSkip:process.env.APEX_LP26_STABLE_FRAME_SKIP==="1",routeBindCache:process.env.APEX_LP26_ROUTE_BIND_CACHE==="1"})));

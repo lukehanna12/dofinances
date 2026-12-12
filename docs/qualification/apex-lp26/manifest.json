@@ -1,5 +1,19 @@
 [
   {
+    "file": "cache-bind-phone-pilot.json.gz",
+    "sha256": "f8cea040338b13b041b72460a92c9ea4b13f5556019c67d6445ed220f49cae41",
+    "uncompressedSHA256": "24067987bda92658261971747d938fdec34288d75741a6aa433b1312edc56f07",
+    "bytes": 33395,
+    "uncompressedBytes": 385891
+  },
+  {
+    "file": "cache-final-all-routes-report-v2.json.gz",
+    "sha256": "731b8777746e540d9a4c5e36eaa8a2b0d20a07b5fd2bab34c93375ef428f0fb0",
+    "uncompressedSHA256": "d0d573019a7956145969bf11f838435df24c24fff3a1680e6455b24e663fdacb",
+    "bytes": 40474,
+    "uncompressedBytes": 557320
+  },
+  {
     "file": "cache-final-all-routes-report.json.gz",
     "sha256": "ec58a303d5ff98c630d458b42d33377df6bfe600cec09106b2f4894b661eb1f6",
     "uncompressedSHA256": "594968ab85c5c5f22d499ffc5aeeced5944c20dd76ba07bf848878048e09a4da",
@@ -140,6 +154,13 @@
     "uncompressedBytes": 485780
   },
   {
+    "file": "cache-gated-phone-auth-transitions.json.gz",
+    "sha256": "dc6fc643d02850c284a8b50b0b1e958ee457d09f215069c776bd961eca383d27",
+    "uncompressedSHA256": "2195d45e18dc66e9028c64c8a4dac723613f31f7a08fc498749bf0afe2d5d210",
+    "bytes": 3112,
+    "uncompressedBytes": 31643
+  },
+  {
     "file": "cache-input-phone-pilot.json.gz",
     "sha256": "5e8f51d3c0ca5742b1f76fe3a3b731314a29b97f6c8ded20dcaf8da41b473681",
     "uncompressedSHA256": "a6f022959073c4c16780461e9136f0f37d410a3eb1f49965baf5503403210b9f",
@@ -187,6 +208,13 @@
     "uncompressedSHA256": "55e7addb6cfbd2b4245d9ceb43305c5f28c6f6f5dade737e9c723318e02e0dfd",
     "bytes": 14787,
     "uncompressedBytes": 166787
+  },
+  {
+    "file": "cache-preload-phone-pilot.json.gz",
+    "sha256": "0363f7fb026433c24b967818c329b7e4d7317c25865c72f0a9e1cca61af78d42",
+    "uncompressedSHA256": "70c9d162d629c452c0a6362b9cf00cf713827b30063cd752c0c9f5f0cae68053",
+    "bytes": 16080,
+    "uncompressedBytes": 174229
   },
   {
     "file": "cache-proof-phone-signin.json.gz",
