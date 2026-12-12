@@ -1177,3 +1177,9 @@ body[data-studio-canvas=true] #canvas-material-toggles button:disabled{opacity:.
  body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel{width:76px}
  body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments button{width:22px;height:24px;min-height:24px}
 }
+
+/* Preserve the full mobile range hit target without changing the 4px track. */
+@media(pointer:coarse){
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel{height:36px}
+ body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel input[type=range]{height:36px;min-height:36px}
+}
