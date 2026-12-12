@@ -22,6 +22,7 @@ export function actualSceneViewport(){
 }
 export function projectHeadingScale(node,computed){
   if(node?.hasAttribute("data-studio-extra-clock")||node?.hasAttribute("data-studio-projects-clock")||node?.id==="dashboard-title"&&node.hasAttribute("data-mosaic-interaction")){
+    if(node.dataset?.canvasAffine==="true")return Number(node.dataset.canvasBaseScale)||1;
     const transform=(computed||getComputedStyle(node)).transform;
     return transform==="none"?1:Math.abs(new DOMMatrixReadOnly(transform).a)||1;
   }

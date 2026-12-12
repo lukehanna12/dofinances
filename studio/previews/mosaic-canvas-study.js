@@ -1,8 +1,7 @@
 import {iconButton,mountColorPopover,hsvToRGB} from "./canvas-controls.js";
 import {CANVAS_WALLPAPERS} from "./canvas-wallpapers.js";
-import {mountWallpaperGalleryActions} from "./canvas-gallery-actions.js";
 import {mountControlPreview} from "./canvas-control-preview.js";
-import {paddedObjectBounds,objectDragBounds,containsPoint,cornerResize,measureObjectInk,projectObjectInk,unionObjectInk} from "./canvas-object-geometry.js";
+import {paddedObjectBounds,objectDragBounds,containsPoint,resizeObject,rotatePoint,snapRotation,normalizeRotation,measureObjectInk,projectObjectInk,unionObjectInk} from "./canvas-object-geometry.js";
 // Canvas-only visual qualification. The source image is registered in the
 // actual WebGPU scene, never painted over a finished glass result.
 const KEY="dofinances.studio.canvas.backdrop.v2";
@@ -52,7 +51,7 @@ export function limitCanvasView(view,stage){
  return {zoom:clamp(view.zoom,VIEW_MIN,VIEW_MAX),x:clamp(view.x,-stage.width/2,stage.width/2),y:clamp(view.y,-stage.height/2,stage.height/2)};
 }
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props);
-export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetScale,showBackdrop,returnFromBackdrop,readText,writeText,readScale,writeScale}={}){
+export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetScale,showBackdrop,returnFromBackdrop,readText,writeText,readScale,writeScale,readTransform,writeTransform}={}){
  if(document.getElementById("mosaic-canvas-study"))return;
  const defaults={backdrop:"gradient",color:"#61758c",wallpaper:CANVAS_WALLPAPERS[0].url,gradientFirst:"#000000",gradientSecond:"#ffffff",gradientRainbow:false,stepsColor:"#ffffff",stepsRainbow:false,checkerFirst:"#eeeeee",checkerSecond:"#202020"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
@@ -63,7 +62,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const backdrop=make("select");backdrop.setAttribute("aria-label","Backdrop");
  for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Image",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Flat",gradient:"Luminance",bands:"Steps",checker:"Grid",spectrum:"Color boundaries"})[k]}));
  const label=make("div",{className:"canvas-backdrop-segments"});label.setAttribute("role","group");label.setAttribute("aria-label","Backdrop");
- const segments=BACKDROPS.map((k,i)=>{const b=k==="spectrum"?palette:iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();if(k==="photo")showBackdrop?.();};if(k!=="spectrum")label.append(b);return b;});
+ const segments=BACKDROPS.map((k,i)=>{const b=k==="spectrum"?palette:iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();if(k==="photo")showBackdrop?.();};label.append(b);return b;});
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
  const colorSwatch=make("div",{className:"canvas-tint-swatch",title:"Backdrop fill color"}),colorChip=make("span"),colorTrigger=make("button",{type:"button",className:"canvas-picker-trigger",ariaLabel:"Backdrop fill color",title:"Backdrop fill color"});
  color.hidden=true;color.tabIndex=-1;color.setAttribute("aria-hidden","true");colorSwatch.append(colorChip,color,colorTrigger);
@@ -85,7 +84,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  inspectorColorLabel.append(make("span",{textContent:"Backdrop colors"}),inspectorColor,inspectorTrigger);
  const reset=make("button",{type:"button",textContent:"Reset backdrop",ariaLabel:"Reset backdrop"});
  const gallery=make("div",{className:"canvas-wallpaper-gallery"});gallery.setAttribute("role","group");gallery.setAttribute("aria-label","Wallpaper images");
- const wallpaperButtons=CANVAS_WALLPAPERS.map(w=>{const b=make("button",{type:"button",title:w.name,ariaLabel:w.name,className:"canvas-wallpaper-card"});const thumbnail=make("img",{crossOrigin:"anonymous",src:w.url,alt:"",loading:"lazy",decoding:"async",draggable:false});b.append(thumbnail);b.onclick=()=>{cfg.backdrop="photo";cfg.wallpaper=w.url;sync();galleryActions.select();};gallery.append(b);return b;});
+ const wallpaperButtons=CANVAS_WALLPAPERS.map(w=>{const b=make("button",{type:"button",title:w.name,ariaLabel:w.name,className:"canvas-wallpaper-card"});const thumbnail=make("img",{crossOrigin:"anonymous",src:w.url,alt:"",loading:"lazy",decoding:"async",draggable:false});b.append(thumbnail);b.onclick=()=>{cfg.backdrop="photo";cfg.wallpaper=w.url;sync();};gallery.append(b);return b;});
  // Translate a conventional wheel only when the bottom drawer actually
  // has horizontal overflow. Side inspectors retain native vertical scroll.
  gallery.addEventListener("wheel",e=>{
@@ -94,8 +93,8 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   if(delta<0&&gallery.scrollLeft<=0||delta>0&&gallery.scrollLeft>=gallery.scrollWidth-gallery.clientWidth-1)return;
   e.preventDefault();gallery.scrollLeft+=delta;
  },{passive:false});
- const galleryActions=mountWallpaperGalleryActions(gallery,{onReturn:returnFromBackdrop,signal});
- if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,galleryActions.root,reset);
+ const galleryViewport=make("div",{className:"canvas-wallpaper-viewport"});galleryViewport.append(gallery);
+ if(backdropHost)backdropHost.append(inspectorLabel,inspectorColorLabel,galleryViewport,reset);
  const image=make("img",{id:"mosaic-canvas-backdrop",alt:"",draggable:false,crossOrigin:"anonymous"});image.setAttribute("aria-hidden","true");image.hidden=true;
  document.body.prepend(image);document.body.append(root);
  let revision=0,sourceKey=null,controlPreview=null;
@@ -105,7 +104,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  function sync(){
   backdrop.value=inspectorSelect.value=cfg.backdrop;segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.backdrop===cfg.backdrop)));const paletteState=readColors();color.value=inspectorColor.value=paletteState.first;colorGroup.hidden=color.disabled=inspectorColorLabel.hidden=!["color","gradient","bands","checker"].includes(cfg.backdrop);inspectorTrigger.disabled=colorTrigger.disabled=inspectorColor.disabled=color.disabled;colorChip.style.background=paletteState.rainbow?"linear-gradient(90deg,"+RAINBOW.join(",")+")":paletteState.second?"linear-gradient(90deg,"+paletteState.first+","+paletteState.second+")":paletteState.first;inspectorTrigger.style.setProperty("--picker-chip",colorChip.style.background);inspectorTrigger.textContent=paletteState.rainbow?"Rainbow":paletteState.second?"Two colors":paletteState.first.toUpperCase();for(const p of pickers)p.refresh();
   document.body.dataset.canvasBackdrop=cfg.backdrop;
-  gallery.hidden=galleryActions.root.hidden=cfg.backdrop!=="photo";inspectorLabel.hidden=cfg.backdrop==="photo";reset.hidden=cfg.backdrop==="photo";
+  gallery.hidden=galleryViewport.hidden=cfg.backdrop!=="photo";inspectorLabel.hidden=cfg.backdrop==="photo";reset.hidden=cfg.backdrop==="photo";
   wallpaperButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(CANVAS_WALLPAPERS[i].url===cfg.wallpaper)));
   const photo=cfg.backdrop==="photo";
   const next=photo?(cfg.wallpaper===defaults.wallpaper?null:cfg.wallpaper):backdropSVG(cfg.backdrop,cfg.color,innerWidth,innerHeight,cfg);
@@ -129,7 +128,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  // A transparent input surface sits above the GPU specimen, but below
  // every control. Camera transforms affect the actual glyph geometry.
  const surface=make("div",{id:"canvas-viewport",tabIndex:0});
- surface.setAttribute("role","region");surface.setAttribute("aria-label","Canvas object. Select to edit text; drag inside the bounds to move; drag corners to resize; scroll inside to zoom.");
+ surface.setAttribute("role","region");surface.setAttribute("aria-label","Canvas object. Select to edit text; drag inside the bounds to move; drag edges or corners to resize; Shift-drag corners to preserve proportions; drag the rotation control to rotate; scroll inside to zoom.");
  const tools=make("div",{id:"canvas-view-tools",className:"canvas-control-panel"});
  tools.setAttribute("role","group");tools.setAttribute("aria-label","Canvas view controls");
  const icon=(name,label,path)=>{const b=make("button",{type:"button",id:name,title:label,ariaLabel:label});b.dataset.canvasIcon=name;b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';return b;};
@@ -154,12 +153,17 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  }document.body.append(surface,tools);
  const bottomTint=document.getElementById("canvas-bottom-tint");
  const box=make("div",{className:"canvas-object-box"});box.hidden=true;
- ["nw","ne","sw","se"].forEach(c=>{const n=make("span",{className:"canvas-corner-thumb"});n.dataset.corner=c;box.append(n);});
+ ["nw","n","ne","e","se","s","sw","w"].forEach(c=>{const n=make("span",{className:"canvas-corner-thumb"});n.dataset.corner=c;box.append(n);});
+ const rotation=make("div",{className:"canvas-object-rotation"}),rotateButton=icon("canvas-rotate-object","Rotate object",'<path d="M20 11a8 8 0 1 0-2.4 5.7M20 4v7h-7"/>'),angleLabel=make("output",{textContent:"0°"});rotateButton.dataset.rotateObject="";angleLabel.setAttribute("aria-label","Object rotation");rotation.append(rotateButton,angleLabel);box.append(rotation);
  const editor=make("input",{type:"text",className:"canvas-inline-text-editor",ariaLabel:"Edit canvas text",maxLength:160,autocomplete:"off",spellcheck:false});editor.hidden=true;
  surface.append(box,editor);const specimen=document.querySelector("[data-canvas-specimen]");
  let selected=false,drag=null,lastPointer=null,editCell=0,inkCache=null,inkKey="";
  const metrics=document.createElement("canvas").getContext("2d");
- function layoutRect(){return specimen.getBoundingClientRect();}
+ function transform(){return readTransform?.()||{scale:Number(readScale?.()??1),stretchX:1,stretchY:1,rotation:0};}
+ function origin(){const r=specimen.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};}
+ function layoutRect(){const t=getComputedStyle(specimen),m=new DOMMatrix(t.transform),o=origin(),width=parseFloat(t.width)*Math.hypot(m.a,m.b),height=parseFloat(t.height)*Math.hypot(m.c,m.d);return {left:o.x-width/2,top:o.y-height/2,right:o.x+width/2,bottom:o.y+height/2,width,height};}
+ function localPoint(q){return rotatePoint(q,origin(),-transform().rotation);}
+ function worldPoint(q){return rotatePoint(q,origin(),transform().rotation);}
  function inkRects(){
   if(specimen.dataset.canvasShape!=="text")return [layoutRect()];
   const r=layoutRect(),t=getComputedStyle(specimen),width=parseFloat(t.width),height=parseFloat(t.height),grid=Number(specimen.dataset.canvasGrid)||1,text=specimen.dataset.canvasText??specimen.textContent;
@@ -171,19 +175,22 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  function objectRect(){return unionObjectInk(inkRects());}
  function bounds(){return paddedObjectBounds(objectRect());}
  function dragBounds(){return objectDragBounds(bounds());}
- function textAt(q){if(specimen.dataset.canvasShape!=="text")return -1;return inkRects().findIndex(r=>containsPoint(r,q));}
- function editorRect(){return specimen.children[editCell]?.getBoundingClientRect()||layoutRect();}
+ function textAt(q){if(specimen.dataset.canvasShape!=="text")return -1;return inkRects().findIndex(r=>containsPoint(r,localPoint(q)));}
+ function editorRect(){const r=layoutRect(),t=getComputedStyle(specimen),m=new DOMMatrix(t.transform),sx=Math.hypot(m.a,m.b),sy=Math.hypot(m.c,m.d),grid=Number(specimen.dataset.canvasGrid)||1,gx=(parseFloat(t.columnGap)||0)*sx,gy=(parseFloat(t.rowGap)||0)*sy,w=(r.width-gx*(grid-1))/grid,h=(r.height-gy*(grid-1))/grid;return {left:r.left+(editCell%grid)*(w+gx),top:r.top+Math.floor(editCell/grid)*(h+gy),width:w,height:h};}
 
  function updateBox(){
   const r=editorRect(),b=bounds(),s=surface.getBoundingClientRect();
-  box.style.cssText="left:"+(b.left-s.left)+"px;top:"+(b.top-s.top)+"px;width:"+b.width+"px;height:"+b.height+"px";
+  const a=transform().rotation,bc=worldPoint({x:b.left+b.width/2,y:b.top+b.height/2});
+  box.style.cssText="left:"+(bc.x-b.width/2-s.left)+"px;top:"+(bc.y-b.height/2-s.top)+"px;width:"+b.width+"px;height:"+b.height+"px;transform:rotate("+a+"deg)";
+  angleLabel.value=String(Math.round(normalizeRotation(a))%360)+"°";rotation.style.setProperty("--counter-angle",-a+"deg");
   const t=getComputedStyle(specimen);
-  editor.style.left=(r.left-s.left)+"px";editor.style.top=(r.top-s.top)+"px";editor.style.width=Math.max(12,r.width+2)+"px";editor.style.height=Math.max(1,r.height)+"px";
-  editor.style.fontFamily=t.fontFamily;editor.style.fontWeight=t.fontWeight;editor.style.fontStyle=t.fontStyle;const scale=new DOMMatrix(t.transform).a||1;editor.style.fontSize=(parseFloat(t.fontSize)*scale)+"px";editor.style.letterSpacing=t.letterSpacing==="normal"?"normal":(parseFloat(t.letterSpacing)*scale)+"px";editor.style.textAlign="center";
+  const ec=worldPoint({x:r.left+r.width/2,y:r.top+r.height/2}),matrix=new DOMMatrix(t.transform),sx=Math.hypot(matrix.a,matrix.b)||1,sy=Math.hypot(matrix.c,matrix.d)||1;
+  editor.style.left=(ec.x-r.width/(sx/sy)/2-s.left)+"px";editor.style.top=(ec.y-r.height/2-s.top)+"px";editor.style.width=Math.max(12,r.width/(sx/sy)+2)+"px";editor.style.height=Math.max(1,r.height)+"px";editor.style.transform="rotate("+a+"deg) scaleX("+sx/sy+")";
+  editor.style.fontFamily=t.fontFamily;editor.style.fontWeight=t.fontWeight;editor.style.fontStyle=t.fontStyle;const scale=sy;editor.style.fontSize=(parseFloat(t.fontSize)*scale)+"px";editor.style.letterSpacing=t.letterSpacing==="normal"?"normal":(parseFloat(t.letterSpacing)*scale)+"px";editor.style.textAlign="center";
   if(lastPointer)cursorAt(lastPointer);
  }
  function select(value){selected=value;box.hidden=!value;surface.dataset.selected=String(value);if(!value){editor.blur();editor.hidden=true;}updateBox();}
- function cursorAt(e){const q={x:e.clientX,y:e.clientY};surface.dataset.objectCursor=!containsPoint(dragBounds(),q)?"default":textAt(q)>=0?(selected?"text":"pointer"):"grab";}
+ function cursorAt(e){const q={x:e.clientX,y:e.clientY};surface.dataset.objectCursor=!containsPoint(dragBounds(),localPoint(q))?"default":textAt(q)>=0?(selected?"text":"pointer"):"grab";}
  function openEditor(e){
   if(specimen.dataset.canvasShape!=="text")return;
   editor.value=String(readText?.()??"");editCell=e?Math.max(0,textAt({x:e.clientX,y:e.clientY})):0;editor.hidden=false;updateBox();editor.focus({preventScroll:true});
@@ -192,7 +199,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
    const r=editor.getBoundingClientRect(),t=getComputedStyle(editor);
    metrics.font=t.fontStyle+" "+t.fontWeight+" "+t.fontSize+" "+t.fontFamily;
    if("letterSpacing" in metrics)metrics.letterSpacing=t.letterSpacing==="normal"?"0px":t.letterSpacing;
-   const full=metrics.measureText(editor.value).width,local=e.clientX-r.left-(r.width-full)/2;
+   const full=metrics.measureText(editor.value).width,localPointInEditor=localPoint({x:e.clientX,y:e.clientY}),cell=editorRect(),ratio=cell.width/Math.max(1,editor.offsetWidth),local=(localPointInEditor.x-cell.left)/ratio-(editor.offsetWidth-full)/2;
    let best=Infinity;
    for(const i of [...new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(editor.value)].map(x=>x.index).concat(editor.value.length)){
     const distance=Math.abs(metrics.measureText(editor.value.slice(0,i)).width-local);if(distance<best){best=distance;index=i;}
@@ -220,15 +227,15 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  function resetCamera(){select(false);view={x:0,y:0,zoom:1};resetScale?.();scheduleView();}
  window.addEventListener("dofinances:canvas-reset-view",resetCamera,{signal});
  minus.onclick=()=>zoomAt(1/1.25);plus.onclick=()=>zoomAt(1.25);resetView.onclick=resetCamera;
- surface.addEventListener("wheel",e=>{if(!stage||!containsPoint(bounds(),{x:e.clientX,y:e.clientY}))return;e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.height:1);zoomAt(Math.exp(-clamp(delta,-400,400)*.0025),{x:e.clientX,y:e.clientY});},{passive:false});
+ surface.addEventListener("wheel",e=>{if(!stage||!containsPoint(bounds(),localPoint({x:e.clientX,y:e.clientY})))return;e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.height:1);zoomAt(Math.exp(-clamp(delta,-400,400)*.0025),{x:e.clientX,y:e.clientY});},{passive:false});
  function geometry(){const p=[...pointers.values()];return p.length===2?{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.max(1,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y))}:p[0];}
  surface.addEventListener("pointerdown",e=>{
   if(e.button!==0||pointers.size>=2||e.target===editor)return;
-  const q={x:e.clientX,y:e.clientY},corner=e.target.dataset.corner;
-  if(!corner&&!containsPoint(dragBounds(),q)){select(false);return;}
+  const q={x:e.clientX,y:e.clientY},corner=e.target.closest("[data-corner]")?.dataset.corner,rotating=!!e.target.closest("[data-rotate-object]");
+  if(!corner&&!rotating&&!containsPoint(dragBounds(),localPoint(q))){select(false);return;}
   select(true);e.preventDefault();surface.dataset.pointerFocus="true";surface.focus({preventScroll:true});
   pointers.set(e.pointerId,q);surface.setPointerCapture(e.pointerId);
-  if(pointers.size===1){const r=layoutRect();drag={start:q,corner,rect:objectRect(),origin:{x:r.left+r.width/2,y:r.top+r.height/2},view:{...view},scale:Number(readScale?.()??1),edit:!corner&&textAt(q)>=0,moved:false};}else if(drag)drag.pinch=true;
+  if(pointers.size===1){const o=origin();drag={start:q,corner,rotating,rect:objectRect(),origin:o,view:{...view},transform:transform(),edit:!corner&&!rotating&&textAt(q)>=0,moved:false};}else if(drag)drag.pinch=true;
  });
  surface.addEventListener("pointermove",e=>{
   lastPointer=e;cursorAt(e);if(!pointers.has(e.pointerId)||!stage)return;
@@ -236,7 +243,8 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   if(drag&&!drag.moved&&Math.hypot(e.clientX-drag.start.x,e.clientY-drag.start.y)<3&&pointers.size===1)return;
   if(drag)drag.moved=true;surface.dataset.grabbing="true";editor.blur();
   if(pointers.size===2){view=zoomCanvasView(view,stage,before,after.d/before.d);view=limitCanvasView({...view,x:view.x+after.x-before.x,y:view.y+after.y-before.y},stage);}
-  else if(drag?.corner&&!drag.pinch){const next=cornerResize(drag.rect,drag.origin,drag.corner,drag.start,after,drag.scale);writeScale?.(next.scale);view=limitCanvasView({...drag.view,x:drag.view.x+next.x,y:drag.view.y+next.y},stage);}
+  else if(drag?.rotating&&!drag.pinch){const angle=p=>Math.atan2(p.y-drag.origin.y,p.x-drag.origin.x)*180/Math.PI;writeTransform?.({...drag.transform,rotation:snapRotation(drag.transform.rotation+angle(after)-angle(drag.start))});}
+  else if(drag?.corner&&!drag.pinch){const next=resizeObject(drag.rect,drag.origin,drag.corner,drag.start,after,drag.transform,e.shiftKey);writeTransform?.(next);view=limitCanvasView({...drag.view,x:drag.view.x+next.x,y:drag.view.y+next.y},stage);}
   else if(drag&&!drag.pinch)view=limitCanvasView({...drag.view,x:drag.view.x+after.x-drag.start.x,y:drag.view.y+after.y-drag.start.y},stage);
   else view=limitCanvasView({...view,x:view.x+after.x-before.x,y:view.y+after.y-before.y},stage);
   scheduleView();
@@ -245,7 +253,8 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  for(const type of ["pointerup","pointercancel","lostpointercapture"])surface.addEventListener(type,finish);
  window.addEventListener("blur",()=>{for(const id of [...pointers.keys()])finish({pointerId:id});},{signal});
  surface.addEventListener("blur",()=>{delete surface.dataset.pointerFocus;});
- surface.addEventListener("keydown",e=>{if(e.target===editor)return;if(e.key==="Escape"){select(false);return;}if(e.key==="Enter"){e.preventDefault();select(true);openEditor();return;}if(selected&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key.length===1||e.key==="Backspace")){e.preventDefault();openEditor();if(e.key==="Backspace")editor.value=editor.value.slice(0,-1);else editor.value+=e.key;writeText?.(editor.value);editor.setSelectionRange(editor.value.length,editor.value.length);}});
+ rotateButton.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home"].includes(e.key))return;e.preventDefault();e.stopPropagation();const t=transform();writeTransform?.({...t,rotation:e.key==="Home"?0:normalizeRotation(t.rotation+ (["ArrowRight","ArrowUp"].includes(e.key)?1:-1)*(e.shiftKey?90:1))});});
+ surface.addEventListener("keydown",e=>{if(e.target===editor||e.target===rotateButton)return;if(e.key==="Escape"){select(false);return;}if(e.key==="Enter"){e.preventDefault();select(true);openEditor();return;}if(selected&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key.length===1||e.key==="Backspace")){e.preventDefault();openEditor();if(e.key==="Backspace")editor.value=editor.value.slice(0,-1);else editor.value+=e.key;writeText?.(editor.value);editor.setSelectionRange(editor.value.length,editor.value.length);}});
  window.addEventListener("keydown",e=>{if(!e.metaKey||e.altKey||e.ctrlKey||e.shiftKey&&!["+" ,"="].includes(e.key))return;if(["+","=","-"].includes(e.key)){e.preventDefault();zoomAt(e.key==="-"?1/1.25:1.25);}}, {signal});
  controlPreview=mountControlPreview({surface,signal,source:()=>({url:cfg.backdrop==="photo"?cfg.wallpaper:sourceKey?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(sourceKey):null,fit:cfg.backdrop==="photo"?"cover":"fill"})});
  window.addEventListener("dofinances:canvas-control-mode",e=>{
@@ -261,8 +270,9 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
   document.body.style.setProperty("--canvas-header-bottom",headerRect.bottom+"px");
   const mobile=matchMedia("(max-width:840px) and (min-height:451px), (max-width:599px)").matches;
   const inspector=drawer?.getBoundingClientRect(),expanded=drawer?.dataset.open==="true"||drawer?.hasAttribute("data-inspector-animating"),railRect=rail.getBoundingClientRect();
-  const bottom=mobile&&inspector?inspector.top-8:railRect.bottom;
-  tools.style.left=(railRect.right+8)+"px";tools.style.bottom=(innerHeight-bottom)+"px";
+  const bottom=mobile&&inspector?inspector.top-8:innerHeight-8;
+  const railAvailable=Math.max(0,bottom-tools.offsetHeight-headerRect.bottom-16);rail.style.maxHeight=railAvailable+"px";rail.style.setProperty("--canvas-rail-button",Math.max(20,Math.min(36,Math.floor((railAvailable-40)/6)))+"px");
+  tools.style.left="8px";tools.style.bottom=(innerHeight-bottom)+"px";
   if(bottomTint){
    const tintBottom=inspector&&!mobile?inspector.bottom:bottom;
    const tintRight=inspector?(mobile?inspector.right:inspector.left-12):innerWidth-8;

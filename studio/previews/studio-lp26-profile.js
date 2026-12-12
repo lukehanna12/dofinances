@@ -61,7 +61,7 @@ export const rendererProfile=Object.freeze({
     regionData[(tileCount+specimenIndex)*regionFloats+12]=scale;
     audit.themesLP26.canvasGeometry={shape:shape.shape,width:shape.width,height:shape.height,renderMode:shape.renderMode,source:"LP26 glassEffect",glyphMask:false,scale};
    }else if(node.dataset?.canvasShape){
-    const rect=geometry?.get(node)?.rect??node.getBoundingClientRect(),width=node.offsetWidth,height=node.offsetHeight,scale=rect.width/Math.max(1,width);
+    const rect=geometry?.get(node)?.rect??node.getBoundingClientRect(),width=node.offsetWidth,height=node.offsetHeight,scale=node.dataset.canvasAffine==="true"?Number(node.dataset.canvasBaseScale)||1:rect.width/Math.max(1,width);
     if(tag>2)regionData[(tileCount+specimenIndex)*regionFloats+12]=scale;
     audit.themesLP26.canvasGeometry={shape:node.dataset.canvasShape,width,height,glyphMask:true,source:node.dataset.canvasShape==="text"?"browser destination glyph field":"LP26 native public Path",scale};
    }else delete audit.themesLP26.canvasGeometry;

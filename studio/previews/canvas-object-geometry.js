@@ -41,3 +41,21 @@ export function unionObjectInk(rects){
  const left=Math.min(...rects.map(r=>r.left)),top=Math.min(...rects.map(r=>r.top)),right=Math.max(...rects.map(r=>r.right)),bottom=Math.max(...rects.map(r=>r.bottom));
  return {left,top,right,bottom,width:right-left,height:bottom-top};
 }
+
+export const normalizeRotation=a=>((a%360)+360)%360;
+export function snapRotation(a,threshold=5){const n=Math.round(a/90)*90;return normalizeRotation(Math.abs(a-n)<=threshold?n:a);}
+export function rotatePoint(p,origin,degrees){const t=degrees*Math.PI/180,c=Math.cos(t),s=Math.sin(t),x=p.x-origin.x,y=p.y-origin.y;return {x:origin.x+x*c-y*s,y:origin.y+x*s+y*c};}
+export function resizeObject(r,origin,handle,start,end,transform,proportional=false){
+ const a=rotatePoint(start,origin,-transform.rotation),b=rotatePoint(end,origin,-transform.rotation);
+ if(proportional&&handle.length===2){
+  const next=cornerResize(r,origin,handle,a,b,transform.scale),p=rotatePoint({x:origin.x+next.x,y:origin.y+next.y},origin,transform.rotation);
+  return {...transform,scale:next.scale,x:p.x-origin.x,y:p.y-origin.y};
+ }
+ const sx=handle.includes("w")?-1:handle.includes("e")?1:0,sy=handle.includes("n")?-1:handle.includes("s")?1:0;
+ const clamp=n=>Math.max(.1,Math.min(8,n));
+ const stretchX=sx?clamp(transform.stretchX*(1+sx*(b.x-a.x)/Math.max(1,r.width))):transform.stretchX;
+ const stretchY=sy?clamp(transform.stretchY*(1+sy*(b.y-a.y)/Math.max(1,r.height))):transform.stretchY;
+ const fx=sx<0?r.right:sx>0?r.left:origin.x,fy=sy<0?r.bottom:sy>0?r.top:origin.y;
+ const p=rotatePoint({x:origin.x+(fx-origin.x)*(1-stretchX/transform.stretchX),y:origin.y+(fy-origin.y)*(1-stretchY/transform.stretchY)},origin,transform.rotation);
+ return {...transform,stretchX,stretchY,x:p.x-origin.x,y:p.y-origin.y};
+}

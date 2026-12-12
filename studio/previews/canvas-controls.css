@@ -1062,3 +1062,28 @@ body[data-studio-canvas=true] #canvas-tool-rail .canvas-independent-controls{
   width:clamp(20px,calc(10vh - 13px),28px);height:clamp(20px,calc(10vh - 13px),28px);min-height:clamp(20px,calc(10vh - 13px),28px);
  }
 }
+
+/* The lower scene-shortcut panel is retired. The rail only occupies its
+   actual controls; the bottom sheet and zoom dock reclaim the left margin. */
+body[data-studio-canvas=true] #canvas-tool-rail{bottom:auto;overflow-y:auto;scrollbar-width:none}
+body[data-studio-canvas=true] #canvas-tool-rail::-webkit-scrollbar{display:none}
+@media(max-width:840px) and (min-height:451px),(max-width:599px){
+ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer,
+ body[data-studio-canvas=true]:not([data-mosaic-popout=true]) #studio-mosaic-drawer[data-open=true]{
+  left:8px;width:auto;--canvas-inspector-expanded-height:min(max(360px,43dvh),calc(100dvh - var(--canvas-header-bottom) - 248px));
+ }
+}
+@media(max-height:700px){
+ body[data-studio-canvas=true] #canvas-tool-rail button{width:26px;height:26px;min-height:26px}
+}
+body[data-studio-canvas=true] #mosaic-canvas-study .canvas-backdrop-segments button{width:clamp(18px,calc((100cqw - 170px) / 6),30px)}
+.canvas-corner-thumb[data-corner=n]{left:50%;top:0;cursor:ns-resize}
+.canvas-corner-thumb[data-corner=s]{left:50%;top:100%;cursor:ns-resize}
+.canvas-corner-thumb[data-corner=e]{left:100%;top:50%;cursor:ew-resize}
+.canvas-corner-thumb[data-corner=w]{left:0;top:50%;cursor:ew-resize}
+.canvas-object-rotation{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:5px;white-space:nowrap;color:#fafafa;pointer-events:none;font:500 11px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.canvas-object-rotation button{pointer-events:auto;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid #71717a;border-radius:6px;background:#27272a;color:#fafafa;cursor:grab;touch-action:none}
+.canvas-object-rotation button svg{width:16px;height:16px;pointer-events:none}
+.canvas-object-rotation output{padding:4px 5px;border-radius:4px;background:#27272a;transform:rotate(var(--counter-angle,0deg))}
+
+body[data-studio-canvas=true] #canvas-tool-rail button{max-height:var(--canvas-rail-button,36px);height:min(var(--canvas-rail-button,36px),36px);min-height:0;width:min(var(--canvas-rail-button,36px),36px)}

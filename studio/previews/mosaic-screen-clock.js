@@ -95,7 +95,7 @@ export function rasterScreenClock(text,style,region,naturalWidth,naturalHeight,d
  canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Clock glyph raster unavailable");
  try{
-  ctx.setTransform(density,0,0,density,-offset[0],-offset[1]);
+  if(region.affine){const [a,b,c,d,e,f]=region.affine;ctx.setTransform(a,b,c,d,e-offset[0],f-offset[1]);}else ctx.setTransform(density,0,0,density,-offset[0],-offset[1]);
   configureFont(ctx,style);
   ctx.fillStyle="#fff";ctx.strokeStyle="#fff";ctx.lineJoin="round";
   if(shapePath)ctx.fill(new Path2D(shapePath));
@@ -123,6 +123,16 @@ export function studioClockTextureExtent(width,height,format,previous,limit,reus
  const grow=n=>Math.min(limit,Math.ceil(n/64)*64);
  return [grow(width),grow(height)];
 }
+export function affineClockRegion(rect,w,h,ink,dpr,scale,sceneTop,viewportWidth,viewportHeight,limit,m){
+ const a=m.a*dpr,b=m.b*dpr,c=m.c*dpr,d=m.d*dpr;
+ const x=rect.width*dpr/2-a*w/2-c*h/2,y=rect.height*dpr/2-b*w/2-d*h/2;
+ const corners=[[ink[0],ink[1]],[ink[2],ink[1]],[ink[0],ink[3]],[ink[2],ink[3]]].map(([u,v])=>[a*u+c*v+x,b*u+d*v+y]);
+ const origin=[rect.left*dpr,(rect.top-sceneTop)*dpr],shift=[Math.min(0,...corners.map(p=>p[0]))-1,Math.min(0,...corners.map(p=>p[1]))-1];
+ const extent=[Math.max(rect.width*dpr,...corners.map(p=>p[0]))-shift[0]+1,Math.max(rect.height*dpr,...corners.map(p=>p[1]))-shift[1]+1],halo=Math.ceil(26*dpr)+3;
+ const left=Math.max(Math.floor(origin[0]+shift[0]),-halo),top=Math.max(Math.floor(origin[1]+shift[1]),-halo),right=Math.min(Math.ceil(origin[0]+shift[0]+extent[0]),viewportWidth+halo),bottom=Math.min(Math.ceil(origin[1]+shift[1]+extent[1]),viewportHeight+halo);
+ if(right<=left||bottom<=top)return null;const width=right-left,height=bottom-top;if(width>limit||height>limit)throw RangeError("Visible affine clock region exceeds GPU limit");
+ return {width,height,offset:[left-origin[0],top-origin[1]],pixelOrigin:[left,top],shift,extent,origin,density:dpr*scale,affine:[a,b,c,d,x,y]};
+}
 export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,physicalWidth,physicalHeight,continuous,geometry}){
  const style=geometry?.style||getComputedStyle(owner),rect=geometry?.rect||owner.getBoundingClientRect(),detail=owner.hasAttribute("data-project-detail-clock"),text=detail?[...owner.querySelectorAll(".project-showcase-title-line")].map(n=>n.textContent).join("\n"):owner.dataset.canvasText??owner.textContent;
  const naturalWidth=parseFloat(style.width),naturalHeight=parseFloat(style.height);
@@ -131,17 +141,18 @@ export function makeStudioScreenClock(device,owner,previous,{dpr,scale,sceneTop,
  const mixed=detail?mixedClockLines(owner,rect,naturalWidth,naturalHeight):null;
  const logicalKey=JSON.stringify([shapePath??text,naturalWidth,naturalHeight,mixed,style.fontFamily,style.fontSize,style.fontWeight,style.fontStyle,style.letterSpacing,style.lineHeight,style.direction,style.fontKerning,style.getPropertyValue("--studio-embolden"),style.getPropertyValue("--canvas-grid"),style.getPropertyValue("--canvas-underline"),style.columnGap,style.rowGap,document.fonts?.status]);
  const ink=previous?.logicalKey===logicalKey?previous.ink:shapePath?[0,0,naturalWidth,naturalHeight]:clockInkBounds(text,style,naturalWidth,naturalHeight,mixed);
- const region=clockScreenRegion(rect,naturalWidth,naturalHeight,ink,dpr,scale,sceneTop,physicalWidth,physicalHeight,device.limits.maxTextureDimension2D);
+ const affine=owner.dataset.canvasAffine==="true";
+ const region=affine?affineClockRegion(rect,naturalWidth,naturalHeight,ink,dpr,scale,sceneTop,physicalWidth,physicalHeight,device.limits.maxTextureDimension2D,new DOMMatrixReadOnly(style.transform)):clockScreenRegion(rect,naturalWidth,naturalHeight,ink,dpr,scale,sceneTop,physicalWidth,physicalHeight,device.limits.maxTextureDimension2D);
  if(!region)return null;
  const layoutWidth=region.extent[0]/scale,layoutHeight=region.extent[1]/scale;
  // The existing optical vector adapter is valid only in its qualified font
  // domain. Do not magnify a finite contour approximation beyond its evidence:
  // beyond subpixel deviation, obtain a fresh full-precision destination field.
- const candidate=shapePath||mixed||style.getPropertyValue("--studio-embolden")==="1"||Number(style.getPropertyValue("--canvas-grid"))>1||style.getPropertyValue("--canvas-underline")==="1"||owner.hasAttribute("data-canvas-specimen")&&style.fontStyle!=="normal"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
+ const candidate=affine||shapePath||mixed||style.getPropertyValue("--studio-embolden")==="1"||Number(style.getPropertyValue("--canvas-grid"))>1||style.getPropertyValue("--canvas-underline")==="1"||owner.hasAttribute("data-canvas-specimen")&&style.fontStyle!=="normal"?null:continuous?.homeClock(text,style,Math.ceil(naturalWidth*dpr),Math.ceil(naturalHeight*dpr),dpr,detail);
  const projectedError=(candidate?.deviation??Infinity)*parseFloat(style.fontSize)/(candidate?.referenceSize||1)*region.density;
  const vector=candidate?.index&&!candidate.pending&&projectedError<=.5?candidate:null;
  const format=vector?"r8unorm":"rgba32float";
- const key=JSON.stringify([logicalKey,region.width,region.height,...region.offset,region.density,dpr,format,vector?.index??0]);
+ const key=JSON.stringify([logicalKey,region.width,region.height,...region.offset,region.density,dpr,format,vector?.index??0,region.affine??null]);
  // A translation by whole output pixels changes only placement, not samples.
  if(previous?.key===key){previous.owner=owner;previous.region=region;previous.receipt.visibleRegion=[...region.offset,region.width,region.height];return previous;}
  const start=performance.now(),raster=rasterScreenClock(text,style,region,naturalWidth,naturalHeight,dpr,!!vector,mixed,shapePath);

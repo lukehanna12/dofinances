@@ -7,7 +7,7 @@ import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 import {CONTROL_CHOICES,normalizeControl} from "./canvas-control-preview.js";
 import {CANVAS_STYLES,CANVAS_SHAPES,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
-export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,gain:1,bold:false,italic:false,underline:false,grid:1});
+export const DEFAULT_TEXT=Object.freeze({text:"Mosaic",size:96,font:"system-ui",weight:"700",scale:1,stretchX:1,stretchY:1,rotation:0,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
 // Clock is the original typographic material; the eight window endpoints are
 // separate package bindings, never hover states or host tint presets.
@@ -26,7 +26,7 @@ export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse
  const numeric=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null&&n!==""?Math.max(min,Math.min(max,Number(n))):fallback;
  m.fields.text=typeof m.fields.text==="string"?m.fields.text.slice(0,160):d.fields.text;
  m.fields.font=FONT_FAMILIES.includes(m.fields.font)?m.fields.font:d.fields.font;
- m.fields.size=numeric(m.fields.size,8,240,d.fields.size);m.fields.scale=numeric(m.fields.scale,.25,3,1);m.fields.gain=numeric(m.fields.gain,0,1.8,1);
+ m.fields.size=numeric(m.fields.size,8,240,d.fields.size);m.fields.scale=numeric(m.fields.scale,.25,3,1);m.fields.gain=numeric(m.fields.gain,0,1.8,1);m.fields.stretchX=numeric(m.fields.stretchX,.1,8,1);m.fields.stretchY=numeric(m.fields.stretchY,.1,8,1);m.fields.rotation=((numeric(m.fields.rotation,-360,360,0)%360)+360)%360;
  m.fields.weight=["100","200","300","400","500","600","700","800","900","950"].includes(String(m.fields.weight))?String(m.fields.weight):d.fields.weight;
  m.fields.grid=GRID_COUNTS.includes(Number(m.fields.grid))?Number(m.fields.grid):[5,8].includes(Number(m.fields.grid))?3:1;
  for(const k of ["bold","italic","underline"])m.fields[k]=m.fields[k]===true;
@@ -189,7 +189,7 @@ export function mountCanvasLab(){
  function apply(layoutChanged=false){
   const v=resolvedState({action:{rest:model}},"action","rest",{});
   const paint=interpolateState(v,v,1);
-  const shape=model.shape,isText=shape.kind==="text",captured=isCapturedCapsule(shape,model.glass.style);
+  const shape=model.shape,isText=shape.kind==="text",affine=model.fields.rotation!==0||model.fields.stretchX!==1||model.fields.stretchY!==1,captured=isCapturedCapsule(shape,model.glass.style)&&!affine;
   const shapeKey=JSON.stringify(shape),shapeChanged=lastGlassStyle!==model.glass.style||lastShape!==shapeKey;
   specimen.dataset.canvasGlassStyle=model.glass.style;specimen.dataset.canvasShape=shape.kind;
   specimen.dataset.canvasCapturedCapsule=String(captured);
@@ -218,14 +218,16 @@ export function mountCanvasLab(){
    for(const [key,value] of Object.entries({"font-size":v.fields.size+"px","font-family":v.fields.font,"font-weight":v.fields.bold?Math.min(950,Math.max(700,Number(v.fields.weight)+200)):v.fields.weight,"font-style":v.fields.italic?"italic":"normal","text-decoration-line":v.fields.underline?"underline":"none","--canvas-underline":v.fields.underline?"1":"0","--studio-embolden":"0"}))specimen.style.setProperty(key,String(value),"important");
    lastTypography=typography;
   }
-  if(typographyChanged||shapeChanged||layoutChanged||lastLayoutScale!==v.fields.scale){
+  if(typographyChanged||shapeChanged||layoutChanged||lastLayoutScale!==[v.fields.scale,model.fields.stretchX,model.fields.stretchY,model.fields.rotation].join("|")){
    const bodyStyle=getComputedStyle(document.body);
    const stageWidth=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-width"))||innerWidth;
    const stageHeight=parseFloat(bodyStyle.getPropertyValue("--canvas-stage-height"))||innerHeight;
    const fit=Math.min(1,stageWidth/Math.max(1,specimen.offsetWidth),stageHeight/Math.max(1,specimen.offsetHeight));
    const zoom=Number(bodyStyle.getPropertyValue("--canvas-view-zoom"))||1;
-   specimen.style.setProperty("transform","scale("+v.fields.scale*fit*zoom+")","important");
-   lastLayoutScale=v.fields.scale;
+   const scale=v.fields.scale*fit*zoom;
+   specimen.dataset.canvasAffine=String(affine);specimen.dataset.canvasBaseScale=String(scale);
+   specimen.style.setProperty("transform",affine?"rotate("+model.fields.rotation+"deg) scale("+scale*model.fields.stretchX+","+scale*model.fields.stretchY+")":"scale("+scale+")","important");
+   lastLayoutScale=[v.fields.scale,model.fields.stretchX,model.fields.stretchY,model.fields.rotation].join("|");
    specimen.dataset.canvasGeometryUpdates=String((Number(specimen.dataset.canvasGeometryUpdates)||0)+1);
   }
   specimen.style.setProperty("--studio-clock-glow",String(v.fields.gain),"important");
@@ -298,17 +300,14 @@ export function mountCanvasLab(){
  panel.append(toolbar,...(popped?[tabs]:[]),content,status,footer);drawer.replaceChildren(panel,...(popped?[]:[expand]));
  const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
  if(!popped){rail.append(tabs);document.body.append(rail);}
- const palette=iconButton("spectrum","Color boundaries"),cube=iconButton("cube","Optics"),lamp=iconButton("controls","Controls");
- palette.dataset.backdrop="spectrum";cube.dataset.shortcut="optics";lamp.dataset.shortcut="controls";
- const secondary=el("div",{className:"canvas-secondary-tools",role:"group",ariaLabel:"Scene shortcuts"},palette,cube,lamp);
- cube.onclick=()=>activate("optics");lamp.onclick=()=>activate("controls");
+ const palette=iconButton("spectrum","Color boundaries");palette.dataset.backdrop="spectrum";
  let current="text",railSelected=true,backdropReturn=null;
  function updateControlMode(){window.dispatchEvent(new CustomEvent("dofinances:canvas-control-mode",{detail:current==="controls"?model.control:null}));}
- function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&railSelected));}
+ function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String((g.key===current||g.key==="optics"&&current==="adaptive")&&railSelected));}
  function showPages(){
   drawer.dataset.section=current;
   advancedLabel.hidden=["backdrop","controls","coe","shine"].includes(current);
-  panel.setAttribute("aria-label",groups.find(g=>g.key===current)?.title||"Material settings");
+  panel.setAttribute("aria-label",current==="adaptive"?"Optics — Adaptive":groups.find(g=>g.key===current)?.title||"Material settings");
   for(const g of groups)g.page.hidden=g.key!==current;
   paginate();syncNav();updateControlMode();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
@@ -343,10 +342,11 @@ export function mountCanvasLab(){
   const selected=pages[pageIndex]||[];
   for(const item of pages.flat())item.toggleAttribute("data-canvas-page-hidden",!selected.includes(item));
   anchor=selected[0]||null;
-  pager.hidden=pages.length<=1;
-  pageLabel.textContent=(pageIndex+1)+" / "+Math.max(1,pages.length);
-  previous.disabled=pageIndex===0;
-  next.disabled=pageIndex>=pages.length-1;
+  const optical=current==="optics"||current==="adaptive";
+  pager.hidden=!optical&&pages.length<=1;
+  pageLabel.textContent=optical?(current==="optics"?"1 / 2":"2 / 2")+(pages.length>1?" · "+(pageIndex+1)+"/"+pages.length:""):(pageIndex+1)+" / "+Math.max(1,pages.length);
+  previous.disabled=pageIndex===0&&current!=="adaptive";
+  next.disabled=pageIndex>=pages.length-1&&current!=="optics";
   drawer.dataset.controlPage=String(pageIndex+1);drawer.dataset.controlPages=String(Math.max(1,pages.length));
  }
  function paginate(){
@@ -381,7 +381,8 @@ export function mountCanvasLab(){
  function stepPage(delta){
   const target=pageIndex+delta;
   if(target>=0&&target<pages.length){showControlPage(target);return;}
-
+  if(current==="optics"&&delta>0)activate("adaptive");
+  else if(current==="adaptive"&&delta<0){activate("optics");showControlPage(pages.length-1);}
  }
  previous.onclick=()=>stepPage(-1);next.onclick=()=>stepPage(1);
  function schedulePagination(){if(!reflowFrame)reflowFrame=requestAnimationFrame(()=>{reflowFrame=0;paginate();});}
@@ -511,23 +512,22 @@ export function mountCanvasLab(){
  const tab=key=>groups.find(g=>g.key===key).button;
  // Primary rail: object settings, separator, scene settings; Controls is
  // its own top-level surface, rather than a member of the material panel.
- if(popped){tabs.replaceChildren(...["tint","text","adaptive","optics","coe","shine","controls"].map(tab));}
+ if(popped){tabs.replaceChildren(...["tint","text","optics","coe","shine","controls"].map(tab));}
  else {
-  tabs.replaceChildren(tab("tint"),tab("text"),tab("adaptive"),el("hr"),tab("optics"),tab("coe"),tab("shine"));
+  tabs.replaceChildren(tab("tint"),tab("text"),el("hr"),tab("optics"),tab("coe"),tab("shine"));
   const controlPanel=el("div",{className:"canvas-independent-controls",role:"group",ariaLabel:"Native control inspector"},tab("controls"));
   rail.append(controlPanel);
  }
  function sync(){for(const paint of painters)paint();}
  if(!popped){
   painters.push(mountCanvasControls({read:()=>model,write:(bucket,key,value)=>{model[bucket][key]=value;commit();},textHost:textSpecific,scaleHost}));
-  rail.append(el("div",{className:"canvas-rail-spacer"}),secondary);
-  [...rail.querySelectorAll("button")].slice(0,9).forEach((button,i)=>button.setAttribute("aria-keyshortcuts","Meta+Shift+"+(i+1)));
+  [...rail.querySelectorAll("button")].forEach((button,i)=>button.setAttribute("aria-keyshortcuts","Meta+Shift+"+(i+1)));
   window.addEventListener("dofinances:canvas-layout",()=>apply(true),{signal});
   document.fonts?.addEventListener("loadingdone",()=>apply(true),{signal});
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,showBackdrop:()=>activate("backdrop"),returnFromBackdrop,readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},resetScale:()=>{model.fields.scale=1;sync();commit();}}):null;
+ const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,palette,backdropHost,showBackdrop:()=>activate("backdrop"),returnFromBackdrop,readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},readTransform:()=>({scale:model.fields.scale,stretchX:model.fields.stretchX,stretchY:model.fields.stretchY,rotation:model.fields.rotation}),writeTransform:value=>{for(const key of ["scale","stretchX","stretchY","rotation"])model.fields[key]=value[key];sync();commit();},resetScale:()=>{Object.assign(model.fields,{scale:1,stretchX:1,stretchY:1,rotation:0});sync();commit();}}):null;
  const paginationObserver=new ResizeObserver(schedulePagination);paginationObserver.observe(drawer);
  window.addEventListener("resize",()=>{if(inspectorMotion)finishInspectorMotion();else schedulePagination();},{passive:true,signal});
  window.addEventListener("dofinances:canvas-panel-moved",schedulePagination,{signal});
