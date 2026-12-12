@@ -33,11 +33,12 @@ export function rangeValueAt(clientX,left,width,min,max,step){
  const raw=min+(max-min)*fraction;
  return clamp(Number((min+Math.round((raw-min)/step)*step).toFixed(8)),min,max);
 }
+export function snapCanvasScale(value){return Math.abs(value-1)<=.05000001?1:value;}
 export function bindCanvasRanges(root){
  for(const range of root.querySelectorAll('input[type="range"]')){
   let pointer=null,changed=false;
   const update=e=>{
-   const r=range.getBoundingClientRect(),next=rangeValueAt(e.clientX,r.left,r.width,Number(range.min),Number(range.max),Number(range.step)||1);
+   const r=range.getBoundingClientRect(),raw=rangeValueAt(e.clientX,r.left,r.width,Number(range.min),Number(range.max),Number(range.step)||1),next=range.hasAttribute("data-snap-scale")?snapCanvasScale(raw):raw;
    if(Number(range.value)===next)return;
    range.value=String(next);changed=true;range.dispatchEvent(new Event("input",{bubbles:true}));
   };
@@ -160,13 +161,15 @@ export function mountCanvasControls({read,write,textHost,scaleHost}){
  const styles=el("section",{id:"canvas-format-panel",className:"canvas-control-panel",ariaLabel:"Text formatting"});
  const formatButtons=["bold","italic","underline"].map(k=>{const b=iconButton(k,k[0].toUpperCase()+k.slice(1));b.onclick=()=>{write("fields",k,!read().fields[k]);sync();};styles.append(b);return b;});
  const vertical=el("section",{id:"canvas-scale-panel",className:"canvas-control-panel",ariaLabel:"Scale"}),weightPanel=el("section",{id:"canvas-weight-panel",className:"canvas-control-panel",ariaLabel:"Weight"});
- function precisionSlider(label,min,max,step,editor,host=vertical){
+ function precisionSlider(label,min,max,step,editor,host){
   const input=el("input",{type:"range",min:String(min),max:String(max),step:String(step),ariaLabel:label});
   input.setAttribute("aria-orientation","horizontal");host.append(el("div",{className:"canvas-vertical-control"},el("span",{textContent:label}),editor,input));return {editor,input};
  }
- const scaleNumber=el("input",{type:"number",min:".25",max:"3",step:".01",ariaLabel:"Scale value"});
+ const scaleInput=el("input",{type:"range",min:".25",max:"3",step:".01",ariaLabel:"Scale"});
+ scaleInput.dataset.snapScale="";scaleInput.dataset.studioTooltipDisabled="";scaleInput.setAttribute("aria-orientation","horizontal");
+ const scaleTick=el("span",{className:"canvas-scale-tick",ariaHidden:"true"});vertical.append(scaleTick,scaleInput);
  const weightSelect=el("select",{ariaLabel:"Font weight"});for(const value of FONT_WEIGHTS)weightSelect.append(el("option",{value:String(value),textContent:String(value)}));
- const scale=precisionSlider("Scale",.25,3,.01,scaleNumber),weight=precisionSlider("Weight",0,FONT_WEIGHTS.length-1,1,weightSelect,weightPanel);
+ const weight=precisionSlider("Weight",0,FONT_WEIGHTS.length-1,1,weightSelect,weightPanel);
  const bottomPicker=el("input",{type:"color",hidden:true,tabIndex:-1});bottomPicker.setAttribute("aria-hidden","true");
  const bottomTrigger=el("button",{type:"button",className:"canvas-picker-trigger",ariaLabel:"Choose canvas tint color",title:"Tint and color"});
  const bottomSwatch=el("div",{title:"Tint and color",className:"canvas-tint-swatch"},el("span"),bottomPicker,bottomTrigger);
@@ -175,7 +178,7 @@ export function mountCanvasControls({read,write,textHost,scaleHost}){
  const tintPopover=mountColorPopover({trigger:bottomTrigger,label:"Tint and color",signal:lifetime.signal,read:()=>{const t=read().tint;return {kind:"tint",first:t.hex,...t};},write:patch=>{for(const [k,v] of Object.entries(patch))write("tint",k==="first"?"hex":k,v);if(!Object.hasOwn(patch,"enabled"))write("tint","enabled",true);sync();}});
  // Keep the live inputs and their handlers; only change their layout ownership.
  toolbar.append(styles);
- scaleHost.append(vertical);const syncGrid=mountGridChoices(scaleHost,()=>read().fields.grid,n=>write("fields","grid",n));textHost.append(weightPanel,familyField);
+ scaleHost.append(vertical);bindCanvasRanges(scaleHost);const syncGrid=mountGridChoices(scaleHost,()=>read().fields.grid,n=>write("fields","grid",n));textHost.append(weightPanel,familyField);
  const mobileDetails=el("div",{className:"canvas-mobile-details"}),sizeField=el("label",{className:"canvas-inspector-field"},el("span",{textContent:"Font size (px)"}));
  sizeField.append(size);mobileDetails.append(sizeField);
  textHost.prepend(toolbar,mobileDetails);
@@ -186,14 +189,13 @@ export function mountCanvasControls({read,write,textHost,scaleHost}){
   if(document.activeElement!==size)size.value=f.size;
   syncGrid();
   formatButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(Boolean(f[["bold","italic","underline"][i]]))));
-  scale.input.value=f.scale;if(document.activeElement!==scale.editor)scale.editor.value=Number(f.scale).toFixed(2);
+  scaleInput.value=f.scale;scaleInput.setAttribute("aria-valuetext",Number(f.scale).toFixed(2)+"x");
   const wi=FONT_WEIGHTS.indexOf(Number(f.weight));weight.input.value=wi<0?6:wi;weight.editor.value=String(f.weight);tintPopover.refresh();
  }
  bottomPicker.oninput=()=>{const rgb=parseHex(bottomPicker.value);if(rgb){write("tint","hex",hex(rgb));write("tint","enabled",true);if(read().tint.alpha===0)write("tint","alpha",1);sync();}};
  family.onchange=()=>{write("fields","font",family.value);sync();};
  size.oninput=size.onchange=()=>{if(size.value!==""&&Number.isFinite(size.valueAsNumber))write("fields","size",clamp(size.valueAsNumber,8,240));};size.onblur=()=>{size.value=read().fields.size;};
- scale.input.oninput=()=>{write("fields","scale",Number(scale.input.value));sync();};
- scale.editor.onchange=()=>{if(scale.editor.value!==""&&Number.isFinite(scale.editor.valueAsNumber))write("fields","scale",clamp(scale.editor.valueAsNumber,.25,3));scale.editor.value=Number(read().fields.scale).toFixed(2);sync();};
+ scaleInput.oninput=()=>{write("fields","scale",Number(scaleInput.value));sync();};
  weight.input.oninput=()=>{write("fields","weight",String(FONT_WEIGHTS[Number(weight.input.value)]));sync();};
  weight.editor.onchange=()=>{if(FONT_WEIGHTS.includes(Number(weight.editor.value)))write("fields","weight",weight.editor.value);sync();};
  sync();sync.dispose=()=>{lifetime.abort();tintPopover.dispose();};return sync;

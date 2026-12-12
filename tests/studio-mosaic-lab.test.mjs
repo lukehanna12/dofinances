@@ -357,7 +357,9 @@ test("Inspector reset resets all owned settings without changing other views",as
  assert.deepEqual(m.material,d.material);assert.equal(m.fields.gain,d.fields.gain);
  assert.equal(m.fields.text,"Keep this");assert.equal(m.fields.font,"Arial");assert.equal(m.fields.scale,2);assert.equal(m.tint.hex,"#ff0000");
  resetInspectorModel(m,"text");assert.deepEqual(m.shape,d.shape);assert.equal(m.fields.font,d.fields.font);assert.equal(m.fields.text,"Keep this");assert.equal(m.fields.scale,2);
- resetInspectorModel(m,"tint");assert.deepEqual(m.glass,d.glass);assert.equal(m.fields.scale,d.fields.scale);assert.equal(m.fields.grid,d.fields.grid);assert.equal(m.tint.hex,"#ff0000");
+ resetInspectorModel(m,"tint");assert.equal(m.glass.style,d.glass.style);assert.equal(m.fields.scale,2);assert.equal(m.fields.grid,3);assert.equal(m.tint.hex,"#ff0000");
  resetInspectorModel(m,"tint",{includeTint:true});assert.deepEqual(m.tint,d.tint);
  m.control="other";resetInspectorModel(m,"controls");assert.equal(m.control,d.control);
 });
+
+test("Canvas perimeter scale snaps only near native size",async()=>{const {snapCanvasScale}=await import("../studio/previews/canvas-controls.js");for(const n of [.95,.99,1,1.01,1.05])assert.equal(snapCanvasScale(n),1);for(const n of [.25,.94,1.06,3])assert.equal(snapCanvasScale(n),n);});

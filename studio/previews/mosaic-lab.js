@@ -2,7 +2,7 @@
 // specimen, never a landing-page target, timing state or shared preference.
 import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
-import {mountCanvasControls,mountGridChoices,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES,TYPOGRAPHY_GLYPH,CANVAS_ICON_STROKE} from "./canvas-controls.js";
+import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES,TYPOGRAPHY_GLYPH,CANVAS_ICON_STROKE} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 import {CONTROL_CHOICES,normalizeControl} from "./canvas-control-preview.js";
 import {CANVAS_STYLES,CANVAS_SHAPES,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
@@ -27,8 +27,7 @@ export function resetInspectorModel(model,section,{includeTint=false}={}){
  const defaults=freshSpecimen();
  switch(section){
   case "tint":
-   model.glass=defaults.glass;
-   for(const key of ["scale","grid"])model.fields[key]=defaults.fields[key];
+   model.glass.style=defaults.glass.style;
    if(includeTint)model.tint=defaults.tint;
    break;
   case "text":
@@ -450,8 +449,8 @@ export function mountCanvasLab(){
  const glyphs={
   clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
   clear:'<rect x="4" y="4" width="16" height="16" rx="5"/>',
-  regular:'<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M7 15h10M7 12h10M7 9h10"/>',
-  identity:'<rect x="4" y="4" width="16" height="16" rx="3" stroke-dasharray="3 3"/><path d="m5 19 14-14"/>',
+  regular:'<rect x="4" y="4" width="16" height="16" rx="5" fill="#fff" fill-opacity=".2"/>',
+  identity:'<rect x="4" y="4" width="16" height="16" rx="5" stroke-dasharray="3 3"/>',
   widget:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
   dock:'<rect x="2" y="7" width="20" height="10" rx="4"/><path d="M7 10v4m5-4v4m5-4v4"/>',
   window:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6 6.5h.5m2 0h.5"/>',
@@ -473,16 +472,16 @@ export function mountCanvasLab(){
  });
  for(let i=0;i<materialChoices.length;i+=4)materialRows.append(el("div",{className:"canvas-choice-row canvas-material-row"},...materialChoices.slice(i,i+4)));
  glassPanel.append(el("span",{className:"canvas-choice-heading",textContent:"Material"}),materialRows);
- const toggleRow=el("div",{className:"canvas-style-toggles"});
- for(const [label,key,options] of [["Appearance","scheme",[["Dark","dark","dark"],["Light","light","light"]]],["Activity","active",[["Active",true,"active"],["Inactive",false,"inactive"]]]]){
-  const segments=el("div",{className:"canvas-glass-segments canvas-grid-segments",role:"group",ariaLabel:label});
+ const toggleRow=el("div",{id:"canvas-material-toggles",role:"group",ariaLabel:"Material state"});
+ if(!popped)for(const [label,key,options] of [["Appearance","scheme",[["Dark","dark","dark"],["Light","light","light"]]],["Activity","active",[["Active",true,"active"],["Inactive",false,"inactive"]]]]){
+  const segments=el("div",{className:"canvas-glass-segments canvas-grid-segments",role:"group",ariaLabel:label,ariaOrientation:"vertical"});
   for(const [name,value,icon] of options){
    const b=choice(name,glyphs[icon],false);b.dataset.glassChoice=key;b.dataset.glassValue=String(value);
    b.onclick=()=>{model.glass[key]=value;sync();commit();};glassButtons.push({b,key,value});segments.append(b);
   }
-  toggleRow.append(el("div",{className:"canvas-glass-row"},el("span",{textContent:label}),segments));
+  toggleRow.append(segments);
  }
- glassPanel.append(toggleRow);glass.append(glassPanel);
+ glass.append(glassPanel);
  painters.push(()=>{for(const {b,key,value} of glassButtons){b.setAttribute("aria-pressed",String(model.glass[key]===value));b.disabled=key!=="style"&&model.glass.style==="clock";}});
  const text=group("text","Shape");
  const shapeRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Shape"});
@@ -497,7 +496,7 @@ export function mountCanvasLab(){
  });
  for(let i=0;i<shapeButtons.length;i+=4)shapeRows.append(el("div",{className:"canvas-choice-row canvas-shape-row"},...shapeButtons.slice(i,i+4)));
  text.append(shapeRows);
- const scaleHost=el("div",{className:"canvas-style-scale"});scaleHost.dataset.canvasPersistent="";glass.append(scaleHost);
+ const scaleHost=el("div",{className:"canvas-style-scale"});
  const divider=el("hr",{className:"canvas-shape-divider"});text.append(divider);
  const textSpecific=el("div",{id:"canvas-text-specific"}),shapeSpecific=el("div",{id:"canvas-shape-specific"});
  text.append(textSpecific,shapeSpecific);
@@ -506,8 +505,6 @@ export function mountCanvasLab(){
   slider(shapeSpecific,label,key,min,max,1,"","shape");shapeControls.push({key,row:shapeSpecific.lastElementChild});
  }
  if(popped){
-  slider(scaleHost,"Scale","scale",.25,3,.01,"","fields");
-  painters.push(mountGridChoices(scaleHost,()=>model.fields.grid,n=>{model.fields.grid=n;commit();}));
   slider(textSpecific,"Font size (px)","size",8,240,1,"","fields");
   textField(textSpecific,"Bold","bold","checkbox");textField(textSpecific,"Italic","italic","checkbox");textField(textSpecific,"Underline","underline","checkbox");
   textField(textSpecific,"Weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
@@ -570,7 +567,7 @@ export function mountCanvasLab(){
  }
  bindCanvasRanges(drawer);sync();setOpen(initiallyOpen);activate("text",false);apply();
  panel.dataset.mounted="true";
- const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,backdropHost,showBackdrop:()=>activate("backdrop"),returnFromBackdrop,readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},readTransform:()=>({scale:model.fields.scale,stretchX:model.fields.stretchX,stretchY:model.fields.stretchY,rotation:model.fields.rotation}),writeTransform:value=>{for(const key of ["scale","stretchX","stretchY","rotation"])model.fields[key]=value[key];sync();commit();},resetScale:()=>{Object.assign(model.fields,{scale:1,stretchX:1,stretchY:1,rotation:0});sync();commit();}}):null;
+ const disposeStudy=!popped?mountCanvasStudy({toggle,resetButton:reset,backdropHost,scaleHost,materialToggles:toggleRow,showBackdrop:()=>activate("backdrop"),returnFromBackdrop,readText:()=>model.fields.text,writeText:value=>{model.fields.text=value;commit();},readScale:()=>model.fields.scale,writeScale:value=>{model.fields.scale=value;sync();commit();},readTransform:()=>({scale:model.fields.scale,stretchX:model.fields.stretchX,stretchY:model.fields.stretchY,rotation:model.fields.rotation}),writeTransform:value=>{for(const key of ["scale","stretchX","stretchY","rotation"])model.fields[key]=value[key];sync();commit();},resetScale:()=>{Object.assign(model.fields,{scale:1,stretchX:1,stretchY:1,rotation:0});sync();commit();}}):null;
  const paginationObserver=new ResizeObserver(schedulePagination);paginationObserver.observe(drawer);
  window.addEventListener("resize",()=>{if(inspectorMotion)finishInspectorMotion();else schedulePagination();},{passive:true,signal});
  window.addEventListener("dofinances:canvas-panel-moved",schedulePagination,{signal});

@@ -480,6 +480,12 @@ try{
 
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');
     await until('document.querySelector(".canvas-style-scale .canvas-grid-segments button")?.getClientRects().length>0',"Style scale and layout visible");
+    const perimeter=await evalJS('(()=>{const t=document.getElementById("canvas-material-toggles"),r=document.getElementById("canvas-header-reset").getBoundingClientRect(),p=[...t.children],a=p[0].getBoundingClientRect(),b=p[1].getBoundingClientRect(),s=document.querySelector("#canvas-scale-panel input"),regular=document.querySelector("[data-glass-value=regular] svg rect"),identity=document.querySelector("[data-glass-value=identity] svg"),clear=document.querySelector("[data-glass-value=clear] svg rect");return {panels:p.length,vertical:p.every(n=>getComputedStyle(n).flexDirection==="column"&&n.children.length===2),aligned:Math.abs(a.x+a.width/2-r.x-r.width/2)<1&&Math.abs(b.x+b.width/2-r.x-r.width/2)<1&&a.top>r.bottom&&b.top>a.bottom,external:!t.closest("#studio-mosaic-drawer")&&!s.closest("#studio-mosaic-drawer"),noEntry:!document.querySelector("input[aria-label=\\\"Scale value\\\"]"),noTip:s.hasAttribute("data-studio-tooltip-disabled")&&!s.title,regular:regular.getAttribute("fill")==="#fff"&&+regular.getAttribute("fill-opacity")===.2,identity:identity.children.length===1&&identity.firstElementChild.hasAttribute("stroke-dasharray")&&identity.firstElementChild.getAttribute("rx")===clear.getAttribute("rx")}})()');
+    assert.deepEqual(perimeter,{panels:2,vertical:true,aligned:true,external:true,noEntry:true,noTip:true,regular:true,identity:true});
+    const scalePoint=await evalJS('(()=>{const r=document.querySelector("#canvas-scale-panel input").getBoundingClientRect();return {x:r.left+9+(r.width-18)*(.99-.25)/2.75,y:r.y+r.height/2}})()');
+    await click(scalePoint);
+    await until('Number(document.querySelector("#canvas-scale-panel input").value)===1',"Scale pointer snaps at the single native-size tick");
+
     // Grid values are self-labeling; no delegated hover/focus tooltip.
     for(const n of [1,2,3]){
       const selector='.canvas-grid-segments button[data-grid="'+n+'"]';
@@ -624,7 +630,7 @@ try{
     await evalJS('(()=>{for(const n of document.querySelectorAll("#studio-preview-sidebar nav a[href^=\\\"/\\\"]"))n.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}));})()');
     await pause(200);
     assert.ok(await evalJS('!document.getElementById("studio-tooltip").hasAttribute("data-visible")'),"Sidebar navigation has no tooltip");
-    assert.ok(await evalJS('(()=>{const f=document.querySelector("select[aria-label=\\\"Font family\\\"]"),s=document.getElementById("canvas-scale-panel"),l=document.querySelector("[aria-label=\\\"Specimen layout\\\"]"),row=s.parentElement;return f.closest("label")===document.getElementById("canvas-weight-panel").nextElementSibling&&row.classList.contains("canvas-style-scale")&&row.parentElement.closest("[data-section=tint]")&&l===s.nextElementSibling&&[...l.querySelectorAll("button")].every(b=>b.textContent===""&&b.querySelectorAll("svg rect").length===Number(b.dataset.grid)**2&&[...b.querySelectorAll("rect")].every(r=>+r.getAttribute("rx")>0&&r.getAttribute("width")===r.getAttribute("height")));})()'),"Scale and label-free filled layout icons share Style; typography ends with Weight and Font family");
+    assert.ok(await evalJS('(()=>{const f=document.querySelector("select[aria-label=\\\"Font family\\\"]"),s=document.getElementById("canvas-scale-panel"),l=document.querySelector("[aria-label=\\\"Specimen layout\\\"]"),row=s.parentElement;return f.closest("label")===document.getElementById("canvas-weight-panel").nextElementSibling&&row.classList.contains("canvas-style-scale")&&row.parentElement.id==="canvas-view-tools"&&!s.querySelector("input[type=number]")&&s.querySelectorAll(".canvas-scale-tick").length===1&&l===s.nextElementSibling&&[...l.querySelectorAll("button")].every(b=>b.textContent===""&&b.querySelectorAll("svg rect").length===Number(b.dataset.grid)**2&&[...b.querySelectorAll("rect")].every(r=>+r.getAttribute("rx")>0&&r.getAttribute("width")===r.getAttribute("height")));})()'),"Scale and label-free filled layout icons share the perimeter; typography ends with Weight and Font family");
 
     await until('window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("specimen")',"Canvas direct library glass");
     // Verify the actual persistent renderer receives every captured material
@@ -847,8 +853,8 @@ try{
         assert.ok(!polish.bad.length&&polish.top<1&&polish.bottom<1&&polish.panels.length===2&&polish.panels.every(p=>p.spread<.5&&p.center<.5)&&polish.railOverflow<=1&&Math.abs(polish.refresh-1.9)<.001&&Math.abs(polish.openerStroke-1.75)<.001,JSON.stringify({key,width,height,polish}));
         const pages=await evalJS('Number(document.querySelector("#studio-mosaic-drawer").dataset.controlPages)');
         if(key==="tint"){
-          const glass=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel");return {pages:Number(d.dataset.controlPages),count:p.querySelectorAll("[data-glass-choice]").length,visible:[...p.querySelectorAll("button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden,groups:p.querySelectorAll("[role=group]").length,duplicateTint:p.querySelectorAll("input").length}})()');
-          assert.ok(glass.count===12&&glass.groups===3&&glass.duplicateTint===0,JSON.stringify({width,height,glass}));
+          const glass=await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),p=document.getElementById("canvas-theme-panel");return {pages:Number(d.dataset.controlPages),count:p.querySelectorAll("[data-glass-choice=style]").length,visible:[...p.querySelectorAll("button")].every(n=>n.getClientRects().length>0),pager:document.querySelector(".canvas-control-pages").hidden,groups:p.querySelectorAll("[role=group]").length,duplicateTint:p.querySelectorAll("input").length}})()');
+          assert.ok(glass.count===8&&glass.groups===1&&glass.duplicateTint===0,JSON.stringify({width,height,glass}));
         }
         const reached=new Set();
         const total=await evalJS('document.querySelectorAll("#studio-mosaic-lab [data-canvas-page-item]").length');
@@ -936,7 +942,7 @@ try{
     await evalJS('document.querySelector(\'button[aria-label="Reset backdrop"]\').click()');
     await until('document.body.dataset.canvasBackdrop==="gradient"',"Reset backdrop");
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
-    await evalJS('(()=>{const e=document.querySelector(\'input[aria-label="Scale value"]\'),w=document.querySelector(\'select[aria-label="Font weight"]\');e.value="1.25";e.dispatchEvent(new Event("change"));w.value="400";w.dispatchEvent(new Event("change"));})()');
+    await evalJS('(()=>{const e=document.querySelector(\'#canvas-scale-panel input[type=range]\'),w=document.querySelector(\'select[aria-label="Font weight"]\');e.value="1.25";e.dispatchEvent(new Event("input"));w.value="400";w.dispatchEvent(new Event("change"));})()');
     await until('getComputedStyle(document.querySelector("[data-canvas-specimen]")).fontWeight==="400"&&document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value==="1.25"',"Precise scale and weight controls");
     await evalJS('document.querySelector(".mosaic-reset-all").click();document.querySelector(".canvas-inspector-collapse").click()');
     await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -998,7 +1004,7 @@ try{
     await dragCanvasRange('.mosaic-simple-page[data-section=optics] input[aria-label=Refraction]','document.querySelector("[data-canvas-specimen]").__studioMosaic.material.refractionStrength>2');
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=tint]").click()');await pause(80);
     await dragCanvasRange('#canvas-scale-panel input[aria-label=Scale]','Number(document.querySelector("#canvas-scale-panel input[aria-label=Scale]").value)>2');
-    assert.ok(await evalJS('Array.from(document.querySelectorAll(".canvas-style-scale [data-grid]")).some(n=>n.dataset.grid==="3")'),"Mobile grid remains accessible in typography");
+    assert.ok(await evalJS('Array.from(document.querySelectorAll(".canvas-style-scale [data-grid]")).some(n=>n.dataset.grid==="3")'),"Mobile layout remains accessible outside the inspector");
     await evalJS('document.querySelector(".mosaic-reset-all").click()');
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:false});
     console.log("PASS: real touch slider drags, inspector typography layout and all six backdrop choices preserve geometry at three widths");

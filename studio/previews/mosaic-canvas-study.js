@@ -54,7 +54,7 @@ export function limitCanvasView(view,stage){
  return {zoom:clamp(view.zoom,VIEW_MIN,VIEW_MAX),x:clamp(view.x,-stage.width/2,stage.width/2),y:clamp(view.y,-stage.height/2,stage.height/2)};
 }
 const make=(tag,props={})=>Object.assign(document.createElement(tag),props);
-export function mountCanvasStudy({toggle,resetButton,backdropHost,resetScale,showBackdrop,returnFromBackdrop,readText,writeText,readScale,writeScale,readTransform,writeTransform}={}){
+export function mountCanvasStudy({toggle,resetButton,backdropHost,scaleHost,materialToggles,resetScale,showBackdrop,returnFromBackdrop,readText,writeText,readScale,writeScale,readTransform,writeTransform}={}){
  if(document.getElementById("mosaic-canvas-study"))return;
  const defaults={backdrop:"gradient",color:"#61758c",wallpaper:CANVAS_WALLPAPERS[0].url,gradientFirst:"#000000",gradientSecond:"#ffffff",gradientRainbow:false,stepsColor:"#ffffff",stepsRainbow:false,checkerFirst:"#eeeeee",checkerSecond:"#202020"};
  let saved={};try{saved=JSON.parse(sessionStorage.getItem(KEY)||"{}")||{};}catch{}
@@ -153,7 +153,7 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,resetScale,sho
    if(e.detail===0||reducedMotion.matches||!glyph)return;
    glyph.style.transform="rotate("+(turn-=360)+"deg)";
   },{signal});
- }document.body.append(surface,tools);
+ }document.body.append(surface,tools);if(scaleHost)tools.append(scaleHost);if(materialToggles)document.body.append(materialToggles);
  const bottomTint=document.getElementById("canvas-bottom-tint");
  const box=make("div",{className:"canvas-object-box"});box.hidden=true;
  ["nw","n","ne","e","se","s","sw","w"].forEach(c=>{const n=make("span",{className:"canvas-corner-thumb"});n.dataset.corner=c;box.append(n);});
@@ -281,7 +281,9 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,resetScale,sho
    const tintRight=inspector?(mobile?inspector.right:inspector.left-12):innerWidth-8;
    bottomTint.style.bottom=(innerHeight-tintBottom)+"px";
    bottomTint.style.right=(innerWidth-tintRight)+"px";
+   tools.style.setProperty("--canvas-tools-available",Math.max(0,tintRight-bottomTint.offsetWidth-16)+"px");
   }
+  if(materialToggles&&resetButton){const r=resetButton.getBoundingClientRect();materialToggles.style.left=(r.x+r.width/2)+"px";materialToggles.style.top=(r.bottom+8)+"px";}
   const footerTop=Math.min(tools.getBoundingClientRect().top,!mobile&&!expanded&&inspector?inspector.top:Infinity);
   document.body.style.setProperty("--canvas-footer-height","0px");
   const outer=canvasStageBounds({width:innerWidth,height:innerHeight,headerBottom:headerRect.bottom,footerTop,railRight:railRect.right,inspector:mobile||expanded?inspector:null,mobile});
@@ -297,7 +299,7 @@ export function mountCanvasStudy({toggle,resetButton,backdropHost,resetScale,sho
  window.addEventListener("resize",()=>{positionSpecimen();if(cfg.backdrop==="checker")sync();},{passive:true,signal});positionSpecimen();
  return ()=>{
   lifetime.abort();controlPreview?.dispose();for(const p of pickers)p.dispose();observer.disconnect();attributes.disconnect();specimenObserver.disconnect();if(frame)cancelAnimationFrame(frame);
-  revision++;image.onload=null;for(const node of [image,root,surface,tools,bottomTint].filter(Boolean))node.remove();
+  revision++;image.onload=null;for(const node of [image,root,surface,tools,bottomTint,materialToggles].filter(Boolean))node.remove();
   for(const key of ["--studio-nav-center","--canvas-header-bottom","--canvas-footer-height","--canvas-stage-width","--canvas-stage-height","--canvas-live-center","--canvas-specimen-x","--canvas-specimen-y","--canvas-view-zoom"])document.body.style.removeProperty(key);
   delete document.body.dataset.canvasBackdrop;
  };
