@@ -1235,3 +1235,9 @@ body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments{
 /* Compensate the eight-pixel clearance to the color panel so the middle
    pair is centered between the actual panel edges. */
 body[data-studio-canvas=true] #canvas-view-tools .canvas-style-scale{padding-left:8px;box-sizing:border-box}
+
+/* Reserve the same bottom stage clearance as the collapsed 39px inspector.
+   The split toolbar must not change the desktop stage height on opening. */
+@media(min-width:841px),(min-width:600px) and (max-height:450px){
+ body[data-studio-canvas=true] #canvas-view-tools{min-height:40px;box-sizing:border-box}
+}
