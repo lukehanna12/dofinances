@@ -6,11 +6,15 @@ import {cpSync,mkdirSync,readFileSync,writeFileSync,existsSync,lstatSync,readdir
 import {join,resolve,dirname} from "node:path";
 import {createHash} from "node:crypto";
 import {fileURLToPath,pathToFileURL} from "node:url";
+import {applyDetailClipExperiment,applyDetailOcclusionExperiment} from "./apex-lp26/detail-clip-experiment.mjs";
 import {specializeApexLink,optimizeApexHost} from "./apex-lp26/optimize-host.mjs";
 import {verifyInstalledLP26} from "./verify-lp26-dependency.mjs";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-export async function packageApexLP26(output,{releaseCandidate=false,routePreload=false,routeFrameGate=false,stableFrameSkip=false,routeBindCache=false}={}){
+export async function packageApexLP26(output,{releaseCandidate=false,routePreload=false,routeFrameGate=false,stableFrameSkip=false,routeBindCache=false,detailClip=false,detailOcclusion=false}={}){
  assert.ok((!routePreload&&!routeFrameGate&&!stableFrameSkip&&!routeBindCache)||releaseCandidate,"Route preload and frame gate are release-candidate experiments");
+ assert.ok(!detailClip||releaseCandidate,"Detail clipping is an explicit release-candidate experiment");
+ assert.ok(!detailOcclusion||detailClip,"Artwork occlusion requires the qualified experimental clipping host");
+ assert.ok(!detailClip||!routePreload&&!routeFrameGate&&!stableFrameSkip&&!routeBindCache,"Do not mix unqualified host experiments");
  const dest=resolve(output),dash=join(dest,"assets/home-dashboard");
  // Never follow a symlink while mutating an independently qualified tree.
  // Walk the complete apex artifact before the first write; fail closed.
@@ -59,7 +63,8 @@ export async function packageApexLP26(output,{releaseCandidate=false,routePreloa
    paths[name]="apex-lp26-"+name+"."+hash+".js";writeFileSync(join(dash,paths[name]),bytes);
    for(const nativeF16 of [true,false]){
      const base=(nativeF16?"enable f16;\n":"")+host.replaceAll("__ORACLE_HALF_BODY__",nativeF16?"return vec3<f32>(vec3<f16>(v));":"return v;");
-     const linked=specializeApexLink(linkThemesLP26(base,kernels.air,kernels.appearance,clock,false,true,name!=="general",windows),name);
+     let linked=specializeApexLink(linkThemesLP26(base,kernels.air,kernels.appearance,clock,false,true,name!=="general",windows),name);
+     if(detailOcclusion&&name==="rgb-direct")linked=applyDetailOcclusionExperiment(linked);
      const sha=createHash("sha256").update(linked).digest("hex"),key=name+":"+(nativeF16?"f16":"f32");
      const file="apex-lp26-"+name+"."+sha.slice(0,16)+".wgsl";writeFileSync(join(dash,file),linked);
      prelinked[key]={file,sourceSHA256:createHash("sha256").update(base).digest("hex"),linkedSHA256:sha};
@@ -140,6 +145,7 @@ export async function packageApexLP26(output,{releaseCandidate=false,routePreloa
    replace("for(const view of artworkAtlas.trimDetails(usedDetails)){detailGroups.delete(view);routeCompositeDetailGroups.delete(view);}","for(const view of artworkAtlas.trimDetails(usedDetails)){detailGroups.delete(view);routeCompositeDetailGroups.delete(view);for(const s of routeLayerSources.values()){s.underlayGroups.delete(view);s.displayGroups.delete(view);}}");
    writeFileSync(path,source);
  }
+ if(detailClip){const path=join(dash,"dashboard-gpu-renderer.js");writeFileSync(path,applyDetailClipExperiment(readFileSync(path,"utf8")));}
  return receipt;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await packageApexLP26(process.argv[2],{releaseCandidate:process.env.APEX_LP26_RELEASE_CANDIDATE==="1",routePreload:process.env.APEX_LP26_ROUTE_PRELOAD==="1",routeFrameGate:process.env.APEX_LP26_ROUTE_FRAME_GATE==="1",stableFrameSkip:process.env.APEX_LP26_STABLE_FRAME_SKIP==="1",routeBindCache:process.env.APEX_LP26_ROUTE_BIND_CACHE==="1"})));
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await packageApexLP26(process.argv[2],{releaseCandidate:process.env.APEX_LP26_RELEASE_CANDIDATE==="1",routePreload:process.env.APEX_LP26_ROUTE_PRELOAD==="1",routeFrameGate:process.env.APEX_LP26_ROUTE_FRAME_GATE==="1",stableFrameSkip:process.env.APEX_LP26_STABLE_FRAME_SKIP==="1",routeBindCache:process.env.APEX_LP26_ROUTE_BIND_CACHE==="1",detailClip:process.env.APEX_LP26_DETAIL_CLIP==="1",detailOcclusion:process.env.APEX_LP26_DETAIL_OCCLUSION==="1"})));

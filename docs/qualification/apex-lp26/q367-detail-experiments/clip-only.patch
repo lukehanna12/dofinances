@@ -1,0 +1,109 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -644,7 +644,7 @@
+   }
+   async function createApexGeneralProofPair(continuous){
+     const q=new URLSearchParams(location.search);
+-    if(continuous||!q.has("apex-general-reference")||!["apex-joint-emission-proof","apex-retain-proof","apex-card-proof"].some(k=>q.has(k)))return [null,null];
++    if(continuous||!q.has("apex-general-reference")||!["apex-joint-emission-proof","apex-retain-proof","apex-card-proof","apex-detail-clip-proof"].some(k=>q.has(k)))return [null,null];
+     const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"general");
+     const module=device.createShaderModule({label:"Independent general LP26 proof",code});
+     const pair=createGlassPipelinePair(device,module,format);
+@@ -1710,6 +1710,81 @@
+   const sourceDiagnostics=new URLSearchParams(location.search);
+   const fullStudioUnderlay=sourceDiagnostics.has("glass-source-proof")||sourceDiagnostics.get("studio-logo-clip")==="off";
+   const fullCloseUnderlay=sourceDiagnostics.get("glass-close-underlay")==="full"||sourceDiagnostics.has("glass-source-proof");
++  const detailClipProof=sourceDiagnostics.has("apex-detail-clip-proof");
++  let detailClipFailed=false,detailClipPending=false,detailClipFrames=0;
++  const detailClipReceipts=[];
++  // Exact source dependency for the single upper Clear back/close chip.
++  // Preserve the full texture lattice, draw ordering, mip arithmetic and
++  // sampling coordinates. Only omit lower fragments outside every possible
++  // bilinear/trilinear source footprint of the upper chip.
++  function apexDetailClip(panes){
++    if(continuous||OFFSCREEN_CI||fullCloseUnderlay||detailClipFailed||tileCount!==0||
++      !fixedProjectRoot()||routeActiveLayers.length!==1||authUniform[11]!==0||authUniform[19]!==0||
++      sourceWidth!==physicalWidth||sourceHeight!==physicalAuthHeight||dpr<1||dpr>4||
++      ![physicalWidth,physicalHeight].every(x=>x>0&&x<=8192))return null;
++    const upper=panes.map((node,i)=>({node,i})).filter(({i})=>routeLayerSlots[i]===routeActiveLayers[0]&&tileData[i*TILE_FLOATS+18]>0);
++    if(upper.length!==1||!(upper[0].node.hasAttribute("data-project-detail-back")||upper[0].node.dataset.publicProjectGlass==="expand-close"))return null;
++    const {i}=upper[0],p=i*TILE_FLOATS;
++    const t=tileData.subarray(p,p+TILE_FLOATS);
++    if(!Array.from(t).every(Number.isFinite)||t[5]!==-7||![4,5,6].includes(t[7])||
++       t[6]<0||t[6]>4.01||t[19]<0||t[19]>1||
++       t[2]<=0||t[3]<=0||t[2]>128*dpr||t[3]>128*dpr||
++       Math.abs(t[16])>2||Math.abs(t[17])>2||
++       materialData.subarray(i*MATERIAL_FLOATS,(i+1)*MATERIAL_FLOATS).some(v=>v!==0)||
++       regionData.subarray(i*REGION_FLOATS,(i+1)*REGION_FLOATS).some((v,j)=>j===19?v!==1:v!==0)||
++       iconData[i*GLASS_ICON_FLOATS+4]>0||iconData[i*GLASS_ICON_FLOATS+16]>0||
++       routeSourceEntries[i]?.length)return null;
++    // LP26 Clear: |normal| <= 1 per lane, |inner envelope| <= 60*dpr,
++    // outer amplitude zero for auth-pane. Interaction shift <= 1.65 +
++    // 1.07*2 px/lane. Half UV conversion and f32 arithmetic get an
++    // additional full 1/512 of the source extent plus 16 physical pixels.
++    // Distribution <= 1.5, blur word <= 4.01, bias 0: LOD <= log2(6.015)
++    // (conservatively include mip 4). Include both bilinear texels and
++    // every 2x2 ancestor. Extra 4 pixels preserve derivative quads.
++    const [x,y,w,h]=t,bloom=t[19]*t[19]*(3-2*t[19]);
++    const range=(origin,size,expansion,extent)=>{
++      const pad=60*dpr+16+extent/512,lo=origin-expansion-pad,hi=origin+size+expansion+pad;
++      let first=extent,last=0;
++      for(let level=0;level<=Math.min(4,Math.floor(Math.log2(Math.max(physicalWidth,physicalHeight))));level++){
++        const stride=2**level,dim=Math.max(1,Math.floor(extent/stride));
++        const clamp=n=>Math.max(0,Math.min(dim-1,n/extent*dim-.5));
++        first=Math.min(first,Math.floor(clamp(lo))*stride);
++        last=Math.max(last,Math.min(extent,(Math.min(dim-1,Math.floor(clamp(hi))+1)+1)*stride));
++      }
++      return [Math.max(0,Math.floor((first-4)/2)*2),Math.min(extent,Math.ceil((last+4)/2)*2)];
++    };
++    const [l,r]=range(x,w,w*.085*bloom*.5,physicalWidth),[top,b]=range(y,h,h*.065*bloom*.5,physicalHeight);
++    return r>l&&b>top?[l,top,r-l,b-top]:null;
++  }
++  function compareDetailClip(encoder,clip){
++    if(!detailClipProof||detailClipPending||detailClipFailed||detailClipReceipts.length>=24||!apexGeneralProofPipeline)return;
++    detailClipPending=true;
++    const w=physicalWidth,h=physicalAuthHeight,stride=Math.ceil(w*4/256)*256,length=stride*h;
++    const full=rgba16Texture(device,w,h),groups=[];
++    for(let level=1;level<full.mipLevelCount;level++)groups.push(device.createBindGroup({layout:mipPipeline.getBindGroupLayout(0),entries:[{binding:0,resource:full.createView({baseMipLevel:level-1,mipLevelCount:1})},{binding:1,resource:full.createView({baseMipLevel:level,mipLevelCount:1})}]}));
++    const target=()=>device.createTexture({size:[w,h,1],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
++    const a=target(),b=target(),read=device.createBuffer({size:2*length,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
++    const paint=(texture)=>{const p=encoder.beginRenderPass({colorAttachments:[{view:texture.createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawRoutePanes(p);p.end();};
++    const saved=[...routeLayerSources];
++    paint(a);
++    withGeneralRouteProof(()=>{
++      const p=encoder.beginRenderPass({label:"Independent complete detail lower attachment",colorAttachments:[{view:full.createView({baseMipLevel:0,mipLevelCount:1}),loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
++      p.setPipeline(compositeBackdropPipeline);p.setBindGroup(0,compositeBackdropGroup);p.draw(3);drawRoutePanes(p,true);p.end();
++      mipStudioLowerLayer(encoder,full,groups);
++      routeLayerSources.set(routeActiveLayers[0],{view:full.createView(),underlayGroups:new Map(),displayGroups:new Map()});
++      paint(b);
++    });
++    for(const [key,value] of saved)routeLayerSources.set(key,value);
++    for(const [i,t] of [a,b].entries())encoder.copyTextureToBuffer({texture:t},{buffer:read,offset:i*length,bytesPerRow:stride,rowsPerImage:h},[w,h,1]);
++    const frame=audit.frameCount;
++    queueMicrotask(async()=>{try{
++      await read.mapAsync(GPUMapMode.READ);const d=new Uint8Array(read.getMappedRange());let differences=0,nonzero=0;
++      for(let y=0;y<h;y++)for(let x=0;x<w*4;x++){const i=y*stride+x;differences+=d[i]!==d[i+length];nonzero+=d[i]!==0;}
++      detailClipReceipts.push({frame,bytes:w*h*4,differences,nonzero,clip,area:clip[2]*clip[3]/(w*h)});
++      if(differences||!nonzero)detailClipFailed=true;
++    }catch(e){detailClipFailed=true;detailClipReceipts.push({error:String(e)});}
++    finally{read.destroy();a.destroy();b.destroy();full.destroy();detailClipPending=false;audit.apexDetailClipProof={reference:"general",failed:detailClipFailed,receipts:[...detailClipReceipts]};if(detailClipFailed)requestRender();}});
++  }
+   function projectCloseClip(panes){
+     if(!continuous||fullCloseUnderlay||!fixedProjectRoot()||!audit.projectGlass||routeActiveLayers.length!==1||authUniform[19]!==0||
+       sourceWidth!==physicalWidth||sourceHeight!==physicalAuthHeight)return null;
+@@ -1736,12 +1811,14 @@
+       colorAttachments:[{view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),
+       loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
+     pass.setPipeline(compositeBackdropPipeline);pass.setBindGroup(0,compositeBackdropGroup);pass.draw(3);
+-    const clip=projectCloseClip(panes);
++    const detailClip=apexDetailClip(panes);
++    const clip=detailClip||projectCloseClip(panes);
+     if(clip)pass.setScissorRect(...clip);
+     audit.projectCloseClipFraction=clip?clip[2]*clip[3]/(compositeScene.width*compositeScene.height):1;
+     drawRoutePanes(pass,true);pass.end();mipComposite(encoder,compositeScene,compositeMips);
+     const source=view=>({view,underlayGroups:new Map(),displayGroups:new Map()});
+     routeLayerSources.set(routeActiveLayers[0],source(compositeSceneView));
++    if(detailClip){audit.apexDetailClipFrames=++detailClipFrames;compareDetailClip(encoder,detailClip);}
+     if(routeActiveLayers.length>1){
+       if(!secondRouteScene){
+         secondRouteScene=rgba16Texture(device,compositeScene.width,compositeScene.height);

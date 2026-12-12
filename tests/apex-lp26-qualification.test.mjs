@@ -74,3 +74,27 @@ test("Apex packager rejects symbolic links before mutating source files",async()
   assert.equal(readFileSync(join(owned,"sentinel"),"utf8"),"unchanged");
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("Detail optimizations require isolated opt-in packaging and reject mixed experiments",async()=>{
+ await assert.rejects(packageApexLP26("unused",{detailClip:true}),/explicit release-candidate experiment/);
+ await assert.rejects(packageApexLP26("unused",{releaseCandidate:true,detailOcclusion:true}),/requires the qualified experimental clipping host/);
+ await assert.rejects(packageApexLP26("unused",{releaseCandidate:true,detailClip:true,routePreload:true}),/Do not mix unqualified host experiments/);
+});
+test("Detail clipping and artwork occlusion reproduce the exact tested host and shader payloads",{skip:!existsSync(join(root,"node_modules/@lukehanna12/liquid-plexiglass-26/package.json"))},async()=>{
+ const dir=mkdtempSync(join(tmpdir(),"apex-detail-experiment-"));
+ try{
+  cpSync(new URL("../sites/_apex",import.meta.url),dir,{recursive:true});promoteLanding(dir);
+  for(const name of ["login","projects"]){mkdirSync(join(dir,name),{recursive:true});writeFileSync(join(dir,name,"index.html"),readFileSync(join(dir,"index.html"),"utf8"));}
+  writeFileSync(join(dir,"package.json"),'{"type":"module"}');
+  const app=readFileSync(join(dir,"app/assets/dashboard-gpu-renderer.js"));
+  await packageApexLP26(dir,{releaseCandidate:true,detailClip:true,detailOcclusion:true});
+  assert.deepEqual(readFileSync(join(dir,"app/assets/dashboard-gpu-renderer.js")),app);
+  const dash=join(dir,"assets/home-dashboard"),manifest=JSON.parse(readFileSync(join(dash,"apex-lp26-release.json"),"utf8"));
+  const hash=p=>createHash("sha256").update(readFileSync(p)).digest("hex");
+  assert.equal(hash(join(dash,"dashboard-gpu-renderer.js")),"dd77ce1815b9b26d6881f197d719401a7d74c07e474741c34307767d3557be14");
+  for(const [key,expected] of Object.entries({"rgb-direct:f16": "d8ce6fba627b47be7ed651544b18b93f31aba8f1ef600fd0c6e445e770bc3127", "rgb-direct:f32": "17b1ba368c5b17d35c7c4c8f677e29d35341c2adcbe2f34c29eaf9536c12a0f3"})){
+   assert.equal(manifest.prelinked[key].linkedSHA256,expected);
+   assert.equal(hash(join(dash,manifest.prelinked[key].file)),expected);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

@@ -959,6 +959,76 @@
     "uncompressedBytes": 23594
   },
   {
+    "file": "q367-detail-clip-inactive-phone-app-caviar.json.gz",
+    "sha256": "5e0ab502023266831b90e3fc1490fa84fe677e956883d5b7df94146ad2f91223",
+    "uncompressedSHA256": "f3e2e65ab683b6aa5b1b617032dc5393f7fe24d604d1dba75cc73d81123a3c55",
+    "bytes": 645,
+    "uncompressedBytes": 1388
+  },
+  {
+    "file": "q367-detail-clip-mips-desktop-perf.json.gz",
+    "sha256": "f91c523466423fd5fd282b766a6fc1257df56db77a18550b79597d17bbac175a",
+    "uncompressedSHA256": "12d40d335b0689ac6731e23be6005be778e67f93540c17a7ec5e2befa9562fc0",
+    "bytes": 95532,
+    "uncompressedBytes": 1162670
+  },
+  {
+    "file": "q367-detail-clip-mips-phone-perf.json.gz",
+    "sha256": "91b2754e7e92f2f5a16975b8a2d34424a6a9e4262d69869568bbdd4e191ca632",
+    "uncompressedSHA256": "d6c65b1fcc88d3a9c178301245531dfe551d08fa4fb808ed4650ca9b17af9e35",
+    "bytes": 100558,
+    "uncompressedBytes": 1229367
+  },
+  {
+    "file": "q367-detail-clip-mips-proof-desktop-protocol-monitor-pruner.json.gz",
+    "sha256": "8561f22ec668225c2c58bf313b459a255bfd4ad086e77181a0473e481296330c",
+    "uncompressedSHA256": "85600d186cbb56c87184921a53e0b0749cbd04cd4d4bcc086df31c35689047cc",
+    "bytes": 892,
+    "uncompressedBytes": 7221
+  },
+  {
+    "file": "q367-detail-clip-mips-proof-phone-app-caviar.json.gz",
+    "sha256": "4ed151c7806a56287c3651cac52121766d8c3db219c9a41690bb0b93a932e91f",
+    "uncompressedSHA256": "d59d4d1fb042e66fec9cf08736883e2bd13005f9555c3d1a06c3ce5f49f17fa3",
+    "bytes": 863,
+    "uncompressedBytes": 7183
+  },
+  {
+    "file": "q367-detail-clip-proof-phone-app-caviar.json.gz",
+    "sha256": "ce658a0bbc6ea386ded6a1339862dcc1cee686686a9b73933849758462955e77",
+    "uncompressedSHA256": "bb2d4f4ce9a622c4f76753f8e878788cfebbb37779a9bb4287f67c908681ae9f",
+    "bytes": 863,
+    "uncompressedBytes": 7182
+  },
+  {
+    "file": "q367-detail-occlude-desktop-perf.json.gz",
+    "sha256": "3f201ec672ee77aa7c9928862472e068c8346d4b8e8c8c657a8cd252bd0349c3",
+    "uncompressedSHA256": "89b0ee7cd565639bc3bea23e070dcceee1b0d7ed28fe28c80fe6e4fa1c99d183",
+    "bytes": 95673,
+    "uncompressedBytes": 1163711
+  },
+  {
+    "file": "q367-detail-occlude-phone-perf.json.gz",
+    "sha256": "e4737ca0c93c899a065caec1419451e66c3f7e09ac9706ec3f2ffbeee8a5e5e9",
+    "uncompressedSHA256": "a13db42bbf0f19cc53e919980047712e54face9ae78e3505f6411673f0b16084",
+    "bytes": 100153,
+    "uncompressedBytes": 1228562
+  },
+  {
+    "file": "q367-detail-occlude-proof-desktop-protocol-monitor-pruner.json.gz",
+    "sha256": "9eea5ce56f8aa650e90e6b1286d42dcf44f5f9475d3814d9ff767b922672e7da",
+    "uncompressedSHA256": "0a188789d574e0e6407b5c6588201cb5185632ff5c472c16e6cc037e4a66a168",
+    "bytes": 883,
+    "uncompressedBytes": 7221
+  },
+  {
+    "file": "q367-detail-occlude-proof-phone-app-caviar.json.gz",
+    "sha256": "e25973b0b782dda7c65d8eaee5dbb92e910bc0dda4b3ca4f58bb8bfcafb1b65b",
+    "uncompressedSHA256": "d358686ecd0f40a0104c6dbb298b41aa47de9e52087922fb8268d17d78264848",
+    "bytes": 864,
+    "uncompressedBytes": 7183
+  },
+  {
     "file": "q367-parallel-init-phone-startup.json.gz",
     "sha256": "464c6afa4838197bd5885c44069a08a99368670ecda64ce24421ade5a5d63d34",
     "uncompressedSHA256": "b98e2d43543b2bf4fc2431c82ea8e372f5a304084992eb6c72c18eafc82ae4d2",
