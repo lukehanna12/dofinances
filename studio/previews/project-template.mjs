@@ -301,8 +301,8 @@ body.public-home[data-studio-detail-route="project-template"][data-studio-topbar
 html:has(body[data-studio-detail-route="project-template"]),body[data-studio-detail-route="project-template"]{overscroll-behavior:none}
 body[data-studio-detail-route="project-template"] #public-route-content{overscroll-behavior:contain}
 body.public-home[data-studio-detail-route="project-template"][data-studio-topbar="custom"]:not([data-studio-canvas]) #global-menu::after{
-  content:"";position:absolute;left:0;right:0;top:calc(100% + 2px);height:2px;
-  background:#000;z-index:2;pointer-events:none;
+  content:"";position:absolute;left:0;right:0;top:100%;height:1px;
+  background:rgba(0,0,0,.5);z-index:2;pointer-events:none;
 }
 body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu :is(.global-menu-links,#public-menu-panel) .global-menu-control{
   font:500 14px/1.3 "Geist Variable",Arial,sans-serif;color:#fff;
