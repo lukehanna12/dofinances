@@ -16,7 +16,7 @@ export function projectTemplateTopbarTooltipDisabled(node){
  return document.body.dataset.studioDetailRoute==="project-template"&&Boolean(node.closest("#global-menu,#studio-custom-github-position"));
 }
 export function studioTooltipDisabled(node,route=document.body.dataset.studioDetailRoute){
- return Boolean(node.closest("[data-studio-tooltip-disabled],#cta6-mosaic .cta6-tile,.studio-utility-square,[data-home-project-link]"))||
+ return Boolean(node.closest("[data-studio-tooltip-disabled],#studio-preview-sidebar nav a[href^=\"/\"],#cta6-mosaic .cta6-tile,.studio-utility-square,[data-home-project-link]"))||
   (route==="project-template"&&Boolean(node.closest("#global-menu,#studio-custom-github-position,[data-project-detail-back],.project-detail-nav-button")));
 }
 function suppressNative(node){if(node.hasAttribute("title")){node.dataset.studioTooltip=node.title;node.removeAttribute("title");}}

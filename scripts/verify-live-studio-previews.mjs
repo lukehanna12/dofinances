@@ -545,7 +545,9 @@ try{
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .canvas-inspector-popout").getAttribute("aria-label")'),"Pop out inspector");
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .canvas-inspector-popout svg text").textContent'),"↗");
     assert.equal(await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=checker]").getAttribute("aria-label")'),"Grid");
-    assert.equal(await evalJS('document.querySelectorAll("#studio-preview-sidebar nav a[data-studio-tooltip-disabled]").length'),4);
+    await evalJS('(()=>{for(const n of document.querySelectorAll("#studio-preview-sidebar nav a[href^=\\\"/\\\"]"))n.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}));})()');
+    await pause(200);
+    assert.ok(await evalJS('!document.getElementById("studio-tooltip").hasAttribute("data-visible")'),"Sidebar navigation has no tooltip");
     assert.ok(await evalJS('(()=>{const f=document.querySelector("select[aria-label=\\\"Font family\\\"]"),s=document.getElementById("canvas-scale-panel"),l=document.querySelector("[aria-label=\\\"Specimen layout\\\"]");return f.closest("label")===s.nextElementSibling&&l.parentElement.firstElementChild.textContent==="Layout"&&f.closest("label")===s.parentElement.lastElementChild;})()'),"Typography ends with Scale, Weight, Font family");
 
     await until('window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("specimen")',"Canvas direct library glass");

@@ -23,7 +23,7 @@ test("delegated tooltip exclusions cover both landing square types and only Proj
   globalThis.MutationObserver=class{observe(){}};
   const {studioTooltipDisabled}=await import("../studio/previews/studio-tooltips.js");
   const node=selector=>({closest:s=>s.split(",").includes(selector)?{}:null});
-  for(const s of ["#cta6-mosaic .cta6-tile",".studio-utility-square","[data-home-project-link]","[data-studio-tooltip-disabled]"])assert.equal(studioTooltipDisabled(node(s),undefined),true,s);
+  for(const s of ["#cta6-mosaic .cta6-tile",".studio-utility-square","[data-home-project-link]","[data-studio-tooltip-disabled]",'#studio-preview-sidebar nav a[href^="/"]'])assert.equal(studioTooltipDisabled(node(s),undefined),true,s);
   for(const s of ["[data-project-detail-back]",".project-detail-nav-button","#global-menu","#studio-custom-github-position"]){
    assert.equal(studioTooltipDisabled(node(s),"project-template"),true,s);
    assert.equal(studioTooltipDisabled(node(s),"themes"),false,s);
