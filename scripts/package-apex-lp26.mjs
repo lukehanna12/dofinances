@@ -9,7 +9,7 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 import {specializeApexLink,optimizeApexHost} from "./apex-lp26/optimize-host.mjs";
 import {verifyInstalledLP26} from "./verify-lp26-dependency.mjs";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-export async function packageApexLP26(output){
+export async function packageApexLP26(output,{releaseCandidate=false}={}){
  const dest=resolve(output),dash=join(dest,"assets/home-dashboard");
  assert.ok(existsSync(join(dash,"studio-mosaic-glass.wgsl")),"Promote the real apex shell before installing LP26");
  assert.ok(!existsSync(join(dest,"themes.html"))&&!existsSync(join(dest,"landing-page.html")),"Never migrate Studio from apex packaging");
@@ -38,6 +38,8 @@ export async function packageApexLP26(output){
  variants["rgb-occlusion"]=variants["rgb-packed"];
  variants["rgb-joint-occlusion"]=variants["rgb-packed"];
  variants["rgb-split"]=variants["rgb-packed"];
+ const defaultKernelLiteral=releaseCandidate?'"rgb-hybrid-cache"':"'general'";
+ if(releaseCandidate)for(const name of Object.keys(variants))if(!["general","rgb-direct","rgb-hybrid-cache"].includes(name))delete variants[name];
  const paths={},prelinked={};
  cpSync(join(root,"studio/previews/themes-lp26-link.mjs"),join(dash,"themes-lp26-link.mjs"));
  const {linkThemesLP26}=await import(pathToFileURL(join(dash,"themes-lp26-link.mjs")));
@@ -64,11 +66,17 @@ export async function packageApexLP26(output){
  for(const file of ["index.html","login/index.html","projects/index.html"]){
    const path=join(dest,file),html=readFileSync(path,"utf8"),anchor="window.__dofGlassStartupSources=sources;";
    assert.equal(html.split(anchor).length,2,file);
-   const code=anchor+"\n      const variants="+JSON.stringify(prelinked)+";\n      window.__apexLP26Prelinked=deviceReady.then(({nativeF16})=>{const name=new URLSearchParams(location.search).get('apex-lp26-kernel')||'general',entry=variants[name+':'+(nativeF16?'f16':'f32')];if(!entry)throw Error('Unrecognized LP26 kernel');return fetch(base+entry.file,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('LP26 shader HTTP '+r.status);return r.text()});});window.__apexLP26Prelinked.catch(()=>{});";
+   const code=anchor+"\n      const variants="+JSON.stringify(prelinked)+";\n      window.__apexLP26Prelinked=deviceReady.then(({nativeF16})=>{const name=new URLSearchParams(location.search).get('apex-lp26-kernel')||"+defaultKernelLiteral+",entry=variants[name+':'+(nativeF16?'f16':'f32')];if(!entry)throw Error('Unrecognized LP26 kernel');return fetch(base+entry.file,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('LP26 shader HTTP '+r.status);return r.text()});});window.__apexLP26Prelinked.catch(()=>{});";
    writeFileSync(path,html.replace(anchor,()=>code));
  }
  cpSync(join(root,"studio/previews/themes-lp26-link.mjs"),join(dash,"themes-lp26-link.mjs"));
- cpSync(join(root,"scripts/apex-lp26/profile.js"),join(dash,"dashboard-renderer-profile.js"));
+ let profile=readFileSync(join(root,"scripts/apex-lp26/profile.js"),"utf8");
+ if(releaseCandidate){
+   const selector='get("apex-lp26-kernel")||"general"',allowList=/^if\(!\[.*\]\.includes\(kernelVariant\)\)/m;
+   assert.equal(profile.split(selector).length,2);assert.ok(allowList.test(profile));
+   profile=profile.replace(selector,'get("apex-lp26-kernel")||"rgb-hybrid-cache"').replace(allowList,'if(!["general","rgb-direct","rgb-hybrid-cache"].includes(kernelVariant))');
+ }
+ writeFileSync(join(dash,"dashboard-renderer-profile.js"),profile);
  // The runtime transform module exports the same exact linker adapter.
  const optimizer=readFileSync(join(root,"scripts/apex-lp26/optimize-host.mjs"),"utf8");
  const start=optimizer.indexOf("const once="),end=optimizer.indexOf("export function optimizeApexHost");
@@ -76,6 +84,13 @@ export async function packageApexLP26(output){
  writeFileSync(join(dash,"apex-lp26-specialize.js"),optimizer.slice(start,end));
  writeFileSync(join(dash,"apex-lp26-release.json"),JSON.stringify({...receipt,variants:paths,prelinked},null,2)+"\n");
  optimizeApexHost(dest);
+ if(releaseCandidate){
+   for(const file of ["dashboard-gpu-renderer.js","dashboard-studio-logo-emission.js"]){
+     const path=join(dash,file),source=readFileSync(path,"utf8"),needle='new URLSearchParams(location.search).get("apex-lp26-kernel")';
+     assert.equal(source.split(needle).length,2,"Expected one captured kernel selector in "+file);
+     writeFileSync(path,source.replace(needle,'('+needle+'||"rgb-hybrid-cache")'));
+   }
+ }
  return receipt;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await packageApexLP26(process.argv[2])));
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await packageApexLP26(process.argv[2],{releaseCandidate:process.env.APEX_LP26_RELEASE_CANDIDATE==="1"})));
