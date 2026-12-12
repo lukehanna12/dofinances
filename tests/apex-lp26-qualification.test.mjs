@@ -40,6 +40,21 @@ test("Apex package linkage does not modify the authenticated or Studio sources",
    const bytes=readFileSync(join(dash,p.file));
    assert.equal(createHash("sha256").update(bytes).digest("hex"),p.linkedSHA256,key);
   }
+  const packageHelper=join(root,"node_modules/@lukehanna12/liquid-plexiglass-26/browser/portable-fragment-host.mjs");
+  assert.deepEqual(readFileSync(join(dash,"apex-lp26-portable-host.mjs")),readFileSync(packageHelper));
+  const helper=await import(pathToFileURL(packageHelper));
+  const {specializeApexLink}=await import(pathToFileURL(join(dash,"apex-lp26-specialize.js")));
+  const {linkThemesLP26}=await import(pathToFileURL(join(dash,"themes-lp26-link.mjs")));
+  const {loadKernels}=await import(pathToFileURL(join(dash,"apex-lp26-kernels.js")));
+  for(const variant of ["rgb-direct","rgb-hybrid-cache"]){
+   const {air,appearance,clock,windows}=await loadKernels(variant);
+   const expected=specializeApexLink(linkThemesLP26(base,air,appearance,clock,true,true,true,windows),variant,helper);
+   const runtimeAudit={};
+   const actual=await rendererProfile.linkVariant(base,{device:{},continuous:true,audit:runtimeAudit},variant);
+   assert.equal(actual,expected);
+   assert.equal(runtimeAudit.apexLP26.sourceCommit,receipt.sourceCommit);
+   assert.equal(runtimeAudit.apexLP26.backend,"linked-package-wgsl");
+  }
   delete globalThis.__apexLP26Prelinked;
   assert.equal(audit.apexLP26.sourceCommit,receipt.sourceCommit);
   assert.match(linked,/color=lpThemeSurface\(/);

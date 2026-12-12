@@ -1,0 +1,5573 @@
+{
+  "artifactSHA256": "7d7c7c443e3ff59173b8009c640c2a977f50923ccebc2da7d61d36c09f3e2b20",
+  "artworkSHA256": "4c82e18c65d1c71cb0ac7245b12c541dc29e90572d3311dce607a665755ff635",
+  "profile": "phone",
+  "variants": [
+    "rgb-hybrid-cache"
+  ],
+  "initialVariant": "general",
+  "measurementScope": "stationary",
+  "results": [
+    {
+      "route": "home",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "composite.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 7487050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 1,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "clip-distances",
+          "timestamp-query",
+          "shader-f16",
+          "texture-formats-tier2",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "projects",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 3743525,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "clip-distances",
+          "texture-formats-tier2",
+          "shader-f16",
+          "timestamp-query",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "signin",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/login?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 3743525,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "texture-formats-tier2",
+          "clip-distances",
+          "timestamp-query",
+          "shader-f16",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "signup",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/login?mode=signup&webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 3743525,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "shader-f16",
+          "texture-formats-tier2",
+          "clip-distances",
+          "timestamp-query",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "bootscript",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/bootscript?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "texture-formats-tier1",
+          "bgra8unorm-storage",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "clip-distances",
+          "texture-formats-tier2",
+          "timestamp-query",
+          "shader-f16",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "lightworks",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/lightworks?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "texture-formats-tier1",
+          "bgra8unorm-storage",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "timestamp-query",
+          "clip-distances",
+          "shader-f16",
+          "texture-formats-tier2",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "github-readme-chrome-extension",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/readme-glp?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "timestamp-query",
+          "clip-distances",
+          "shader-f16",
+          "texture-formats-tier2",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "chatgpt-chat-save-chrome-extension",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/chatstore?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "shader-f16",
+          "texture-formats-tier2",
+          "timestamp-query",
+          "clip-distances",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "colosseum",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/colosseum?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "shader-f16",
+          "texture-formats-tier2",
+          "timestamp-query",
+          "clip-distances",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "apple-hig-reader",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/apple-higs-reader?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "texture-formats-tier2",
+          "timestamp-query",
+          "shader-f16",
+          "clip-distances",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "terminal-scalars",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/terminal-scalars?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "clip-distances",
+          "texture-formats-tier2",
+          "shader-f16",
+          "timestamp-query",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "unicode-plus",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/unicode-plus?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "shader-f16",
+          "timestamp-query",
+          "texture-formats-tier2",
+          "clip-distances",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "liquid-plexiglass-26",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/liquid-plexiglass-26?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "texture-formats-tier1",
+          "bgra8unorm-storage",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "texture-formats-tier2",
+          "timestamp-query",
+          "clip-distances",
+          "shader-f16",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "3d-liquid-glass-26-swift-package",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/coe?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "texture-formats-tier1",
+          "bgra8unorm-storage",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "shader-f16",
+          "timestamp-query",
+          "texture-formats-tier2",
+          "clip-distances",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "thin-airbrush",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/thin-airbrush?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "texture-formats-tier1",
+          "bgra8unorm-storage",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "clip-distances",
+          "timestamp-query",
+          "texture-formats-tier2",
+          "shader-f16",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "protocol-monitor-pruner",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/protocol-monitor-pruner?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "clip-distances",
+          "timestamp-query",
+          "texture-formats-tier2",
+          "shader-f16",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "app-caviar",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/app-caviar?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "texture-formats-tier1",
+          "bgra8unorm-storage",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "timestamp-query",
+          "texture-formats-tier2",
+          "shader-f16",
+          "clip-distances",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "ozoning-board",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/ozoning-board?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "core-features-and-limits",
+          "chromium-experimental-sampling-resource-table",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "shader-f16",
+          "timestamp-query",
+          "texture-formats-tier2",
+          "clip-distances",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    },
+    {
+      "route": "latexcel",
+      "profile": "phone",
+      "variant": "rgb-hybrid-cache",
+      "ok": true,
+      "proof": {
+        "variant": "rgb-hybrid-cache",
+        "route": "/projects/latexcel?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-route-proof=1&apex-lp26-kernel=general",
+        "repeat": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "optimized": {
+          "scene.0": {
+            "bytes": 22464000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.1": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.2": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.3": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.4": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.5": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.6": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.7": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.8": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.9": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.10": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "scene.11": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          },
+          "display.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "route.0": {
+            "bytes": 11232000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.0": {
+            "bytes": 5616000,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.1": {
+            "bytes": 1401600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.2": {
+            "bytes": 350400,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.3": {
+            "bytes": 87600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.4": {
+            "bytes": 21600,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.5": {
+            "bytes": 5328,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.6": {
+            "bytes": 1296,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.7": {
+            "bytes": 288,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.8": {
+            "bytes": 64,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.9": {
+            "bytes": 16,
+            "differences": 0,
+            "maximum": 0
+          },
+          "project.10": {
+            "bytes": 8,
+            "differences": 0,
+            "maximum": 0
+          }
+        },
+        "sourceContract": {
+          "pixels": 4679050,
+          "nonUnitAlpha": 0,
+          "negative": 0,
+          "nonFinite": 0
+        },
+        "jointFrames": 0,
+        "specializedDraws": 0,
+        "renderer": "baseline",
+        "package": "0.1.0-rc.6.q.369.gaa9499d1301a.r2"
+      },
+      "adapter": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false,
+        "features": [
+          "depth32float-stencil8",
+          "chromium-experimental-subgroup-matrix",
+          "rg11b10ufloat-renderable",
+          "bgra8unorm-storage",
+          "texture-formats-tier1",
+          "texture-compression-bc",
+          "dual-source-blending",
+          "chromium-experimental-sampling-resource-table",
+          "core-features-and-limits",
+          "float32-filterable",
+          "indirect-first-instance",
+          "texture-compression-astc-sliced-3d",
+          "float32-blendable",
+          "atomic-vec2u-min-max",
+          "subgroup-size-control",
+          "texture-compression-unaligned",
+          "texture-compression-astc",
+          "texture-compression-etc2",
+          "depth-clip-control",
+          "texture-compression-bc-sliced-3d",
+          "clip-distances",
+          "shader-f16",
+          "texture-formats-tier2",
+          "timestamp-query",
+          "primitive-index",
+          "texture-component-swizzle",
+          "subgroups"
+        ]
+      }
+    }
+  ],
+  "failures": []
+}

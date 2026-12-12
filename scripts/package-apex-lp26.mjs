@@ -34,6 +34,11 @@ export async function packageApexLP26(output,{releaseCandidate=false,routePreloa
  assert.ok(!existsSync(join(dest,"themes.html"))&&!existsSync(join(dest,"landing-page.html")),"Never migrate Studio from apex packaging");
  const {dir,...release}=await verifyInstalledLP26({rootDir:join(root,"apex/lp26")});
  const api=await import(pathToFileURL(join(dir,"web/index.mjs")));
+ const portableHostPath=join(dir,"browser/portable-fragment-host.mjs");
+ const portableHost=await import(pathToFileURL(portableHostPath));
+ assert.equal(typeof portableHost.specializePortableFragmentSources,"function");
+ assert.equal(typeof portableHost.sharePortableFragmentOutputs,"function");
+ cpSync(portableHostPath,join(dash,"apex-lp26-portable-host.mjs"));
  assert.equal(typeof api.linkPortableFragmentKernels,"function","Qualified prelinker required");
  const air=readFileSync(join(dir,"browser/air-optics.wgsl"),"utf8"),appearance=readFileSync(join(dir,"browser/native-appearance.wgsl"),"utf8");
  const windows=["clear","regular"].flatMap(style=>[false,true].flatMap(active=>["dark","light"].map(scheme=>{
@@ -69,7 +74,7 @@ export async function packageApexLP26(output,{releaseCandidate=false,routePreloa
    paths[name]="apex-lp26-"+name+"."+hash+".js";writeFileSync(join(dash,paths[name]),bytes);
    for(const nativeF16 of [true,false]){
      const base=(nativeF16?"enable f16;\n":"")+host.replaceAll("__ORACLE_HALF_BODY__",nativeF16?"return vec3<f32>(vec3<f16>(v));":"return v;");
-     let linked=specializeApexLink(linkThemesLP26(base,kernels.air,kernels.appearance,clock,false,true,name!=="general",windows),name);
+     let linked=specializeApexLink(linkThemesLP26(base,kernels.air,kernels.appearance,clock,false,true,name!=="general",windows),name,portableHost);
      if(detailOcclusion&&name==="rgb-direct")linked=applyDetailOcclusionExperiment(linked);
      const sha=createHash("sha256").update(linked).digest("hex"),key=name+":"+(nativeF16?"f16":"f32");
      const file="apex-lp26-"+name+"."+sha.slice(0,16)+".wgsl";writeFileSync(join(dash,file),linked);

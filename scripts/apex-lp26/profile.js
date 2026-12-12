@@ -17,8 +17,12 @@ async function linkVariant(source,{device,continuous,audit},variant){
     audit.apexLP26={...release,backend:"prelinked-package-wgsl",kernelVariant:variant,qualifiedPackage:true,scope:"All signed-out apex glass routes",opaque:variant!=="general"};
     return linked;
   }
-  const {air,appearance,clock,windows}=await loadKernels(variant);
-  const linked=specializeApexLink(linkThemesLP26(source,air,appearance,clock,true,true,variant!=="general",windows),variant);
+  // The standalone package helper is only requested for runtime linking;
+  // normal apex startup continues to use the digest-verified prelinked shader.
+  const [{air,appearance,clock,windows},portableHost]=await Promise.all([
+    loadKernels(variant),import("./apex-lp26-portable-host.mjs")
+  ]);
+  const linked=specializeApexLink(linkThemesLP26(source,air,appearance,clock,true,true,variant!=="general",windows),variant,portableHost);
   audit.apexLP26={...release,backend:"linked-package-wgsl",kernelVariant:variant,qualifiedPackage:true,scope:"All signed-out apex glass routes",opaque:variant!=="general"};
   return linked;
 }

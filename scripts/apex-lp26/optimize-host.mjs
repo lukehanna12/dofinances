@@ -9,7 +9,7 @@ const once=(s,a,b)=>{
  if(s.split(a).length!==2)throw Error("Apex LP26 host contract changed: "+a.slice(0,140));
  return s.replace(a,()=>b);
 };
-export function specializeApexLink(source,variant){
+export function specializeApexLink(source,variant,portableHost){
  if(variant==="rgb-hybrid-cache")variant="rgb-hybrid";
  if(!["rgb-hybrid-form","rgb-form-stencil","rgb-hybrid-stencil","rgb-direct-stencil","rgb-hybrid","rgb-joint-route-direct","rgb-joint-emission","rgb-joint-retain-card","rgb-card-cull","rgb-dims","rgb-endpoints","rgb-dims-endpoints","rgb-direct","rgb-matrix","rgb-direct-matrix","rgb-unroll","rgb-clip-retain","rgb-retain","rgb-apex-only","rgb-fetch","rgb-fetch-occlusion","rgb-packed","rgb-specialized","rgb-joint","rgb-joint-exact","rgb-specialized-stable","rgb-joint-stable","rgb-occlusion","rgb-joint-occlusion","rgb-split"].includes(variant))return source;
  // Only the package's qualified full-coverage/opaque RGB path is used.
@@ -142,13 +142,14 @@ export function specializeApexLink(source,variant){
    if(depth)throw Error("Unbalanced "+name);
    return str.slice(start,end);
   };
-  const original=extract(source,"lpAir_evaluateOpaqueRgbSource");
-  const concrete=(name,sample)=>{
-   let fn=once(original,"lpAir_evaluateOpaqueRgbSource(q:lpAir_Query)",name+"(q:lpAir_Query,bias:f32)");
-   return fn.replace(/lpAir_sampleAir\(([^,]+),([^,]+),q\.flags\.y\)/g,(_,uv,lod)=>sample+"("+uv+","+lod+"+bias)");
-  };
-  const variants=[concrete("lpApexBackdrop","mipSample"),concrete("lpApexRaw","projectRegionCaptureSample")];
-  source=once(source,original,original+"\n"+variants.join("\n")+
+  // LP26 owns the evaluator generation; DoFinances only supplies its
+  // admitted texture routes and the host's existing density/source selector.
+  source=portableHost.specializePortableFragmentSources(source,[
+   {name:"lpApexBackdrop",sampler:"mipSample"},
+   {name:"lpApexRaw",sampler:"projectRegionCaptureSample"}
+  ],{sourceContract:"opaque-rgb-texture"});
+  const raw=extract(source,"lpApexRaw");
+  source=once(source,raw,raw+
    "\nfn lpApexDispatch(q:lpAir_Query)->lpAir_Result{if(lpSourceCanvas"+(variant==="rgb-joint-route-direct"?"||state.fit.w<=0.0":"")+"){return lpAir_evaluateOpaqueRgbSource(q);}if(lpSourceRaw){return lpApexRaw(q,lpSourceBias);}return lpApexBackdrop(q,lpSourceBias);}");
   // Keep the package's generic route for canvas and all original operands.
   for(const name of ["lpThemeSurface","lpThemeClockBase","composeGlassSilhouette"]){
@@ -230,15 +231,14 @@ export function specializeApexLink(source,variant){
   if(clockText){`);
  }
  if(["rgb-hybrid-form","rgb-hybrid-stencil","rgb-hybrid","rgb-joint-route-direct","rgb-joint-emission","rgb-joint-retain-card","rgb-joint","rgb-joint-exact","rgb-joint-stable","rgb-joint-occlusion","rgb-split"].includes(variant)){
-  // Each identical square invocation writes both original attachment
-  // formats. Independent blend/quantization still happens in hardware.
-  source=once(source,"@fragment\nfn fsGlass(in:GlassOut)->@location(0) vec4<f32>{","fn apexGlassColor(in:GlassOut)->vec4<f32>{");
-  source=once(source,"@fragment\nfn fsCopy(input:Full)->@location(0) vec4<f32>{","fn apexCopyColor(input:Full)->vec4<f32>{");
-  source+="\nstruct ApexDualOutput{@location(0) display:vec4<f32>,@location(1) reference:vec4<f32>,}\n"
-   +"@fragment fn fsGlass(in:GlassOut)->@location(0) vec4<f32>{return apexGlassColor(in);}\n"
-   +"@fragment fn fsCopy(in:Full)->@location(0) vec4<f32>{return apexCopyColor(in);}\n"
-   +"@fragment fn fsApexJointGlass(in:GlassOut)->ApexDualOutput{let c=apexGlassColor(in);return ApexDualOutput(c,c);}\n"
-   +"@fragment fn fsApexJointCopy(in:Full)->ApexDualOutput{let c=apexCopyColor(in);return ApexDualOutput(c,c);}\n";
+  // LP26 factors the common invocation and emits independent hardware
+  // attachment entrypoints. The host still owns attachment eligibility.
+  source=portableHost.sharePortableFragmentOutputs(source,{
+   outputType:"ApexDualOutput",outputs:["display","reference"],fragments:[
+    {entry:"fsGlass",input:"in",inputType:"GlassOut",color:"apexGlassColor",shared:"fsApexJointGlass"},
+    {entry:"fsCopy",input:"input",wrapperInput:"in",inputType:"Full",color:"apexCopyColor",shared:"fsApexJointCopy"}
+   ]
+  });
  }
  if(variant==="rgb-split"){
   // No new optical math. The WebGPU pipeline override removes clock and
