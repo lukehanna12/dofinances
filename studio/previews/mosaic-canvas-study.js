@@ -60,7 +60,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  cfg.color=hex(cfg.color);for(const k of ["gradientFirst","gradientSecond","stepsColor","checkerFirst","checkerSecond"])cfg[k]=validColor(cfg[k],defaults[k]);for(const k of ["gradientRainbow","stepsRainbow"])cfg[k]=cfg[k]===true;if(!CANVAS_WALLPAPERS.some(w=>w.url===cfg.wallpaper))cfg.wallpaper=defaults.wallpaper;
  const root=make("section",{id:"mosaic-canvas-study"});root.setAttribute("aria-label","Mosaic evaluation backdrop");
  const backdrop=make("select");backdrop.setAttribute("aria-label","Backdrop");
- for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Image",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Flat",gradient:"Luminance",bands:"Steps",checker:"Checkerboard",spectrum:"Color boundaries"})[k]}));
+ for(const k of BACKDROPS)backdrop.append(make("option",{value:k,textContent:({photo:"Image",black:"Pure black",charcoal:"Charcoal",gray:"Mid gray",white:"Pure white",color:"Flat",gradient:"Luminance",bands:"Steps",checker:"Grid",spectrum:"Color boundaries"})[k]}));
  const label=make("div",{className:"canvas-backdrop-segments"});label.setAttribute("role","group");label.setAttribute("aria-label","Backdrop");
  const segments=BACKDROPS.map((k,i)=>{const b=k==="spectrum"?palette:iconButton(({photo:"image",color:"color",gradient:"gradient",bands:"bands",checker:"checker"})[k],backdrop.options[i].textContent);b.dataset.backdrop=k;b.onclick=()=>{cfg.backdrop=k;sync();if(k==="photo")showBackdrop?.();};if(k!=="spectrum")label.append(b);return b;});
  const color=make("input",{type:"color",value:cfg.color});color.setAttribute("aria-label","Custom backdrop color");
@@ -76,7 +76,7 @@ export function mountCanvasStudy({toggle,resetButton,palette,backdropHost,resetS
  const inspectorSelect=backdrop.cloneNode(true),inspectorColor=color.cloneNode(true),inspectorTrigger=make("button",{type:"button",className:"canvas-picker-field-trigger",ariaLabel:"Choose backdrop colors"},);
  const lifetime=new AbortController(),signal=lifetime.signal;
  const compact=matchMedia("(max-width:720px)");
- const shortLabels={photo:"Image",color:"Flat",gradient:"Luminance",bands:"Steps",checker:"Checker",spectrum:"Spectrum"};
+ const shortLabels={photo:"Image",color:"Flat",gradient:"Luminance",bands:"Steps",checker:"Grid",spectrum:"Spectrum"};
  function syncHeaderLabels(){for(const option of backdrop.options)option.textContent=compact.matches?shortLabels[option.value]:Array.from(inspectorSelect.options).find(o=>o.value===option.value).textContent;}
  compact.addEventListener("change",syncHeaderLabels,{signal});syncHeaderLabels();
  const inspectorLabel=make("label",{className:"canvas-inspector-field"}),inspectorColorLabel=make("div",{className:"canvas-inspector-field"});

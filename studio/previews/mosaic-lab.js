@@ -384,11 +384,11 @@ export function mountCanvasLab(){
  const text=group("text",popped?"Text":"Typography");
  if(popped){
   slider(text,"Font size (px)","size",8,240,1,"Logical glyph size.","fields");
-  textField(text,"Font family","font","select",FONT_FAMILIES);
-  textField(text,"Font weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
-  textField(text,"Grid","grid","select",GRID_COUNTS.map(String));
+  textField(text,"Layout","grid","select",GRID_COUNTS.map(String));
   textField(text,"Bold","bold","checkbox");textField(text,"Italic","italic","checkbox");textField(text,"Underline","underline","checkbox");
   slider(text,"Scale","scale",.25,3,.01,"Geometry scale multiplier.","fields");
+  textField(text,"Weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
+  textField(text,"Font family","font","select",FONT_FAMILIES);
  }
  const glass=group("tint","Glass");
  const glassPanel=el("section",{id:"canvas-theme-panel",className:"canvas-control-panel canvas-glass-panel",ariaLabel:"Glass material and window state"});

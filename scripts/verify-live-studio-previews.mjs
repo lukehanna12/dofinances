@@ -543,6 +543,11 @@ try{
     assert.equal(await evalJS('document.querySelectorAll("#cta6-mosaic .cta6-tile").length'),0,"Canvas must not construct hidden landing tiles");
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .canvas-inspector-popout").dataset.canvasIcon'),"popout");
     assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .canvas-inspector-popout").getAttribute("aria-label")'),"Pop out inspector");
+    assert.equal(await evalJS('document.querySelector("#studio-mosaic-lab .canvas-inspector-popout svg text").textContent'),"↗");
+    assert.equal(await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=checker]").getAttribute("aria-label")'),"Grid");
+    assert.equal(await evalJS('document.querySelectorAll("#studio-preview-sidebar nav a[data-studio-tooltip-disabled]").length'),4);
+    assert.ok(await evalJS('(()=>{const f=document.querySelector("select[aria-label=\\\"Font family\\\"]"),s=document.getElementById("canvas-scale-panel"),l=document.querySelector("[aria-label=\\\"Specimen layout\\\"]");return f.closest("label")===s.nextElementSibling&&l.parentElement.firstElementChild.textContent==="Layout"&&f.closest("label")===s.parentElement.lastElementChild;})()'),"Typography ends with Scale, Weight, Font family");
+
     await until('window.__dashboardWebGPU?.themesLP26?.activeSurfaces?.includes("specimen")',"Canvas direct library glass");
     // Verify the actual persistent renderer receives every captured material
     // endpoint without changing geometry or rebuilding the shader.
