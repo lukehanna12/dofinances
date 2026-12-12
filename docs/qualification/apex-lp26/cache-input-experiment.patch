@@ -1,0 +1,100 @@
+diff --git a/scripts/apex-lp26/auth-cache-host.mjs b/scripts/apex-lp26/auth-cache-host.mjs
+index 354d043..6a44464 100644
+--- a/scripts/apex-lp26/auth-cache-host.mjs
++++ b/scripts/apex-lp26/auth-cache-host.mjs
+@@ -3,7 +3,7 @@
+  * No quantized or premultiplied intermediate is admitted.
+  */
+ export function addAuthCache(s,once){
+- s=once(s,'  let baseGlassSource="",initialOpticsLinked=false;','  let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null;');
++ s=once(s,'  let baseGlassSource="",initialOpticsLinked=false;','  let baseGlassSource="",initialOpticsLinked=false,apexRouteModule=null,deferredRoutePair=null,deferredJointPair=null;');
+  s=once(s,'const module=device.createShaderModule({label:"Independent LP26 route source specialization",code});','const module=device.createShaderModule({label:"Independent LP26 route source specialization",code});apexRouteModule=module;');
+  s=once(s,'  async function createApexGeneralProofPair(continuous){',`  async function createApexAuthCache(continuous){
+     if(continuous||apexKernel!=="rgb-hybrid-cache")return null;
+@@ -21,7 +21,7 @@ export function addAuthCache(s,once){
+   async function createApexGeneralProofPair(continuous){`);
+  s=once(s,'const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;',`const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+-  let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
++  let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0,skipped:0};
+   function prepareAuthCache(){
+     if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+@@ -105,14 +105,76 @@ export function addAuthCache(s,once){
+     if(plan.direct.length){pass.setPipeline(routePipeline());pass.setBindGroup(0,authGlassGroup);for(const r of plan.direct)pass.draw(6,1,0,r.i);}
+   }`);
+  s=once(s,'  function render(){','  function render(){\n    if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();');
++ // Do not compile an alternate route's pipeline on the first visible
++ // frame's critical path. Prepare it on actual route change. The normal
++ // linked LP26 pair remains available during asynchronous preparation.
++ s=once(s,'  const [jointGlassPipeline,jointCopyPipeline]=createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);\n  const routePair=createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);',`  const lazyAlternate=!OFFSCREEN_CI&&!candidate&&new URLSearchParams(location.search).get("apex-lp26-kernel")==="rgb-hybrid-cache";
++  const initialHome=location.pathname==="/";
++  const makeJoint=()=>createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
++  const makeRoute=()=>createApexRoutePair(glassSource,!!candidate);
++  if(lazyAlternate&&initialHome)deferredRoutePair=makeRoute;
++  if(lazyAlternate&&!initialHome)deferredJointPair=()=>Promise.all(makeJoint());
++  const [jointGlassPipeline,jointCopyPipeline]=deferredJointPair?[null,null]:makeJoint();
++  const routePair=deferredRoutePair?Promise.resolve([null,null]):makeRoute(),generalProofPair=createApexGeneralProofPair(!!candidate);`);
++ s=once(s,'  function prepareAuthCache(){',`  let alternatePending=false,authSubmissionPending=0,authSubmissionEpoch=0;
++  function prepareAlternatePipelines(){
++    if(alternatePending||stopped)return;
++    const home=window.__dofPublicRouter?.state==="home";
++    const work=home?deferredJointPair:deferredRoutePair;
++    if(!work)return;
++    alternatePending=true;
++    if(home)deferredJointPair=null;else deferredRoutePair=null;
++    work().then(pair=>{
++      if(stopped)return;
++      if(!pair[0]||!pair[1])throw Error("Alternate pipeline not linked");
++      if(home){[jointGlassPipeline,jointCopyPipeline]=pair;}else{[routeDirectPipeline,routeDirectCompositePipeline]=pair;}
++      retainedRouteSnapshot=null;cacheSnapshot=null;rebindGlassGroups();requestRender();
++    }).catch(error=>{audit.apexAlternatePipelineError=String(error);}).finally(()=>{alternatePending=false;});
++  }
++  function prepareAuthCache(){`);
++ s=once(s,'if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending','if(apexKernel!=="rgb-hybrid-cache"||continuous||!routeDirectPipeline||apexAuthCache||authCachePending');
++ s=once(s,'    if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();','    prepareAlternatePipelines();if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();');
++ s=once(s,'    prepareAuthCache();\n    if(!apexAuthCache','    prepareAlternatePipelines();prepareAuthCache();\n    if(!apexAuthCache');
+  // Use only route-only frame; all transitions stay on the existing path.
+- s=once(s,'    if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){','    const cachePlan=planAuthCache(encoder,panes);\n    if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:(cachePlan.idle?cacheDisplay:authContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}\n    else if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){');
++ s=once(s,'    if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){','    const cachePlan=planAuthCache(encoder,panes);\n    if(cachePlan?.stable){cacheStats.skipped++;audit.apexAuthCache={...cacheStats};compareApexCard(encoder,cachePlan);}else if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:(cachePlan.idle?cacheDisplay:authContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}\n    else if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){');
+  s=once(s,'const target=device.createTexture({size:[width,height],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});','const target=device.createTexture({size:[width,height],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC|GPUTextureUsage.COPY_DST});');
+  s=once(s,'    for(let mode=0;mode<2;mode++){\n      const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",','    for(let mode=0;mode<2;mode++){\n      if(mode&&plan.cache&&plan.idle){presentAuthCache(encoder,target);encoder.copyTextureToBuffer({texture:target},{buffer:read,offset:length,bytesPerRow:stride,rowsPerImage:height},[width,height,1]);continue;}\n      const pass=encoder.beginRenderPass({label:"Independent covered-card comparison",');
+  s=once(s,'if(mode){if(plan.stencil)drawApexStencil(pass,plan);else apexDrawCard(pass,plan);}','if(mode){if(plan.cache)drawAuthCache(pass,plan);else if(plan.stencil)drawApexStencil(pass,plan);else apexDrawCard(pass,plan);}');
+  s=once(s,'apexCardReceipts.push({frame,removed,total,bytes:width*height*4,differences,nonzero});','apexCardReceipts.push({frame,removed,total,cache:!!plan.cache,controls:plan.controls,changed:plan.changed,stable:plan.stable,reused:plan.reused?.length,idle:plan.idle,bytes:width*height*4,differences,nonzero});');
+  // No ordinary card receipts may satisfy this experiment's proof.
+  s=once(s,'if(!sourceDiagnostics.has("apex-card-proof")||apexCardPending','if(apexKernel==="rgb-hybrid-cache"&&(!plan.cache||(sourceDiagnostics.has("apex-cache-idle-proof")?!plan.stable:!plan.reused.length)))return;\n    if(!sourceDiagnostics.has("apex-card-proof")||apexCardPending');
++ s=once(s,'    drawTemplateSearch(encoder,"route-only");\n    device.queue.submit([encoder.finish()]);\n    audit.storageUploads=storageWriter.stats();\n    audit.frameCount++;\n    audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;',`    const skipped=cachePlan?.stable&&!sourceDiagnostics.has("apex-card-proof");
++    if(!skipped){drawTemplateSearch(encoder,"route-only");device.queue.submit([encoder.finish()]);audit.frameCount++;audit.authOnlyFrames=(audit.authOnlyFrames||0)+1;
++      if(apexKernel==="rgb-hybrid-cache"){
++        const epoch=++authSubmissionEpoch;authSubmissionPending=epoch;
++        device.queue.onSubmittedWorkDone().then(()=>{if(authSubmissionPending===epoch)authSubmissionPending=0;},fallback);
++      }
++    }
++    audit.storageUploads=storageWriter.stats();`);
++ // A settled authentication input can submit its exact existing
++ // route-only frame in the actual event turn when no route frame is in
++ // flight. Preserve spring integration, authored geometry and the normal
++ // scheduler for all busy, moving, resize and transition states.
++ s=once(s,'  let studioClockPointer=false;',`  function requestAuthPointerFrame(){
++    if(apexKernel==="rgb-hybrid-cache"&&!authSubmissionPending&&!opticalAuditPaused&&!audit.resizePending&&
++      audit.status==="ready"&&homeActive()&&engine?.canReuseStaticAuthBackdrop?.()&&!stopped){
++      if(raf){cancelAnimationFrame(raf);raf=0;}
++      try{
++        const animating=engine.renderAuthOnly();
++        audit.apexImmediateAuthFrames=(audit.apexImmediateAuthFrames||0)+1;
++        if(animating||performance.now()<authScrollRefreshUntil)requestRender();
++      }catch(error){void fallback(error);}
++      return;
++    }
++    requestRender();
++  }
++  let studioClockPointer=false;`);
++ s=once(s,'    authHover.move(event.clientX*dpr,(event.clientY-panePointerOrigin())*dpr);\n    requestRender();','    authHover.move(event.clientX*dpr,(event.clientY-panePointerOrigin())*dpr);\n    requestAuthPointerFrame();');
++ s=once(s,'    if(homePress||closePress)pointerPressFramePending=true;\n    requestRender();','    if(homePress||closePress)pointerPressFramePending=true;\n    requestAuthPointerFrame();');
++ s=once(s,'    }\n    requestRender();\n  };\n  const cancelPointer=event=>{','    }\n    requestAuthPointerFrame();\n  };\n  const cancelPointer=event=>{');
++ // Any independent full render can acquire a new auth presentation.
++ // Never infer that the old canvas is still current across such a call.
++ s=once(s,'    prepareAlternatePipelines();if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();','    prepareAlternatePipelines();cacheSnapshot=null;if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();');
+  s=once(s,'    apexStencilTexture?.destroy();scene?.destroy();','    cacheDisplay?.destroy();cacheTexture?.destroy();apexStencilTexture?.destroy();scene?.destroy();');
+  return s;
+ }
