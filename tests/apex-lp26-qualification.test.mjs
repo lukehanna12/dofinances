@@ -98,3 +98,7 @@ test("Detail clipping and artwork occlusion reproduce the exact tested host and 
   }
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("Rejected revised host experiment cannot enter default packaging",async()=>{
+ await assert.rejects(packageApexLP26("unused",{revisedHost:true}),/Revised host requires its exact opt-in detail base/);
+});

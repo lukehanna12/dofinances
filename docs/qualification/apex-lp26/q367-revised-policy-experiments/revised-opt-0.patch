@@ -1,0 +1,11 @@
+--- a/assets/home-dashboard/dashboard-frame-data.js
++++ b/assets/home-dashboard/dashboard-frame-data.js
+@@ -26,7 +26,7 @@
+   else{for(const [a,b] of ranges)send(a,b);stats.partial++;}
+   old.set(words);
+  }
+- return {write,stats:()=>({...stats})};
++ return {write,forget:buffer=>previous.delete(buffer),stats:()=>({...stats})};
+ }
+ // Numeric dependency records reuse their storage and preserve source identity.
+ export function createCaptureDependencies(initialCapacity=128){

@@ -203,3 +203,60 @@ gallery-specialized 6/9, on their measured cells only. All four reports reject
 admission. Complete matched all-route timing, independent dynamic coverage and
 the full directed transition matrix on one passing artifact remain outstanding.
 Production main, Studio and the authenticated application were not changed.
+
+## Revised user-authorized acceptance policy (2026-12-11)
+
+The authorized margins are implemented in `scripts/apex-lp26/acceptance-policy.mjs`
+and applied by the hardware report. Elapsed startup: +250 ms; interaction and
+transition latency: +20 ms; P95/P99 pacing: one 60 Hz interval (16.6667 ms);
+CPU script/task/layout: max(10% of baseline, 10 ms). Asynchronous pipeline
+compilation remains measured but is diagnostic rather than a standalone
+regression gate. Equivalent-workload total GPU time remains non-regressing.
+A per-frame regression may pass only with matched six-action scroll workloads,
+identical synchronized native/presented positions, sufficient explicit duplicate
+mutation suppression to account for fewer submitted frames, non-regressing total
+GPU time, and passing pacing/interaction margins. No blanket GPU allowance.
+All previous optical, artifact, package, native-device, workload and transition
+coverage requirements remain; Home completed FPS and storage allocation still
+require non-regression. Three independent document pairs per profile/cache/route
+are required, including unchanged verify/reset trees and shared CSS digests.
+The revised benchmark also records compilation after workload completion, outside
+the timed workload, to retain compilation coverage for deferred pipelines.
+
+q.367 remains registry-verified. The clean consolidated artifact is
+`6ca998681b06894ccde9f153a2e2b2bf3ea1fc5be6321565487f206698e15068`
+(shared-final-fixed minus the unused .orig file). The report
+`q367-revised-clean-primary-final-report.json.gz` includes 96 fresh glass
+timing samples, 48 document startup samples, 38/38 stationary comparisons
+(1,566,519,080 optimized bytes), and 192 dynamic proof frames across all
+eight required route/profile cells, all exact. The first desktop idle signup
+probe had no proof frames; its receipt is preserved. The desktop interactive
+signup probe passed 24 frames instead. No proof results were pooled across
+different artifact identities.
+
+Under the revised policy, 44 core and 45 extended strict regressions in this
+measured subset become 8 core and 6 extended violations. Both desktop Projects
+per-frame regressions qualify for the evidence-backed redundancy exception:
+12 to 6 rendered frames for six synchronized scroll actions, cold total GPU
+33.016 to 32.285 ms, warm 35.474 to 26.877 ms. All measured Home cells pass.
+Phone primary timing started before the equivalent-workload evidence instrument
+was added; no per-frame exception is granted on that incomplete evidence.
+Three compilation cells also lack complete paired observations. Desktop
+authentication and cold phone gallery latency/CPU remain blocked. Full
+detail timing and the directed transition matrix have not been rerun on this
+artifact. The report explicitly rejects admission.
+
+Two additional experiments remain rejected: revised-opt (bitwise keys, retained
+bindings, buffer upload reuse, fixed origin reuse; 48 timing observations and
+96 exact dynamic proof frames), and revised-gallery-direct (lean gallery-only
+shader, independent proof, batched immutable artwork mips; 12 timing observations,
+24 exact dynamic frames, stationary comparison exact; cold GPU readiness +467.1 ms
+exceeds +250 ms). The revised-opt experiment is reproducible from the original
+baseline with all four opt-in flags: APEX_LP26_RELEASE_CANDIDATE,
+APEX_LP26_DETAIL_CLIP, APEX_LP26_DETAIL_OCCLUSION, APEX_LP26_REVISED_HOST set
+to 1. The exact output tree digest reproduced
+`e9aac5124b900d0babbb69278f0ceb863af62d4428f58bda74cb57e1f378f5cd`.
+This is a rejected experiment, never enabled by default. All three tree changes
+are preserved in q367-revised-policy-experiments/index.json with exact parent and
+file digests. Interim reports remain diagnostic snapshots. Production main,
+Studio, and authenticated application are unchanged.

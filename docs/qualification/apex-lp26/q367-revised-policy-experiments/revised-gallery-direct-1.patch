@@ -1,0 +1,21 @@
+--- a/assets/home-dashboard/apex-lp26-release.json
++++ b/assets/home-dashboard/apex-lp26-release.json
+@@ -29,14 +29,14 @@
+       "linkedSHA256": "138565697e594d1393d9913b3a9c0ae5bcc113aa2a8950105b070b4d580f29f4"
+     },
+     "rgb-direct:f16": {
+-      "file": "apex-lp26-rgb-direct.d8ce6fba627b47be.wgsl",
++      "file": "apex-lp26-rgb-direct.898f1339dde55e69.wgsl",
+       "sourceSHA256": "19ee97f28df78ad2b362d37aa10c972ae91a2cda9a55ce6ea143447c70bb5c6b",
+-      "linkedSHA256": "d8ce6fba627b47be7ed651544b18b93f31aba8f1ef600fd0c6e445e770bc3127"
++      "linkedSHA256": "898f1339dde55e696e4030be176ed9c22fa28c3648964c108878dde135989522"
+     },
+     "rgb-direct:f32": {
+-      "file": "apex-lp26-rgb-direct.17b1ba368c5b17d3.wgsl",
++      "file": "apex-lp26-rgb-direct.c32f8d4cb980c591.wgsl",
+       "sourceSHA256": "252d028d447419f9c97f909650fc3f0751da5aacdf6cfb8849b68e93a9329896",
+-      "linkedSHA256": "17b1ba368c5b17d35c7c4c8f677e29d35341c2adcbe2f34c29eaf9536c12a0f3"
++      "linkedSHA256": "c32f8d4cb980c591c437fb763da804a40eb991ad85a219335001a5d7d2826348"
+     }
+   }
+ }

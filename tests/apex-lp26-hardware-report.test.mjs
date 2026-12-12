@@ -33,3 +33,28 @@ test("transition admission requires distinct matched uninstrumented and GPU samp
   assert.equal(r.summary.cacheTransitionsPass,false);assert.equal(r.summary.admitted,false);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+import {metricDecision,permitRedundantFrameCost,ACCEPTANCE_POLICY} from "../scripts/apex-lp26/acceptance-policy.mjs";
+test("user-authorized margins are bounded; unmodified requirements remain strict",()=>{
+ const check=(key,a,b,regression)=>assert.equal(metricDecision(key,a,b,3,3).regression,regression,key);
+ check("readyMs",100,350,false);check("readyMs",100,350.001,true);
+ check("gpuReadyMs",100,350,false);check("validatedGpuReadyBootMs",100,350.01,true);
+ check("interactionP95Ms",20,40,false);check("firstFeedbackMs",20,40.001,true);
+ check("settledMs",1000,1020.01,true);check("frameP99Ms",10,26.66,false);check("frameP99Ms",10,26.67,true);
+ check("scriptMs",10,20,false);check("taskMs",200,220,false);check("taskMs",200,220.01,true);
+ check("layoutMs",1,11,false);check("storageAllocatedBytes",100,101,true);
+ check("totalGpuPassMs",100,100.001,true);check("gpuPassMsPerFrame",1,1.001,true);
+ check("completedFramesPerSecond",60,59.99,true);
+ check("pipelineCompilationSpanMs",1,10000,false);
+ assert.equal(metricDecision("readyMs",null,null,0,3).complete,false);
+ assert.equal(metricDecision("pipelineCompilationSpanMs",null,null,0,3).complete,false);
+ assert.equal(ACCEPTANCE_POLICY.frameIntervalAdditionalMs,1000/60);
+});
+test("a per-frame GPU exception needs total-work improvement, redundancy evidence and passing pacing/latency",()=>{
+ const make=()=>({gpuPassMsPerFrame:metricDecision("gpuPassMsPerFrame",2,4,3,3),totalGpuPassMs:metricDecision("totalGpuPassMs",20,18,3,3)});
+ const pass=metricDecision("rafP95Ms",16,32,3,3),fail=metricDecision("rafP95Ms",16,33,3,3);
+ let m=make();assert.equal(permitRedundantFrameCost(m,{proven:false},[pass]),false);
+ m=make();assert.equal(permitRedundantFrameCost(m,{proven:true},[fail]),false);
+ m=make();m.totalGpuPassMs.regression=true;assert.equal(permitRedundantFrameCost(m,{proven:true},[pass]),false);
+ m=make();assert.equal(permitRedundantFrameCost(m,{proven:true},[pass]),true);assert.equal(m.gpuPassMsPerFrame.regression,false);assert.equal(m.gpuPassMsPerFrame.strictRegression,true);
+});

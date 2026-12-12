@@ -9,7 +9,7 @@ import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {createHash} from "node:crypto";
 import {PROJECT_SHOWCASE,publicProjectHref} from "../sites/_apex/assets/public-projects-catalog.js";
-import {serveApex,assertApexPair} from "./apex-performance-fixture.mjs";
+import {serveApex,assertApexPair,treeDigest} from "./apex-performance-fixture.mjs";
 import {gpuTimestampObserver} from "./apex-lp26/gpu-timestamp-observer.mjs";
 export const BASELINE="f05ba35119e78004ebae207fee31235879664361";
 export const routes=Object.freeze([{id:"home",path:"/",kind:"home"},{id:"projects",path:"/projects",kind:"gallery"},{id:"signin",path:"/login",kind:"auth",inputs:2},{id:"signup",path:"/login?mode=signup",kind:"auth",inputs:3},...PROJECT_SHOWCASE.map(p=>({id:p.slug,path:publicProjectHref(p),kind:"detail"}))]);
@@ -156,12 +156,13 @@ async (route,profile,expected,presentation)=>{
 const workloadCode=String.raw`
 async (route,workload="standard")=>{
  const b=window.__apexBench,a=()=>window.__dashboardWebGPU,intervals=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(r));
- const before={frames:a().frameCount,submits:b.submits,longTasks:b.longTasks.length,t:performance.now()};
+ const before={frames:a().frameCount,submits:b.submits,longTasks:b.longTasks.length,duplicateMutations:a().redundantInternalMutations??0,t:performance.now()};
+ let protocol="standard-v1";
  let last=await raf();while(performance.now()-before.t<1000||(route.kind==="home"&&a().frameCount-before.frames<3&&performance.now()-before.t<30000)){const t=await raf();intervals.push(t-last);last=t;}
  await b.queue.onSubmittedWorkDone();
  const steady={elapsedMs:performance.now()-before.t,frames:a().frameCount-before.frames,submits:b.submits-before.submits,rafMs:intervals,longTasks:b.longTasks.slice(before.longTasks)};
  const events=[];
- async function sample(action){
+ async function sample(action,actionName="interaction"){
   await b.queue.onSubmittedWorkDone();const start=performance.now(),frame=a().frameCount,submit=b.submits;
   const input={frame,accepted:false,submitted:null,completed:null};b.interaction=input;b.firstSubmitAfter=0;
   try{
@@ -170,7 +171,10 @@ async (route,workload="standard")=>{
    // Preserve the historical late-fence observation separately. It is
    // diagnostic only; completeMs now measures the first actual frame.
    await b.queue.onSubmittedWorkDone();
-   events.push({submitMs:input.submitted-start,completeMs:input.completed-start,lateFenceMs:performance.now()-start,frames:a().frameCount-frame});
+   const scroll=document.getElementById("public-route-content"),project=scroll?.querySelector(".public-projects-root");
+   const actual=scroll?.scrollTop,presented=Number.parseFloat(project?.style.getPropertyValue("--project-presented-scroll"));
+   events.push({action:actionName,submitMs:input.submitted-start,completeMs:input.completed-start,lateFenceMs:performance.now()-start,frames:a().frameCount-frame,
+     ...(actionName.startsWith("scroll:")?{scrollTop:actual,presentedScroll:presented,synchronized:Number.isFinite(actual)&&Number.isFinite(presented)&&Math.abs(actual-presented)<=1}:{})});
   }finally{b.interaction=null;b.firstSubmitAfter=null;}
  }
  if(route.kind==="home"){
@@ -192,7 +196,7 @@ async (route,workload="standard")=>{
     await sample(()=>window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width*.5,clientY:r.y+r.height*.45,pointerType:"mouse",bubbles:true})));
     await sample(()=>window.dispatchEvent(new PointerEvent("pointermove",{clientX:1,clientY:1,pointerType:"mouse",bubbles:true})));
    }
-  }else if(max>=12){for(const fraction of [.2,.4,.6,.8,.4,0])await sample(()=>{scroll.scrollTop=Math.min(max,Math.round(max*fraction));});}
+  }else if(max>=12){protocol="native-scroll-v1";for(const fraction of [.2,.4,.6,.8,.4,0])await sample(()=>{scroll.scrollTop=Math.min(max,Math.round(max*fraction));},"scroll:"+fraction);}
   else if(route.kind==="auth"){
    const inputs=[...document.querySelectorAll("[data-auth-glass-input]")];for(let i=0;i<6;i++)await sample(()=>{const input=inputs[i%inputs.length],r=input.getBoundingClientRect();input.focus({preventScroll:true});window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
   }else{
@@ -201,7 +205,7 @@ async (route,workload="standard")=>{
    for(let i=0;i<6;i++)await sample(()=>{const n=controls[i%controls.length],r=n.getBoundingClientRect();window.dispatchEvent(new PointerEvent("pointermove",{clientX:r.x+r.width/2,clientY:r.y+r.height/2,pointerType:"mouse",bubbles:true}));});
   }
  }
- return {steady,events,errors:b.errors,auditErrors:a().errors,finalFrames:a().frameCount,retained:a().projectRetained??null,authCache:a().apexAuthCache??null};
+ return {protocol,steady,events,errors:b.errors,auditErrors:a().errors,finalFrames:a().frameCount,redundantInternalMutations:(a().redundantInternalMutations??0)-before.duplicateMutations,retained:a().projectRetained??null,authCache:a().apexAuthCache??null};
 }
 `;
 export async function runOne(context,origin,route,profileName,trial,cache,expected){
@@ -213,8 +217,9 @@ export async function runOne(context,origin,route,profileName,trial,cache,expect
  const start=cache==="warm"?await cmd("Page.reload",{ignoreCache:false}):await cmd("Page.navigate",{url});assert.ok(!start.errorText,start.errorText);
  // Wait for this exact document, not the last page or its GPU state.
  const time=Date.now();while(true){try{if(await js("location.href==="+JSON.stringify(url)+"&&!!window.__apexBench&&window.__apexBench.nonce!=="+JSON.stringify(prior)+"&&!!document.body"))break;}catch{}if(Date.now()-time>30000)throw Error("Navigation failed "+url);await delay(75);}
- const startup=route.kind==="document"?await js(`(async()=>{await new Promise(resolve=>{if(document.readyState==="complete")resolve();else addEventListener("load",resolve,{once:true});});await document.fonts.ready;const b=window.__apexBench,n=performance.getEntriesByType("navigation")[0];return {readyMs:performance.now(),paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,errors:b.errors,documentOnly:true,title:document.title};})()`):await js("("+readyCode+")("+JSON.stringify(route)+","+JSON.stringify(p)+","+JSON.stringify(expected)+","+JSON.stringify(presentation)+")");
+ const startup=route.kind==="document"?await js(`(async()=>{await new Promise(resolve=>{if(document.readyState==="complete")resolve();else addEventListener("load",resolve,{once:true});});await document.fonts.ready;const b=window.__apexBench,n=performance.getEntriesByType("navigation")[0];return {documentIdentity:b.nonce,readyMs:performance.now(),paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,errors:b.errors,documentOnly:true,title:document.title};})()`):await js("("+readyCode+")("+JSON.stringify(route)+","+JSON.stringify(p)+","+JSON.stringify(expected)+","+JSON.stringify(presentation)+")");
  console.log("APEX_PERF_STARTUP "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,startup}));
+ assert.deepEqual(startup.errors,[]);
  if(route.kind!=="document")assert.ok(Number.isFinite(startup.gpuReadyMs)&&startup.readyMs>=startup.gpuReadyMs);
  const network=context.network();
  const adapter=await js("window.__apexBench.adapter");
@@ -229,16 +234,18 @@ export async function runOne(context,origin,route,profileName,trial,cache,expect
  console.log("APEX_PERF_PIXEL "+JSON.stringify({route:route.id,profile:profileName,trial,cache,expected,pixelProof}));
  const m0=metrics(await cmd("Performance.getMetrics"));
  const work=await js("("+workloadCode+")("+JSON.stringify(route)+","+JSON.stringify(process.env.APEX_PERF_WORKLOAD||"standard")+")"),m1=metrics(await cmd("Performance.getMetrics"));
- let gpuTiming=null;
+ let gpuTiming=null,gpuWorkload=null;
  if(process.env.APEX_PERF_GPU_TIMESTAMPS==="1"){
    await js("window.__apexBench.startGpuTiming()");
    const diagnostic=await js("("+workloadCode+")("+JSON.stringify(route)+","+JSON.stringify(process.env.APEX_PERF_WORKLOAD||"standard")+")");
+   gpuWorkload={protocol:diagnostic.protocol,events:diagnostic.events,redundantInternalMutations:diagnostic.redundantInternalMutations,steady:diagnostic.steady};
    gpuTiming=await js("window.__apexBench.finishGpuTiming()");
    assert.ok(diagnostic.finalFrames>work.finalFrames,"Diagnostic must render new frames");
    assert.ok(!gpuTiming.truncated&&gpuTiming.renderedFrames>0&&gpuTiming.totalGpuPassMs>0,JSON.stringify({route:route.id,renderedFrames:gpuTiming.renderedFrames,ms:gpuTiming.totalGpuPassMs,truncated:gpuTiming.truncated}));
  }
  assert.deepEqual(work.auditErrors,[]);assert.ok(work.events.length>=3);
- const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,work,pixelProof,gpuTiming,
+ const pipelineCompilationPostWorkload=await js(`(async()=>{const b=window.__apexBench,deadline=performance.now()+10000;while(b.pipelineCreations.some(p=>!p.failed&&!Number.isFinite(p.finished))&&performance.now()<deadline)await new Promise(r=>setTimeout(r,25));const entries=b.pipelineCreations;const done=entries.filter(p=>!p.failed&&Number.isFinite(p.finished));return done.length&&done.length===entries.length?{count:done.length,spanMs:Math.max(...done.map(p=>p.finished))-Math.min(...done.map(p=>p.started)),entries:done}:null;})()`);
+ const values={route:route.id,path:route.path,profile:profileName,trial,cache,origin,ua:context.ua,startup,network,work,pixelProof,gpuTiming,gpuWorkload,pipelineCompilationPostWorkload,
    summary:{readyMs:startup.readyMs,gpuReadyMs:startup.gpuReadyMs,lateFenceP95Ms:percentile(work.events.map(x=>x.lateFenceMs),.95),gpuPassMsPerFrame:gpuTiming?gpuTiming.totalGpuPassMs/gpuTiming.renderedFrames:null,rafP50Ms:percentile(work.steady.rafMs,.5),rafP95Ms:percentile(work.steady.rafMs,.95),completedFramesPerSecond:route.kind==="home"&&work.steady.frames>=3?work.steady.frames*1000/work.steady.elapsedMs:null,interactionP50Ms:percentile(work.events.map(x=>x.completeMs),.5),interactionP95Ms:percentile(work.events.map(x=>x.completeMs),.95),scriptMs:(m1.ScriptDuration-m0.ScriptDuration)*1000,taskMs:(m1.TaskDuration-m0.TaskDuration)*1000,layoutMs:(m1.LayoutDuration-m0.LayoutDuration)*1000,heapBytes:m1.JSHeapUsedSize,networkBytes:network.encodedBytes}};
  console.log("APEX_PERF "+JSON.stringify({...values,work:{...work,steady:{...work.steady,rafMs:undefined}}}));
  return values;
@@ -250,10 +257,19 @@ async function main(){
  const selected=(process.env.APEX_PERF_MODE==="startup"?[...routes,...documentRoutes]:routes).filter((r,i)=>i%lanes===lane&&(!process.env.APEX_PERF_ROUTE||process.env.APEX_PERF_ROUTE.split(",").includes(r.id)));
  assert.ok(selected.length,"Empty route shard");
  const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-performance.json"),paired=!!process.env.APEX_PERF_PAIR_DIR;
- let fixtures=[];
- if(paired){const root=resolve(process.env.APEX_PERF_PAIR_DIR);assertApexPair(root);fixtures=await Promise.all([serveApex(join(root,"baseline"),join(root,"artwork")),serveApex(join(root,"candidate"),join(root,"artwork"))]);}
+ let fixtures=[],documentSources=null;
+ if(paired){
+  const root=resolve(process.env.APEX_PERF_PAIR_DIR),pair=assertApexPair(root);
+  if(selected.some(r=>r.kind==="document")){
+   const records=dir=>Object.fromEntries([...documentRoutes.map(r=>r.id), "assets/site-foundation.css","assets/account-security.css"].map(p=>[p,p.includes("/")?digest(readFileSync(join(dir,p))):treeDigest(join(dir,p))]));
+   const baseline=records(pair.baseline),candidate=records(pair.candidate);
+   assert.deepEqual(candidate,baseline,"Account-security document inputs changed");
+   documentSources={baseline,candidate};
+  }
+  fixtures=await Promise.all([serveApex(join(root,"baseline"),join(root,"artwork")),serveApex(join(root,"candidate"),join(root,"artwork"))]);
+ }
  mkdirSync(resolve(out,".."),{recursive:true});
- const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,lane,lanes,repeats,expected,paired,workload:process.env.APEX_PERF_WORKLOAD||"standard",measurementScope:process.env.APEX_PERF_MODE==="startup"?"startup-only":"full",interactionClock:"first-rendered-submission-fence-v1",platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,lane,lanes,repeats,expected,paired,workload:process.env.APEX_PERF_WORKLOAD||"standard",measurementScope:process.env.APEX_PERF_MODE==="startup"?"startup-only":"full",documentSources,interactionClock:"first-rendered-submission-fence-v1",platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
  try{
   for(const route of selected)for(let trial=0;trial<repeats;trial++){
    const variants=paired?(trial%2?[1,0]:[0,1]):[0];
