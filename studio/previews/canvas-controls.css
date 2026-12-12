@@ -1241,3 +1241,37 @@ body[data-studio-canvas=true] #canvas-view-tools .canvas-style-scale{padding-lef
 @media(min-width:841px),(min-width:600px) and (max-height:450px){
  body[data-studio-canvas=true] #canvas-view-tools{min-height:40px;box-sizing:border-box}
 }
+
+/* Shape inspector: five categories, one contextual customization strip. */
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row.canvas-shape-row{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-shape-row button.canvas-choice{aspect-ratio:auto;height:44px;max-width:none;min-width:0}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-text-specific,#canvas-shape-specific){display:flex;flex-wrap:nowrap;align-items:end;gap:4px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:2px 1px;box-sizing:border-box}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-text-specific,#canvas-shape-specific)[hidden],
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific .canvas-compact-field[hidden]{display:none!important}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-text-specific,#canvas-shape-specific) .canvas-compact-field,
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific :is(.canvas-inspector-field,.mosaic-simple-control,.canvas-vertical-control){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:3px;min-width:0;padding:0;margin:0;border:0;background:none}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-text-specific,#canvas-shape-specific) :is(.canvas-compact-field,.canvas-inspector-field,.mosaic-simple-control,.canvas-vertical-control)>span{font-size:10px;line-height:1.2;color:var(--canvas-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific .canvas-compact-field{flex:1 1 0;min-width:36px}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific .canvas-shape-variant{flex:1.8 1 0;min-width:77px}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific[data-uneven=true] .canvas-compact-field:not(.canvas-shape-variant){min-width:30px}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-shape-specific,#canvas-text-specific) :is(input[type=number],select){box-sizing:border-box;width:100%;min-width:0;height:30px;min-height:30px;padding:3px 4px;text-align:left;font-variant-numeric:tabular-nums}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-shape-specific,#canvas-text-specific) input[type=number]{appearance:textfield;-moz-appearance:textfield;text-align:center}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-shape-specific,#canvas-text-specific) input[type=number]::-webkit-inner-spin-button,
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-shape-specific,#canvas-text-specific) input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-shape-specific,#canvas-text-specific) select{padding-right:15px;background-position:right 3px center;text-overflow:ellipsis}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-text-panel{flex:0 0 auto;width:auto;max-width:none;min-width:0;padding:0}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel{width:auto;gap:2px}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel button{width:27px;height:30px;min-height:30px}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel button svg{width:14px;height:14px}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific :is(.canvas-mobile-details,[data-compact-key=size]){flex:0 0 43px;min-width:0}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific .canvas-mobile-details{display:block}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-weight-panel,
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific [data-compact-key=weight]{flex:0 0 57px;min-width:0;width:auto}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-weight-panel .canvas-vertical-control input[type=range]{display:none}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-weight-panel .canvas-vertical-control select{grid-column:1;grid-row:2;min-width:0;width:100%}
+body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific>:is(.canvas-inspector-field,[data-compact-key=font]){flex:1 1 0;min-width:70px}
+@media(pointer:coarse){
+ body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-shape-specific,#canvas-text-specific) :is(input[type=number],select),
+ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-text-specific #canvas-format-panel button{height:36px;min-height:36px}
+ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-shape-specific[data-uneven=true] .canvas-compact-field:not(.canvas-shape-variant){min-width:34px}
+}

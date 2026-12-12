@@ -5,7 +5,7 @@ import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-t
 import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES,TYPOGRAPHY_GLYPH,CANVAS_ICON_STROKE} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
 import {CONTROL_CHOICES,normalizeControl} from "./canvas-control-preview.js";
-import {CANVAS_STYLES,CANVAS_SHAPES,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
+import {CANVAS_STYLES,CANVAS_SHAPE_CATEGORIES,CANVAS_SHAPE_VARIANTS,canvasShapeCategory,changeCanvasShapeVariant,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"LP 26",size:96,font:"system-ui",weight:"700",scale:1,stretchX:1,stretchY:1,rotation:0,gain:1,bold:false,italic:false,underline:false,grid:1});
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
@@ -392,6 +392,8 @@ export function mountCanvasLab(){
   delete panel.dataset.paginated;
   for(const n of panel.querySelectorAll("[data-canvas-page-item]")){delete n.dataset.canvasPageItem;n.removeAttribute("data-canvas-page-hidden");}
   const rows=pageItems(group.page.querySelector(".mosaic-simple-grid"));
+  // Shape owns one category strip and one customization strip, never separate pages.
+  if(current==="text"){pages=[rows];showControlPage(0);return;}
   for(const n of rows)n.dataset.canvasPageItem="";
   panel.dataset.paginated="true";
   if(current==="optics"){
@@ -491,39 +493,59 @@ export function mountCanvasLab(){
  painters.push(()=>{for(const {b,key,value} of glassButtons){b.setAttribute("aria-pressed",String(model.glass[key]===value));b.disabled=key!=="style"&&model.glass.style==="clock";}});
  const text=group("text","Shape");
  const shapeRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Shape"});
- const shapeButtons=CANVAS_SHAPES.map(([kind,label])=>{
+ const shapeButtons=CANVAS_SHAPE_CATEGORIES.map(([kind,label])=>{
   const b=choice(label,kind==="text"?TYPOGRAPHY_GLYPH:'<path d=""/>');
-  b.dataset.shapeChoice=kind;b.setAttribute("aria-label",({capsule:"Continuous capsule","capsule-circular":"Circular capsule",continuous:"Continuous rounded rectangle",circular:"Circular rounded rectangle","uneven-continuous":"Continuous uneven rounded rectangle","uneven-circular":"Circular uneven rounded rectangle",equalUneven:"Equal-radius uneven rounded rectangle"})[kind]||label);b.title=b.getAttribute("aria-label");
+  b.dataset.shapeChoice=kind;
   const svg=b.querySelector("svg");
-  if(kind!=="text"){svg.setAttribute("viewBox",kind==="circle"?"-3 -3 42 42":kind.startsWith("capsule")?"-3 -13 42 42":"-3 -9 42 42");shapeIcons.push({svg,kind});}
-  // Normalize stroke to the 24-unit Typography glyph at the existing 20px icon size.
+  if(kind!=="text"){svg.setAttribute("viewBox",kind==="circle"?"-3 -3 42 42":kind==="capsule"?"-3 -13 42 42":"-3 -9 42 42");shapeIcons.push({svg,kind});}
   svg.setAttribute("stroke-width",String(CANVAS_ICON_STROKE*svg.viewBox.baseVal.width/24));
-  b.onclick=()=>{if(model.shape.kind!==kind){model.shape=defaultCanvasShape(kind);sync();showPages();commit();}};return b;
+  b.onclick=()=>{if(canvasShapeCategory(model.shape.kind)!==kind){model.shape=defaultCanvasShape(kind);sync();showPages();commit();}};return b;
  });
- for(let i=0;i<shapeButtons.length;i+=4)shapeRows.append(el("div",{className:"canvas-choice-row canvas-shape-row"},...shapeButtons.slice(i,i+4)));
+ shapeRows.append(el("div",{className:"canvas-choice-row canvas-shape-row"},...shapeButtons));
  text.append(shapeRows);
  const scaleHost=el("div",{className:"canvas-style-scale"});
  const divider=el("hr",{className:"canvas-shape-divider"});text.append(divider);
- const textSpecific=el("div",{id:"canvas-text-specific"}),shapeSpecific=el("div",{id:"canvas-shape-specific"});
+ const textSpecific=el("div",{id:"canvas-text-specific",role:"group",ariaLabel:"Text customization"}),shapeSpecific=el("div",{id:"canvas-shape-specific",role:"group",ariaLabel:"Shape customization"});
  text.append(textSpecific,shapeSpecific);
- const shapeControls=[];
- for(const [label,key,min,max] of [["Width","width",8,800],["Height","height",8,800],["Corner radius","radius",0,400],["Top left","tl",0,400],["Top right","tr",0,400],["Bottom right","br",0,400],["Bottom left","bl",0,400]]){
-  slider(shapeSpecific,label,key,min,max,1,"","shape");shapeControls.push({key,row:shapeSpecific.lastElementChild});
+ const variant=el("select",{ariaLabel:"Shape variant"});
+ const variantField=el("label",{className:"canvas-compact-field canvas-shape-variant"},el("span",{textContent:"Variant"}),variant);
+ shapeSpecific.append(variantField);
+ let variantCategory=null;
+ variant.onchange=()=>{model.shape=changeCanvasShapeVariant(model.shape,variant.value);sync();showPages();commit();};
+ function compactNumber(host,label,short,key,min,max,bucket){
+  const input=el("input",{type:"number",min:String(min),max:String(max),step:"1",ariaLabel:label,inputMode:"numeric",title:label});
+  input.dataset.materialKey=key;
+  const caption=el("span",{textContent:short,ariaHidden:"true"});
+  const field=el("label",{className:"canvas-compact-field",title:label},caption,input);
+  field.dataset.compactKey=key;host.append(field);
+  input.onchange=()=>{if(input.value.trim()!==""&&Number.isFinite(input.valueAsNumber)){model[bucket][key]=Math.min(max,Math.max(min,Math.round(input.valueAsNumber)));commit();}input.value=String(model[bucket][key]);};
+  painters.push(()=>{if(document.activeElement!==input)input.value=String(model[bucket][key]);});
+  return {field,input,caption,key};
  }
+ const shapeControls=[["Width","W","width",8,800],["Height","H","height",8,800],["Corner radius","R","radius",0,400],["Top left","TL","tl",0,400],["Top right","TR","tr",0,400],["Bottom right","BR","br",0,400],["Bottom left","BL","bl",0,400]].map(([label,short,key,min,max])=>compactNumber(shapeSpecific,label,short,key,min,max,"shape"));
  if(popped){
-  slider(textSpecific,"Font size (px)","size",8,240,1,"","fields");
-  textField(textSpecific,"Bold","bold","checkbox");textField(textSpecific,"Italic","italic","checkbox");textField(textSpecific,"Underline","underline","checkbox");
-  textField(textSpecific,"Weight","weight","select",["100","200","300","400","500","600","700","800","900","950"]);
-  textField(textSpecific,"Font family","font","select",FONT_FAMILIES);
+  const format=el("div",{id:"canvas-text-panel"},el("div",{id:"canvas-format-panel",role:"group",ariaLabel:"Text formatting"}));
+  for(const key of ["bold","italic","underline"]){
+   const b=iconButton(key,key[0].toUpperCase()+key.slice(1));b.onclick=()=>{model.fields[key]=!model.fields[key];sync();commit();};format.firstElementChild.append(b);painters.push(()=>b.setAttribute("aria-pressed",String(Boolean(model.fields[key]))));
+  }
+  textSpecific.append(format);
+  compactNumber(textSpecific,"Font size (px)","Size","size",8,240,"fields");
+  for(const [label,key,options] of [["Weight","weight",["100","200","300","400","500","600","700","800","900","950"]],["Font family","font",FONT_FAMILIES]]){
+   textField(textSpecific,label,key,"select",options);textSpecific.lastElementChild.dataset.compactKey=key;
+  }
  }
  painters.push(()=>{
-  const kind=model.shape.kind;
-  for(const b of shapeButtons)b.setAttribute("aria-pressed",String(b.dataset.shapeChoice===kind));
-  textSpecific.hidden=kind!=="text";shapeSpecific.hidden=kind==="text";
-  for(const {row,key} of shapeControls){
-   row.hidden=key==="height"?kind==="circle":key==="radius"?!["continuous","circular","equalUneven"].includes(kind):["tl","tr","br","bl"].includes(key)?!kind.startsWith("uneven-"):false;
-   if(key==="width"){const label=kind==="circle"?"Diameter":"Width";row.firstElementChild.textContent=label;row.querySelector("input[type=range]").setAttribute("aria-label",label);row.querySelector("input[type=number]").setAttribute("aria-label",label+" value");}
+  const kind=model.shape.kind,category=canvasShapeCategory(kind),variants=CANVAS_SHAPE_VARIANTS[category];
+  for(const b of shapeButtons)b.setAttribute("aria-pressed",String(b.dataset.shapeChoice===category));
+  textSpecific.hidden=category!=="text";shapeSpecific.hidden=category==="text";
+  variantField.hidden=!variants;
+  if(variants&&variantCategory!==category){variant.replaceChildren(...variants.map(([value,label])=>el("option",{value,textContent:label})));variantCategory=category;}
+  if(variants)variant.value=kind;
+  for(const {field,input,caption,key} of shapeControls){
+   field.hidden=key==="height"?kind==="circle":key==="radius"?!["continuous","circular","equalUneven"].includes(kind):["tl","tr","br","bl"].includes(key)?!kind.startsWith("uneven-"):false;
+   if(key==="width"){const label=kind==="circle"?"Diameter":"Width";caption.textContent=kind==="circle"?"D":"W";field.title=input.title=label;input.setAttribute("aria-label",label);}
   }
+  shapeSpecific.dataset.shapeCategory=category;shapeSpecific.dataset.uneven=String(kind.startsWith("uneven-"));
  });
  // The detached inspector has no Canvas perimeter; retain its tint access.
  if(popped){

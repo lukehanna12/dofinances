@@ -5,6 +5,20 @@ export const CANVAS_SHAPES=Object.freeze([
  ["text","Text"],["rectangle","Rectangle"],["circle","Circle"],["capsule","Smooth cap."],["capsule-circular","Circular cap."],
  ["continuous","Smooth rect."],["circular","Round rect."],["uneven-continuous","Smooth uneven"],["uneven-circular","Round uneven"],["equalUneven","Equal uneven"],["triangle","Triangle"]
 ]);
+// UI categories are separate from the eleven persisted native shape IDs.
+export const CANVAS_SHAPE_CATEGORIES=Object.freeze([["text","Text"],["rectangle","Rectangle"],["circle","Circle"],["capsule","Capsule"],["triangle","Triangle"]]);
+export const CANVAS_SHAPE_VARIANTS=Object.freeze({
+ rectangle:Object.freeze([["rectangle","Plain"],["continuous","Smooth"],["circular","Circular"],["uneven-continuous","Smooth uneven"],["uneven-circular","Circular uneven"],["equalUneven","Equal uneven"]]),
+ capsule:Object.freeze([["capsule","Smooth"],["capsule-circular","Circular"]])
+});
+export function canvasShapeCategory(kind){
+ for(const [category,variants] of Object.entries(CANVAS_SHAPE_VARIANTS))if(variants.some(([value])=>value===kind))return category;
+ return CANVAS_SHAPE_CATEGORIES.some(([value])=>value===kind)?kind:"text";
+}
+export function changeCanvasShapeVariant(shape,kind){
+ if(!CANVAS_SHAPE_VARIANTS[canvasShapeCategory(shape.kind)]?.some(([value])=>value===kind))return shape;
+ return {...shape,kind};
+}
 const kinds=CANVAS_SHAPES.map(([k])=>k);
 export function defaultCanvasShape(kind="text"){
  return {kind,width:kind==="circle"?120:240,height:kind.startsWith("capsule")?48:120,radius:24,tl:36,tr:12,br:30,bl:6};
