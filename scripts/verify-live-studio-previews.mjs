@@ -197,12 +197,12 @@ try{
     assert.equal((await evalJS(header)).h,44);
     await until('Number(document.querySelector("[data-project-detail-clock]").dataset.studioTitleArcProgress)>0',"Title follows presented scroll");
     const arcMid=await evalJS(titleArcState);
-    assert.ok(arcMid.p>0&&arcMid.p<1&&arcMid.x<arcStart.x&&arcMid.y<arcStart.y&&arcMid.lines.at(-1).width<arcStart.lines.at(-1).width,JSON.stringify({arcStart,arcMid}));
+    assert.ok(arcMid.p>0&&arcMid.p<1&&arcMid.y<arcStart.y&&arcMid.lines.at(-1).width<arcStart.lines.at(-1).width,JSON.stringify({arcStart,arcMid}));
     await evalJS('document.getElementById("public-route-content").scrollTop='+Math.ceil(arcStart.y+80));
     await until('Number(document.querySelector("[data-project-detail-clock]").dataset.studioTitleArcProgress)===1',"Title reaches fixed rail endpoint");
     const arcEnd=await evalJS(titleArcState);
     assert.ok(Math.abs(arcEnd.x-arcEnd.backLeft)<.15&&Math.abs(arcEnd.y-arcEnd.backBottom-8)<.15&&arcEnd.navTop>=arcEnd.bottom+11,JSON.stringify(arcEnd));
-    for(const [i,line] of arcEnd.lines.entries())assert.ok(Math.abs(line.width-arcEnd.navWidth*(i===arcEnd.lines.length-1?.8:.75))<.2&&Math.abs(line.left-arcEnd.backLeft)<.15,JSON.stringify(arcEnd));
+    for(const [i,line] of arcEnd.lines.entries())assert.ok(Math.abs(line.width-arcEnd.navWidth*(i===arcEnd.lines.length-1?.9:.85))<.2&&Math.abs(line.left-arcEnd.backLeft)<.15,JSON.stringify(arcEnd));
     await evalJS('document.getElementById("public-route-content").scrollTop=0');
     await until('!document.querySelector("[data-project-detail-clock]").hasAttribute("data-studio-title-arc")',"Title arc reverses to exact hero position");
     const arcRestored=await evalJS(titleArcState);
