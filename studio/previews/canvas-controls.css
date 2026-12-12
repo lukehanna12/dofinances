@@ -1123,5 +1123,7 @@ body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-reset>svg{widt
  body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics]>.mosaic-simple-grid{gap:3px}
  body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics] .mosaic-simple-control,
  body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics] .mosaic-slider-pair input[type=number]{min-height:24px}
+ /* The coarse-pointer 44px slider floor otherwise expands five fixed optical rows beyond the shortest sheet. */
+ body[data-studio-canvas=true] #studio-mosaic-lab [data-section=optics] .mosaic-slider-pair input[type=range]{height:28px;min-height:28px}
  body[data-studio-canvas=true] #studio-mosaic-lab .mosaic-adaptive-heading{padding-bottom:12px}
 }
