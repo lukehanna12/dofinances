@@ -37,7 +37,7 @@ export function mountTemplateSearch(host){
  for(const n of [dockBack,dockGit]){n.className="public-projects-tool-button studio-template-dock-glass";n.dataset.publicProjectGlass="search";n.dataset.studioTooltipDisabled="";}
  dockBack.type="button";dockBack.dataset.studioTemplateDockBack="";dockBack.setAttribute("aria-label",heroBack.getAttribute("aria-label"));dockBack.innerHTML=heroBack.innerHTML;
  dockGit.dataset.studioTemplateDockGithub="";dockGit.setAttribute("aria-label","GitHub profile");dockGit.target="_blank";dockGit.rel="noopener noreferrer";
- dockLogo.className="studio-template-dock-logo";dockLogo.setAttribute("aria-hidden","true");dockLogo.style.maskImage='url("'+marker.getAttribute("src")+'")';
+ dockLogo.className="studio-template-dock-logo";dockLogo.setAttribute("aria-hidden","true");
  bar.append(dockBack,dockGit,dockLogo);
  const originalOpacity=marker.dataset.glassSilhouetteOpacity;
  let docked=false,chromeTimer=0,lastGeometry="";

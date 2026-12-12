@@ -34,6 +34,10 @@ export function prepareTemplateNavigation(source){
 }
 
 export function prepareStudioProjectTemplate(assets){
+ // Derive the dock-only silhouette from the same authored icon as the hero.
+ // Keep the original asset and its GPU silhouette byte-for-byte unchanged.
+ const dockLogoSVG=once(readFileSync(join(assets,"project-icons","paint-roller.svg"),"utf8"),'stroke-width="2"','stroke-width="1"');
+ const dockLogoMask="data:image/svg+xml,"+encodeURIComponent(dockLogoSVG);
  const navPath=join(assets,"public-project-detail-nav.js");
  writeFileSync(navPath,prepareTemplateNavigation(readFileSync(navPath,"utf8")));
  const route=join(assets,"public-home-transition.js");
@@ -411,8 +415,8 @@ body[data-studio-detail-route="project-template"] #global-menu [data-studio-temp
 body[data-studio-detail-route="project-template"] #global-menu [data-studio-template-dock-github]{right:var(--studio-template-dock-right,10px);top:calc(var(--studio-template-dock-y,7px) + 36px)}
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-glass svg{width:19px;height:19px;display:block;pointer-events:none}
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-logo{
- position:absolute;right:calc(var(--studio-template-dock-right,10px) + 38px);top:calc(var(--studio-template-dock-y,7px) + 37.5px);
- width:27px;height:27px;background:#fff;mask-size:contain;mask-position:center;mask-repeat:no-repeat;
+ position:absolute;right:calc(var(--studio-template-dock-right,10px) + 44px);top:calc(var(--studio-template-dock-y,7px) + 36px);
+ width:30px;height:30px;background:#fff;mask-image:url("${dockLogoMask}");mask-size:contain;mask-position:center;mask-repeat:no-repeat;
  opacity:0;pointer-events:none;z-index:3;transition:opacity 160ms ease;
 }
 body[data-studio-detail-route="project-template"] #global-menu[data-studio-template-docked] :is(.studio-template-dock-glass,.studio-template-dock-logo){opacity:1}

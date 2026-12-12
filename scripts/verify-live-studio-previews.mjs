@@ -152,8 +152,8 @@ try{
     await evalJS('document.getElementById("public-route-content").scrollTop=240');
     await until('document.getElementById("global-menu").hasAttribute("data-studio-template-docked")',"Title approaches pinned back");
     assert.equal((await evalJS(header)).h,80);
-    const dock=await evalJS('(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),b=r("[data-studio-template-dock-back]"),s=r("[data-studio-template-search]"),g=r("[data-studio-template-dock-github]"),p=r(".studio-template-dock-logo");return {mirror:Math.abs(b.left+s.right-innerWidth),backY:b.top-s.top,gitX:g.left-s.left,projectY:(p.top+p.height/2)-(g.top+g.height/2),ratio:p.height/g.height}})()');
-    assert.ok(dock.mirror<1&&Math.abs(dock.backY)<.1&&Math.abs(dock.gitX)<.1&&Math.abs(dock.projectY)<.1&&Math.abs(dock.ratio-.9)<.01,JSON.stringify(dock));
+    const dock=await evalJS('(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),b=r("[data-studio-template-dock-back]"),s=r("[data-studio-template-search]"),g=r("[data-studio-template-dock-github]"),p=r(".studio-template-dock-logo");return {mirror:Math.abs(b.left+s.right-innerWidth),backY:b.top-s.top,gitX:g.left-s.left,projectY:(p.top+p.height/2)-(g.top+g.height/2),ratio:p.height/g.height,gap:g.left-p.right,thin:decodeURIComponent(getComputedStyle(document.querySelector(".studio-template-dock-logo")).maskImage).includes(String.fromCharCode(34)+"1"+String.fromCharCode(34))}})()');
+    assert.ok(dock.mirror<1&&Math.abs(dock.backY)<.1&&Math.abs(dock.gitX)<.1&&Math.abs(dock.projectY)<.1&&Math.abs(dock.ratio-1)<.01&&Math.abs(dock.gap-12)<.1&&dock.thin,JSON.stringify(dock));
     await evalJS('document.getElementById("public-route-content").scrollTop=0');
     await until('!document.getElementById("global-menu").hasAttribute("data-studio-template-docked")',"Reverse dock");
     assert.deepEqual(await evalJS(header),initial);
