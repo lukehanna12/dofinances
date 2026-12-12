@@ -71,18 +71,21 @@ try{
   return {
    flat:await read("color",{},[[0,0],[1599,899]],"#123456"),
    gradient:await read("gradient",{gradientFirst:"#123456",gradientSecond:"#abcdef"},[[0,450],[800,450],[1599,450]]),
-   rainbow:await read("gradient",{gradientRainbow:true},[[0,450],[533,450],[1066,450]]),
+   rainbow:await read("gradient",{gradientRainbow:true},Array.from({length:8},(_,i)=>[Math.min(1599,Math.floor(i*1600/7)),450])),
    steps:await read("bands",{stepsColor:"#ff0000"},Array.from({length:8},(_,i)=>[i*200+100,450])),
    rainbowSteps:await read("bands",{stepsRainbow:true},Array.from({length:8},(_,i)=>[i*200+100,450])),
+   rainbowBoundaries:await read("bands",{stepsRainbow:true},Array.from({length:7},(_,i)=>[[(i+1)*200-1,450],[(i+1)*200,450]]).flat()),
    checker:await read("checker",{checkerFirst:"#123456",checkerSecond:"#abcdef"},[[25,25],[75,25],[25,75],[75,75]])
   };
  })()`);
  const near=(a,b)=>assert.ok(a.every((v,i)=>Math.abs(v-b[i])<=1),JSON.stringify({a,b}));
  assert.deepEqual(pixels.flat,[[18,52,86,255],[18,52,86,255]]);
  near(pixels.gradient[0],[18,52,86,255]);near(pixels.gradient[1],[95,129,163,255]);near(pixels.gradient[2],[171,205,239,255]);
- near(pixels.rainbow[0],[255,0,0,255]);near(pixels.rainbow[1],[0,255,0,255]);near(pixels.rainbow[2],[0,0,255,255]);
+ const anchors=[[23,19,27,255],[167,42,66,255],[246,188,57,255],[244,243,231,255],[36,125,88,255],[45,115,199,255],[103,68,178,255],[27,26,34,255]];
+ pixels.rainbow.forEach((p,i)=>near(p,anchors[i]));
  pixels.steps.forEach((p,i)=>near(p,[Math.round(i*255/7),0,0,255]));
- assert.equal(new Set(pixels.rainbowSteps.map(p=>p.join(","))).size,8);
+ assert.deepEqual(pixels.rainbowSteps,anchors);
+ assert.deepEqual(pixels.rainbowBoundaries,anchors.slice(0,-1).flatMap((p,i)=>[p,anchors[i+1]]));
  assert.deepEqual(pixels.checker,[[171,205,239,255],[18,52,86,255],[18,52,86,255],[171,205,239,255]]);
  console.log("PASS: decoded production backdrop pixels for all six palette variants");
 
