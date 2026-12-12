@@ -38,7 +38,21 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.match(css,/studio-template-search-glass/);
   assert.doesNotMatch(css,/studio-template-dock-logo|height:80px/);
   assert.ok(css.includes("studio-template-github-slot"));
-  assert.ok(css.includes("calc(32px * var(--studio-github-slot))"));
+  assert.ok(css.includes("calc(38px * var(--studio-github-slot))"));
+  const {githubHandoffTarget,githubHandoffPose}=await import(pathToFileURL(join(studio,"assets/project-template-search.js")));
+  assert.equal(githubHandoffTarget(0),0);
+  assert.equal(githubHandoffTarget(.025),.1);
+  assert.ok(githubHandoffTarget(.04999)<.2);
+  assert.equal(githubHandoffTarget(.05),2);
+  assert.deepEqual(githubHandoffPose(0),{hero:0,dock:1,space:0});
+  assert.deepEqual(githubHandoffPose(.2),{hero:.2,dock:1,space:0});
+  assert.deepEqual(githubHandoffPose(1),{hero:1,dock:1,space:1});
+  assert.deepEqual(githubHandoffPose(2),{hero:1,dock:0,space:1});
+  for(let i=0;i<=1000;i++){
+   const p=githubHandoffPose(i/500);
+   assert.ok(p.hero===1||p.dock===1,"Only one GitHub representation can be visible");
+   assert.ok(p.dock===1||p.space===1,"Search clearance precedes docked appearance");
+  }
   assert.match(css,/\.studio-template-search \.public-projects-search-button\{[^}]*animation:none;transform:none;opacity:1;/);
   assert.match(css,/font-size:calc\(75\.7212 \* var\(--studio-study-unit\)\)/);
   assert.match(css,/font-size:calc\(102\.739 \* var\(--studio-study-unit\)\)/);
