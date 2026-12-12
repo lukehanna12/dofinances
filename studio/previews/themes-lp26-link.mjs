@@ -170,6 +170,14 @@ fn lpThemeClockVibrancy(base:vec3<f32>,signed:f32,normal:vec2<f32>,scale:f32,wid
  // This is a Studio-only shader. Every material fragment must enter the
  // qualified package, including the lower mosaic and Home glyphs. Keep
  // host geometry, compositing, custom pigment and motion outside it.
+ // The Template hero's top-only optical boundary is a host geometry choice.
+ // Preserve full silhouette coverage and the package's Clear lens operands.
+ host=once(host,"  let silhouetteSigned=signed;","  let silhouetteSigned=signed;\n  let templateTopOnly=split && region.face0.w>0.5;");
+ host=once(host,"if(topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}",
+ "if(templateTopOnly || topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}");
+ // Preserve the continuous specialization's reference-density conversion.
+ const rimExpression=continuous?"exp(-abs(silhouetteSigned)/referenceDensity()*1.16)":"exp(-abs(silhouetteSigned)*1.16)";
+ host=once(host,"let rim="+rimExpression+";","let rim=select("+rimExpression+",0.0,templateTopOnly);");
  host=once(host,"let base=clockTextBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.optics.z>0.5);",
  "let base=lpThemeClockBase(signed,field.yz,baseUV,backdropExtent,pointScale,profile,region.face2.w>1.5,region.optics.z>0.5);");
  const vibrancy=/color=clockTextVibrancy\(base,signed,field.yz,pointScale,(\w+)\);/;
