@@ -331,7 +331,7 @@ try{
     const studio=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     const apex=process.env.APEX_PREVIEW_ORIGIN||"https://dofinances.com";
     const requireGPU=process.env.DOFINANCES_SMOKE_REQUIRE_GPU!=="0";
-    const snapshot='(()=>{const route=document.getElementById("public-route-content"),hero=document.querySelector("[data-project-detail-hero]"),photo=hero.querySelector(".project-showcase-photo"),rect=e=>e.getBoundingClientRect().top;const region=window.__dashboardWebGPU?.projectGlass?.regions?.find(r=>r.slug===hero.dataset.projectSlug);return {scroll:route.scrollTop,route:rect(route),hero:rect(hero),photo:rect(photo),title:rect(hero.querySelector("[data-project-detail-clock]")),band:rect(hero.querySelector(".project-showcase-regular-boundary")),body:rect(document.querySelector(".project-detail-body")),height:hero.getBoundingClientRect().height,uv:region?.artworkUV||null,regionTop:region?.canvasLocalTop??null}})()';
+    const snapshot='(()=>{const route=document.getElementById("public-route-content"),hero=document.querySelector("[data-project-detail-hero]"),photo=hero.querySelector(".project-showcase-photo"),rect=e=>e.getBoundingClientRect().top;const region=window.__dashboardWebGPU?.projectGlass?.regions?.find(r=>r.slug===hero.dataset.projectSlug),title=hero.querySelector("[data-project-detail-clock]"),dock=document.querySelector("[data-studio-template-dock-back]")?.getBoundingClientRect(),leftRail=matchMedia("(width > 600px)").matches&&hero.dataset.projectSlug==="project-template";return {scroll:route.scrollTop,route:rect(route),hero:rect(hero),photo:rect(photo),title:rect(title),titleX:title.getBoundingClientRect().left,arcProgress:Number(title.dataset.studioTitleArcProgress||0),leftRail,dock:dock?{x:dock.left,y:dock.bottom+8}:null,band:rect(hero.querySelector(".project-showcase-regular-boundary")),body:rect(document.querySelector(".project-detail-body")),height:hero.getBoundingClientRect().height,uv:region?.artworkUV||null,regionTop:region?.canvasLocalTop??null}})()';
     const requested=process.env.DOFINANCES_SMOKE_DETAIL_CASE;
     const selected=detailCases.filter(({id})=>!requested||id===requested);
     assert.ok(selected.length,"Unknown detail artwork case: "+requested);
@@ -353,7 +353,14 @@ try{
       await until('(()=>{const s='+snapshot+';return Math.abs(s.scroll-80)<1&&Math.abs(s.hero-('+before.hero+'-80))<1&&Math.abs(s.photo-'+before.photo+')<1})()',"Fixed photo and moving hero "+path,360);
       if(requireGPU)await until('(()=>{const s='+snapshot+';return s.uv&&Math.abs(s.regionTop-('+before.regionTop+'-80))<1&&Math.abs(s.uv[3]-('+before.uv[3]+'-80/'+before.height+'*'+before.uv[1]+'))<.00001})()',"Fixed artwork GPU coordinate map "+path,360);
       const after=await evalJS(snapshot);
-      for(const k of ["hero","title","band","body"])assert.ok(Math.abs(after[k]-before[k]+80)<1,JSON.stringify({path,k,before,after}));
+      for(const k of ["hero","band","body"])assert.ok(Math.abs(after[k]-before[k]+80)<1,JSON.stringify({path,k,before,after}));
+      if(site==="studio"&&before.leftRail){
+        assert.ok(before.dock&&after.dock,"Left rail has a dock anchor");
+        const rise=before.title-after.dock.y,p=Math.min(1,80/Math.max(1,rise)),u=1-p,bow=Math.min(64,Math.abs(rise)*.24);
+        const expectedY=u*u*u*before.title+3*u*u*p*(before.title-rise*.64)+3*u*p*p*after.dock.y+p*p*p*after.dock.y;
+        const expectedX=u*u*u*before.titleX+3*u*u*p*(before.titleX+bow*.32)+3*u*p*p*(after.dock.x+bow)+p*p*p*after.dock.x;
+        assert.ok(Math.abs(after.arcProgress-p)<.01&&Math.abs(after.title-expectedY)<1&&Math.abs(after.titleX-expectedX)<1,JSON.stringify({path,before,after,expectedX,expectedY,p}));
+      }else assert.ok(Math.abs(after.title-before.title+80)<1,JSON.stringify({path,before,after}));
       assert.ok(Math.abs(after.photo-before.photo)<1,JSON.stringify({path,before,after}));
       if(requireGPU){
         assert.ok(after.uv.slice(0,3).every((v,i)=>Math.abs(v-before.uv[i])<1e-6));
@@ -361,7 +368,8 @@ try{
       }
       await evalJS('document.getElementById("public-route-content").scrollTop=0');
       await until('(()=>{const s='+snapshot+';return s.scroll===0&&Math.abs(s.hero-'+before.hero+')<1&&Math.abs(s.photo-'+before.photo+')<1})()',"Fixed photo restored "+path,360);
-      console.log("PASS: fixed artwork, scrolling title, glass band and body "+path+" "+width+"x"+height+" @"+density+(requireGPU?" GPU":" DOM"));
+      const restored=await evalJS(snapshot);assert.ok(Math.abs(restored.title-before.title)<1&&Math.abs(restored.titleX-before.titleX)<1&&restored.arcProgress===0,JSON.stringify({path,before,restored}));
+      console.log("PASS: fixed artwork, "+(site==="studio"&&before.leftRail?"curved title":"scrolling title")+", glass band and body "+path+" "+width+"x"+height+" @"+density+(requireGPU?" GPU":" DOM"));
     }
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="canvas-native-optics"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
