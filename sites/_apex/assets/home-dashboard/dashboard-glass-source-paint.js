@@ -272,7 +272,6 @@ export function createGlassSourcePainter(device,displayFormat){
  }
  return {
   sync,draw,
-  forget(node){const e=cache.get(node);if(e){release(e);cache.delete(node);node.removeAttribute("data-glass-paint-owned");}},
   sweep(){for(const [n,e] of cache)if(!n.isConnected||!n.hasAttribute("data-glass-paint")){release(e);cache.delete(n);n.removeAttribute("data-glass-paint-owned");}},
   invalidate(){for(const e of cache.values())e.inputs=null;},
   stats(){return {rasterUploads,draws,uniformWrites:uniformWriter.stats(),cached:cache.size,textureBytes:[...cache.values()].reduce((a,e)=>a+(e.width||0)*(e.height||0)*4,0)};},

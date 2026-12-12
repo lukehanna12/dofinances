@@ -54,7 +54,7 @@ test("all 35 wallpapers fit the Controls budget with only the authorized fjord r
  const unsupported=CANVAS_WALLPAPERS.filter(w=>!controlSourceSupported(w.width,w.height));
  assert.equal(CANVAS_WALLPAPERS.length,35);
  assert.deepEqual(unsupported.map(w=>[w.name,w.width,w.height]),[["Misty fjord coastal village",3856,3474]]);
- const {controlBackdropSize}=await import("../sites/_apex/assets/home-dashboard/dashboard-canvas-control-source.js");
+ const {controlBackdropSize}=await import("../studio/previews/dashboard-canvas-control-source.js");
  const changed=[];
  for(const w of CANVAS_WALLPAPERS){
   const size=controlBackdropSize(w.url,w.width,w.height);
@@ -73,10 +73,20 @@ test("all 35 wallpapers fit the Controls budget with only the authorized fjord r
 });
 
 test("compositor maps full original cover and fill lattices without a viewport raster",async()=>{
- const {controlBackdropRect}=await import("../sites/_apex/assets/home-dashboard/dashboard-canvas-control-source.js");
+ const {controlBackdropRect}=await import("../studio/previews/dashboard-canvas-control-source.js");
  assert.deepEqual(controlBackdropRect([12,27,100,100],100,50,"cover"),[-38,27,200,100]);
  assert.deepEqual(controlBackdropRect([12,27,100,100],100,50,"fill"),[12,27,100,100]);
  assert.deepEqual(controlBackdropRect([12,27,100,100],100,50,"cover",[.5,1]),[-38,27,200,100]);
  assert.throws(()=>controlBackdropRect([0,0,100,100],100,50,"cover",[0,1]),/Invalid cover/);
  assert.throws(()=>decodeControlBackdrop(Uint8Array.of(0,0,0,128),x=>x,null,true),/opaque/);
+});
+
+test("Studio Canvas transforms leave the authorized apex host untouched",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const {createHash}=await import("node:crypto");
+ const {prepareStudioCanvasHost}=await import("../scripts/studio-canvas-renderer.mjs");
+ const canonical=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
+ assert.equal(createHash("sha256").update(canonical).digest("hex"),"ffc50d1f39012a48b06fa879b0dfb98392a854b7ed2b5a3983446317b9901ed8");
+ assert.ok(!canonical.includes("createCanvasControlSource"));
+ assert.ok(prepareStudioCanvasHost("dashboard-gpu-renderer.js",canonical).includes("createCanvasControlSource"));
 });

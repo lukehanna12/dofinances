@@ -7,6 +7,7 @@ import {createHash} from "node:crypto";
 import {prepareStudioProjectTemplate} from "../studio/previews/project-template.mjs";
 import {landingControls,studioGlowSurface,studioIconGlow} from "../studio/previews/studio-landing-controls.mjs";
 import {prepareMosaicShader} from "../studio/previews/mosaic-shader-tools.js";
+import {prepareStudioCanvasHost,studioCanvasHosts} from "./studio-canvas-renderer.mjs";
 import {prepareLandingOptics,versionLandingOptics} from "./package-public-home-optics.mjs";
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const apex=join(repo,"sites/_apex"),src=join(repo,"studio/previews");
@@ -33,7 +34,7 @@ function decorate(html){
   const body=overlay()+'\n<script type="module" src="/assets/studio-tooltips.js?v='+version("studio-tooltips.js")+'"></script>'+'\n<script type="module" src="/assets/studio-preview.js?v='+version("studio-preview.js")+'"></script>\n';
   return once(once(html,"</head>",head+"</head>"),"</body>",body+"</body>");
 }
-export function packageStudio(output,{utilityRestColor=true}={}){
+export function packageStudio(output,{utilityRestColor=true,canvasControls=true}={}){
   const dest=resolve(output);
   if(dest!==join(repo,"dist")&&!dest.startsWith("/tmp/")&&!dest.startsWith("/private/var/")&&!dest.startsWith("/var/folders/"))throw Error("Invalid Studio output directory");
   rmSync(dest,{recursive:true,force:true});mkdirSync(join(dest,"assets"),{recursive:true});
@@ -48,6 +49,10 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
+  if(canvasControls){
+    for(const name of studioCanvasHosts){const path=join(dash,name);writeFileSync(path,prepareStudioCanvasHost(name,readFileSync(path,"utf8")));}
+    cpSync(join(src,"dashboard-canvas-control-source.js"),join(dash,"dashboard-canvas-control-source.js"));
+  }
   // Canvas affine object geometry is Studio-only. Keep the authorized apex
   // renderer byte-exact and adapt only this packaged Studio copy.
   const layout=join(dash,"dashboard-renderer-layout.js");

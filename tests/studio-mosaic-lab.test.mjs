@@ -1,3 +1,4 @@
+import {prepareStudioCanvasHost} from "../scripts/studio-canvas-renderer.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,mkdtempSync,rmSync,existsSync} from "node:fs";
@@ -57,7 +58,7 @@ test("Mosaic editor is isolated to Canvas while landing keeps the adjustable sha
   assert.match(renderer,/rendererDesign\.mosaic\(document.body\)\?liveMosaicShader/);
   const design=readFileSync(join(dir,"assets/home-dashboard/dashboard-renderer-design.js"),"utf8");
   assert.match(design,/body.dataset.studioPreview==="landing-page"/);
-  assert.equal(renderer,readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8"));
+  assert.equal(renderer,prepareStudioCanvasHost("dashboard-gpu-renderer.js",readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8")));
   assert.match(renderer,/rendererDesign\.mosaic\(document.body\)\?"studio-mosaic-glass\.wgsl"/);
   assert.match(renderer,/owner===studioClock\?\.owner\?3:owner.hasAttribute/);
   assert.match(renderer,/routeScreenLanes\(routeScreen,routeReferenceScreen,dpr\)/);assert.match(renderer,/sourceScale=rendererDesign.sourceScale\(continuous,dpr\)/);assert.match(design,/sourceScale:\(continuous,dpr\)=>continuous\?Math.max\(2,dpr\):dpr/);assert.match(renderer,/title.id!=="dashboard-title"/);
