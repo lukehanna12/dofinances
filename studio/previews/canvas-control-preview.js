@@ -13,7 +13,19 @@ export const CONTROL_CHOICES=Object.freeze([
  {id:"glass-toggle",label:"Glass toggle",kind:"glass-toggle",icon:'<rect x="1.5" y="6" width="21" height="12" rx="6"/><rect x="3.5" y="8" width="17" height="8" rx="4"/><circle cx="15.5" cy="12" r="3.8"/>'},
  {id:"command-menu",label:"Command menu",kind:"command-menu",icon:'<rect x="3" y="3" width="18" height="7" rx="3"/><path d="m15 5 2 2 2-2M6 13h12M6 17h8M6 21h10"/>'}
 ].map(Object.freeze));
+// Inspector grouping is independent of the package's concrete control IDs.
+export const CONTROL_CATEGORIES=Object.freeze([
+ {id:"button",label:"Button",variants:[["button","Regular"],["clear-button","Clear"],["prominent-button","Prominent"]]},
+ {id:"segmented",label:"Segmented",variants:[["segmented","Standard"],["glass-segmented","Glass"],["toolbar-segmented","Toolbar"]]},
+ {id:"slider",label:"Slider",variants:[["slider","Slider"]]},
+ {id:"dropdown",label:"Dropdown",variants:[["dropdown","Dropdown"]]},
+ {id:"toggle",label:"Toggle",variants:[["toggle","Standard"],["glass-toggle","Glass"]]},
+ {id:"command-menu",label:"Command menu",variants:[["command-menu","Command menu"]]}
+].map(c=>Object.freeze({...c,icon:CONTROL_CHOICES.find(v=>v.id===c.id).icon,variants:Object.freeze(c.variants.map(Object.freeze))})));
 export function normalizeControl(id){return CONTROL_CHOICES.some(c=>c.id===id)?id:"button";}
+export function controlCategory(id){const normalized=normalizeControl(id);return CONTROL_CATEGORIES.find(c=>c.variants.some(([v])=>v===normalized));}
+export function selectControlCategory(current,id){const c=CONTROL_CATEGORIES.find(c=>c.id===id);return c?controlCategory(current)===c?normalizeControl(current):c.variants[0][0]:normalizeControl(current);}
+export function selectControlVariant(current,id){return controlCategory(current).variants.some(([v])=>v===id)?id:normalizeControl(current);}
 export function controlConfig(id,stageWidth=240){
  const c=CONTROL_CHOICES.find(c=>c.id===normalizeControl(id)),config={kind:c.kind,ariaLabel:c.label,scheme:"dark",style:c.style??"regular",controlSize:"regular"};
  if(c.kind==="button")config.label="Button";

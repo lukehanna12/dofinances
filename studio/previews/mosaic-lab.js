@@ -4,7 +4,7 @@ import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
 import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES,TYPOGRAPHY_GLYPH,CANVAS_ICON_STROKE} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
-import {CONTROL_CHOICES,normalizeControl} from "./canvas-control-preview.js";
+import {CONTROL_CATEGORIES,normalizeControl,controlCategory,selectControlCategory,selectControlVariant} from "./canvas-control-preview.js";
 import {CANVAS_STYLES,CANVAS_SHAPE_CATEGORIES,CANVAS_SHAPE_VARIANTS,canvasShapeCategory,changeCanvasShapeVariant,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"LP 26",size:96,font:"system-ui",weight:"700",scale:1,stretchX:1,stretchY:1,rotation:0,gain:1,bold:false,italic:false,underline:false,grid:1});
@@ -392,8 +392,8 @@ export function mountCanvasLab(){
   delete panel.dataset.paginated;
   for(const n of panel.querySelectorAll("[data-canvas-page-item]")){delete n.dataset.canvasPageItem;n.removeAttribute("data-canvas-page-hidden");}
   const rows=pageItems(group.page.querySelector(".mosaic-simple-grid"));
-  // Shape owns one category strip and one customization strip, never separate pages.
-  if(current==="text"){pages=[rows];showControlPage(0);return;}
+  // Compact category/variant inspectors are one atomic page.
+  if(current==="text"||current==="controls"){pages=[rows];showControlPage(0);return;}
   for(const n of rows)n.dataset.canvasPageItem="";
   panel.dataset.paginated="true";
   if(current==="optics"){
@@ -563,14 +563,32 @@ export function mountCanvasLab(){
  optics.append(heading("Refraction and backdrop"));
  slider(optics,"Refraction","refractionStrength",0,3,.01,"Displacement of the backdrop.");slider(optics,"Depth","refractionDepth",.05,4,.01,"Depth of the refractive envelope.");slider(optics,"Blur offset","blur",-8,8,.1,"Changes the source mip level.");slider(optics,"Exposure","exposure",0,4,.01,"Brightness of sampled background.");
  const controls=group("controls","Controls");
- const controlRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Native controls"});
- const controlButtons=CONTROL_CHOICES.map(c=>{
+ const controlRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Native control categories"});
+ const selectControl=id=>{if(model.control!==id){model.control=id;sync();updateControlMode();deferPersistence();}};
+ const controlButtons=CONTROL_CATEGORIES.map(c=>{
   const b=choice(c.label,c.icon);b.dataset.controlChoice=c.id;
-  b.onclick=()=>{if(model.control!==c.id){model.control=c.id;sync();updateControlMode();deferPersistence();}};return b;
+  b.querySelector("svg").setAttribute("stroke-width",String(CANVAS_ICON_STROKE));
+  b.onclick=()=>selectControl(selectControlCategory(model.control,c.id));return b;
  });
- for(let i=0;i<controlButtons.length;i+=4)controlRows.append(el("div",{className:"canvas-choice-row canvas-material-row"},...controlButtons.slice(i,i+4)));
- controls.append(controlRows);
- painters.push(()=>{for(const b of controlButtons)b.setAttribute("aria-pressed",String(b.dataset.controlChoice===model.control));});
+ controlRows.append(el("div",{className:"canvas-choice-row canvas-control-category-row"},...controlButtons));
+ const controlDivider=el("hr",{className:"canvas-shape-divider canvas-control-divider"});
+ const controlVariants=el("div",{id:"canvas-control-specific",role:"group",ariaLabel:"Control variant"});
+ controls.append(controlRows,controlDivider,controlVariants);
+ let variantControlCategory=null;
+ painters.push(()=>{
+  const category=controlCategory(model.control);
+  for(const b of controlButtons)b.setAttribute("aria-pressed",String(b.dataset.controlChoice===category.id));
+  const multiple=category.variants.length>1;
+  controlDivider.hidden=controlVariants.hidden=!multiple;
+  if(variantControlCategory!==category){
+   controlVariants.replaceChildren(...(multiple?category.variants.map(([id,label])=>{
+    const b=el("button",{type:"button",textContent:label,ariaLabel:label,title:label});b.dataset.controlVariant=id;
+    b.onclick=()=>selectControl(selectControlVariant(model.control,id));return b;
+   }):[]));
+   variantControlCategory=category;
+  }
+  for(const b of controlVariants.children)b.setAttribute("aria-pressed",String(b.dataset.controlVariant===model.control));
+ });
  const refractionPage=[...optics.children].slice(edgePage.length);
  painters.push(mountAdaptive(optics,key=>materialCurve(model.material,key),(key,values)=>{model.material[key]=values;commit();}));
  const opticalPages=[edgePage,refractionPage,[optics.lastElementChild]];

@@ -907,14 +907,21 @@ try{
     assert.equal(await evalJS('document.getElementById("studio-mosaic-drawer").dataset.section'),"controls");
     // Native controls replace the specimen without changing its authored settings.
     const originalSpecimen=await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)');
-    const choices=await evalJS('Array.from(document.querySelectorAll("[data-control-choice]"),b=>b.dataset.controlChoice)');
-    assert.deepEqual(choices,["button","clear-button","prominent-button","segmented","glass-segmented","toolbar-segmented","slider","dropdown","toggle","glass-toggle","command-menu"]);
+    const categories=await evalJS('Array.from(document.querySelectorAll("[data-control-choice]"),b=>b.dataset.controlChoice)');
+    assert.deepEqual(categories,["button","segmented","slider","dropdown","toggle","command-menu"]);
+    const categoryVariants=[["button",["button","clear-button","prominent-button"]],["segmented",["segmented","glass-segmented","toolbar-segmented"]],["slider",["slider"]],["dropdown",["dropdown"]],["toggle",["toggle","glass-toggle"]],["command-menu",["command-menu"]]];
     const preview='document.getElementById("canvas-native-control-preview")';
-    for(const id of choices){
-      await evalJS('document.querySelector("[data-control-choice='+id+']").click()');
+    const controlGeometry='(()=>{const d=document.getElementById("studio-mosaic-drawer"),b=[...document.querySelectorAll("[data-control-choice]")].map(n=>n.getBoundingClientRect()),v=document.getElementById("canvas-control-specific"),s=document.querySelector(".canvas-control-divider"),p=[...v.children].map(n=>n.getBoundingClientRect());return b.length===6&&b.every(r=>r.width>0&&Math.abs(r.top-b[0].top)<.5&&Math.abs(r.width-b[0].width)<.5)&&d.dataset.controlPages==="1"&&document.querySelector(".canvas-control-pages").hidden&&(v.hidden?s.hidden&&!p.length:!s.hidden&&s.getBoundingClientRect().top>=b[0].bottom&&p.every(r=>r.width>0&&Math.abs(r.top-p[0].top)<.5&&r.top>=s.getBoundingClientRect().bottom))})()';
+    for(const [category,variants] of categoryVariants){
+      await evalJS('document.querySelector("[data-control-choice='+category+']").click()');
+      await until(controlGeometry,"Single-page control categories and variants "+category);
+      assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#canvas-control-specific [data-control-variant]"),b=>b.dataset.controlVariant)'),variants.length>1?variants:[]);
+      for(const id of variants){
+      if(variants.length>1)await evalJS('document.querySelector("[data-control-variant='+id+']").click()');
       await until(preview+'?.dataset.mountedChoice==='+JSON.stringify(id)+'&&'+preview+'?.dataset.status==="ready"',"Native control preview "+id,360);
       assert.ok(await evalJS('document.body.dataset.canvasTarget==="control"&&getComputedStyle(document.querySelector("[data-canvas-specimen]")).display==="none"&&'+preview+'.querySelector("[data-lp26-control]")&&'+preview+'.querySelector("canvas")'),"Package control replaces specimen");
-      assert.equal(await evalJS('document.querySelectorAll("[data-control-choice][aria-pressed=true]").length'),1);
+      assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("[data-control-choice][aria-pressed=true]"),b=>b.dataset.controlChoice)'),[category]);
+      assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("[data-control-variant][aria-pressed=true]"),b=>b.dataset.controlVariant)'),variants.length>1?[id]:[]);
       assert.ok(await evalJS(preview+'.hasAttribute("data-studio-tooltip-disabled")'),"Canvas specimen tooltip opt-out "+id);
       await evalJS('(()=>{const h='+preview+',n=h.querySelector("button,[role=button],[role=switch],[role=slider],[role=tab]")||h.querySelector("[data-lp26-control]");n.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}))})()');
       await pause(180);
@@ -923,6 +930,15 @@ try{
         await evalJS(preview+'.querySelector("[role=switch]").click()');
         await until(preview+'.querySelector("[role=switch]").getAttribute("aria-checked")==="false"',"Native toggle interaction");
       }
+      }
+    }
+    // The responsive inspector must fit all six categories in one strip.
+    for(const [width,height,mobile] of [[320,568,true],[390,844,true],[768,900,false],[844,390,true],[1280,844,false]]){
+      await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
+      await until("innerWidth==="+width+"&&innerHeight==="+height,"Control viewport");
+      await evalJS('document.querySelector("[data-control-choice=button]").click()');
+      await until(controlGeometry,"Compact control variants at "+width+"px");
+      assert.ok(await evalJS('(()=>{const r=document.querySelector(".canvas-control-category-row"),d=document.getElementById("studio-mosaic-drawer"),a=r.getBoundingClientRect(),b=d.getBoundingClientRect();return r.scrollWidth<=r.clientWidth+1&&a.left>=b.left&&a.right<=b.right+.5})()'),"Control category strip fits inspector");
     }
     assert.equal(await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)'),originalSpecimen);
     await evalJS('document.querySelector("#canvas-tool-rail [data-section=text]").click()');
