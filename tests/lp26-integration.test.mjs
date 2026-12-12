@@ -40,7 +40,7 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.ok(dockMask,"Generated dock-only mask");
   const originalIcon=readFileSync(join(studio,"assets/project-icons/paint-roller.svg"),"utf8");
   assert.equal(decodeURIComponent(dockMask.slice("data:image/svg+xml,".length)),originalIcon.replace('stroke-width="2"','stroke-width="1"'));
-  assert.equal(originalIcon,readFileSync(join(apex,"assets/project-icons/paint-roller.svg"),"utf8"));
+  assert.equal(originalIcon,readFileSync(join(root,"sites/_apex/assets/project-icons/paint-roller.svg"),"utf8"));
   assert.match(css,/\.studio-template-search \.public-projects-search-button\{[^}]*animation:none;transform:none;opacity:1;/);
   assert.match(css,/font-size:calc\(75\.7212 \* var\(--studio-study-unit\)\)/);
   assert.match(css,/font-size:calc\(102\.739 \* var\(--studio-study-unit\)\)/);
