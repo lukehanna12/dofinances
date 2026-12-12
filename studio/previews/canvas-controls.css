@@ -1055,3 +1055,10 @@ body[data-studio-canvas=true] #canvas-tool-rail .canvas-independent-controls{
  body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .canvas-grid-segments button{width:23px;min-width:23px}
  body[data-studio-canvas=true] #studio-mosaic-lab .canvas-style-scale .canvas-vertical-control{grid-template-columns:auto minmax(0,1fr) 43px;gap:3px}
 }
+
+/* Fit all ten rail buttons in compact landscape without altering normal viewports. */
+@media(max-height:450px){
+ body[data-studio-canvas=true] #canvas-tool-rail button{
+  width:clamp(20px,calc(10vh - 13px),28px);height:clamp(20px,calc(10vh - 13px),28px);min-height:clamp(20px,calc(10vh - 13px),28px);
+ }
+}
