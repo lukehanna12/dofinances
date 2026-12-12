@@ -246,7 +246,32 @@ function mountStudioDetail(host,{onBack,onExitComplete,mountBody},project){
       const width=Math.max(widths[0]*1.3125,widths[1]*2);
       card.style.setProperty("--studio-template-title-fit",String(100/(width+cap)));
      }`);
- titleSource=once(titleSource,'  const rect=hero.getBoundingClientRect(),band=boundary.getBoundingClientRect(),icon=marker.getBoundingClientRect();',`  if(hero.dataset.projectSlug==="project-template")return;
+ titleSource=once(titleSource,'  const rect=hero.getBoundingClientRect(),band=boundary.getBoundingClientRect(),icon=marker.getBoundingClientRect();',`  if(hero.dataset.projectSlug==="project-template"){
+   // Match the glass clock's centered font-box baseline. Preserve the
+   // actual ink-to-ink gap from the authored 1037px layout, not its scaled
+   // line-box margin. Recompute after font load and responsive reflow.
+   if(ctx&&lines.length===2&&window.matchMedia("(max-width:748px)").matches){
+    const edges=(line,size,height)=>{
+     const s=getComputedStyle(line);
+     ctx.font=s.fontStyle+" "+s.fontWeight+" "+size+"px "+s.fontFamily;
+     ctx.direction=s.direction||"ltr";ctx.textAlign=s.direction==="rtl"?"right":"left";ctx.textBaseline="alphabetic";
+     if("letterSpacing" in ctx)ctx.letterSpacing=(-.035*size)+"px";
+     if("fontKerning" in ctx)ctx.fontKerning=s.fontKerning||"auto";
+     const m=ctx.measureText(line.textContent),a=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0,b=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0;
+     const baseline=(height-a-b)*.5+a;
+     return {top:baseline-m.actualBoundingBoxAscent,bottom:height-baseline-m.actualBoundingBoxDescent};
+    };
+    const refs=[75.7212,102.739],heights=[1.1243878860873837,1.11087318350383];
+    const reference=lines.map((line,i)=>edges(line,refs[i],refs[i]*heights[i]));
+    const current=lines.map(line=>edges(line,parseFloat(getComputedStyle(line).fontSize),line.getBoundingClientRect().height));
+    const gap=-8.78+reference[0].bottom+reference[1].top-current[0].bottom-current[1].top;
+    if(Number.isFinite(gap)){
+     const value=gap.toFixed(4)+"px";
+     if(title.style.getPropertyValue("--studio-template-mobile-line-gap")!==value)title.style.setProperty("--studio-template-mobile-line-gap",value);
+    }
+   }else title.style.removeProperty("--studio-template-mobile-line-gap");
+   return;
+  }
   const rect=hero.getBoundingClientRect(),band=boundary.getBoundingClientRect(),icon=marker.getBoundingClientRect();`);
  writeFileSync(titlePath,titleSource);
  // The real detail back chip owns the route while mounted. The standalone
@@ -378,7 +403,7 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
 }
 /* Compact navigation is the existing mobile-view boundary. Measure the
  * final line at 100px in its actual font; both lines use one true font scale.
- * The signed line-box gap at 1037px is -8.78px, not a scaled margin.
+ * Preserve the actual rendered ink gap of the authored 1037px layout.
  * The bottom-anchored title therefore moves preceding lines as it grows. */
 @media(max-width:748px){
   .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]){
@@ -395,7 +420,7 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
     margin-top:0;
   }
   .public-project-detail[data-project-detail="project-template"] .project-showcase-title:not([data-studio-template-measuring]) .project-showcase-title-line + .project-showcase-title-line{
-    margin-top:-8.78px;
+    margin-top:var(--studio-template-mobile-line-gap,-8.78px);
   }
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-number{
