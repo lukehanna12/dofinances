@@ -145,11 +145,18 @@ try{
     const water=await evalJS('(()=>{const r=document.querySelector("#public-route-content"),f=document.querySelector(".studio-template-watermark");return {top:f.getBoundingClientRect().top,viewport:r.getBoundingClientRect().bottom,inside:!!f.closest("[data-project-detail=project-template]"),position:getComputedStyle(f).position};})()');
     assert.ok(water.inside&&water.position!=="fixed"&&water.top>water.viewport,"Watermark belongs to page end");
     const initial=await evalJS(header);assert.equal(initial.y,0);assert.equal(initial.h,44);assert.equal(initial.line,"46px");assert.equal(initial.lineHeight,"2px");assert.equal(initial.position,"fixed");
-    for(const y of [120,240,0]){
-      await evalJS('document.getElementById("public-route-content").scrollTop='+y);
-      await until('Math.abs(document.getElementById("public-route-content").scrollTop-'+y+')<2',"Template scroll "+y);
-      assert.deepEqual(await evalJS(header),initial);
-    }
+    const restBack=await evalJS('document.querySelector("[data-project-detail-back]").getBoundingClientRect().top');
+    await evalJS('document.getElementById("public-route-content").scrollTop=60');
+    await until('Math.abs(document.querySelector("[data-project-detail-back]").getBoundingClientRect().top-'+restBack+')<.5',"Glass back remains fixed");
+    assert.deepEqual(await evalJS(header),initial);
+    await evalJS('document.getElementById("public-route-content").scrollTop=240');
+    await until('document.getElementById("global-menu").hasAttribute("data-studio-template-docked")',"Title approaches pinned back");
+    assert.equal((await evalJS(header)).h,80);
+    const dock=await evalJS('(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),b=r("[data-studio-template-dock-back]"),s=r("[data-studio-template-search]"),g=r("[data-studio-template-dock-github]"),p=r(".studio-template-dock-logo");return {mirror:Math.abs(b.left+s.right-innerWidth),backY:b.top-s.top,gitX:g.left-s.left,projectY:(p.top+p.height/2)-(g.top+g.height/2),ratio:p.height/g.height}})()');
+    assert.ok(dock.mirror<1&&Math.abs(dock.backY)<.1&&Math.abs(dock.gitX)<.1&&Math.abs(dock.projectY)<.1&&Math.abs(dock.ratio-.9)<.01,JSON.stringify(dock));
+    await evalJS('document.getElementById("public-route-content").scrollTop=0');
+    await until('!document.getElementById("global-menu").hasAttribute("data-studio-template-docked")',"Reverse dock");
+    assert.deepEqual(await evalJS(header),initial);
     await evalJS('document.getElementById("public-route-content").scrollTop=document.getElementById("public-route-content").scrollHeight');
     await until('document.querySelector(".studio-template-watermark").getBoundingClientRect().bottom<=innerHeight+1',"Watermark scrolls into view at page end");
     await evalJS('document.getElementById("public-route-content").scrollTop=0');
@@ -1760,7 +1767,7 @@ try{
   console.log("PASS: FrameCN detail panels, black/gray surfaces, white highlights, minimal yellow, and typography constraints");
   await until('document.body.dataset.studioNavPhase==="closed"',"project-template sidebar closed before back");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
-  await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"project-template library close opens sidebar");
+  await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector(document.body.hasAttribute("data-studio-template-docked")?"[data-studio-template-dock-back]":"[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"project-template library close opens sidebar");
   console.log("PASS: Studio sidebar Project Template link and current-page selection");
   assert.equal(await evalJS('document.getElementById("studio-preview-sidebar").dataset.open'),"true");
   await evalJS('document.querySelector(\'#studio-preview-sidebar a[href="/themes"]\').click()');
@@ -1785,7 +1792,7 @@ try{
   await until('location.pathname==="/themes"&&location.hash==="#features"',"Themes section navigation");
   await until('document.body.dataset.studioNavPhase==="closed"',"themes sidebar closed before back");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
-  await until('location.pathname==="/themes"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"themes library close opens sidebar");
+  await until('location.pathname==="/themes"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector(document.body.hasAttribute("data-studio-template-docked")?"[data-studio-template-dock-back]":"[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"themes library close opens sidebar");
   console.log("PASS: Themes sidebar, shared project detail structure, section and return navigation");
   // Busy route changes must queue rather than reload or lose the last click.
   await evalJS(`(()=>{window.__studioRapidShell=document.getElementById("cta6-mosaic");const click=p=>document.querySelector('#studio-preview-sidebar a[href="'+p+'"]').click();click("/canvas");click("/landing-page");click("/project-template");})()`);
@@ -1807,7 +1814,7 @@ try{
   await evalJS('document.getElementById("studio-preview-collapse").click()');
   await until('document.body.dataset.studioNavPhase==="closed"',"Direct template sidebar closed");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
-  await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector("[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"Direct template back opens sidebar");
+  await until('location.pathname==="/project-template"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector(document.body.hasAttribute("data-studio-template-docked")?"[data-studio-template-dock-back]":"[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"Direct template back opens sidebar");
 
   }
   }else{

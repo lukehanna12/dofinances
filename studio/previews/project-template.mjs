@@ -27,8 +27,9 @@ export function compactSectionTargets(tops,offset,maxScroll){
 }
 export function prepareTemplateNavigation(source){
  source=once(source,"const el=(tag,cls,text)=>{", "export "+compactSectionTargets.toString()+"\nconst el=(tag,cls,text)=>{");
- source=once(source,"  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=stacked()?nav.offsetHeight+16:24;\n    return Math.max(0,target-offset);\n  }\n","  const compactTemplate=root.dataset.projectDetail===\"project-template\";\n  const compactTargets=(tops,offset)=>compactSectionTargets(tops,offset,Math.max(0,scroll.scrollHeight-scroll.clientHeight));\n  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=stacked()?nav.offsetHeight+16:24;\n    if(compactTemplate){\n      const origin=root.getBoundingClientRect().top;\n      return compactTargets(sections.map(s=>s.getBoundingClientRect().top-origin),offset)[index];\n    }\n    return Math.max(0,target-offset);\n  }\n");
- source=once(source,"    const {active,progress}=sectionRailState(tops,probe,atEnd);","    const position=viewport.top-origin.top;\n    const {active,progress}=compactTemplate\n      ?sectionRailState(compactTargets(tops.map(top=>top+position),isStacked?nav.offsetHeight+16:24),position+2,atEnd)\n      :sectionRailState(tops,probe,atEnd);");
+ source=once(source,"  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=stacked()?nav.offsetHeight+16:24;\n    return Math.max(0,target-offset);\n  }\n","  const compactTemplate=root.dataset.projectDetail===\"project-template\";\n  const compactTargets=(tops,offset)=>compactSectionTargets(tops,offset,Math.max(0,scroll.scrollHeight-scroll.clientHeight));\n  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=(stacked()?nav.offsetHeight+16:24)+(compactTemplate?36:0);\n    if(compactTemplate){\n      const origin=root.getBoundingClientRect().top;\n      return compactTargets(sections.map(s=>s.getBoundingClientRect().top-origin),offset)[index];\n    }\n    return Math.max(0,target-offset);\n  }\n");
+ source=once(source,"    const {active,progress}=sectionRailState(tops,probe,atEnd);","    const position=viewport.top-origin.top;\n    const {active,progress}=compactTemplate\n      ?sectionRailState(compactTargets(tops.map(top=>top+position),(isStacked?nav.offsetHeight+16:24)+36),position+2,atEnd)\n      :sectionRailState(tops,probe,atEnd);");
+ source=once(source,'const inset=isStacked?0:24;','const inset=(isStacked?0:24)+(compactTemplate&&document.body.hasAttribute("data-studio-template-docked")?36:0);');
  return source;
 }
 
@@ -299,7 +300,7 @@ body[data-studio-detail-route="project-template"] #global-menu[data-studio-topba
  background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
 }
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search.is-expanded .public-projects-search-field{
-  width:min(390px,var(--studio-template-search-width,calc(100vw - 110px)));right:calc(100% + 6px);
+  width:min(390px,var(--studio-template-search-width,calc(100vw - 110px)),calc(100vw - 110px),var(--studio-template-dock-search-limit,100vw));right:calc(100% + 6px);
 }
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search .public-projects-search-input{
   font:400 14px/1.4 "Geist Variable",Arial,sans-serif;padding-inline:12px;
@@ -309,7 +310,7 @@ body[data-studio-detail-route="project-template"] #global-menu:has(.studio-templ
 }
 body[data-studio-detail-route="project-template"] #global-menu .studio-template-search-results{
   position:absolute;right:0;top:calc(100% + 12px);
-  width:min(428px,calc(var(--studio-template-search-width,calc(100vw - 110px)) + 38px));
+  width:min(428px,calc(var(--studio-template-search-width,calc(100vw - 110px)) + 38px),calc(100vw - 72px),calc(var(--studio-template-dock-search-limit,100vw) + 38px));
   background:#111;border:1px solid #444;border-radius:9px;padding:5px;
   box-shadow:0 8px 24px #0008;color:white;font:400 13px/1.4 "Geist Variable",Arial,sans-serif;
 }
@@ -387,6 +388,46 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
   font:400 12px/1.4 "Geist Variable",Arial,sans-serif;pointer-events:none;
 }
 body[data-studio-detail-route="project-template"] > .workspace-footer{display:none!important}
+
+/* Keep the original route pane in its renderer-owned subtree. Offset the
+ * absolute header by exactly the native/presented scroll, as with artwork. */
+body[data-studio-detail-route="project-template"] .public-project-detail .public-projects-header{
+ top:calc(var(--project-detail-inset) + var(--project-artwork-scroll,0px));z-index:7;
+}
+body[data-studio-detail-route="project-template"] [data-project-scroll-sync="true"] .public-project-detail .public-projects-header{
+ top:calc(var(--project-detail-inset) + var(--project-presented-scroll,0px));
+}
+body[data-studio-detail-route="project-template"] .public-project-detail [data-project-detail-back]:not([data-lp26-notification-close="active"]){transition:opacity 160ms ease}
+body[data-studio-detail-route="project-template"][data-studio-template-docked] .public-project-detail [data-project-detail-back]{opacity:0!important;pointer-events:none}
+body[data-studio-detail-route="project-template"][data-studio-template-docked] #studio-custom-github-position{opacity:0;visibility:hidden;pointer-events:none}
+body[data-studio-detail-route="project-template"][data-studio-template-docked] .project-detail-hero .project-showcase-number img{opacity:0}
+body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu[data-studio-template-docked]{height:80px}
+body[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"] #global-menu .global-menu-inner{height:44px}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-glass{
+ position:absolute;display:grid;place-items:center;box-sizing:border-box;width:32px;height:30px;min-width:32px;min-height:30px;
+ padding:0;border-radius:9px;color:#fff;animation:none;opacity:0;pointer-events:none;z-index:3;transition:opacity 160ms ease;
+}
+body[data-studio-detail-route="project-template"] #global-menu [data-studio-template-dock-back]{left:var(--studio-template-dock-left,10px);top:var(--studio-template-dock-y,7px)}
+body[data-studio-detail-route="project-template"] #global-menu [data-studio-template-dock-github]{right:var(--studio-template-dock-right,10px);top:calc(var(--studio-template-dock-y,7px) + 36px)}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-glass svg{width:19px;height:19px;display:block;pointer-events:none}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-logo{
+ position:absolute;right:calc(var(--studio-template-dock-right,10px) + 38px);top:calc(var(--studio-template-dock-y,7px) + 37.5px);
+ width:27px;height:27px;background:#fff;mask-size:contain;mask-position:center;mask-repeat:no-repeat;
+ opacity:0;pointer-events:none;z-index:3;transition:opacity 160ms ease;
+}
+body[data-studio-detail-route="project-template"] #global-menu[data-studio-template-docked] :is(.studio-template-dock-glass,.studio-template-dock-logo){opacity:1}
+body[data-studio-detail-route="project-template"] #global-menu[data-studio-template-docked] .studio-template-dock-glass:not([inert]){pointer-events:auto}
+body[data-studio-detail-route="project-template"] #global-menu[data-studio-topbar-search-ready] .studio-template-dock-glass{
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+body[data-studio-detail-route="project-template"] #global-menu .studio-template-dock-glass[hidden]{display:none!important}
+/* Overlay the second row without changing scroll extent or trigger geometry. */
+body[data-studio-detail-route="project-template"][data-studio-template-docked] #public-route-content{scroll-padding-top:36px}
+@media(prefers-reduced-motion:reduce){
+ body[data-studio-detail-route="project-template"] #global-menu :is(.studio-template-dock-glass,.studio-template-dock-logo),
+ body[data-studio-detail-route="project-template"] .public-project-detail [data-project-detail-back]{transition:none!important}
+}
+
 /* Neutralize the non-glass metadata chips only; preserve the glass hero artwork. */
 .public-projects-root.public-project-detail[data-project-detail="project-template"] .project-detail-badge{
   --detail-badge-bg:#202020;--detail-badge-color:#f5f5f5;

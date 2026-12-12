@@ -1,6 +1,6 @@
 import {makeLayoutData} from "./home-dashboard/dashboard-renderer-layout.js";
 // The navigation background is ordinary black CSS. This auxiliary pass
-// renders ONLY the two original Projects Clear glass search controls.
+// renders the original Projects Clear glass search controls and docked navigation buttons.
 export function createProjectTemplateTopbar({device,format,continuous,offscreen,mipPipeline,wake}){
  const bar=document.getElementById("global-menu"),canvas=document.createElement("canvas");
  canvas.id="studio-template-search-glass";canvas.hidden=true;canvas.setAttribute("aria-hidden","true");
@@ -9,11 +9,11 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
  context?.configure({device,format,alphaMode:"premultiplied"});
  if(!context&&!offscreen){canvas.remove();return null;}
  const buffer=(bytes,uniform=false)=>device.createBuffer({size:bytes,usage:(uniform?GPUBufferUsage.UNIFORM:GPUBufferUsage.STORAGE)|GPUBufferUsage.COPY_DST});
- const searchGlobals=buffer(continuous?112:96,true),searchTiles=buffer(160),searchTints=buffer(32),searchMaterial=buffer(128),searchRegions=buffer(192),searchIcons=buffer(480);
- device.queue.writeBuffer(searchTints,0,new Float32Array(8));
- device.queue.writeBuffer(searchMaterial,0,new Float32Array(32));
- const sr=new Float32Array(48);sr[19]=sr[43]=1;device.queue.writeBuffer(searchRegions,0,sr);
- device.queue.writeBuffer(searchIcons,0,new Float32Array(120));
+ const capacity=4,searchGlobals=buffer(continuous?112:96,true),searchTiles=buffer(capacity*80),searchTints=buffer(capacity*16),searchMaterial=buffer(capacity*64),searchRegions=buffer(capacity*96),searchIcons=buffer(capacity*240);
+ device.queue.writeBuffer(searchTints,0,new Float32Array(capacity*4));
+ device.queue.writeBuffer(searchMaterial,0,new Float32Array(capacity*16));
+ const sr=new Float32Array(capacity*24);for(let i=0;i<capacity;i++)sr[i*24+19]=1;device.queue.writeBuffer(searchRegions,0,sr);
+ device.queue.writeBuffer(searchIcons,0,new Float32Array(capacity*60));
  let source=null,searchGroup=null,attachment=null,frameKey="",lastPipeline=null,readbackKey="";
  function releaseSource(){source?.destroy();source=null;searchGroup=null;}
  function hide(){canvas.hidden=true;delete bar.dataset.studioTopbarSearchReady;frameKey="";readbackKey="";releaseSource();attachment?.destroy();attachment=null;}
@@ -22,20 +22,20 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   if(!(width>0&&height>0))return;
   const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr));
   if(lastPipeline!==pipeline){lastPipeline=pipeline;searchGroup=null;frameKey="";}
-  const wrap=bar.querySelector(".studio-template-search"),controls=[wrap?.querySelector(".public-projects-search-field"),wrap?.querySelector(".public-projects-search-button")];
-  const searchData=new Float32Array(40),barRect=bar.getBoundingClientRect();
+  const wrap=bar.querySelector(".studio-template-search"),controls=[wrap?.querySelector(".public-projects-search-field"),wrap?.querySelector(".public-projects-search-button"),bar.querySelector("[data-studio-template-dock-back]"),bar.querySelector("[data-studio-template-dock-github]")];
+  const searchData=new Float32Array(capacity*20),barRect=bar.getBoundingClientRect();
   let count=0;
   controls.forEach((node,i)=>{
    if(!node)return;
    const style=getComputedStyle(node),rect=node.getBoundingClientRect(),opacity=Number(style.opacity);
-   if(rect.width<.5||rect.height<.5||opacity<=.001)return;
+   if(node.hidden||style.visibility==="hidden"||rect.width<.5||rect.height<.5||opacity<=.001)return;
    const p=i*20,lanes=makeLayoutData(node,dpr,barRect.top,{style,rect});
    searchData.set(lanes,p);searchData[p]-=barRect.left*dpr;searchData[p+5]=-2;
    searchData[p+12]=node.matches(":hover")?1:0;searchData[p+13]=node.matches(":active")?1:0;
    searchData[p+18]=opacity;count++;
   });
   if(!count){hide();return;}
-  if(wrap?.getAnimations({subtree:true}).some(a=>a.playState==="running"))wake();
+  if(bar.getAnimations({subtree:true}).some(a=>a.playState==="running")||document.querySelector("[data-project-detail-back]")?.getAnimations().some(a=>a.playState==="running"))wake();
   const geometryKey=JSON.stringify([w,h,dpr]),next=JSON.stringify([geometryKey,...searchData]);
   if(next===frameKey&&!canvas.hidden)return;
   frameKey=next;
@@ -57,7 +57,7 @@ export function createProjectTemplateTopbar({device,format,continuous,offscreen,
   const su=new Float32Array(continuous?28:24);su.set([w,h,1,dpr]);su[17]=1;if(continuous){su[20]=w;su[21]=h;}
   device.queue.writeBuffer(searchGlobals,0,su);device.queue.writeBuffer(searchTiles,0,searchData);
   const draw=encoder.beginRenderPass({label:"Project Template search Clear glass only",colorAttachments:[{view:(offscreen?attachment:context.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
-  draw.setPipeline(pipeline);draw.setBindGroup(0,searchGroup);draw.draw(6,2);draw.end();
+  draw.setPipeline(pipeline);draw.setBindGroup(0,searchGroup);draw.draw(6,capacity);draw.end();
   if(offscreen&&readbackKey!==geometryKey){
    readbackKey=geometryKey;
    const sample=device.createBuffer({size:256*h,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});

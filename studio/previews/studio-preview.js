@@ -6,14 +6,15 @@
   let saved={};try{saved=JSON.parse(sessionStorage.getItem(key)||"{}")||{}}catch{}
   let phase="closed",timer=0,notificationAnimation=0;
   const notificationModule=()=>import("./studio-notification.mjs");
-  const detailBack=()=>document.querySelector(".public-project-detail [data-project-detail-back]");
+  const detailBacks=()=>[...document.querySelectorAll(".public-project-detail [data-project-detail-back],[data-studio-template-dock-back]")];
+  const detailBack=()=>document.body.hasAttribute("data-studio-template-docked")?document.querySelector("[data-studio-template-dock-back]"):document.querySelector(".public-project-detail [data-project-detail-back]");
   function clearNotificationPose(b,clearState=true){
     if(!b)return;
     b.style.removeProperty("opacity");b.style.removeProperty("transform");
     if(clearState){delete b.dataset.lp26NotificationClose;delete b.dataset.lp26NotificationProgress;delete b.dataset.lp26NotificationDuration;}
   }
-  function resetDetailBack(){const b=detailBack();if(!b)return;b.inert=false;clearNotificationPose(b);}
-  function syncDetailBack(){const b=detailBack();if(b){b.inert=phase!=="closed";b.hidden=phase==="open"||phase==="closing";}}
+  function resetDetailBack(){for(const b of detailBacks()){clearNotificationPose(b);}}
+  function syncDetailBack(){const active=detailBack();for(const b of detailBacks()){b.inert=phase!=="closed"||b!==active;b.hidden=phase==="open"||phase==="closing";}}
   function restoreSidebar(open){
     document.body.dataset.studioNavRestoring="";
     if(open)showSidebar();else{sidebar.dataset.open="false";sidebar.inert=true;showButton();}
@@ -120,7 +121,7 @@
   }
   function openDetailSidebar(event){
     const b=event.detail?.button;
-    if(b&&b===detailBack())void dismissNotification(b);
+    if(b&&detailBacks().includes(b))void dismissNotification(detailBack());
   }
   window.addEventListener("dofinances:studio-detail-back",openDetailSidebar);
   window.addEventListener("dofinances:public-route-mounted",syncDetailBack);
