@@ -467,8 +467,11 @@ export function mountCanvasLab(){
  };
  const glassButtons=[],materialRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Material"});
  const materialChoices=CANVAS_STYLES.map(value=>{
-  const b=choice(value[0].toUpperCase()+value.slice(1),glyphs[value]);b.dataset.glassChoice="style";b.dataset.glassValue=value;
-  b.onclick=()=>{model.glass.style=value;sync();commit();};glassButtons.push({b,key:"style",value});return b;
+  const label=value[0].toUpperCase()+value.slice(1),b=choice(label,glyphs[value],false);b.dataset.glassChoice="style";b.dataset.glassValue=value;
+  b.querySelector("svg").setAttribute("stroke-width","2");
+  const caption=el("span",{className:"canvas-choice-label",textContent:label,ariaHidden:"true"});
+  b.onclick=()=>{model.glass.style=value;sync();commit();};glassButtons.push({b,key:"style",value});
+  return el("div",{className:"canvas-material-choice"},b,caption);
  });
  for(let i=0;i<materialChoices.length;i+=4)materialRows.append(el("div",{className:"canvas-choice-row canvas-material-row"},...materialChoices.slice(i,i+4)));
  glassPanel.append(el("span",{className:"canvas-choice-heading",textContent:"Material"}),materialRows);

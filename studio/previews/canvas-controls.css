@@ -1183,3 +1183,18 @@ body[data-studio-canvas=true] #canvas-material-toggles button:disabled{opacity:.
  body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel{height:36px}
  body[data-studio-canvas=true] #canvas-view-tools #canvas-scale-panel input[type=range]{height:36px;min-height:36px}
 }
+
+/* Material captions are separate from the square icon-only hit targets.
+   Keep the original typography and state colors, without affecting Shape
+   or native Controls choices. All eight glyphs share the same SVG frame. */
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice{
+ display:grid;grid-template-rows:auto 1fr;justify-items:center;align-items:start;gap:3px;min-width:0;color:var(--canvas-muted);
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice>button.canvas-choice{
+ display:grid;place-items:center;gap:0;width:100%;max-width:54px;aspect-ratio:1;padding:3px;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice>button.canvas-choice>svg{
+ display:block;width:32px;height:32px;max-width:100%;max-height:100%;margin:0;stroke-width:2;
+}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice:has(>button:hover){color:var(--canvas-ink)}
+body[data-studio-canvas=true] #studio-mosaic-lab .canvas-material-choice:has(>button[aria-pressed=true]){color:#fff}
