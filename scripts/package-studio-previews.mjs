@@ -24,6 +24,9 @@ function once(value,from,to){
   if(value.split(from).length!==2)throw Error("Studio preview source changed: "+from.slice(0,100));
   return value.replace(from,to);
 }
+export function prepareCanvasLayout(source){
+  return once(source,'const transform=(computed||getComputedStyle(node)).transform;', 'if(node.dataset?.canvasAffine==="true")return Number(node.dataset.canvasBaseScale)||1;\n    const transform=(computed||getComputedStyle(node)).transform;');
+}
 function decorate(html){
   const projectCss=createHash("sha256").update(readFileSync(join(apex,"assets/public-projects.css"))).digest("hex").slice(0,16);
   const head='<link rel="stylesheet" href="/assets/studio-tooltips.css?v='+version("studio-tooltips.css")+'">\n'+'<link rel="stylesheet" href="/assets/public-projects.css?v='+projectCss+'">\n<link rel="stylesheet" href="/assets/studio-preview.css?v='+version("studio-preview.css")+'">\n<meta name="robots" content="noindex, nofollow">\n';
@@ -48,7 +51,7 @@ export function packageStudio(output,{utilityRestColor=true}={}){
   // Canvas affine object geometry is Studio-only. Keep the authorized apex
   // renderer byte-exact and adapt only this packaged Studio copy.
   const layout=join(dash,"dashboard-renderer-layout.js");
-  writeFileSync(layout,once(readFileSync(layout,"utf8"),'const transform=(computed||getComputedStyle(node)).transform;', 'if(node.dataset?.canvasAffine==="true")return Number(node.dataset.canvasBaseScale)||1;\n    const transform=(computed||getComputedStyle(node)).transform;'));
+  writeFileSync(layout,prepareCanvasLayout(readFileSync(layout,"utf8")));
 
   const shader=join(dash,"dashboard-gpu-glass.wgsl");
   let mosaicShader=prepareMosaicShader(readFileSync(shader,"utf8"));
