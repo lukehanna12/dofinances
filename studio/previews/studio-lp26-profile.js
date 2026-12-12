@@ -100,11 +100,12 @@ export const rendererProfile=Object.freeze({
   linked=linked.replace(base,"var base:vec3<f32>;if(region.face2.w>2.5){base=lpThemeSurface(signed,field.yz,baseUV,backdropExtent,pointScale,innerAmount,1.0/max(innerInvHeight,.000001),outerAmount,1.0/max(outerInvHeight,.000001),tile.properties.z,d,profile,false,darkFace,false,0.0,region.face2.w,region.face1.x);}else{"+base.replace("let base=","base=")+"}");
   linked=linked.replace("if(clockTint.w>0.0){","if(clockTint.w>0.0 && region.face2.w<2.5){").replace("!split && !dropdown && !clockText){","!split && !dropdown && (!clockText||region.face2.w>2.5)){");
   // Identity is the package's zero-alpha/no-optical-material contract.
-  // Mask the final fragment result without changing derivative control flow.
-  const identityStart=linked.indexOf("fn fsGlass("),identityEnd=linked.indexOf("\
-}",identityStart);
+  // Mask the fragment output without changing derivative control flow.
+  const identityStart=linked.indexOf("fn fsGlass("),identityEnd=linked.indexOf("\n}",identityStart);
   if(identityStart<0||identityEnd<0)throw Error("Identity fragment contract");
-  const fragment=linked.slice(identityStart,identityEnd).replace(/return (vec4<f32>\\([^;]+\\));/g,"return select($1,vec4<f32>(0.0),region.face2.w==27.0);");
+  let returns=0;
+  const fragment=linked.slice(identityStart,identityEnd).replace(/return (vec4<f32>\([^;]+\));/g,(_,value)=>{returns++;return "return select("+value+",vec4<f32>(0.0),region.face2.w==27.0);";});
+  if(!returns)throw Error("Identity fragment outputs missing");
   linked=linked.slice(0,identityStart)+fragment+linked.slice(identityEnd);
   audit.themesLP26={...release,qualified:true,backend:"linked-package-wgsl",prelinked,opaque,scope:"All four Studio routes; mosaic, glyphs, silhouettes, controls and detail surfaces"};
   return linked;

@@ -1231,3 +1231,7 @@ body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments{
  body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments{padding:2px;gap:1px}
  body[data-studio-canvas=true] #canvas-view-tools .canvas-grid-segments button{width:20px}
 }
+
+/* Compensate the eight-pixel clearance to the color panel so the middle
+   pair is centered between the actual panel edges. */
+body[data-studio-canvas=true] #canvas-view-tools .canvas-style-scale{padding-left:8px;box-sizing:border-box}
