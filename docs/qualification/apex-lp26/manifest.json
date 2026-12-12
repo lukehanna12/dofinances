@@ -959,6 +959,69 @@
     "uncompressedBytes": 23594
   },
   {
+    "file": "q367-auth-equilibrium-desktop.json.gz",
+    "sha256": "8245232689843de8a150675e034ae3987e5306b6c67d79ef5037c3ff75214a23",
+    "uncompressedSHA256": "4cb90b78eb823788dbb559c80abcaa8214c2504bc36861e7af42fdd71ae1aafd",
+    "bytes": 65011,
+    "uncompressedBytes": 737611
+  },
+  {
+    "file": "q367-auth-equilibrium-phone.json.gz",
+    "sha256": "28c7cb31c1ad602e4d674d7e2ad9acd37b992e360890642f8f0f8cdc00116d38",
+    "uncompressedSHA256": "14dac67cf350e6e2694a22dc02f81b5fe761c9381b133336a9e0b6a2fbe6cde3",
+    "bytes": 66797,
+    "uncompressedBytes": 762105
+  },
+  {
+    "file": "q367-auth-equilibrium-proof-desktop-signin.json.gz",
+    "sha256": "c08fa700e4bd7734a698c3f782602222c21f8cbf3a308281753fdcfbb5a28331",
+    "uncompressedSHA256": "2387f08ca4528fd91abe2e3b913fe5ac93e9ad60d78180b03728fecdea5581aa",
+    "bytes": 941,
+    "uncompressedBytes": 8872
+  },
+  {
+    "file": "q367-auth-equilibrium-proof-desktop-signup.json.gz",
+    "sha256": "c427c863f95417cc1970a9a6c31314aa3a178174f8d4131e4694a28d7259c202",
+    "uncompressedSHA256": "3cc65c639b5ba3978085b412e344a25b40eed8e93b140ad63a0ef6f0366e75c7",
+    "bytes": 950,
+    "uncompressedBytes": 8872
+  },
+  {
+    "file": "q367-auth-equilibrium-proof-phone-signin.json.gz",
+    "sha256": "b0e692191f3c29a8e957cb2f1952c1118867302efdcc1b2af97a0e7d48156ecb",
+    "uncompressedSHA256": "75e63085b1a396bce80bfb102c98a35ffe9f97d19cef584de4b3911e5d9d4e25",
+    "bytes": 952,
+    "uncompressedBytes": 8944
+  },
+  {
+    "file": "q367-auth-equilibrium-proof-phone-signup.json.gz",
+    "sha256": "fc6b1ed9a87cf1e4469281bc04a23adec88ee8944a602d952eae8d1d086b3008",
+    "uncompressedSHA256": "ebaa768c8de84e5775a5d10d43a1a1e73ef28af6c27e65e9ef562fb858708372",
+    "bytes": 960,
+    "uncompressedBytes": 8896
+  },
+  {
+    "file": "q367-auth-equilibrium-report.json.gz",
+    "sha256": "8850eb0a1e68bf4eef0e4fa3666a40b591b461e3049a47336c4815e4cd51b269",
+    "uncompressedSHA256": "d4403e4c601673d21dde1f2227ced8a133c24bba881bd62f5d8df57b2980070c",
+    "bytes": 19576,
+    "uncompressedBytes": 1474223
+  },
+  {
+    "file": "q367-authorized-release-parity-desktop.json.gz",
+    "sha256": "84f054a3cbe1ca4f8e6a642b9d23b58eca4bd90dacc6706a03f2cfbbaec6db75",
+    "uncompressedSHA256": "d515d30fa3a1faac6640ddf2a17fd7f01a09cebe31fb5791bde9fbbc049886d3",
+    "bytes": 2675,
+    "uncompressedBytes": 132997
+  },
+  {
+    "file": "q367-authorized-release-parity-phone.json.gz",
+    "sha256": "96613a888e5d006090891cb5b558a2eb5c2ad510118a5b8a86b666dc5010dccd",
+    "uncompressedSHA256": "f9a90f5de0c57b7257f0291392a5468a7ce44d6155a75877bd29697238f7db60",
+    "bytes": 2751,
+    "uncompressedBytes": 141539
+  },
+  {
     "file": "q367-clock-edt-cpu-exact.json.gz",
     "sha256": "f41a5aa461cdd1be10c579ea3d237a7e206a4ad82ace709e9f5def7f0b1d4fc0",
     "uncompressedSHA256": "1de1836344f4550e39996271b9b2430832480a2f3920b5d59585e50f34bbfb7f",

@@ -6,19 +6,21 @@ import {cpSync,mkdirSync,readFileSync,writeFileSync,existsSync,lstatSync,readdir
 import {join,resolve,dirname} from "node:path";
 import {createHash} from "node:crypto";
 import {fileURLToPath,pathToFileURL} from "node:url";
+import {applyAuthorizedRelease} from "./apex-lp26/authorized-release.mjs";
 import {applyCompletionHostExperiment} from "./apex-lp26/completion-host-experiment.mjs";
 import {applyRevisedHostExperiment} from "./apex-lp26/revised-host-experiment.mjs";
 import {applyDetailClipExperiment,applyDetailOcclusionExperiment} from "./apex-lp26/detail-clip-experiment.mjs";
 import {specializeApexLink,optimizeApexHost} from "./apex-lp26/optimize-host.mjs";
 import {verifyInstalledLP26} from "./verify-lp26-dependency.mjs";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-export async function packageApexLP26(output,{releaseCandidate=false,routePreload=false,routeFrameGate=false,stableFrameSkip=false,routeBindCache=false,detailClip=false,detailOcclusion=false,revisedHost=false,completionHost=false}={}){
+export async function packageApexLP26(output,{releaseCandidate=false,routePreload=false,routeFrameGate=false,stableFrameSkip=false,routeBindCache=false,detailClip=false,detailOcclusion=false,revisedHost=false,completionHost=false,authorizedRelease=false}={}){
  assert.ok((!routePreload&&!routeFrameGate&&!stableFrameSkip&&!routeBindCache)||releaseCandidate,"Route preload and frame gate are release-candidate experiments");
  assert.ok(!detailClip||releaseCandidate,"Detail clipping is an explicit release-candidate experiment");
  assert.ok(!detailOcclusion||detailClip,"Artwork occlusion requires the qualified experimental clipping host");
  assert.ok(!revisedHost||(releaseCandidate&&detailClip&&detailOcclusion),"Revised host requires its exact opt-in detail base");
  assert.ok(!completionHost||(releaseCandidate&&detailClip&&!detailOcclusion&&!revisedHost),"Completion host requires its exact isolated lean detail base");
  assert.ok(!detailClip||!routePreload&&!routeFrameGate&&!stableFrameSkip&&!routeBindCache,"Do not mix unqualified host experiments");
+ assert.ok(!authorizedRelease||(releaseCandidate&&detailClip&&!detailOcclusion&&!revisedHost&&!completionHost),"Authorized split release requires its exact lean detail base");
  const dest=resolve(output),dash=join(dest,"assets/home-dashboard");
  // Never follow a symlink while mutating an independently qualified tree.
  // Walk the complete apex artifact before the first write; fail closed.
@@ -152,6 +154,7 @@ export async function packageApexLP26(output,{releaseCandidate=false,routePreloa
  if(detailClip){const path=join(dash,"dashboard-gpu-renderer.js");writeFileSync(path,applyDetailClipExperiment(readFileSync(path,"utf8")));}
  if(revisedHost)applyRevisedHostExperiment(dest);
  if(completionHost)applyCompletionHostExperiment(dest);
+ if(authorizedRelease)applyAuthorizedRelease(dest);
  return receipt;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await packageApexLP26(process.argv[2],{releaseCandidate:process.env.APEX_LP26_RELEASE_CANDIDATE==="1",routePreload:process.env.APEX_LP26_ROUTE_PRELOAD==="1",routeFrameGate:process.env.APEX_LP26_ROUTE_FRAME_GATE==="1",stableFrameSkip:process.env.APEX_LP26_STABLE_FRAME_SKIP==="1",routeBindCache:process.env.APEX_LP26_ROUTE_BIND_CACHE==="1",detailClip:process.env.APEX_LP26_DETAIL_CLIP==="1",detailOcclusion:process.env.APEX_LP26_DETAIL_OCCLUSION==="1",revisedHost:process.env.APEX_LP26_REVISED_HOST==="1",completionHost:process.env.APEX_LP26_COMPLETION_HOST==="1"})));
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await packageApexLP26(process.argv[2],{releaseCandidate:process.env.APEX_LP26_RELEASE_CANDIDATE==="1",routePreload:process.env.APEX_LP26_ROUTE_PRELOAD==="1",routeFrameGate:process.env.APEX_LP26_ROUTE_FRAME_GATE==="1",stableFrameSkip:process.env.APEX_LP26_STABLE_FRAME_SKIP==="1",routeBindCache:process.env.APEX_LP26_ROUTE_BIND_CACHE==="1",detailClip:process.env.APEX_LP26_DETAIL_CLIP==="1",detailOcclusion:process.env.APEX_LP26_DETAIL_OCCLUSION==="1",revisedHost:process.env.APEX_LP26_REVISED_HOST==="1",completionHost:process.env.APEX_LP26_COMPLETION_HOST==="1",authorizedRelease:process.env.APEX_LP26_AUTHORIZED_RELEASE==="1"})));

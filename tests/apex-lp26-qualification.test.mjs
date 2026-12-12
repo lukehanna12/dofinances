@@ -107,3 +107,8 @@ test("The consolidated completion host remains explicitly isolated from producti
  await assert.rejects(packageApexLP26("unused",{completionHost:true}),/Completion host requires its exact isolated lean detail base/);
  await assert.rejects(packageApexLP26("unused",{releaseCandidate:true,detailClip:true,detailOcclusion:true,completionHost:true}),/Completion host requires its exact isolated lean detail base/);
 });
+
+test("Authorized split release cannot be mixed with unqualified experiments",async()=>{
+ await assert.rejects(packageApexLP26("unused",{authorizedRelease:true}),/Authorized split release requires its exact lean detail base/);
+ await assert.rejects(packageApexLP26("unused",{releaseCandidate:true,detailClip:true,completionHost:true,authorizedRelease:true}),/Authorized split release requires its exact lean detail base/);
+});

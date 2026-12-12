@@ -312,3 +312,19 @@ artifact and implementation identities, and supports resuming completed
 stages without reusing partial observations. The driver has not completed
 an end-to-end run. Full same-artifact screen, transition, and optical
 qualification remains outstanding. No production promotion occurred.
+
+### Explicit production performance waiver — December 11, 2026
+
+The user authorized deploying the best measured candidate despite remaining
+performance violations. Authentication-equilibrium completed 48 observations,
+zero execution failures, 96 exact dynamic comparisons, but nine measured
+violations; the split candidate remains preferable (six violations on 72
+observations and 96 exact dynamic comparisons). The exact split runtime files
+were retained, the unused inherited .orig file removed, and the clean candidate
+passed all 38 stationary comparisons on both profiles. The original production
+CI distribution from run 48454619701 was reconstructed: only the unused
+Studio LP26 distribution differs from the frozen benchmark baseline. The
+production packaging preserves that original distribution and reproduces every
+other file of the cleaned candidate exactly. App, verify and reset are
+unchanged. See authorized-release.json for all identities. This release is
+authorized by the performance waiver, not a full native performance admission.

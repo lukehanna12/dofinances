@@ -1,0 +1,89 @@
+name: Apex LP26 authorized release (Worker only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  packages: read
+concurrency:
+  group: dofinances-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: cloudflare-production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+          scope: '@lukehanna12'
+      - name: Verify source and original production build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/${GITHUB_REPOSITORY}/actions/runs/48454619701 --jq .head_sha)" = f05ba35119e78004ebae207fee31235879664361
+          test "$(gh api repos/${GITHUB_REPOSITORY}/actions/runs/48454619701 --jq .conclusion)" = success
+          git diff --exit-code f05ba35119e78004ebae207fee31235879664361 -- edge sites studio
+      - uses: actions/download-artifact@v4
+        with:
+          name: dofinances-dist
+          run-id: 48454619701
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Reconstruct exact prior apex deployment
+        run: |
+          set -euo pipefail
+          bash scripts/ci/steps/package-apex.sh
+          node --input-type=module -e 'import assert from "node:assert/strict";import{treeDigest}from"./scripts/apex-performance-fixture.mjs";assert.equal(treeDigest("sites/_apex"),"4e6212dbcb7efd7e98f6d9a837e3a3c4a6c426930809793ab09ed09dffd99375")'
+          cp -a sites/_apex "$RUNNER_TEMP/original-apex"
+      - name: Install pinned and verified apex LP26 package
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          npm install --prefix apex/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
+          node --input-type=module -e 'import{verifyInstalledLP26}from"./scripts/verify-lp26-dependency.mjs";console.log((await verifyInstalledLP26({rootDir:"apex/lp26"})).version)'
+      - name: Reproduce authorized artifact; protect non-migrated sources
+        env:
+          APEX_LP26_RELEASE_CANDIDATE: '1'
+          APEX_LP26_DETAIL_CLIP: '1'
+          APEX_LP26_AUTHORIZED_RELEASE: '1'
+        run: |
+          set -euo pipefail
+          node scripts/package-apex-lp26.mjs sites/_apex
+          node --input-type=module -e 'import assert from "node:assert/strict";import{treeDigest}from"./scripts/apex-performance-fixture.mjs";assert.equal(treeDigest("sites/_apex"),"361bc1495cacad1bdb838812309040745712f36495deff7e5ef8db1bf4a39f8f")'
+          for d in app verify reset assets/lp26; do diff -qr "$RUNNER_TEMP/original-apex/$d" "sites/_apex/$d"; done
+          test ! -f sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js.orig
+          node --check sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js
+      - name: Publish only the apex host-router Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: '7d0d4c74836717a4d23784bbf8d5ccd7'
+          command: deploy --config edge/wrangler.jsonc
+      - name: Verify public release manifest and route responses
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync} from "node:fs";
+          const expected=readFileSync("sites/_apex/assets/home-dashboard/apex-lp26-release.json","utf8");
+          let matched=false;
+          for(let n=0;n<20;n++){
+            const r=await fetch("https://dofinances.com/assets/home-dashboard/apex-lp26-release.json?release-check="+Date.now(),{cache:"no-store"});
+            if(r.ok&&await r.text()===expected){matched=true;break;}
+            await new Promise(r=>setTimeout(r,2000));
+          }
+          assert.ok(matched,"Live release manifest did not match");
+          for(const path of ["/","/login","/login?mode=signup","/projects","/verify","/reset"]){
+            const r=await fetch("https://dofinances.com"+path);
+            assert.ok(r.ok,path+" "+r.status);
+            console.log(path,r.status);
+          }
+          JS
