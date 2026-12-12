@@ -455,7 +455,7 @@ export function mountCanvasLab(){
   clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
   clear:'<rect x="4" y="4" width="16" height="16" rx="5"/>',
   regular:'<rect x="4" y="4" width="16" height="16" rx="5" fill="#fff" fill-opacity=".2"/>',
-  identity:'<rect x="4" y="4" width="16" height="16" rx="5" stroke-dasharray="3 3"/>',
+  identity:'<rect x="4" y="4" width="16" height="16" rx="5" stroke-dasharray="9 6"/>',
   widget:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
   dock:'<rect x="2" y="7" width="20" height="10" rx="4"/><path d="M7 10v4m5-4v4m5-4v4"/>',
   window:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6 6.5h.5m2 0h.5"/>',
