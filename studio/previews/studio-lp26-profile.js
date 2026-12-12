@@ -2,23 +2,40 @@
 import {linkThemesLP26} from "./themes-lp26-link.mjs";
 import {createProjectTemplateTopbar} from "../project-template-topbar.mjs";
 import {release,prelinked,loadKernels,windowGeometry,shellKinds} from "./studio-lp26-kernels.js";
-function templateOpticalHost(host,continuous){
+// The title band is a distinct, viewport-wide inactive Clear surface.
+export const templateBandMaterial=Object.freeze({style:"clear",active:false,scheme:"dark",tag:3,tint:"#000000",tintOpacity:1,shape:"uneven-continuous",cornerRadii:Object.freeze([24,24,0,0])});
+function templateOpticalHost(host){
  const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error("Studio Template optics contract changed: "+a);return s.replace(a,b);};
- // The Template hero's top-only optical boundary is a host geometry choice.
- // Preserve full silhouette coverage and the package's Clear lens evaluator.
- // The user-authored lens height spans the entire title band; this is a
- // custom input to native-derived dynamics, not a captured native preset.
- host=once(host,"  let silhouetteSigned=signed;","  let silhouetteSigned=signed;\n  let templateTopOnly=split && region.face0.w>0.5;");
+ host=once(host,"  let split=region.params.x>0.0 && in.local.y>=tile.rect.w-region.params.x;",`  let templateBand=region.params.x>0.0 && region.face0.w>0.5;
+  let bandTop=tile.rect.w-region.params.x;
+  let split=region.params.x>0.0 && in.local.y>=bandTop-select(0.0,1.0,templateBand);
+  // Use the native mode-5 signed corner field over the actual band, not
+  // the hero silhouette. The bottom corners are square for a full-width join.
+  let bandSize=vec2<f32>(tile.rect.z,max(1.0,region.params.x));
+  let bandRadius=min(24.0*max(state.viewport.w,1.0),min(bandSize.x*.5,bandSize.y*.5));
+  let bandField=mode5SDF(in.local-vec2<f32>(0.0,bandTop),bandSize,vec4<f32>(-bandRadius,-bandRadius,0.0,0.0));
+  let bandCoverage=clamp(0.5-bandField.x/max(fwidth(bandField.x),0.0001),0.0,1.0);`);
  host=once(host,"if(topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}",
- "if(templateTopOnly || topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}");
- // The band height is already in the shader's device-coordinate space.
- // Extend the top lens envelope, leaving the amplitude, blur and face intact.
- host=once(host,"let clearInnerHeight=min(20.0,0.36*clearD)*pointScale;",
- "let clearInnerHeight=select(min(20.0,0.36*clearD)*pointScale,region.params.x,templateTopOnly);");
- // Preserve the continuous specialization's reference-density conversion.
- const rimExpression=continuous?"exp(-abs(silhouetteSigned)/referenceDensity()*1.16)":"exp(-abs(silhouetteSigned)*1.16)";
- host=once(host,"let rim="+rimExpression+";","let rim=select("+rimExpression+",0.0,templateTopOnly);");
+ "if(templateBand){signed=bandField.x;field=bandField;}else if(topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}");
+ // Retain artwork in the rounded corner cutouts with subpixel coverage.
+ host=once(host,"if(region.params.x>0.0 && !split){","if(region.params.x>0.0 && (!split || (templateBand&&bandCoverage<1.0))){");
+ host=once(host,"color=mix(color,paint.rgb,clamp(paint.a*region.params.w,0.0,1.0));","color=mix(color,paint.rgb,clamp(paint.a*region.params.w,0.0,1.0)*select(1.0,1.0-bandCoverage,templateBand&&split));");
+ // The old custom fade was part of the replaced material, not the artwork.
+ host=once(host,"if(region.optics.y>0.5){\n    let seam=","if(region.optics.y>0.5 && !templateBand){\n    let seam=");
  return host;
+}
+function linkTemplateBand(linked,opaque){
+ const needle="}else{\n    color=lpThemeSurface(signed,field.yz,select(baseUV+shiftUV,baseUV,region.face2.w>2.5)";
+ if(linked.split(needle).length!==2)throw Error("Studio Template native band material contract");
+ // Reuse the package inactive/dark Clear endpoint (tag 3), but sample the
+ // route's raw pre-glass artwork rather than the Canvas specimen backdrop.
+ // Apply the existing black pigment film, with no synthetic lens or rim.
+ return linked.replace(needle,` }else if(templateBand&&split){
+    let q=lpWindowQuery(3.0,signed,field.yz,baseUV,backdropExtent,pointScale);
+    lpSourceCanvas=false;lpSourceRaw=true;lpSourceBias=0.0;
+    color=clearTint(${opaque?"lpAir_evaluateOpaque":"lpAir_evaluate"}(q).rgba.rgb,vec4<f32>(0.0,0.0,0.0,1.0),0.60);
+    color=mix(projectRegionCaptureSample(baseUV,0.0).rgb,color,bandCoverage);
+  `+needle);
 }
 const detailState=state=>state==="themes"||state==="project-template";
 export const rendererProfile=Object.freeze({
@@ -44,13 +61,18 @@ export const rendererProfile=Object.freeze({
   // The lower-layer mosaic occupies the slots before the DOM panes.
   // Tag these too, including both their display and optical underlay draws.
   for(let i=0;i<tileCount;i++)regionData[i*regionFloats+19]=1;
-  // Reserve face0.w only on the Template hero region for its top-only
-  // optical boundary. Window specimen tint uses this lane on different panes.
+  // Reserve face0.w only on the Template hero region for its independent
+  // native Clear title band. Window specimen tint uses this lane elsewhere.
   for(let i=0;i<panes.length;i++){
    const node=panes[i],at=(tileCount+i)*regionFloats;
-   if(node.hasAttribute("data-project-detail-hero")&&node.dataset?.projectSlug==="project-template"&&regionData[at]>0)regionData[at+11]=1;
+   if(node.hasAttribute("data-project-detail-hero")&&node.dataset?.projectSlug==="project-template"&&regionData[at]>0){
+    regionData[at+11]=1;
+    const rect=geometry?.get(node)?.rect??node.getBoundingClientRect();
+    if(audit.themesLP26)audit.themesLP26.templateBand={...templateBandMaterial,left:rect.left,right:rect.right,width:rect.width,height:node.querySelector(".project-showcase-regular-boundary").getBoundingClientRect().height,source:"raw-wallpaper-and-artwork-before-glass",binding:"nativeWindowCapturedBinding"};
+   }
   }
   if(!audit.themesLP26)return;
+  if(!panes.some(node=>node.hasAttribute("data-project-detail-hero")&&node.dataset?.projectSlug==="project-template"))delete audit.themesLP26.templateBand;
   audit.themesLP26.mosaicSurfaces=tileCount;
   const specimenIndex=panes.findIndex(node=>node.hasAttribute("data-canvas-specimen"));
   if(specimenIndex>=0){const node=panes[specimenIndex],tag=regionData[(tileCount+specimenIndex)*regionFloats+19];
@@ -92,7 +114,7 @@ export const rendererProfile=Object.freeze({
  async link(source,{device,continuous,audit}){
   const opaque=prelinked&&device.adapterInfo?.vendor==="apple"&&device.adapterInfo?.architecture==="metal-3"&&!device.adapterInfo?.isFallbackAdapter;
   const {air,appearance,clock,windows}=await loadKernels();
-  let linked=linkThemesLP26(templateOpticalHost(source,continuous),air,appearance,clock,continuous,prelinked,opaque,windows);
+  let linked=linkTemplateBand(linkThemesLP26(templateOpticalHost(source),air,appearance,clock,continuous,prelinked,opaque,windows),opaque);
   // A destination field is a coverage transport, not a material choice.
   // Route Clear/Regular (and their temporary aliases) through the existing
   // package window evaluator even when the field comes from a glyph/path.
