@@ -473,7 +473,9 @@ try{
     await until('document.getElementById("studio-tooltip")?.hasAttribute("data-visible")',"Shared tooltip");
     assert.deepEqual(await evalJS('Array.from(document.querySelectorAll("#studio-tooltip kbd"),n=>n.textContent)'),["⌘","⇧","1"]);
     await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"!",code:"Digit1",modifiers:12});await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"!",code:"Digit1",modifiers:12});
-    await until('document.getElementById("studio-mosaic-drawer").dataset.section==="text"',"Cmd Shift 1");
+    await until('document.getElementById("studio-mosaic-drawer").dataset.section==="tint"',"Cmd Shift 1 selects Style");
+    await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"@",code:"Digit2",modifiers:12});await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"@",code:"Digit2",modifiers:12});
+    await until('document.getElementById("studio-mosaic-drawer").dataset.section==="text"',"Cmd Shift 2 selects Shape");
     assert.ok(await evalJS('(()=>{const d=document.getElementById("studio-mosaic-drawer"),before=d.dataset.section;const event=new KeyboardEvent("keydown",{key:"@",code:"Digit2",ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true});window.dispatchEvent(event);return !event.defaultPrevented&&d.dataset.section===before})()'),"Former Control shortcut is inactive");
 
     // Grid values are self-labeling; no delegated hover/focus tooltip.
