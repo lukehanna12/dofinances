@@ -22,7 +22,7 @@ export function githubHandoffPose(phase){
 }
 // Arc in viewport coordinates; independent font sizes preserve glyph aspect.
 export function templateTitleArcPose(progress,start,end){
- const p=clamp(progress),x=1-(1-p)*(1-p),y=p*p*(3-2*p);
+ const p=clamp(progress),x=1-(1-p)*(1-p),y=p*p*p*(4-3*p);
  return {x:start.x+(end.x-start.x)*x,y:start.y+(end.y-start.y)*y,scaleProgress:y};
 }
 function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
@@ -30,17 +30,18 @@ function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
  const rail=root.querySelector(".project-detail-nav"),button=rail?.querySelector(".project-detail-nav-button");
  const lines=[...title.querySelectorAll(".project-showcase-title-line")];
  const desktop=matchMedia("(min-width:601px)"),reduced=matchMedia("(prefers-reduced-motion:reduce)");
+ const anchor=()=>{const h=heroBack.parentElement.getBoundingClientRect(),s=dockBack.parentElement.querySelector("[data-studio-template-search]").getBoundingClientRect();return {x:h.left,y:s.bottom+8};};
  let layout=null,key="",last="";
  const set=(node,name,value)=>{if(node.style.getPropertyValue(name)!==value)node.style.setProperty(name,value);};
  function clear(){
   delete title.dataset.studioTitleArc;delete title.dataset.studioTitleArcProgress;
   for(const k of ["--studio-title-arc-x","--studio-title-arc-y"])title.style.removeProperty(k);
   for(const n of lines)for(const k of ["--studio-title-arc-size","--studio-title-arc-indent","--studio-title-arc-gap"])n.style.removeProperty(k);
-  root.style.removeProperty("--studio-title-rail-inset");last="";
+  if(root.style.getPropertyValue("--studio-title-rail-inset")){root.style.removeProperty("--studio-title-rail-inset");outlet.dispatchEvent(new Event("studio-title-rail-layout"));}last="";
  }
  function measure(){
   clear();
-  const bounds=title.getBoundingClientRect(),parent=owner.getBoundingClientRect(),view=outlet.getBoundingClientRect(),back=heroBack.getBoundingClientRect();
+  const bounds=title.getBoundingClientRect(),parent=owner.getBoundingClientRect(),view=outlet.getBoundingClientRect(),head=heroBack.parentElement.getBoundingClientRect();
   const width=button.getBoundingClientRect().width;
   const start={x:bounds.left-parent.left,y:bounds.top-parent.top};
   const initial=lines.map(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return {size:parseFloat(s.fontSize),width:r.width,indent:parseFloat(s.marginInlineStart)||0,gap:parseFloat(s.marginTop)||0};});
@@ -53,9 +54,10 @@ function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
    n.style.fontSize=old;return size;
   });
   const naturalTop=view.top+start.y+parent.top-hero.getBoundingClientRect().top;
-  const endTop=dockBack.getBoundingClientRect().bottom+8;
+  const endTop=anchor().y;
   const threshold=Math.max(1,naturalTop-endTop);
-  const backThreshold=Math.max(0,naturalTop-back.bottom-back.height/2);
+  const backHeight=heroBack.offsetHeight||36;
+  const backThreshold=Math.max(0,naturalTop-head.top-backHeight*1.5);
   return {start,initial,sizes,threshold,backThreshold};
  }
  function update(force=false){
@@ -63,10 +65,10 @@ function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
   const measured=JSON.stringify([innerWidth,hero.offsetWidth,hero.offsetHeight,button.offsetWidth,document.fonts?.status,lines.map(n=>n.textContent)]);
   if(force||!layout||key!==measured){key=measured;layout=measure();}
   if(!layout)return null;
-  const view=outlet.getBoundingClientRect(),parent=owner.getBoundingClientRect(),dock=dockBack.getBoundingClientRect();
+  const view=outlet.getBoundingClientRect(),parent=owner.getBoundingClientRect(),dock=anchor();
   const scroll=outlet.dataset.projectScrollSync==="true"?(parseFloat(root.style.getPropertyValue("--project-presented-scroll"))||0):outlet.scrollTop;
   const p=clamp(scroll/layout.threshold),t=reduced.matches?(p===1?1:0):p;
-  const endpoint={x:dock.left-parent.left,y:dock.bottom+8};
+  const endpoint={x:dock.x-parent.left,y:dock.y};
   const start={x:layout.start.x,y:parent.top+scroll+layout.start.y};
   const pose=templateTitleArcPose(t,start,endpoint);
   const state=[t,pose.x,pose.y-parent.top,layout.sizes.join(","),layout.initial.map(m=>m.size).join(",")].join("|");
@@ -77,7 +79,8 @@ function mountTitleArc({root,outlet,title,heroBack,dockBack,wake}){
   set(title,"--studio-title-arc-x",pose.x+"px");set(title,"--studio-title-arc-y",(pose.y-parent.top)+"px");
   lines.forEach((n,i)=>{const m=layout.initial[i],q=pose.scaleProgress;set(n,"--studio-title-arc-size",(m.size+(layout.sizes[i]-m.size)*q)+"px");set(n,"--studio-title-arc-indent",(m.indent*(1-q))+"px");set(n,"--studio-title-arc-gap",(m.gap*(1-q))+"px");});
   const bottom=title.getBoundingClientRect().bottom;
-  set(root,"--studio-title-rail-inset",Math.max(24,bottom-view.top+12)+"px");
+  const inset=Math.max(24,bottom-view.top+12)+"px";
+  if(root.style.getPropertyValue("--studio-title-rail-inset")!==inset){set(root,"--studio-title-rail-inset",inset);outlet.dispatchEvent(new Event("studio-title-rail-layout"));}
   wake();return layout.backThreshold;
  }
  return {update,dispose:clear};
@@ -122,7 +125,7 @@ export function mountTemplateSearch(host){
    set(searchWrap,"--studio-template-search-width",Math.max(0,r.left-18)+"px");
    set(searchWrap,"--studio-template-dock-search-limit",Math.max(0,r.left-2*searchWrap.offsetWidth-30)+"px");
    const slot=gitSlot.getBoundingClientRect().width+6+parseFloat(getComputedStyle(gitSlot).marginInlineStart);
-   set(bar,"--studio-template-dock-left",(matchMedia("(min-width:601px)").matches?heroBack.getBoundingClientRect().left-b.left:Math.max(10,g.left-b.left-slot))+"px");
+   set(bar,"--studio-template-dock-left",(matchMedia("(min-width:601px)").matches?head.getBoundingClientRect().left-b.left:Math.max(10,g.left-b.left-slot))+"px");
    set(bar,"--studio-template-dock-y",r.top-b.top+"px");
   }
  }
@@ -208,6 +211,7 @@ export function mountTemplateSearch(host){
  outlet.addEventListener("scroll",syncDock,{passive:true,signal});outlet.addEventListener("project-scroll-presented",syncDock,{signal});
  window.addEventListener("resize",syncDock,{passive:true,signal});reduced.addEventListener("change",()=>aim(target),{signal});
  document.fonts?.ready.then(()=>{if(!disposed){titleArc.update(true);syncDock();}});
+ document.fonts?.addEventListener("loadingdone",()=>{if(!disposed){titleArc.update(true);syncDock();}},{signal});
  const resize=new ResizeObserver(()=>{syncDock();wake();});resize.observe(bar);resize.observe(searchWrap);resize.observe(title);resize.observe(root.querySelector(".project-detail-nav"));resize.observe(bar.querySelector(".global-menu-actions"));if(githubPosition)resize.observe(githubPosition);measure();renderHandoff();syncDock();
  for(const n of [dockBack,dockGit,heroBack])for(const event of ["pointerover","pointerout","pointerdown","pointerup","focusin","focusout","transitionrun","transitionend","transitioncancel"])n.addEventListener(event,wake,{signal});
  const controlResize=new ResizeObserver(wake);controlResize.observe(search.searchField);controlResize.observe(searchButton);
