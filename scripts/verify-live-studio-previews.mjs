@@ -1482,7 +1482,7 @@ try{
     assert.equal(result.fade,3000);assert.ok(result.rise[1]>0&&result.rise[2]>=result.rise[1]);assert.ok(result.fall[1]>.9*result.fall[0]&&result.fall[2]>.9*result.fall[0]);
     {const d=result.directional;assert.ok(d.rightGain>.015&&d.leftGain>-.015,"Actual rendered perimeter follows position without instant erasure "+JSON.stringify(d));assert.ok(d.release[0]>0&&d.release[1]>0&&d.release[2]===0,"Perimeter retains a full three-second release "+JSON.stringify(d));}
     assert.ok(result.otherGlow>0&&result.reverseError<.00001&&result.cleared===0,"Actual icon light follows the same optical field at equal rising and falling power and clears");
-    assert.ok(result.maxCanvasError<.012,"Actual displayed light matches the audited optical field");
+    assert.ok(result.maxCanvasError<.012,"Actual displayed light matches the audited optical field "+JSON.stringify(result));
     console.log("PASS: "+origin+" live independent perimeter fade, native worker/canvas and unchanged icon decay "+JSON.stringify(result));
   }else if(process.env.DOFINANCES_SMOKE_TARGET!=="home"){
   const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
