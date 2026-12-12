@@ -68,8 +68,10 @@ export const rendererProfile=Object.freeze({
    const node=panes[i],at=(tileCount+i)*regionFloats;
    if(node.hasAttribute("data-project-detail-hero")&&node.dataset?.projectSlug==="project-template"&&regionData[at]>0){
     regionData[at+11]=1;
+    if(audit.themesLP26){
     const rect=geometry?.get(node)?.rect??node.getBoundingClientRect();
-    if(audit.themesLP26)audit.themesLP26.templateBand={...templateBandMaterial,left:rect.left,right:rect.right,width:rect.width,height:node.querySelector(".project-showcase-regular-boundary").getBoundingClientRect().height,source:"raw-wallpaper-and-artwork-before-glass",binding:"nativeWindowCapturedBinding"};
+    audit.themesLP26.templateBand={...templateBandMaterial,left:rect.left,right:rect.right,width:rect.width,height:node.querySelector(".project-showcase-regular-boundary").getBoundingClientRect().height,source:"raw-wallpaper-and-artwork-before-glass",binding:"nativeWindowCapturedBinding"};
+    }
    }
   }
   if(!audit.themesLP26)return;
