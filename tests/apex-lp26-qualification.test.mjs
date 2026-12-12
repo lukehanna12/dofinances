@@ -9,6 +9,7 @@ import {createHash} from "node:crypto";
 const root=fileURLToPath(new URL("../apex/lp26",import.meta.url));
 import {promoteLanding} from "../scripts/promote-studio-landing.mjs";
 import {packageApexLP26} from "../scripts/package-apex-lp26.mjs";
+import {RELEASE_FILES} from "../scripts/apex-lp26/authorized-release.mjs";
 import {routes} from "../scripts/benchmark-apex-performance.mjs";
 import {assertApexPair} from "../scripts/apex-performance-fixture.mjs";
 test("Every catalog detail and both auth modes are independently benchmarked",()=>{
@@ -126,4 +127,12 @@ test("The consolidated completion host remains explicitly isolated from producti
 test("Authorized split release cannot be mixed with unqualified experiments",async()=>{
  await assert.rejects(packageApexLP26("unused",{authorizedRelease:true}),/Authorized split release requires its exact lean detail base/);
  await assert.rejects(packageApexLP26("unused",{releaseCandidate:true,detailClip:true,completionHost:true,authorizedRelease:true}),/Authorized split release requires its exact lean detail base/);
+});
+
+test("Studio-only changes never enter the sealed apex navigation or optics inputs",()=>{
+ const nav=readFileSync(new URL("../sites/_apex/assets/public-project-detail-nav.js",import.meta.url));
+ const entry=RELEASE_FILES.find(r=>r.file==="assets/public-project-detail-nav.js");
+ assert.equal(createHash("sha256").update(nav).digest("hex"),entry.baseSHA256);
+ const linker=readFileSync(new URL("../studio/previews/themes-lp26-link.mjs",import.meta.url),"utf8");
+ assert.doesNotMatch(linker,/templateTopOnly|templateOpticalHost/);
 });

@@ -2,6 +2,24 @@
 import {linkThemesLP26} from "./themes-lp26-link.mjs";
 import {createProjectTemplateTopbar} from "../project-template-topbar.mjs";
 import {release,prelinked,loadKernels,windowGeometry} from "./studio-lp26-kernels.js";
+function templateOpticalHost(host,continuous){
+ const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error("Studio Template optics contract changed: "+a);return s.replace(a,b);};
+ // The Template hero's top-only optical boundary is a host geometry choice.
+ // Preserve full silhouette coverage and the package's Clear lens evaluator.
+ // The user-authored lens height spans the entire title band; this is a
+ // custom input to native-derived dynamics, not a captured native preset.
+ host=once(host,"  let silhouetteSigned=signed;","  let silhouetteSigned=signed;\n  let templateTopOnly=split && region.face0.w>0.5;");
+ host=once(host,"if(topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}",
+ "if(templateTopOnly || topDistance>signed){signed=topDistance;field=vec3<f32>(signed,0.0,-1.0);}");
+ // The band height is already in the shader's device-coordinate space.
+ // Extend the top lens envelope, leaving the amplitude, blur and face intact.
+ host=once(host,"let clearInnerHeight=min(20.0,0.36*clearD)*pointScale;",
+ "let clearInnerHeight=select(min(20.0,0.36*clearD)*pointScale,region.params.x,templateTopOnly);");
+ // Preserve the continuous specialization's reference-density conversion.
+ const rimExpression=continuous?"exp(-abs(silhouetteSigned)/referenceDensity()*1.16)":"exp(-abs(silhouetteSigned)*1.16)";
+ host=once(host,"let rim="+rimExpression+";","let rim=select("+rimExpression+",0.0,templateTopOnly);");
+ return host;
+}
 const detailState=state=>state==="themes"||state==="project-template";
 export const rendererProfile=Object.freeze({
  enabled:true,
@@ -69,7 +87,7 @@ export const rendererProfile=Object.freeze({
  async link(source,{device,continuous,audit}){
   const opaque=prelinked&&device.adapterInfo?.vendor==="apple"&&device.adapterInfo?.architecture==="metal-3"&&!device.adapterInfo?.isFallbackAdapter;
   const {air,appearance,clock,windows}=await loadKernels();
-  const linked=linkThemesLP26(source,air,appearance,clock,continuous,prelinked,opaque,windows);
+  const linked=linkThemesLP26(templateOpticalHost(source,continuous),air,appearance,clock,continuous,prelinked,opaque,windows);
   audit.themesLP26={...release,qualified:true,backend:"linked-package-wgsl",prelinked,opaque,scope:"All four Studio routes; mosaic, glyphs, silhouettes, controls and detail surfaces"};
   return linked;
  }

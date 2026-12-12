@@ -51,22 +51,6 @@ export function sectionRailState(tops,probe,atEnd=false){
   const fraction=active===last?0:clamp((probe-tops[active])/Math.max(1,tops[active+1]-tops[active]),0,1);
   return {active,progress:last?(active+fraction)/last:0};
 }
-// A content-sized final section can make several nominal scroll targets
-// unreachable. Preserve the earlier targets and proportionally distribute
-// the remaining ones across the available tail. No spacer is necessary.
-export function compactSectionTargets(tops,offset,maxScroll){
-  const targets=tops.map(top=>Math.max(0,top-offset));
-  const last=targets.length-1;
-  if(last<1||targets[last]<=maxScroll)return targets.map(t=>Math.min(t,maxScroll));
-  let start=last-1;
-  while(start>0&&targets[start]>maxScroll-48*(last-start))start--;
-  const anchor=Math.min(targets[start],maxScroll);
-  const span=targets[last]-targets[start];
-  for(let i=start+1;i<=last;i++)
-    targets[i]=anchor+(maxScroll-anchor)*(span>0?(targets[i]-targets[start])/span:(i-start)/(last-start));
-  targets[start]=anchor;
-  return targets;
-}
 const el=(tag,cls,text)=>{
   const n=document.createElement(tag);n.className=cls;
   if(text!==undefined)n.textContent=text;
@@ -140,17 +124,11 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
     clearTimeout(saveTimer);
     saveTimer=setTimeout(()=>{if(!pending&&matchingEntry())commitPosition();},220);
   }
-  const compactTemplate=root.dataset.projectDetail==="project-template";
-  const compactTargets=(tops,offset)=>compactSectionTargets(tops,offset,Math.max(0,scroll.scrollHeight-scroll.clientHeight));
   function targetFor(index){
     // Relative coordinates cancel the renderer's root translation even before
     // the next GPU frame; the native scrollport remains the source of truth.
     const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;
     const offset=stacked()?nav.offsetHeight+16:24;
-    if(compactTemplate){
-      const origin=root.getBoundingClientRect().top;
-      return compactTargets(sections.map(s=>s.getBoundingClientRect().top-origin),offset)[index];
-    }
     return Math.max(0,target-offset);
   }
   function beginScroll(top,behavior){
@@ -222,10 +200,7 @@ export function mountProjectDetailSections({root,details,description,scroll,sign
     const atEnd=origin.bottom<=viewport.bottom+2&&origin.top<viewport.top-2;
     const isStacked=stacked();
     const probe=isStacked?nav.offsetHeight+22:Math.min(160,viewportHeight*.30);
-    const position=viewport.top-origin.top;
-    const {active,progress}=compactTemplate
-      ?sectionRailState(compactTargets(tops.map(top=>top+position),isStacked?nav.offsetHeight+16:24),position+2,atEnd)
-      :sectionRailState(tops,probe,atEnd);
+    const {active,progress}=sectionRailState(tops,probe,atEnd);
     if(active!==current){
       buttons[current].removeAttribute("aria-current");
       buttons[active].setAttribute("aria-current","location");current=active;

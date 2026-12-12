@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {PROJECT_DETAIL_SECTIONS,sectionSlug,sectionRailState,sectionNavContrast,sectionNavOpacity,sectionHash,sectionIndex,validSectionScroll,compactSectionTargets} from "../sites/_apex/assets/public-project-detail-nav.js";
+import {PROJECT_DETAIL_SECTIONS,sectionSlug,sectionRailState,sectionNavContrast,sectionNavOpacity,sectionHash,sectionIndex,validSectionScroll} from "../sites/_apex/assets/public-project-detail-nav.js";
+import {compactSectionTargets,prepareTemplateNavigation} from "../studio/previews/project-template.mjs";
 import {PROJECT_DETAIL_PALETTES} from "../sites/_apex/assets/public-projects-catalog.js";
 test("detail rail order and scroll interpolation",()=>{
   assert.deepEqual(PROJECT_DETAIL_SECTIONS,["Overview","Features","How It Works","Getting Started","Performance","Examples"]);
@@ -85,4 +86,13 @@ test("compact Template section targets remain reachable without a trailing space
   assert.equal(targets[3],976);assert.equal(targets[5],1250);
   assert.ok(targets.every((t,i)=>i===0||t>targets[i-1]));
   targets.forEach((t,i)=>assert.equal(sectionRailState(targets,t+2).active,i));
+});
+
+test("Template navigation adaptation stays outside the shared apex source",()=>{
+ const source=readFileSync(new URL("../sites/_apex/assets/public-project-detail-nav.js",import.meta.url),"utf8");
+ assert.doesNotMatch(source,/compactSectionTargets|compactTemplate/);
+ const adapted=prepareTemplateNavigation(source);
+ assert.ok(adapted.includes("export "+compactSectionTargets.toString()));
+ assert.match(adapted,/root\.dataset\.projectDetail==="project-template"/);
+ assert.throws(()=>prepareTemplateNavigation(adapted),/Studio project template source changed/);
 });

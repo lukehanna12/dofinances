@@ -95,6 +95,8 @@ test("qualified package serves both origins; all Studio routes use the qualified
   const shader=await rendererProfile.link(readFileSync(join(studio,"assets/home-dashboard/studio-mosaic-glass.wgsl"),"utf8"),{device:{},continuous:false,audit});
   const fragment=shader.slice(shader.indexOf("fn fsGlass("),shader.indexOf("var<private> lpSourceRaw"));
   assert.match(fragment,/base=lpThemeClockBase\(/);
+  assert.match(readFileSync(join(studio,"assets/public-project-detail-nav.js"),"utf8"),/compactSectionTargets/);
+  assert.doesNotMatch(readFileSync(join(studio,"assets/home-dashboard/themes-lp26-link.mjs"),"utf8"),/templateTopOnly/);
   assert.ok(fragment.includes("let templateTopOnly=split && region.face0.w>0.5;"));
   assert.ok(fragment.includes("if(templateTopOnly || topDistance>signed)"));
   assert.ok(fragment.includes("let clearInnerHeight=select(min(20.0,0.36*clearD)*pointScale,region.params.x,templateTopOnly);"));

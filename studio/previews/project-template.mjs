@@ -9,7 +9,32 @@ function once(s,a,b){
  return s.replace(a,b);
 }
 
+// A content-sized final section can make several nominal scroll targets
+// unreachable. Preserve the earlier targets and proportionally distribute
+// the remaining ones across the available tail. No spacer is necessary.
+export function compactSectionTargets(tops,offset,maxScroll){
+  const targets=tops.map(top=>Math.max(0,top-offset));
+  const last=targets.length-1;
+  if(last<1||targets[last]<=maxScroll)return targets.map(t=>Math.min(t,maxScroll));
+  let start=last-1;
+  while(start>0&&targets[start]>maxScroll-48*(last-start))start--;
+  const anchor=Math.min(targets[start],maxScroll);
+  const span=targets[last]-targets[start];
+  for(let i=start+1;i<=last;i++)
+    targets[i]=anchor+(maxScroll-anchor)*(span>0?(targets[i]-targets[start])/span:(i-start)/(last-start));
+  targets[start]=anchor;
+  return targets;
+}
+export function prepareTemplateNavigation(source){
+ source=once(source,"const el=(tag,cls,text)=>{", "export "+compactSectionTargets.toString()+"\nconst el=(tag,cls,text)=>{");
+ source=once(source,"  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=stacked()?nav.offsetHeight+16:24;\n    return Math.max(0,target-offset);\n  }\n","  const compactTemplate=root.dataset.projectDetail===\"project-template\";\n  const compactTargets=(tops,offset)=>compactSectionTargets(tops,offset,Math.max(0,scroll.scrollHeight-scroll.clientHeight));\n  function targetFor(index){\n    // Relative coordinates cancel the renderer's root translation even before\n    // the next GPU frame; the native scrollport remains the source of truth.\n    const target=sections[index].getBoundingClientRect().top-root.getBoundingClientRect().top;\n    const offset=stacked()?nav.offsetHeight+16:24;\n    if(compactTemplate){\n      const origin=root.getBoundingClientRect().top;\n      return compactTargets(sections.map(s=>s.getBoundingClientRect().top-origin),offset)[index];\n    }\n    return Math.max(0,target-offset);\n  }\n");
+ source=once(source,"    const {active,progress}=sectionRailState(tops,probe,atEnd);","    const position=viewport.top-origin.top;\n    const {active,progress}=compactTemplate\n      ?sectionRailState(compactTargets(tops.map(top=>top+position),isStacked?nav.offsetHeight+16:24),position+2,atEnd)\n      :sectionRailState(tops,probe,atEnd);");
+ return source;
+}
+
 export function prepareStudioProjectTemplate(assets){
+ const navPath=join(assets,"public-project-detail-nav.js");
+ writeFileSync(navPath,prepareTemplateNavigation(readFileSync(navPath,"utf8")));
  const route=join(assets,"public-home-transition.js");
  let router=readFileSync(route,"utf8");
  const first=router.indexOf("const registry=new Map(["),last=router.indexOf("const outlet=",first);
