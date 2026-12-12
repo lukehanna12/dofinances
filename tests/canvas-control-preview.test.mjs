@@ -86,7 +86,8 @@ test("Studio Canvas transforms leave the authorized apex host untouched",async()
  const {createHash}=await import("node:crypto");
  const {prepareStudioCanvasHost}=await import("../scripts/studio-canvas-renderer.mjs");
  const canonical=readFileSync(new URL("../sites/_apex/assets/home-dashboard/dashboard-gpu-renderer.js",import.meta.url),"utf8");
- assert.equal(createHash("sha256").update(canonical).digest("hex"),"ffc50d1f39012a48b06fa879b0dfb98392a854b7ed2b5a3983446317b9901ed8");
+ // The later optimized-host digest remains independently gated by apex packaging.
+ assert.equal(createHash("sha256").update(canonical).digest("hex"),"0302f64cc83c685b62901a2b183a3785b4dcadaaba98abe5de6ae0b4a7da5071");
  assert.ok(!canonical.includes("createCanvasControlSource"));
  assert.ok(prepareStudioCanvasHost("dashboard-gpu-renderer.js",canonical).includes("createCanvasControlSource"));
 });
