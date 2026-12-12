@@ -1,0 +1,77 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -761,13 +761,35 @@
+   function releaseAuthCache(){
+     cacheTexture?.destroy();cacheDisplay?.destroy();cacheTexture=null;cacheDisplay=null;cacheSnapshot=null;cacheBind=null;
+   }
++  // Preserve exact float32 bit patterns, including signed zero. Reuse the
++  // immutable prior key when all of its lanes are unchanged; no decimal
++  // conversion or concatenated temporary arrays in the steady state.
++  function cacheBits(a){return new Uint32Array(a.buffer,a.byteOffset,a.length);}
++  function equalCacheKey(a,b){
++    if(a===b)return true;
++    if(!a||!b||a.length!==b.length)return false;
++    for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return false;
++    return true;
++  }
++  function cacheLaneKey(old,...ranges){
++    let n=0;for(const r of ranges)n+=r.length;
++    if(old?.length===n){
++      let k=0,same=true;
++      for(const r of ranges)for(let i=0;i<r.length;i++,k++)if(old[k]!==r[i])same=false;
++      if(same)return old;
++    }
++    const key=new Uint32Array(n);let k=0;
++    for(const r of ranges){key.set(r,k);k+=r.length;}
++    return key;
++  }
+   function planAuthCache(encoder,panes){
+     prepareAuthCache();
+     if(!apexAuthCache||apexCardFailed||OFFSCREEN_CI||!canReuseStaticAuthBackdrop()){cacheSnapshot=null;return null;}
+     const plan=apexCardPlan();if(!plan){cacheSnapshot=null;return null;}
+     const W=physicalWidth,H=physicalAuthHeight;
+     if(W*H*16>64*1024*1024){cacheSnapshot=null;return null;}
+-    const records=[];
++    const records=[],old=cacheSnapshot;
++    const tw=cacheBits(tileData),rw=cacheBits(regionData),mw=cacheBits(materialData),cw=cacheBits(tintData),iw=cacheBits(iconData);
+     for(let i=1;i<activeRoutePaneCount;i++){
+       const p=i*TILE_FLOATS,r=i*REGION_FLOATS,m=i*MATERIAL_FLOATS,k=i*GLASS_ICON_FLOATS;
+       if(![-4,-5,-6,-7,-2].includes(tileData[p+5])||tileData[p+19]!==0||regionData[r]!==0||regionData[r+3]!==0||regionData[r+4]!==0||paneDetailViews[i]||materialData[m]>1){cacheSnapshot=null;return null;}
+@@ -775,14 +797,14 @@
+       if(right<=x||bottom<=y){cacheSnapshot=null;return null;}
+       const rect=[x,y,right-x,bottom-y];
+       if(records.some(a=>a.rect[0]<right&&a.rect[0]+a.rect[2]>x&&a.rect[1]<bottom&&a.rect[1]+a.rect[3]>y)){cacheSnapshot=null;return null;}
+-      records.push({i,node:panes[i],rect,geometry:Array.from(tileData.subarray(p,p+12)).join("|"),
+-        key:[...tileData.subarray(p+12,p+20),...regionData.subarray(r,r+REGION_FLOATS),...materialData.subarray(m,m+MATERIAL_FLOATS),...tintData.subarray(i*4,i*4+4),...iconData.subarray(k,k+GLASS_ICON_FLOATS)].join("|")});
++      const prior=old?.records[i-1];
++      records.push({i,node:panes[i],rect,geometry:cacheLaneKey(prior?.geometry,tw.subarray(p,p+12)),
++        key:cacheLaneKey(prior?.key,tw.subarray(p+12,p+20),rw.subarray(r,r+REGION_FLOATS),mw.subarray(m,m+MATERIAL_FLOATS),cw.subarray(i*4,i*4+4),iw.subarray(k,k+GLASS_ICON_FLOATS))});
+     }
+     // The shader reads pointer.w only; interaction coordinates are per
+     // instance. All other uniform and texture dependencies are explicit.
+-    const key=[audit.sceneBuilds,projectRegionCaptureFrames,glyphMaskGeometryKey,glyphMaskKey,audit.glassSilhouettes?.uploads,audit.glassSilhouettes?.coverageUploads,...authUniform.slice(0,8),...authUniform.slice(11)].join("|");
+-    const old=cacheSnapshot;
+-    const full=!old||old.key!==key||old.scene!==sceneView||old.project!==projectRegionSceneView||old.glyph!==glyphMaskTexture||old.coverage!==silhouetteAtlas.coverageView||old.records.length!==records.length||records.some((r,i)=>old.records[i].node!==r.node||old.records[i].geometry!==r.geometry);
++    const key=[audit.sceneBuilds,projectRegionCaptureFrames,glyphMaskGeometryKey,glyphMaskKey,audit.glassSilhouettes?.uploads,audit.glassSilhouettes?.coverageUploads,...authUniform.subarray(0,8),...authUniform.subarray(11)];
++    const full=!old||!equalCacheKey(old.key,key)||old.scene!==sceneView||old.project!==projectRegionSceneView||old.glyph!==glyphMaskTexture||old.coverage!==silhouetteAtlas.coverageView||old.records.length!==records.length||records.some((r,i)=>old.records[i].node!==r.node||old.records[i].geometry!==r.geometry);
+     if(!cacheTexture||cacheTexture.width!==W||cacheTexture.height!==H){
+       cacheTexture?.destroy();cacheTexture=device.createTexture({size:[W,H],format:"rgba32float",usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+       cacheBind=device.createBindGroup({layout:apexAuthCache.copy.getBindGroupLayout(0),entries:[{binding:0,resource:cacheTexture.createView()}]});
+@@ -791,7 +813,7 @@
+     // intermediate just to consume it once. Refresh only a control
+     // whose full dependency key has survived a frame unchanged.
+     const changed=full?records:records.filter((r,i)=>r.key!==old.records[i].key);
+-    const cardKey=[...tileData.subarray(0,TILE_FLOATS),...regionData.subarray(0,REGION_FLOATS),...materialData.subarray(0,MATERIAL_FLOATS),...tintData.subarray(0,4),...iconData.subarray(0,GLASS_ICON_FLOATS)].join("|");
++    const cardKey=cacheLaneKey(old?.cardKey,tw.subarray(0,TILE_FLOATS),rw.subarray(0,REGION_FLOATS),mw.subarray(0,MATERIAL_FLOATS),cw.subarray(0,4),iw.subarray(0,GLASS_ICON_FLOATS));
+     const idle=Array.from({length:activeRoutePaneCount},(_,i)=>i*TILE_FLOATS).every(p=>tileData[p+12]===0&&tileData[p+13]===0);
+     const cacheKeys=full?new Map():old.cacheKeys;
+     const stable=!full&&!changed.length&&old.cardNode===panes[0]&&old.cardKey===cardKey&&old.hasDisplay&&idle&&cacheDisplay?.width===W&&cacheDisplay?.height===H;
+@@ -799,7 +821,7 @@
+     if(!stable){
+       for(let j=0;j<records.length;j++){
+         const r=records[j];
+-        if(cacheKeys.get(r.i)===r.key){reused.push(r);continue;}
++        if(equalCacheKey(cacheKeys.get(r.i),r.key)){reused.push(r);continue;}
+         if(!full&&old.records[j].key===r.key){refresh.push(r);reused.push(r);cacheKeys.set(r.i,r.key);}
+         else direct.push(r);
+       }

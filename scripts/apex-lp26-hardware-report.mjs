@@ -2,13 +2,24 @@
    promotion admission; one sweep is useful evidence, not a release gate. */
 import assert from "node:assert/strict";
 import {readFileSync,writeFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import {routes} from "./benchmark-apex-performance.mjs";
 const [output,...files]=process.argv.slice(2);
 assert.ok(output&&files.length,"Supply output and exact receipt files");
-const receipts=files.map(f=>JSON.parse(readFileSync(f,"utf8")));
+const receiptHashes=new Set();
+const receipts=files.flatMap(f=>{const bytes=readFileSync(f),hash=createHash("sha256").update(bytes).digest("hex");if(receiptHashes.has(hash))return [];receiptHashes.add(hash);return [JSON.parse(bytes)];});
 const perf=receipts.filter(r=>r.paired&&r.measurementScope==="full"&&(!r.workload||r.workload==="standard")),transition=receipts.filter(r=>Array.isArray(r.records)&&r.records.some(s=>typeof s.from==="string"&&typeof s.to==="string"&&typeof s.action==="string")),proof=receipts.filter(r=>Array.isArray(r.variants));
 const metrics=["readyMs","gpuReadyMs","gpuPassMsPerFrame","rafP95Ms","interactionP50Ms","interactionP95Ms","completedFramesPerSecond"];
 const tMetrics=["firstFeedbackMs","firstDestinationCompleteMs","settledMs","frameP95Ms","frameP99Ms"];
+const extendedMetrics=["validatedGpuReadyBootMs","pipelineCompilationSpanMs","rafP99Ms","scriptMs","taskMs","layoutMs","storageAllocatedBytes"];
+const getExtended=(r,k)=>{
+ const timings=r.startup?.startup;
+ if(k==="validatedGpuReadyBootMs")return timings?.ready;
+ if(k==="pipelineCompilationSpanMs")return r.startup?.pipelineCompilation?.spanMs;
+ if(k==="storageAllocatedBytes")return r.startup?.storage?.allocated;
+ if(k==="rafP99Ms"){const a=[...(r.work?.steady?.rafMs||[])].sort((x,y)=>x-y);return a.length?a[Math.ceil(a.length*.99)-1]:null;}
+ return r.summary?.[k];
+};
 const median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?(b[Math.floor((b.length-1)/2)]+b[Math.ceil((b.length-1)/2)])/2:null;};
 const compare=(pairs,keys,get,required)=>{
  const out={};
@@ -19,13 +30,23 @@ const compare=(pairs,keys,get,required)=>{
  }
  return out;
 };
-const pCells=[],tCells=[];
+const pCells=[],tCells=[],extendedCells=[];
 for(const profile of ["desktop","phone"])for(const route of routes)for(const cache of ["cold","warm"]){
  const pairs=[];
  for(const receipt of perf.filter(r=>r.profile===profile)){
   const cells=receipt.results.filter(r=>r.route===route.id&&r.cache===cache);
   for(const a of cells.filter(r=>r.variant==="baseline")){const b=cells.find(r=>r.variant==="candidate"&&r.trial===a.trial);if(b)pairs.push([a,b]);}
  }
+ // Legacy cells remain useful diagnostics. Admission for the extended
+ // measurements requires unique browser-document identities, not merely
+ // three files that can contain the same run.
+ const unique=[],seenDocuments=new Set();
+ for(const [a,b] of pairs){
+  const ids=[a.startup?.documentIdentity,b.startup?.documentIdentity];
+  if(ids.some(id=>typeof id!=="string"||!id||seenDocuments.has(id))||ids[0]===ids[1])continue;
+  ids.forEach(id=>seenDocuments.add(id));unique.push([a,b]);
+ }
+ extendedCells.push({profile,route:route.id,cache,metrics:compare(unique,extendedMetrics,getExtended,3)});
  pCells.push({profile,route:route.id,cache,metrics:compare(pairs,metrics.filter(k=>k!=="completedFramesPerSecond"||route.id==="home"),(r,k)=>r.summary[k],3)});
 }
 const expectedEdges=[["home","signin","home-signin"],["signin","signup","auth-switch"],["signup","signin","auth-switch"],["signin","home","auth-back"],["home","signin","history-forward"],["signin","home","history-back"],["home","projects","home-projects"],["projects","home","gallery-back"]];
@@ -38,9 +59,33 @@ for(const profile of ["desktop","phone"])for(const [from,to,action] of expectedE
  }
  tCells.push({profile,from,to,action,metrics:compare(pairs,tMetrics,(r,k)=>r[k],3),methods:pairs.map(([a,b])=>[a.method,b.method])});
 }
+// New admission protocol: wall times cannot be taken from timestamp-instrumented
+// runs. A first traversal of a fresh shell and an in-document replay are
+// separate conditions; neither claims all individual edges are independently cold.
+const transitionQualified=transition.filter(r=>r.cacheProtocol==="fresh-shell-then-same-document-replay-v1"&&r.transitionClock==="first-destination-submission-fence-v2");
+const cacheTransitionCells=[];
+for(const profile of ["desktop","phone"])for(const [from,to,action] of expectedEdges)for(const cachePhase of ["fresh-traversal","replay"])for(const captureMode of ["wall","gpu-diagnostic"]){
+ const pairs=[],seen=new Set();
+ for(const receipt of transitionQualified.filter(r=>r.profile===profile&&r.captureMode===captureMode)){
+  const cells=receipt.records.filter(r=>r.from===from&&r.to===to&&r.action===action&&r.cachePhase===cachePhase);
+  for(const a of cells.filter(r=>r.variant==="baseline")){
+   const b=cells.find(r=>r.variant==="candidate"&&r.trial===a.trial);
+   if(!b||!a.documentIdentity||!b.documentIdentity||a.method!==b.method)continue;
+   if(action==="home-detail"&&a.method!=="actual-mosaic-link")continue;
+   if(captureMode==="wall"&&(a.gpuTiming||b.gpuTiming))continue;
+   const validGPU=r=>r.gpuTiming?.includesCopies===true&&!r.gpuTiming.truncated&&r.gpuTiming.renderedFrames>0&&r.gpuTiming.totalGpuPassMs>0&&r.gpuTiming.passes.every(p=>Number.isFinite(p.ms)&&p.ms>=0&&(!p.kind.startsWith("copy")||p.ms>0));
+   if(captureMode==="gpu-diagnostic"&&(!validGPU(a)||!validGPU(b)))continue;
+   const key=JSON.stringify([a.documentIdentity,b.documentIdentity]);if(seen.has(key))continue;
+   seen.add(key);pairs.push([a,b]);
+  }
+ }
+ const keys=captureMode==="wall"?tMetrics:["totalGpuPassMs","gpuPassMsPerFrame"];
+ const get=(r,k)=>captureMode==="wall"?r[k]:k==="totalGpuPassMs"?r.gpuTiming.totalGpuPassMs:r.gpuTiming.totalGpuPassMs/r.gpuTiming.renderedFrames;
+ cacheTransitionCells.push({profile,from,to,action,cachePhase,captureMode,metrics:compare(pairs,keys,get,3)});
+}
 const regression=cells=>cells.flatMap(c=>Object.entries(c.metrics).filter(([,v])=>v.regression).map(([metric,v])=>({...Object.fromEntries(Object.entries(c).filter(([k])=>k!=="metrics")),metric,...v})));
 const complete=cells=>cells.every(c=>Object.values(c.metrics).every(m=>m.complete));
-const pRegression=regression(pCells),tRegression=regression(tCells);
+const pRegression=regression(pCells),tRegression=regression(tCells),extendedRegressions=regression(extendedCells),cacheTransitionRegressions=regression(cacheTransitionCells);
 const parityCells=proof.flatMap(r=>r.results);
 const parity={cells:parityCells.length,passed:parityCells.filter(r=>r.ok).length,bytes:parityCells.reduce((s,r)=>s+Object.values(r.proof.optimized).reduce((n,v)=>n+v.bytes,0),0),failures:proof.flatMap(r=>r.failures)};
 const candidateKernels=[...new Set(perf.flatMap(r=>r.results.filter(s=>s.variant==="candidate").map(s=>s.startup.lp26?.kernelVariant)))];
@@ -70,8 +115,10 @@ const candidateArtifact=perf[0]?.artifacts?.[1]?.sha256,baselineArtifact=perf[0]
 const sameArtifact=identities.length===1&&validSha(candidateArtifact)&&validSha(baselineArtifact)&&validSha(artworkArtifact)&&perf[0].artifacts[0].artwork===artworkArtifact&&proof.length>0&&proof.every(r=>r.artifactSHA256===candidateArtifact&&r.artworkSHA256===artworkArtifact)&&dynamic.length>0&&dynamic.every(r=>r.artifactSHA256===candidateArtifact&&r.artworkSHA256===artworkArtifact);
 const copyTiming=perf.length>0&&perf.every(r=>r.results.every(s=>s.gpuTiming?.includesCopies===true&&s.gpuTiming.passes.filter(p=>p.kind.startsWith("copy")).every(p=>p.ms>0)));
 const firstFrameTiming=perf.length>0&&perf.every(r=>r.interactionClock==="first-rendered-submission-fence-v1");
-const admitted=matchedTransitionMethods&&sameTransitionClock&&sameArtifact&&copyTiming&&firstFrameTiming&&exactPass&&sameKernel&&samePackage&&nativePerformance&&nativeTransitions&&dynamicPass&&complete(pCells)&&complete(tCells)&&!pRegression.length&&!tRegression.length&&!failures.length;
-const summary={admitted,package:perf.flatMap(r=>r.results).find(r=>r.variant==="candidate")?.startup.lp26?.version,candidateKernels,transitionKernels,sameKernel,matchedTransitionMethods,transitionClocks,sameTransitionClock,candidatePackages,transitionPackages,samePackage,sameArtifact,copyTiming,firstFrameTiming,candidateArtifact,baselineArtifact,artworkArtifact,nativePerformance,nativeTransitions,dynamicPass,dynamicCells,performanceSamples:perf.reduce((s,r)=>s+r.results.length,0),transitionSamples:transition.reduce((s,r)=>s+r.records.length,0),performanceCells:pCells.length,transitionCells:tCells.length,completePerformance:complete(pCells),completeTransitions:complete(tCells),performanceRegressions:pRegression.length,transitionRegressions:tRegression.length,parity,exactPass,failures};
-writeFileSync(output,JSON.stringify({summary,performance:pCells,transitions:tCells,performanceRegressions:pRegression,transitionRegressions:tRegression},null,2)+"\n");
+const extendedPerformancePass=complete(extendedCells)&&!extendedRegressions.length;
+const cacheTransitionsPass=complete(cacheTransitionCells)&&!cacheTransitionRegressions.length;
+const admitted=extendedPerformancePass&&cacheTransitionsPass&&matchedTransitionMethods&&sameTransitionClock&&sameArtifact&&copyTiming&&firstFrameTiming&&exactPass&&sameKernel&&samePackage&&nativePerformance&&nativeTransitions&&dynamicPass&&complete(pCells)&&!pRegression.length&&!failures.length;
+const summary={admitted,extendedPerformancePass,cacheTransitionsPass,extendedRegressions:extendedRegressions.length,cacheTransitionRegressions:cacheTransitionRegressions.length,completeCacheTransitions:complete(cacheTransitionCells),cacheTransitionCells:cacheTransitionCells.length,package:perf.flatMap(r=>r.results).find(r=>r.variant==="candidate")?.startup.lp26?.version,candidateKernels,transitionKernels,sameKernel,matchedTransitionMethods,transitionClocks,sameTransitionClock,candidatePackages,transitionPackages,samePackage,sameArtifact,copyTiming,firstFrameTiming,candidateArtifact,baselineArtifact,artworkArtifact,nativePerformance,nativeTransitions,dynamicPass,dynamicCells,performanceSamples:perf.reduce((s,r)=>s+r.results.length,0),transitionSamples:transition.reduce((s,r)=>s+r.records.length,0),performanceCells:pCells.length,transitionCells:tCells.length,completePerformance:complete(pCells),completeTransitions:complete(tCells),performanceRegressions:pRegression.length,transitionRegressions:tRegression.length,parity,exactPass,failures};
+writeFileSync(output,JSON.stringify({summary,performance:pCells,transitions:tCells,extendedPerformance:extendedCells,cacheTransitions:cacheTransitionCells,extendedRegressions,cacheTransitionRegressions,performanceRegressions:pRegression,transitionRegressions:tRegression},null,2)+"\n");
 console.log(JSON.stringify(summary,null,2));
 if(process.env.APEX_REQUIRE_ADMISSION==="1")assert.ok(admitted,"Apex LP26 release not admitted");

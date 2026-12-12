@@ -1,0 +1,11 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -1018,7 +1018,7 @@
+   const authUniform=new Float32Array(continuous?28:24);
+   let tileData=new Float32Array(0),mosaicLayoutDirty=false,activeRoutePaneCount=0;
+   const storageWriter=createStorageWriter(device.queue);
+-  const writeStorage=document.body.dataset.studioPreview?storageWriter.write:(buffer,data)=>device.queue.writeBuffer(buffer,0,data);
++  const writeStorage=storageWriter.write;
+   const captureDependencies=createCaptureDependencies(),baseSourceDependencies=createCaptureDependencies();
+   const framePaneGeometry=new Map();
+   const mosaicCanDefer=()=>Boolean(audit.track?.dismissed)&&dismissStart!==null&&

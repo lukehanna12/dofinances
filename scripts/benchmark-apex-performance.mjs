@@ -36,6 +36,20 @@ const source=String.raw`
    }
    return adapter;
  };
+ // Record real async pipeline creation, without modifying the descriptors
+ // or waiting on a different promise in the application. Span includes
+ // overlap and scheduling, not a claim of isolated compiler CPU time.
+ b.pipelineCreations=[];
+ for(const name of ["createRenderPipelineAsync","createComputePipelineAsync"]){
+   const create=GPUDevice.prototype[name];
+   GPUDevice.prototype[name]=function(...args){
+     const entry={kind:name,started:performance.now(),finished:null,failed:false};
+     b.pipelineCreations.push(entry);
+     const promise=Reflect.apply(create,this,args);
+     promise.then(()=>{entry.finished=performance.now();},()=>{entry.finished=performance.now();entry.failed=true;});
+     return promise;
+   };
+ }
  const submit=GPUQueue.prototype.submit;
  GPUQueue.prototype.submit=function(...args){const v=Reflect.apply(submit,this,args);b.queue=this;b.submits++;b.lastSubmitMs=performance.now();if(b.firstSubmitAfter===0)b.firstSubmitAfter=b.lastSubmitMs;
    const transition=b.transition;
@@ -134,7 +148,9 @@ async (route,profile,expected,presentation)=>{
  while(!eligible()){if(performance.now()-start>90000)throw Error("Readiness timeout "+JSON.stringify({route,audit:window.__dashboardWebGPU,errors:b.errors}).slice(0,7000));await wait(30);}
  await b.queue.onSubmittedWorkDone();
  const a=window.__dashboardWebGPU,n=performance.getEntriesByType("navigation")[0],rs=performance.getEntriesByType("resource"),readyMs=performance.now();
- return {readyMs,gpuReadyMs:b.gpuReady??readyMs,paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,resources:rs.length,resourceTransferBytes:rs.reduce((n,r)=>n+r.transferSize,0),resourceDecodedBytes:rs.reduce((n,r)=>n+r.decodedBodySize,0),startup:a.startupTimings,output:a.outputLattice,source:a.sourceLattice,optics:a.activeOptics,lp26:a.apexLP26??null,presentation,glassRenderer:a.glassRenderer,half:a.nativeHalfConversion,tiles:a.tiles,storage:a.streamStorage,errors:b.errors};
+ const compiled=b.pipelineCreations.filter(p=>!p.failed&&Number.isFinite(p.finished));
+ const pipelineCompilation=compiled.length&&compiled.length===b.pipelineCreations.length?{count:compiled.length,spanMs:Math.max(...compiled.map(p=>p.finished))-Math.min(...compiled.map(p=>p.started)),entries:compiled}:null;
+ return {documentIdentity:b.nonce,pipelineCompilation,readyMs,gpuReadyMs:b.gpuReady??readyMs,paints:b.paints,lcpMs:b.lcp,cls:b.cls,domContentLoadedMs:n.domContentLoadedEventEnd,ttfbMs:n.responseStart,loadMs:n.loadEventEnd,resources:rs.length,resourceTransferBytes:rs.reduce((n,r)=>n+r.transferSize,0),resourceDecodedBytes:rs.reduce((n,r)=>n+r.decodedBodySize,0),startup:a.startupTimings,output:a.outputLattice,source:a.sourceLattice,optics:a.activeOptics,lp26:a.apexLP26??null,presentation,glassRenderer:a.glassRenderer,half:a.nativeHalfConversion,tiles:a.tiles,storage:a.streamStorage,errors:b.errors};
 }
 `;
 const workloadCode=String.raw`

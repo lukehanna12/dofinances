@@ -53,6 +53,16 @@ async ({from,to,action,homeDetailMethod="natural"})=>{
    preparationMs=now()-start;
  }
  await b.queue.onSubmittedWorkDone();
+ const mosaicLink=()=>[...document.querySelectorAll("[data-home-project-link]")].find(n=>n.dataset.projectHref===to.path&&!n.inert&&n.tabIndex===0);
+ let preparedMosaicLink=null;
+ if(action==="home-detail"&&homeDetailMethod==="link-only"){
+   const start=now();
+   while(!(preparedMosaicLink=mosaicLink())){
+     if(now()-start>120000)throw Error("No naturally available mosaic link for "+to.id);
+     await raf();
+   }
+   preparationMs=now()-start;
+ }
  const start=now(),frame=audit().frameCount,submits=b.submits,intervals=[];
  let firstFeedback=null,firstMount=null,firstSubmit=null,firstComplete=null,latestFrame=frame;
  const priorPublicRoute=document.body.dataset.publicRoute,priorState=route()?.state,priorClass=document.querySelector(".public-projects-root")?.className;
@@ -79,10 +89,10 @@ async ({from,to,action,homeDetailMethod="natural"})=>{
    else if(action==="history-back")history.back();
    else if(action==="history-forward")history.forward();
    else if(action==="home-detail"){
-     const links=[...document.querySelectorAll("[data-home-project-link]")];
-     const link=links.find(n=>n.dataset.projectHref===to.path&&!n.inert&&n.tabIndex===0);
+     const link=preparedMosaicLink||mosaicLink();
      if(link&&homeDetailMethod!=="dispatch"){link.click();method="actual-mosaic-link";}
      else{
+       if(homeDetailMethod==="link-only")throw Error("Real mosaic link required");
        // Identical event emitted by the real shortcut. This measures route
        // dispatch, NOT pointer hit latency; report separately.
        dispatchEvent(new CustomEvent("dofinances:home-project",{detail:{href:to.path}}));
@@ -121,14 +131,16 @@ async function runProfile(ctx,origin,profileName,expected,record,select){
  const startup=await js("("+readyCode+")("+JSON.stringify(home)+","+JSON.stringify(profile)+","+JSON.stringify(expected)+",\"visible\")");
  const adapter=await js("window.__apexBench.adapter");
  assert.ok(adapter?.vendor==="apple"&&!adapter.isFallbackAdapter,JSON.stringify(adapter));
- let current=home;
+ let current=home,cachePhase="fresh-traversal";
  const step=async(to,action)=>{
    if(process.env.APEX_PERF_GPU_TIMESTAMPS==="1")await js("window.__apexBench.startGpuTiming()");
    const result=await js("("+actionCode+")("+JSON.stringify({from:current,to,action,homeDetailMethod:process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural"})+")");
    if(process.env.APEX_PERF_GPU_TIMESTAMPS==="1")result.gpuTiming=await js("window.__apexBench.finishGpuTiming()");
-   assert.equal(result.optics,expected);record({...result,profile:profileName,variant:expected==="lp26"?"candidate":"baseline",adapter});
+   assert.equal(result.optics,expected);record({...result,cachePhase,profile:profileName,variant:expected==="lp26"?"candidate":"baseline",adapter});
    current=to;
  };
+ for(const phase of ["fresh-traversal","replay"]){
+ cachePhase=phase;assert.equal(current.id,home.id);
  if(select==="all"||select==="auth"){
    await step(signin,"home-signin");await step(signup,"auth-switch");await step(signin,"auth-switch");await step(home,"auth-back");
    // Back/forward on the real history entry, with preserved document.
@@ -142,17 +154,19 @@ async function runProfile(ctx,origin,profileName,expected,record,select){
  if(select==="all"||select==="shortcuts"){
    for(const detail of details){await step(detail,"home-detail");await step(home,"detail-back");}
  }
+ assert.equal(current.id,home.id);
+ }
  return startup;
 }
 async function main(){
  const root=resolve(process.env.APEX_PERF_PAIR_DIR),out=resolve(process.env.APEX_PERF_OUTPUT||"apex-transitions.json"),profile=process.env.APEX_PERF_PROFILE||"desktop",select=process.env.APEX_TRANSITION_CASE||"all",repeats=Number(process.env.APEX_PERF_REPEATS||1);
  assert.ok(profiles[profile]&&["all","auth","gallery","shortcuts"].includes(select)&&repeats>0);
  assert.equal(process.env.APEX_PERF_PRESENTATION,"visible");
- assert.ok(["natural","dispatch"].includes(process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural"));
+ assert.ok(["natural","dispatch","link-only"].includes(process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural"));
  const fixtures=await Promise.all(["baseline","candidate"].map(name=>serveApex(join(root,name),join(root,"artwork"))));
  const records=[],failures=[],startups=[];
  mkdirSync(resolve(out,".."),{recursive:true});
- const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,select,repeats,transitionClock:"first-destination-submission-fence-v2",homeDetailMethod:process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural",records,failures,startups},null,2)+"\n");
+ const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,select,repeats,transitionClock:"first-destination-submission-fence-v2",cacheProtocol:"fresh-shell-then-same-document-replay-v1",captureMode:process.env.APEX_PERF_GPU_TIMESTAMPS==="1"?"gpu-diagnostic":"wall",homeDetailMethod:process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural",records,failures,startups},null,2)+"\n");
  try{
   for(let trial=0;trial<repeats;trial++)for(const i of (trial%2?[1,0]:[0,1])){
    const expected=i?"lp26":"home";
@@ -162,6 +176,6 @@ async function main(){
    }catch(error){const f={variant:i?"candidate":"baseline",trial,error:String(error.stack||error)};failures.push(f);console.error("APEX_TRANSITION_FAILURE "+JSON.stringify(f));flush();}
   }
  }finally{flush();await Promise.all(fixtures.map(f=>f.close()));}
- assert.equal(failures.length,0);assert.ok(records.length>0);
+ assert.equal(failures.length,0);const edges=select==="all"?8+4*(routes.length-4):select==="auth"?6:select==="gallery"?2+2*(routes.length-4):2*(routes.length-4);assert.equal(records.length,repeats*2*2*edges);
 }
 await main();

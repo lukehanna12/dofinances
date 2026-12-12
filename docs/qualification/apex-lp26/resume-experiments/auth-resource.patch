@@ -1,0 +1,67 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -749,7 +749,7 @@
+   const routePipeline=()=>routeDirectPipeline||glassPipeline,routeUnderlayPipeline=()=>routeDirectCompositePipeline||compositeGlassPipeline;
+   const {apexGeneralProofPipeline,apexGeneralProofComposite,apexStencilPipelines}=pipelines;
+   let apexAuthCache=null,authCachePending=null,authCacheUnavailable=false;
+-  let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
++  let cacheTexture=null,cacheBind=null,cacheSnapshot=null,cacheDisplay=null,cacheRawBind=null,cacheTextureView=null,cacheDisplayView=null,cacheStats={frames:0,redrawn:0,reused:0,stable:0};
+   function prepareAuthCache(){
+     if(apexKernel!=="rgb-hybrid-cache"||continuous||apexAuthCache||authCachePending||authCacheUnavailable||window.__dofPublicRouter?.state!=="login")return;
+     authCachePending=createApexAuthCache(false).then(p=>{
+@@ -759,7 +759,7 @@
+     }).catch(error=>{authCacheUnavailable=true;audit.apexAuthCacheError=String(error);}).finally(()=>{authCachePending=null;});
+   }
+   function releaseAuthCache(){
+-    cacheTexture?.destroy();cacheDisplay?.destroy();cacheTexture=null;cacheDisplay=null;cacheSnapshot=null;cacheBind=null;
++    cacheTexture?.destroy();cacheDisplay?.destroy();cacheTexture=null;cacheDisplay=null;cacheSnapshot=null;cacheBind=null;cacheRawBind=null;cacheTextureView=null;cacheDisplayView=null;
+   }
+   function planAuthCache(encoder,panes){
+     prepareAuthCache();
+@@ -785,7 +785,7 @@
+     const full=!old||old.key!==key||old.scene!==sceneView||old.project!==projectRegionSceneView||old.glyph!==glyphMaskTexture||old.coverage!==silhouetteAtlas.coverageView||old.records.length!==records.length||records.some((r,i)=>old.records[i].node!==r.node||old.records[i].geometry!==r.geometry);
+     if(!cacheTexture||cacheTexture.width!==W||cacheTexture.height!==H){
+       cacheTexture?.destroy();cacheTexture=device.createTexture({size:[W,H],format:"rgba32float",usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+-      cacheBind=device.createBindGroup({layout:apexAuthCache.copy.getBindGroupLayout(0),entries:[{binding:0,resource:cacheTexture.createView()}]});
++      cacheTextureView=cacheTexture.createView();cacheBind=device.createBindGroup({layout:apexAuthCache.copy.getBindGroupLayout(0),entries:[{binding:0,resource:cacheTextureView}]});
+     }
+     // A moving control is drawn directly, not rendered to an
+     // intermediate just to consume it once. Refresh only a control
+@@ -806,8 +806,8 @@
+     }
+     const needsClear=full||!old.initialized;
+     if(refresh.length){
+-      const rawBind=device.createBindGroup({layout:apexAuthCache.raw.getBindGroupLayout(0),entries:authDetailEntries(emptyDetailView)});
+-      const pass=encoder.beginRenderPass({label:"Refresh stable unblended controls",colorAttachments:[{view:cacheTexture.createView(),loadOp:needsClear?"clear":"load",clearValue:[0,0,0,0],storeOp:"store"}]});
++      const rawBind=cacheRawBind??=device.createBindGroup({layout:apexAuthCache.raw.getBindGroupLayout(0),entries:authDetailEntries(emptyDetailView)});
++      const pass=encoder.beginRenderPass({label:"Refresh stable unblended controls",colorAttachments:[{view:cacheTextureView,loadOp:needsClear?"clear":"load",clearValue:[0,0,0,0],storeOp:"store"}]});
+       for(const r of refresh){
+         if(!needsClear){pass.setScissorRect(...r.rect);pass.setPipeline(apexAuthCache.clear);pass.draw(3);}
+         pass.setScissorRect(...r.rect);pass.setPipeline(apexAuthCache.raw);pass.setBindGroup(0,rawBind);pass.draw(6,1,0,r.i);
+@@ -815,7 +815,7 @@
+       pass.end();
+     }
+     if(!cacheDisplay||cacheDisplay.width!==W||cacheDisplay.height!==H){
+-      cacheDisplay?.destroy();cacheDisplay=device.createTexture({label:"Exact completed authentication frame",size:[W,H],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
++      cacheDisplay?.destroy();cacheDisplay=device.createTexture({label:"Exact completed authentication frame",size:[W,H],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});cacheDisplayView=cacheDisplay.createView();
+     }
+     cacheSnapshot={key,scene:sceneView,project:projectRegionSceneView,glyph:glyphMaskTexture,coverage:silhouetteAtlas.coverageView,records,cardNode:panes[0],cardKey,cacheKeys,initialized:(!needsClear||refresh.length>0),hasDisplay:idle};
+     cacheStats.frames++;cacheStats.redrawn+=refresh.length+direct.length;cacheStats.reused+=stable?records.length:reused.length;if(stable)cacheStats.stable++;audit.apexAuthCache={...cacheStats};
+@@ -1592,7 +1592,7 @@
+       const make=(pipeline,entries)=>device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
+       apexStencilGroups={mask:make(apexStencilPipelines.mask,entriesForStencil.filter(e=>maskBindings.has(e.binding))),card:make(apexStencilPipelines.card,entriesForStencil),upper:make(apexStencilPipelines.upper,entriesForStencil)};
+     }
+-    authDetailEntries=detail=>entries(authGlobalsBuffer,sceneView,detail);
++    cacheRawBind=null;authDetailEntries=detail=>entries(authGlobalsBuffer,sceneView,detail);
+     routeCompositeEntries=(detail,source=sceneView)=>entries(routeCompositeGlobalsBuffer,source,detail,!!continuous);
+     routeLayerEntries=(buffer,source,detail)=>entries(buffer,source,detail,!!continuous&&buffer===routeCompositeGlobalsBuffer);
+     projectRegionCaptureGroup=null; // bind only when a region actually renders
+@@ -3360,7 +3360,7 @@
+     renderProjectRegionCapture(encoder);
+     renderRouteDropdownBackdrop(encoder,panes);
+     const cachePlan=planAuthCache(encoder,panes);
+-    if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:(cachePlan.idle?cacheDisplay:authContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}
++    if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:cachePlan.idle?cacheDisplayView:authContext.getCurrentTexture().createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}
+     else if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){
+       const stencilPlan=apexStencilPlan();
+       const pass=encoder.beginRenderPass({
