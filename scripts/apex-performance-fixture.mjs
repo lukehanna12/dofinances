@@ -3,7 +3,7 @@
 // enters the controlled comparison. This server is loopback-only.
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
-import {readFileSync,existsSync,statSync,writeFileSync,mkdirSync,readdirSync} from "node:fs";
+import {readFileSync,existsSync,statSync,writeFileSync,mkdirSync,readdirSync,realpathSync} from "node:fs";
 import {resolve,join,extname} from "node:path";
 import {createHash} from "node:crypto";
 import {PROJECT_SHOWCASE,publicProjectArtworkSource,projectFromPublicLocation} from "../sites/_apex/assets/public-projects-catalog.js";
@@ -35,6 +35,16 @@ export function treeDigest(root){
   }
  };
  visit(root);return hash(JSON.stringify(rows));
+}
+export const EXPECTED_BASELINE_SHA256="060785f2da16c1571473727f8cb6ccfdc69f6eb703931159faa603fc51e508dd";
+export function assertApexPair(root){
+ const baseline=realpathSync(join(root,"baseline")),candidate=realpathSync(join(root,"candidate"));
+ assert.notEqual(baseline,candidate,"Baseline and candidate alias the same artifact");
+ assert.ok(!candidate.startsWith(baseline+"/")&&!baseline.startsWith(candidate+"/"),"Artifact roots must be disjoint");
+ const expected=process.platform==="darwin"?EXPECTED_BASELINE_SHA256:readFileSync(join(root,"baseline.sha256"),"utf8").trim();
+ assert.match(expected,/^[a-f0-9]{64}$/,"Missing immutable baseline digest");
+ assert.equal(treeDigest(baseline),expected,"Immutable baseline artifact changed");
+ return {baseline,candidate};
 }
 export async function serveApex(root,artwork){
  root=resolve(root);artwork=resolve(artwork);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,cpSync,existsSync,rmSync} from "node:fs";
+import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,cpSync,existsSync,rmSync,symlinkSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {pathToFileURL} from "node:url";
@@ -10,6 +10,7 @@ const root=fileURLToPath(new URL("../apex/lp26",import.meta.url));
 import {promoteLanding} from "../scripts/promote-studio-landing.mjs";
 import {packageApexLP26} from "../scripts/package-apex-lp26.mjs";
 import {routes} from "../scripts/benchmark-apex-performance.mjs";
+import {assertApexPair} from "../scripts/apex-performance-fixture.mjs";
 test("Every catalog detail and both auth modes are independently benchmarked",()=>{
  assert.equal(routes.length,19);assert.equal(new Set(routes.map(r=>r.path)).size,19);
  assert.equal(routes.filter(r=>r.kind==="detail").length,15);
@@ -46,4 +47,30 @@ test("Apex package linkage does not modify the authenticated or Studio sources",
   assert.match(linked,/let refracted=lpAir_evaluate\(q\)/);
   assert.doesNotMatch(readFileSync(join(dir,"assets/home-dashboard/dashboard-renderer-profile.js"),"utf8"),/project-template-topbar|NODE_AUTH_TOKEN|npm\.pkg\.github\.com/);
  }finally{delete globalThis.__apexLP26Prelinked;rmSync(dir,{recursive:true,force:true});}
+});
+
+test("Apex qualification rejects aliased or altered baseline trees",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"apex-pair-test-"));
+ try{
+  const base=join(dir,"baseline"),candidate=join(dir,"candidate");
+  mkdirSync(base);writeFileSync(join(base,"sentinel"),"baseline");
+  symlinkSync(base,candidate,"dir");
+  assert.throws(()=>assertApexPair(dir),/alias the same artifact/);
+  rmSync(candidate);mkdirSync(candidate);
+  writeFileSync(join(dir,"baseline.sha256"),"0".repeat(64));
+  assert.throws(()=>assertApexPair(dir),/Immutable baseline artifact changed/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test("Apex packager rejects symbolic links before mutating source files",async()=>{
+ const dir=mkdtempSync(join(tmpdir(),"apex-package-link-test-"));
+ try{
+  const owned=join(dir,"owned"),linked=join(dir,"linked");
+  mkdirSync(owned);writeFileSync(join(owned,"sentinel"),"unchanged");
+  symlinkSync(owned,linked,"dir");
+  await assert.rejects(packageApexLP26(linked),/Refusing linked apex artifact path/);
+  assert.equal(readFileSync(join(owned,"sentinel"),"utf8"),"unchanged");
+  symlinkSync(join(owned,"sentinel"),join(owned,"nested-link"));
+  await assert.rejects(packageApexLP26(owned),/Refusing linked apex artifact path/);
+  assert.equal(readFileSync(join(owned,"sentinel"),"utf8"),"unchanged");
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });

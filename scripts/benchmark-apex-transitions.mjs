@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {resolve,join} from "node:path";
 import {browser,routes,profiles,readyCode,BASELINE} from "./benchmark-apex-performance.mjs";
-import {serveApex} from "./apex-performance-fixture.mjs";
+import {serveApex,assertApexPair} from "./apex-performance-fixture.mjs";
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const actionCode=String.raw`
@@ -163,6 +163,7 @@ async function main(){
  assert.ok(profiles[profile]&&["all","auth","gallery","shortcuts"].includes(select)&&repeats>0);
  assert.equal(process.env.APEX_PERF_PRESENTATION,"visible");
  assert.ok(["natural","dispatch","link-only"].includes(process.env.APEX_TRANSITION_HOME_DETAIL_METHOD||"natural"));
+ assertApexPair(root);
  const fixtures=await Promise.all(["baseline","candidate"].map(name=>serveApex(join(root,name),join(root,"artwork"))));
  const records=[],failures=[],startups=[];
  mkdirSync(resolve(out,".."),{recursive:true});

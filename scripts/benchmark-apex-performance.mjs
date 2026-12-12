@@ -9,7 +9,7 @@ import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {createHash} from "node:crypto";
 import {PROJECT_SHOWCASE,publicProjectHref} from "../sites/_apex/assets/public-projects-catalog.js";
-import {serveApex} from "./apex-performance-fixture.mjs";
+import {serveApex,assertApexPair} from "./apex-performance-fixture.mjs";
 import {gpuTimestampObserver} from "./apex-lp26/gpu-timestamp-observer.mjs";
 export const BASELINE="f05ba35119e78004ebae207fee31235879664361";
 export const routes=Object.freeze([{id:"home",path:"/",kind:"home"},{id:"projects",path:"/projects",kind:"gallery"},{id:"signin",path:"/login",kind:"auth",inputs:2},{id:"signup",path:"/login?mode=signup",kind:"auth",inputs:3},...PROJECT_SHOWCASE.map(p=>({id:p.slug,path:publicProjectHref(p),kind:"detail"}))]);
@@ -251,7 +251,7 @@ async function main(){
  assert.ok(selected.length,"Empty route shard");
  const results=[],failures=[],out=resolve(process.env.APEX_PERF_OUTPUT||"apex-performance.json"),paired=!!process.env.APEX_PERF_PAIR_DIR;
  let fixtures=[];
- if(paired){const root=resolve(process.env.APEX_PERF_PAIR_DIR);fixtures=await Promise.all([serveApex(join(root,"baseline"),join(root,"artwork")),serveApex(join(root,"candidate"),join(root,"artwork"))]);}
+ if(paired){const root=resolve(process.env.APEX_PERF_PAIR_DIR);assertApexPair(root);fixtures=await Promise.all([serveApex(join(root,"baseline"),join(root,"artwork")),serveApex(join(root,"candidate"),join(root,"artwork"))]);}
  mkdirSync(resolve(out,".."),{recursive:true});
  const flush=()=>writeFileSync(out,JSON.stringify({baseline:BASELINE,revision:process.env.GITHUB_SHA||null,artifacts:fixtures.map(f=>({sha256:f.artifactSHA256,artwork:f.artworkSHA256})),profile,lane,lanes,repeats,expected,paired,workload:process.env.APEX_PERF_WORKLOAD||"standard",measurementScope:process.env.APEX_PERF_MODE==="startup"?"startup-only":"full",interactionClock:"first-rendered-submission-fence-v1",platform:process.platform,chrome:execFileSync(chromePath,["--version"],{encoding:"utf8"}).trim(),results,failures},null,2)+"\n");
  try{

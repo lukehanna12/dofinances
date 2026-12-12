@@ -1,0 +1,192 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -490,7 +490,8 @@
+     const device=await adapter.requestDevice({requiredFeatures:nativeF16?["shader-f16"]:[]});
+     return {device,nativeF16};
+   })();
+-  const [{device,nativeF16},,sources]=await Promise.all([deviceReady,ready,sourcesReady]);
++  ready.catch(()=>{});
++  const [{device,nativeF16},sources]=await Promise.all([deviceReady,sourcesReady]);
+   audit.nativeHalfConversion=nativeF16?"shader-f16 at selected AIR half arithmetic/conversion sites":
+     "f32 fallback; native LPH half conversion not matched";
+   mark("device-ready");
+@@ -521,68 +522,6 @@
+   authCanvas.id="dashboard-auth-glass-scene";
+   authCanvas.setAttribute("aria-hidden","true");
+   routeOutlet?.insertBefore(authCanvas,routeMount||routeOutlet.firstChild);
+-  const photoWidth=img.naturalWidth,photoHeight=img.naturalHeight;
+-  if(!photoWidth||!photoHeight)throw new Error("Empty decoded backdrop");
+-  // The untouched Colosseum original is decoded at its intrinsic size.
+-  // AVIF source: cloud-veiled-colorful-fields.avif, 2400×1600,
+-  // SHA-256 80006c73c633b57a9a2e63d17df9bbf35e8c86bc6d23491a12600eb8911842f2. No image scaling occurs before GPU upload.
+-  if(photoWidth!==2400||photoHeight!==1600)
+-    throw new Error("Unexpected source image dimensions: "+photoWidth+"x"+photoHeight);
+-  audit.sourceImage=url;
+-  audit.sourcePixels=[photoWidth,photoHeight];
+-  const photo=device.createTexture({
+-    size:[photoWidth,photoHeight,1],format:"rgba8unorm",
+-    usage:GPUTextureUsage.TEXTURE_BINDING|
+-          GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT
+-  });
+-  mark("upload-scene-image");
+-  try{
+-    // Preferred path: browser decodes original AVIF directly into GPU pixels.
+-    device.queue.copyExternalImageToTexture({source:img},
+-      {texture:photo},[photoWidth,photoHeight]);
+-    audit.sourceUpload="direct-image";
+-  }catch(directError){
+-    let bitmap=null,bitmapError=null;
+-    try{
+-      bitmap=await createImageBitmap(img);
+-      device.queue.copyExternalImageToTexture({source:bitmap},
+-        {texture:photo},[photoWidth,photoHeight]);
+-      audit.sourceUpload="image-bitmap";
+-    }catch(error){
+-      bitmapError=error;
+-    }finally{
+-      bitmap?.close();
+-    }
+-    if(bitmapError){
+-      // Some Chrome/SwiftShader combinations decode AVIF correctly but
+-      // reject BOTH external-image GPU imports. Decode the same original
+-      // pixels, at exactly native dimensions, into a temporary 2D surface
+-      // and upload uncompressed RGBA8 pixels with correctly padded rows.
+-      // This is NOT a screenshot of the DOM or a resized/re-encoded image.
+-      // The AVIF source is still served unchanged, with its full 2400x1600
+-      // raster preserved; GPU source texture was RGBA8 in either path.
+-      const staging=document.createElement("canvas");
+-      staging.width=photoWidth;staging.height=photoHeight;
+-      const ctx=staging.getContext("2d",{willReadFrequently:true});
+-      if(!ctx)throw new Error("AVIF GPU import unavailable and 2D staging unsupported: "+
+-        String(directError)+" / "+String(bitmapError));
+-      ctx.drawImage(img,0,0,photoWidth,photoHeight);
+-      const rgba=ctx.getImageData(0,0,photoWidth,photoHeight).data;
+-      const rowBytes=photoWidth*4;
+-      const bytesPerRow=Math.ceil(rowBytes/256)*256;
+-      const pixels=bytesPerRow===rowBytes?rgba:new Uint8Array(bytesPerRow*photoHeight);
+-      if(bytesPerRow!==rowBytes){
+-        for(let row=0;row<photoHeight;row++)
+-          pixels.set(rgba.subarray(row*rowBytes,(row+1)*rowBytes),row*bytesPerRow);
+-      }
+-      device.queue.writeTexture({texture:photo},pixels,
+-        {bytesPerRow,rowsPerImage:photoHeight},
+-        [photoWidth,photoHeight,1]);
+-      audit.sourceUpload="native-size-rgba8-staging";
+-      staging.width=0;staging.height=0;
+-    }
+-  }
+-
+   // A failed optional vector asset or candidate pipeline must not force a
+   // visitor onto a less faithful CSS renderer. The original WebGPU program
+   // is still available on the very same device, before any scene is shown.
+@@ -727,6 +666,14 @@
+   }
+   return result;
+   }
++  const routeClearModule=device.createShaderModule({label:"Exact transparent retained-route clear",code:
++    "@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{let uv=vec2<f32>(f32((i<<1u)&2u),f32(i&2u));return vec4<f32>(uv.x*2.0-1.0,1.0-2.0*uv.y,0.0,1.0);}@fragment fn fs()->@location(0) vec4<f32>{return vec4<f32>(0.0);}"});
++  const routeClearReady=device.createRenderPipelineAsync({label:"Transparent retained-route clear",layout:"auto",
++    vertex:{module:routeClearModule,entryPoint:"vs"},fragment:{module:routeClearModule,entryPoint:"fs",targets:[{format}]},
++    primitive:{topology:"triangle-list"}});
++  routeClearReady.catch(()=>{});
++  const emissionReady=document.body.dataset.studioCanvas!=="true"&&studioLogoSampling(document.body)?createStudioLogoEmission(device,format):Promise.resolve(null);
++  emissionReady.catch(()=>{});
+   let continuous=null,pipelines;
+   const requested=continuousRequested(location.search,nativeF16,device.limits,innerWidth,innerHeight);
+   if(requested){
+@@ -741,7 +688,72 @@
+       console.warn("Continuous glass startup compatibility fallback:",error);
+     }
+   }
+-  if(!pipelines)pipelines=await createPublicPipelines(null);
++  const coreReady=pipelines?Promise.resolve(pipelines):createPublicPipelines(null);
++  coreReady.catch(()=>{});
++  await ready;
++  const photoWidth=img.naturalWidth,photoHeight=img.naturalHeight;
++  if(!photoWidth||!photoHeight)throw new Error("Empty decoded backdrop");
++  // The untouched Colosseum original is decoded at its intrinsic size.
++  // AVIF source: cloud-veiled-colorful-fields.avif, 2400×1600,
++  // SHA-256 80006c73c633b57a9a2e63d17df9bbf35e8c86bc6d23491a12600eb8911842f2. No image scaling occurs before GPU upload.
++  if(photoWidth!==2400||photoHeight!==1600)
++    throw new Error("Unexpected source image dimensions: "+photoWidth+"x"+photoHeight);
++  audit.sourceImage=url;
++  audit.sourcePixels=[photoWidth,photoHeight];
++  const photo=device.createTexture({
++    size:[photoWidth,photoHeight,1],format:"rgba8unorm",
++    usage:GPUTextureUsage.TEXTURE_BINDING|
++          GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT
++  });
++  mark("upload-scene-image");
++  try{
++    // Preferred path: browser decodes original AVIF directly into GPU pixels.
++    device.queue.copyExternalImageToTexture({source:img},
++      {texture:photo},[photoWidth,photoHeight]);
++    audit.sourceUpload="direct-image";
++  }catch(directError){
++    let bitmap=null,bitmapError=null;
++    try{
++      bitmap=await createImageBitmap(img);
++      device.queue.copyExternalImageToTexture({source:bitmap},
++        {texture:photo},[photoWidth,photoHeight]);
++      audit.sourceUpload="image-bitmap";
++    }catch(error){
++      bitmapError=error;
++    }finally{
++      bitmap?.close();
++    }
++    if(bitmapError){
++      // Some Chrome/SwiftShader combinations decode AVIF correctly but
++      // reject BOTH external-image GPU imports. Decode the same original
++      // pixels, at exactly native dimensions, into a temporary 2D surface
++      // and upload uncompressed RGBA8 pixels with correctly padded rows.
++      // This is NOT a screenshot of the DOM or a resized/re-encoded image.
++      // The AVIF source is still served unchanged, with its full 2400x1600
++      // raster preserved; GPU source texture was RGBA8 in either path.
++      const staging=document.createElement("canvas");
++      staging.width=photoWidth;staging.height=photoHeight;
++      const ctx=staging.getContext("2d",{willReadFrequently:true});
++      if(!ctx)throw new Error("AVIF GPU import unavailable and 2D staging unsupported: "+
++        String(directError)+" / "+String(bitmapError));
++      ctx.drawImage(img,0,0,photoWidth,photoHeight);
++      const rgba=ctx.getImageData(0,0,photoWidth,photoHeight).data;
++      const rowBytes=photoWidth*4;
++      const bytesPerRow=Math.ceil(rowBytes/256)*256;
++      const pixels=bytesPerRow===rowBytes?rgba:new Uint8Array(bytesPerRow*photoHeight);
++      if(bytesPerRow!==rowBytes){
++        for(let row=0;row<photoHeight;row++)
++          pixels.set(rgba.subarray(row*rowBytes,(row+1)*rowBytes),row*bytesPerRow);
++      }
++      device.queue.writeTexture({texture:photo},pixels,
++        {bytesPerRow,rowsPerImage:photoHeight},
++        [photoWidth,photoHeight,1]);
++      audit.sourceUpload="native-size-rgba8-staging";
++      staging.width=0;staging.height=0;
++    }
++  }
++
++  pipelines=await coreReady;
+   audit.glassRenderer=continuous?"continuous-candidate":"baseline";
+   if(continuous)audit.continuousVectors={curveCount:continuous.curveCount,bytes:continuous.bytes};
+   const {backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,compositeBackdropPipeline,projectRegionCapturePipeline}=pipelines;
+@@ -880,11 +892,7 @@
+       return {glassPipeline:g,compositeGlassPipeline:c};
+     },activate:(pair,linked)=>{glassPipeline=pair.glassPipeline;compositeGlassPipeline=pair.compositeGlassPipeline;retainedRouteSnapshot=null;rebindGlassGroups();audit.activeOptics=linked?"lp26":"home";},wake:requestRender,fail:fallback});
+   audit.activeOptics=initialOpticsLinked?"lp26":"home";
+-  const routeClearModule=device.createShaderModule({label:"Exact transparent retained-route clear",code:
+-    "@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{let uv=vec2<f32>(f32((i<<1u)&2u),f32(i&2u));return vec4<f32>(uv.x*2.0-1.0,1.0-2.0*uv.y,0.0,1.0);}@fragment fn fs()->@location(0) vec4<f32>{return vec4<f32>(0.0);}"});
+-  const routeClearPipeline=await device.createRenderPipelineAsync({label:"Transparent retained-route clear",layout:"auto",
+-    vertex:{module:routeClearModule,entryPoint:"vs"},fragment:{module:routeClearModule,entryPoint:"fs",targets:[{format}]},
+-    primitive:{topology:"triangle-list"}});
++  const routeClearPipeline=await routeClearReady;
+   const sampler=device.createSampler({
+     magFilter:"linear",minFilter:"linear",mipmapFilter:"nearest",
+     addressModeU:"clamp-to-edge",addressModeV:"clamp-to-edge"
+@@ -904,7 +912,7 @@
+     size:continuous?112:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST
+   });
+   const sourcePainter=createGlassSourcePainter(device,format);
+-  let studioEmission=document.body.dataset.studioCanvas!=="true"&&studioLogoSampling(document.body)?await createStudioLogoEmission(device,format):null;
++  let studioEmission=await emissionReady;
+   async function switchStudioSurface(){
+     if(stopped)return;
+     if(raf)cancelAnimationFrame(raf);raf=0;

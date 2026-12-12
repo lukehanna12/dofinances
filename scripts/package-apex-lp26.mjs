@@ -2,7 +2,7 @@
 // artifacts and the existing host linker are copied. Never copy repository,
 // qualification history, npm auth or private package internals.
 import assert from "node:assert/strict";
-import {cpSync,mkdirSync,readFileSync,writeFileSync,existsSync} from "node:fs";
+import {cpSync,mkdirSync,readFileSync,writeFileSync,existsSync,lstatSync,readdirSync} from "node:fs";
 import {join,resolve,dirname} from "node:path";
 import {createHash} from "node:crypto";
 import {fileURLToPath,pathToFileURL} from "node:url";
@@ -12,6 +12,14 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 export async function packageApexLP26(output,{releaseCandidate=false,routePreload=false,routeFrameGate=false,stableFrameSkip=false,routeBindCache=false}={}){
  assert.ok((!routePreload&&!routeFrameGate&&!stableFrameSkip&&!routeBindCache)||releaseCandidate,"Route preload and frame gate are release-candidate experiments");
  const dest=resolve(output),dash=join(dest,"assets/home-dashboard");
+ // Never follow a symlink while mutating an independently qualified tree.
+ // Walk the complete apex artifact before the first write; fail closed.
+ function checkOwnedTree(path){
+   const st=lstatSync(path);
+   assert.ok(!st.isSymbolicLink(),"Refusing linked apex artifact path: "+path);
+   if(st.isDirectory())for(const name of readdirSync(path))checkOwnedTree(join(path,name));
+ }
+ checkOwnedTree(dest);
  assert.ok(existsSync(join(dash,"studio-mosaic-glass.wgsl")),"Promote the real apex shell before installing LP26");
  assert.ok(!existsSync(join(dest,"themes.html"))&&!existsSync(join(dest,"landing-page.html")),"Never migrate Studio from apex packaging");
  const {dir,...release}=await verifyInstalledLP26({rootDir:join(root,"apex/lp26")});

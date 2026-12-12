@@ -51,6 +51,7 @@ jobs:
           # The authenticated application is byte-identical.
           diff -qr "$RUNNER_TEMP/apex-pair/baseline/app" "$RUNNER_TEMP/apex-pair/candidate/app"
           node scripts/apex-performance-fixture.mjs "$RUNNER_TEMP/apex-pair/artwork"
+          node --input-type=module -e 'import {treeDigest} from "./scripts/apex-performance-fixture.mjs"; console.log(treeDigest(process.argv[1]))' "$RUNNER_TEMP/apex-pair/baseline" > "$RUNNER_TEMP/apex-pair/baseline.sha256"
           tar -cf "$RUNNER_TEMP/apex-pair.tar" -C "$RUNNER_TEMP/apex-pair" .
           (cd "$RUNNER_TEMP" && sha256sum apex-pair.tar > apex-pair.tar.sha256)
       - uses: actions/upload-artifact@v4

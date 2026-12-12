@@ -1,0 +1,131 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -644,7 +644,7 @@
+   }
+   async function createApexGeneralProofPair(continuous){
+     const q=new URLSearchParams(location.search);
+-    if(continuous||!q.has("apex-general-reference")||!["apex-joint-emission-proof","apex-retain-proof","apex-card-proof"].some(k=>q.has(k)))return [null,null];
++    if(continuous||!q.has("apex-general-reference")||!["apex-joint-emission-proof","apex-retain-proof","apex-card-proof","apex-underlay-retain-proof"].some(k=>q.has(k)))return [null,null];
+     const code=await rendererProfile.linkVariant(baseGlassSource,{device,continuous:false,audit:{}},"general");
+     const module=device.createShaderModule({label:"Independent general LP26 proof",code});
+     const pair=createGlassPipelinePair(device,module,format);
+@@ -941,6 +941,9 @@
+   let routeSourceEntries=[],baseSourceEntries=[];
+   let routeLayerSlots=[],routeActiveLayers=[],routeLayerSources=new Map();
+   let retainedRoute=null,retainedRouteSnapshot=null,routeGlyphSharesDisplay=false;
++  let routeUnderlaySnapshot=null,routeUnderlayBuilds=0,routeUnderlayHits=0,underlayProofPending=false,underlayProofFailed=false;
++  const underlayProofReceipts=[];
++  const underlayProof=new URLSearchParams(location.search).has("apex-underlay-retain-proof");
+   const retainedStats={fullFrames:0,partialFrames:0,unchangedFrames:0,lastDirtyPixels:0};
+   const retainRouteEnabled=new URLSearchParams(location.search).get("glass-route-retain")!=="off";
+   const apexKernel=(new URLSearchParams(location.search).get("apex-lp26-kernel")||"rgb-hybrid-cache");
+@@ -1561,7 +1564,7 @@
+   }
+   function rebindGlassGroups(){
+     if(!sceneView||!tileBuffer||!tintTileBuffer||!materialBuffer||!regionBuffer||!iconBuffer||!projectRegionSceneView)return;
+-    detailGroups.clear();routeCompositeDetailGroups.clear();routeLayerSources.clear();
++    routeUnderlaySnapshot=null;detailGroups.clear();routeCompositeDetailGroups.clear();routeLayerSources.clear();
+     const entries=(buffer,source=sceneView,detail=emptyDetailView,reference=false,clockTexture=null)=>[
+       {binding:0,resource:source},
+       {binding:1,resource:{buffer:tileBuffer,size:tileData.byteLength}},
+@@ -1720,9 +1723,58 @@
+     if(tileData[p+5]!==-7||materialData[slot*MATERIAL_FLOATS]!==0||regionData[slot*REGION_FLOATS]!==0||iconData[slot*GLASS_ICON_FLOATS+16]!==0||iconData[slot*GLASS_ICON_FLOATS+19]!==0)return null;
+     return closeUnderlayClip({rect:Array.from(tileData.subarray(p,p+4)),dismiss:tileData[p+19],motion:Array.from(tileData.subarray(p+16,p+18)),blurWord:tileData[p+6],dpr,viewport:[authUniform[0],authUniform[7]],source:[compositeScene.width,compositeScene.height],offset:authUniform[11]});
+   }
+-  function renderRouteDropdownBackdrop(encoder,panes){
++  // The only eligible upper layer is the fixed, settled detail overlay.
++  // Compare every lower-layer optical lane bitwise and every authored
++  // texture/source identity or revision. No approximation or partial mip.
++  function underlayKey(panes,u){
++    if(continuous||OFFSCREEN_CI||underlayProofFailed||tileCount!==0||!fixedProjectRoot()?.matches(".public-project-detail.is-settled")||
++       routeActiveLayers.length!==1||authUsesCompositor()||authUniform[11]!==0||authUniform[19]!==0)return null;
++    const numeric=[],identities=[compositeScene,sceneView,projectRegionSceneView,glyphMaskTexture,silhouetteAtlas.view,silhouetteAtlas.hazeView,silhouetteAtlas.coverageView,routeUnderlayPipeline()];
++    const bits=a=>new Uint32Array(a.buffer,a.byteOffset,a.length);
++    // The linked route shaders read state.pointer.w, never xyz.
++    const uw=bits(u);for(let i=0;i<uw.length;i++)if(i<8||i>=11)numeric.push(uw[i]);
++    numeric.push(audit.sceneBuilds,projectRegionCaptureFrames,audit.glassSilhouettes?.uploads,audit.glassSilhouettes?.coverageUploads,physicalWidth,physicalHeight,physicalAuthHeight,routeActiveLayers[0]);
++    identities.push(glyphMaskKey,glyphMaskGeometryKey);
++    for(let i=0;i<activeRoutePaneCount;i++){
++      if((routeLayerSlots[i]||0)!==0)continue;
++      identities.push(panes[i],paneDetailViews[i]);
++      numeric.push(i);
++      for(const [data,size] of [[tileData,TILE_FLOATS],[regionData,REGION_FLOATS],[materialData,MATERIAL_FLOATS],[tintData,4],[iconData,GLASS_ICON_FLOATS]])numeric.push(...bits(data).subarray(i*size,(i+1)*size));
++      numeric.push(artworkAtlas.layerRevision(regionData[i*REGION_FLOATS+2]-1));
++      for(const e of routeSourceEntries[i]||[]){identities.push(e,e.texture);numeric.push(e.revision,e.alpha,...e.rect);}
++    }
++    return {numeric,identities};
++  }
++  function equalUnderlay(a,b){return a&&b&&a.numeric.length===b.numeric.length&&a.identities.length===b.identities.length&&a.numeric.every((v,i)=>Object.is(v,b.numeric[i]))&&a.identities.every((v,i)=>Object.is(v,b.identities[i]));}
++  function compareRetainedUnderlay(encoder){
++    if(!underlayProof||underlayProofPending||underlayProofFailed||underlayProofReceipts.length>=24)return;
++    underlayProofPending=true;
++    const w=compositeScene.width,h=compositeScene.height,full=rgba16Texture(device,w,h),groups=[],levels=[];
++    let length=0;
++    for(let level=0;level<full.mipLevelCount;level++){
++      const width=Math.max(1,w>>level),height=Math.max(1,h>>level),stride=Math.ceil(width*8/256)*256;
++      levels.push({level,width,height,stride,offset:length});length+=stride*height;
++      if(level>0)groups.push(device.createBindGroup({layout:mipPipeline.getBindGroupLayout(0),entries:[{binding:0,resource:full.createView({baseMipLevel:level-1,mipLevelCount:1})},{binding:1,resource:full.createView({baseMipLevel:level,mipLevelCount:1})}]}));
++    }
++    const read=device.createBuffer({size:2*length,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
++    const pass=encoder.beginRenderPass({label:"Independent general route underlay reference",colorAttachments:[{view:full.createView({baseMipLevel:0,mipLevelCount:1}),loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
++    pass.setPipeline(compositeBackdropPipeline);pass.setBindGroup(0,compositeBackdropGroup);pass.draw(3);
++    withGeneralRouteProof(()=>drawRoutePanes(pass,true));pass.end();mipStudioLowerLayer(encoder,full,groups);
++    for(const l of levels)for(let i=0;i<2;i++)encoder.copyTextureToBuffer({texture:i?full:compositeScene,mipLevel:l.level},{buffer:read,offset:l.offset+i*length,bytesPerRow:l.stride,rowsPerImage:l.height},[l.width,l.height,1]);
++    const frame=audit.frameCount;
++    queueMicrotask(async()=>{
++      try{
++        await read.mapAsync(GPUMapMode.READ);const d=new Uint8Array(read.getMappedRange());let differences=0,bytes=0,nonzero=0;
++        for(const l of levels)for(let y=0;y<l.height;y++)for(let x=0;x<l.width*8;x++){const i=l.offset+y*l.stride+x;differences+=d[i]!==d[i+length];nonzero+=d[i]!==0;bytes++;}
++        underlayProofReceipts.push({frame,bytes,differences,nonzero,hit:routeUnderlayHits});
++        if(differences||!nonzero)underlayProofFailed=true;
++      }catch(error){underlayProofFailed=true;underlayProofReceipts.push({error:String(error)});}
++      finally{read.destroy();full.destroy();underlayProofPending=false;audit.apexUnderlayProof={reference:apexGeneralProofPipeline?"general":"same-kernel",failed:underlayProofFailed,receipts:[...underlayProofReceipts]};if(underlayProofFailed){routeUnderlaySnapshot=null;requestRender();}}
++    });
++  }
++  function renderRouteDropdownBackdrop(encoder,panes,allowRetention=false){
+     routeLayerSources.clear();
+-    if(!routeActiveLayers.length)return;
++    if(!routeActiveLayers.length){routeUnderlaySnapshot=null;return;}
+     ensureCompositeScene();
+     if(!routeMenuGroup)return;
+     const u=new Float32Array(authUniform);
+@@ -1732,6 +1784,13 @@
+     u[1]=physicalHeight;u[7]=physicalHeight;u[19]=authUniform[11];u[11]=0;u[18]=-1;
+     if(continuous){u[20]=compositeScene.width;u[21]=compositeScene.height;u[22]=routeGlyphSharesDisplay?1:0;}
+     device.queue.writeBuffer(routeCompositeGlobalsBuffer,0,u);
++    const key=allowRetention?underlayKey(panes,u):null;
++    const reuse=equalUnderlay(key,routeUnderlaySnapshot);
++    routeUnderlaySnapshot=key;
++    if(reuse){
++      routeUnderlayHits++;compareRetainedUnderlay(encoder);
++    }else{
++    routeUnderlayBuilds++;
+     const pass=encoder.beginRenderPass({label:"Completed base route glass + authored foreground",
+       colorAttachments:[{view:compositeScene.createView({baseMipLevel:0,mipLevelCount:1}),
+       loadOp:"clear",clearValue:[0,0,0,1],storeOp:"store"}]});
+@@ -1740,6 +1799,8 @@
+     if(clip)pass.setScissorRect(...clip);
+     audit.projectCloseClipFraction=clip?clip[2]*clip[3]/(compositeScene.width*compositeScene.height):1;
+     drawRoutePanes(pass,true);pass.end();mipComposite(encoder,compositeScene,compositeMips);
++    }
++    audit.apexUnderlayRetention={builds:routeUnderlayBuilds,hits:routeUnderlayHits};
+     const source=view=>({view,underlayGroups:new Map(),displayGroups:new Map()});
+     routeLayerSources.set(routeActiveLayers[0],source(compositeSceneView));
+     if(routeActiveLayers.length>1){
+@@ -2852,6 +2913,7 @@
+     });
+   }
+   function render(){
++    routeUnderlaySnapshot=null;
+     if(window.__dofPublicRouter?.state==="login")prepareAuthCache();else if(cacheTexture)releaseAuthCache();
+     if(!optics.ensure())return false;
+     if(mosaicLayoutDirty&&!mosaicCanDefer())rebuild();
+@@ -3358,7 +3420,7 @@
+     writeStorage(tileBuffer,tileData);
+     const encoder=device.createCommandEncoder({label:"Public-route-only glass frame"});
+     renderProjectRegionCapture(encoder);
+-    renderRouteDropdownBackdrop(encoder,panes);
++    renderRouteDropdownBackdrop(encoder,panes,true);
+     const cachePlan=planAuthCache(encoder,panes);
+     if(cachePlan){if(!cachePlan.stable){const pass=encoder.beginRenderPass({label:"Exact cached auth card and controls",colorAttachments:[{view:(cachePlan.idle?cacheDisplay:authContext.getCurrentTexture()).createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"store"}]});drawAuthCache(pass,cachePlan);pass.end();}if(cachePlan.idle)presentAuthCache(encoder,authContext.getCurrentTexture());compareApexCard(encoder,cachePlan);}
+     else if(!renderRetainedProject(encoder,retainedProjectPlan(panes))){

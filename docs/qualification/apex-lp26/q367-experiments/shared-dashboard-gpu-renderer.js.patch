@@ -1,0 +1,15 @@
+--- a/assets/home-dashboard/dashboard-gpu-renderer.js
++++ b/assets/home-dashboard/dashboard-gpu-renderer.js
+@@ -717,7 +717,11 @@
+   });
+   mark("validate-pipelines");
+   const [jointGlassPipeline,jointCopyPipeline]=createApexJointPair(modules[2],glassSource,glassBlend,!!candidate,splitLayout);
+-  const routePair=createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
++  // Reuse the same exact packed LP26 module for both route and Home.
++  // This variant omits the separate direct-source route pipelines.
++  const shareRoute=!candidate&&glassSource.includes("APEX_ROUTE_DIRECT_PIPELINE");
++  if(shareRoute)apexRouteModule=modules[2];
++  const routePair=shareRoute?Promise.resolve([null,null]):createApexRoutePair(glassSource,!!candidate),generalProofPair=createApexGeneralProofPair(!!candidate);
+   const pending={backdropPipeline,mipPipeline,detailMipPipeline,copyPipeline,glassPipeline,compositeBackdropPipeline,compositeGlassPipeline,projectRegionCapturePipeline,jointGlassPipeline,jointCopyPipeline,simpleGlassPipeline,simpleCompositePipeline,simpleJointPipeline,routeDirectPipeline:routePair.then(p=>p[0]),routeDirectCompositePipeline:routePair.then(p=>p[1]),apexGeneralProofPipeline:generalProofPair.then(p=>p[0]),apexGeneralProofComposite:generalProofPair.then(p=>p[1]),apexStencilPipelines:createApexStencilPair(glassSource,!!candidate)};
+   const [resolved]=await Promise.all([Promise.all(Object.values(pending)),compilation,detailCompilation]);
+   result=Object.fromEntries(Object.keys(pending).map((key,i)=>[key,resolved[i]]));
