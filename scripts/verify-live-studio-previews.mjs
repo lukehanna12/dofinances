@@ -118,22 +118,23 @@ try{
     await cmd("Emulation.setDeviceMetricsOverride",{width:1037,height:923,deviceScaleFactor:2,mobile:false});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="1037"',"Reference viewport measured",360);
     await evalJS('document.fonts.ready');
-    const study=await evalJS('(()=>{const r=n=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height]},q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)].map(r);return {titles:all(".project-showcase-title-line"),badges:all(".project-detail-badge"),labels:all("#global-menu .global-menu-links .global-menu-control"),icon:r(q(".project-detail-hero .project-showcase-number")),artwork:r(q(".project-showcase-artwork")),contentWidth:q(".project-detail-hero").getBoundingClientRect().width};})()');
+    const study=await evalJS('(()=>{const r=n=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height]},q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)].map(r);return {titles:all(".project-showcase-title-line"),badges:all(".project-detail-badge"),labels:all("#global-menu .global-menu-links .global-menu-control"),icon:r(q(".project-detail-hero .project-showcase-number")),band:r(q(".project-detail-hero .project-showcase-regular-boundary")),artwork:r(q(".project-showcase-artwork")),contentWidth:q(".project-detail-hero").getBoundingClientRect().width};})()');
     const near=(a,b,t=.12)=>assert.ok(Math.abs(a-b)<=t,JSON.stringify({actual:a,expected:b,study}));
     near(study.titles[0][0],48.01);near(study.titles[0][1],262.37);near(study.titles[1][0],34.34);near(study.titles[1][1],338.73);
     near(study.badges[0][0],42.41);for(const b of study.badges)near(b[1],471.10);
     for(let i=1;i<study.badges.length;i++)near(study.badges[i][0]-study.badges[i-1][0]-study.badges[i-1][2],15.5);
     assert.equal(study.labels.length,4);[233.09,307.81,383.61,448.88].forEach((x,i)=>near(study.labels[i][0],x));for(const b of study.labels)near(b[1],4.27);
     // Preserve the 28.13px right inset relative to the content box, including classic scrollbar platforms.
-    near(study.icon[0],study.contentWidth-101.67);near(study.icon[1],416.66);near(study.icon[2],73.54);near(study.icon[3],73.54);
+    near(study.icon[0],study.contentWidth-101.67);near(study.icon[1]+study.icon[3]/2,study.band[1]+study.band[3]/2);near(study.icon[2],73.54);near(study.icon[3],73.54);
     near(study.artwork[0],0);near(study.artwork[1],44);near(study.artwork[2],study.contentWidth);
     console.log("PASS: approved 1037px stagger, badge average and spacing, navigation height and artwork",JSON.stringify(study));
-    // The compact anchor uses all four original controls, without moving
-    // Work/Contact into the overflow panel or moving the approved desktop row.
+    // Restore the original compact overflow layout, keeping the independent
+    // icon-size and horizontal-alignment preferences and new vertical center.
     await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:false});
-    await until('document.querySelector("#global-menu-links")?.querySelectorAll("button").length===4',"All compact header labels fit");
-    const mobileHeader=await evalJS('(()=>{const a=[...document.querySelectorAll("#global-menu-links button")].map(n=>n.getBoundingClientRect()),s=document.querySelector(".studio-template-search").getBoundingClientRect();return {center:(a[0].left+a.at(-1).right)/2,right:a.at(-1).right,search:s.left,width:innerWidth,menu:document.querySelector("#global-menu").dataset.customOverflow}})()');
-    assert.ok(Math.abs(mobileHeader.center-mobileHeader.width/2)<1.5&&mobileHeader.right<mobileHeader.search&&mobileHeader.menu==="none",JSON.stringify(mobileHeader));
+    await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="320"',"Compact viewport measured");
+    await until('document.querySelector("#global-menu").dataset.customOverflow==="true"',"Original compact overflow restored");
+    const mobileIcon=await evalJS('(()=>{const i=document.querySelector(".project-detail-hero .project-showcase-number").getBoundingClientRect(),b=document.querySelector(".project-showcase-regular-boundary").getBoundingClientRect(),g=document.querySelector("#studio-custom-github svg").getBoundingClientRect();return {width:i.width,center:i.top+i.height/2,bandCenter:b.top+b.height/2,x:i.left+i.width/2,github:g.left+g.width/2}})()');
+    assert.ok(Math.abs(mobileIcon.width-26.96875)<.1&&Math.abs(mobileIcon.center-mobileIcon.bandCenter)<.1&&Math.abs(mobileIcon.x-mobileIcon.github)<1,JSON.stringify(mobileIcon));
     await cmd("Emulation.setDeviceMetricsOverride",{width:1037,height:923,deviceScaleFactor:2,mobile:false});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="1037"',"Restore reference viewport");
     await until('!!document.querySelector("#project-section-examples [data-framecn-section]")',"Last section mounted");

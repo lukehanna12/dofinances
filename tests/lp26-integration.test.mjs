@@ -43,6 +43,8 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.ok(css.includes("--studio-study-icon-unit:clamp(0px,calc((100vw - 320px) / 717),1px)"));
   assert.ok(css.includes("26.96875px + 46.57125 * var(--studio-study-icon-unit)"));
   assert.ok(css.includes("31.715625px - 3.585625 * var(--studio-study-icon-unit)"));
+  assert.ok(css.includes("bottom:calc((var(--project-regular-height) - var(--project-detail-icon-size)) / 2)"));
+  assert.ok(!css.includes("--studio-template-compact-unit"));
   assert.ok(Math.abs(26.96875+46.57125-73.54)<1e-10);
   assert.ok(Math.abs(31.715625-3.585625-28.13)<1e-10);
   assert.match(renderer,/drawTemplateSearch\(encoder,"route-only"\)/);
@@ -95,6 +97,7 @@ test("qualified package serves both origins; all Studio routes use the qualified
   assert.match(fragment,/base=lpThemeClockBase\(/);
   assert.ok(fragment.includes("let templateTopOnly=split && region.face0.w>0.5;"));
   assert.ok(fragment.includes("if(templateTopOnly || topDistance>signed)"));
+  assert.ok(fragment.includes("let clearInnerHeight=select(min(20.0,0.36*clearD)*pointScale,region.params.x,templateTopOnly);"));
   assert.ok(fragment.includes("let rim=select(exp(-abs(silhouetteSigned)*1.16),0.0,templateTopOnly);"));
   assert.doesNotMatch(fragment,/tile\.properties\.y==-10\.0/);
   assert.match(shader,/if\(windowTag>2\.5\)\{q=lpWindowQuery\(/);

@@ -300,7 +300,7 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
 }
 
 /* Approved layout study, 1037 × 923 CSS px. Preserve the deliberate
- * stagger, saved true font sizes and icon box. At narrower widths the hero
+ * stagger, saved true font sizes and horizontal icon geometry. At narrower widths the hero
  * distances and typography contract proportionally; wider widths retain
  * the reference typography and use the original inset progression. */
 .public-project-detail[data-project-detail="project-template"]{
@@ -331,7 +331,8 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-hero .project-showcase-number{
   position:absolute;right:calc(31.715625px - 3.585625 * var(--studio-study-icon-unit) + var(--studio-study-inset-extra));
-  bottom:calc(20.45 * var(--studio-study-unit));translate:none;
+  /* Use the same responsive boundary that feeds the actual optical region. */
+  bottom:calc((var(--project-regular-height) - var(--project-detail-icon-size)) / 2);translate:none;
   --project-detail-icon-size:calc(26.96875px + 46.57125 * var(--studio-study-icon-unit));
 }
 .public-project-detail[data-project-detail="project-template"] .project-detail-badges{
@@ -339,23 +340,6 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
   bottom:calc(23.55 * var(--studio-study-unit));
   margin:0;translate:none;gap:calc(15.5 * var(--studio-study-unit));
   max-width:calc(100% - 42.41 * var(--studio-study-unit) - var(--studio-study-inset-extra));
-}
-/* Compact 320px anchor: all four controls fit at the existing font size,
- * centered across the viewport. Interpolate into the unchanged 749px rule. */
-@media(max-width:748px){
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
-    --studio-template-compact-unit:clamp(0px,calc((100vw - 320px) / 429),1px);
-    justify-content:safe center;box-sizing:border-box;
-    padding-inline-end:calc(8px + 111 * var(--studio-template-compact-unit));gap:0;
-  }
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control{
-    margin:0;padding-inline:calc(3px + 7 * var(--studio-template-compact-unit));
-    translate:0 calc(-1.73 * var(--studio-template-compact-unit));
-  }
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control:nth-of-type(1){margin-inline-end:calc(2px + 14.47 * var(--studio-template-compact-unit))}
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control:nth-of-type(2){margin-inline-end:calc(2px + 14.42 * var(--studio-template-compact-unit))}
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control:nth-of-type(3){margin-inline-end:calc(2px + 8.58 * var(--studio-template-compact-unit))}
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu #global-menu-links .global-menu-control:not(:last-child)::after{right:calc(-1px - 4 * var(--studio-template-compact-unit))}
 }
 @media(min-width:749px){
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
