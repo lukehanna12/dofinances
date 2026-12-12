@@ -11,6 +11,15 @@ export function templateDockGeometry({barLeft,barWidth,searchLeft,searchWidth,ga
  const left=barLeft+rightInset;
  return {left,rightInset,width:Math.max(0,searchLeft-gap-(left+searchWidth)-2*gap)};
 }
+export const GITHUB_SCROLL_OVERLAP=.05,GITHUB_SCROLL_POSE=.2;
+const clamp=v=>Math.max(0,Math.min(1,v));
+export function githubHandoffTarget(overlap){
+ return overlap>=GITHUB_SCROLL_OVERLAP?2:GITHUB_SCROLL_POSE*clamp(overlap/GITHUB_SCROLL_OVERLAP);
+}
+export function githubHandoffPose(phase){
+ const space=clamp((phase-GITHUB_SCROLL_POSE)/(1-GITHUB_SCROLL_POSE));
+ return {hero:clamp(phase),dock:clamp(2-phase),space:space*space*(3-2*space)};
+}
 export function mountTemplateSearch(host){
  const bar=document.getElementById("global-menu"),original=bar?.querySelector('button[aria-label="Search"]');
  if(!original)return {dispose(){}};
@@ -49,11 +58,11 @@ export function mountTemplateSearch(host){
   if(key!==lastGeometry){lastGeometry=key;
    set(searchWrap,"--studio-template-search-width",Math.max(0,r.left-18)+"px");
    set(searchWrap,"--studio-template-dock-search-limit",Math.max(0,r.left-2*searchWrap.offsetWidth-30)+"px");
-   set(bar,"--studio-template-dock-left",b.left+10+"px");
+   const slot=gitSlot.getBoundingClientRect().width+6+parseFloat(getComputedStyle(gitSlot).marginInlineStart);
+   set(bar,"--studio-template-dock-left",Math.max(10,g.left-b.left-slot)+"px");
    set(bar,"--studio-template-dock-y",r.top-b.top+"px");
   }
  }
- const clamp=v=>Math.max(0,Math.min(1,v));
  function paintPose(node,p,width,height){
   if(!node)return;
   const pose=lp&&notification?lp.notificationPose(notification,p,Math.max(1,width),Math.max(1,height)):{translation:[0,0],scale:[1,1],opacity:1-p};
@@ -69,10 +78,10 @@ export function mountTemplateSearch(host){
   if(yes)node.removeAttribute("aria-hidden");else node.setAttribute("aria-hidden","true");
  }
  function renderHandoff(){
-  const space=clamp((phase-.2)/.8),e=space*space*(3-2*space);
-  set(gitSlot,"--studio-github-slot",String(e));
-  paintPose(heroGit,clamp(phase),heroGit?.offsetWidth||23.1,heroGit?.offsetHeight||23.1);
-  paintPose(dockGit,clamp(2-phase),32,30);
+  const pose=githubHandoffPose(phase);
+  set(gitSlot,"--studio-github-slot",String(pose.space));
+  paintPose(heroGit,pose.hero,heroGit?.offsetWidth||23.1,heroGit?.offsetHeight||23.1);
+  paintPose(dockGit,pose.dock,32,30);
   available(heroGit,phase===0);available(dockGit,phase===2);
   bar.dataset.studioGithubPhase=String(phase);
   bar.dataset.studioGithubOverlap=String(overlap);
@@ -91,7 +100,7 @@ export function mountTemplateSearch(host){
  }
  function aim(next){
   target=next;
-  if(reduced.matches||(!raf&&phase<=.2&&target<=.2)){phase=target;renderHandoff();return;}
+  if(reduced.matches||(!raf&&phase<=GITHUB_SCROLL_POSE&&target<=GITHUB_SCROLL_POSE)){phase=target;renderHandoff();return;}
   if(!raf){lastTime=performance.now();raf=requestAnimationFrame(tick);}
  }
  function syncGithub(){
@@ -104,11 +113,12 @@ export function mountTemplateSearch(host){
   const svg=heroGit.querySelector("svg"),size=svg.offsetHeight||21;
   const logoTop=frame.top+(githubPosition.offsetHeight-size)*scale/2;
   overlap=clamp((bar.getBoundingClientRect().bottom-logoTop)/(size*scale));
-  const next=overlap>=.05?2:.2*overlap/.05;
+  const next=githubHandoffTarget(overlap);
+  bar.dataset.studioGithubOverlap=String(overlap);
   if(next===target)return;
   // Scroll scrubs the first 20%; the remainder uses the same forward
   // notification clock in either direction, including interrupted motion.
-  if(next===2&&phase<.2)phase=.2;
+  if(next===2&&phase<GITHUB_SCROLL_POSE)phase=GITHUB_SCROLL_POSE;
   aim(next);
  }
  function syncDock(){
