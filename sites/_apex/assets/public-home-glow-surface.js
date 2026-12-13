@@ -186,8 +186,13 @@ function receiveOptical(event){
   if(!state){if(m.kind==="ready")queueFlush();return;}
   if(m.kind==="error"){state.canvas.dataset.surfaceError=m.error;failWorker();return;}
   if(m.kind==="ready"||m.kind==="frame"||m.kind==="audit"){
+    // The desired backing extent can change while a worker frame is in flight.
+    // Do not expose its clock or float audit as a committed canvas frame.
+    if(m.kind!=="ready"&&m.size!==state.desiredSize){
+      pendingResizes.set(state.id,state);queueFlush();return;
+    }
     if(m.size!==state.size){
-      state.size=m.size;state.values=null;state.peak=null;
+      state.size=m.size;state.values=null;state.peak=null;state.rendered=null;
     }
     state.bevelAudit=m.bevel;state.maximum=m.maximum;state.time=m.time;
     if(state.audit){if(m.peak)state.peak=m.peak;if(m.values)state.values=m.values;if(m.rendered)state.rendered=m.rendered;}
@@ -835,13 +840,15 @@ if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalSco
     if(state.geometrySource)message.meshCache=streamedMeshCache.stats();
     if((pixels&&state.maximum)||state.audit){
       const frame=sampleOpticalPresentation(state,state.size,state.audit);
-      if(pixels&&state.maximum){message.pixels=frame.pixels;transfers.push(message.pixels.buffer);}
+      // An audited timestamp must describe the exact pixels transferred in
+      // the same message, including stationary or audit-only frames.
+      if((pixels||state.audit)&&state.maximum){message.pixels=frame.pixels;transfers.push(message.pixels.buffer);}
       if(state.audit){
         message.values=frame.values;message.rendered=frame.rendered;transfers.push(message.values.buffer,message.rendered.buffer);
         if(includePeak){message.peak=frame.peak;transfers.push(message.peak.buffer);}
       }
     }
-    if(pixels&&!state.maximum){message.clear=true;if(!state.audit){state.presentation=null;state.presentationUniform=null;}}
+    if((pixels||state.audit)&&!state.maximum){message.clear=true;if(!state.audit){state.presentation=null;state.presentationUniform=null;}}
     globalThis.postMessage(message,transfers);
   };
   const resize=prepareMesh;
@@ -866,7 +873,7 @@ if(typeof WorkerGlobalScope!=="undefined"&&globalThis instanceof WorkerGlobalSco
           const from=state.size,previousMaximum=state.maximum;
           const resized=resize(state,item.size,item.radius);
           if(item.resizeOnly){
-            if(resized&&state.maximum)send("frame",state,true,true,{from,to:state.size,previousMaximum,maximum:state.maximum,mesh:state.meshAudit});
+            if(resized||state.audit)send("frame",state,true,true,resized?{from,to:state.size,previousMaximum,maximum:state.maximum,mesh:state.meshAudit}:null);
             continue;
           }
           const {peak,latest}=item;
