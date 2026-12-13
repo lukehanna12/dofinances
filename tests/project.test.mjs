@@ -12,7 +12,9 @@ test("both deployments run through gated GitHub Actions", async ()=>{
   assert.match(yaml,/vars\.DEPLOY_ENABLED\s*==\s*'true'/);
   assert.match(yaml,/pages deploy dist --project-name=dofinances-studio/);
   assert.match(yaml,/deploy --config edge\/wrangler.jsonc/);
-  assert.match(yaml,/cloudflare\/wrangler-action@v4/);
+  assert.equal((yaml.match(/cloudflare\/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0/g)||[]).length,2);
+  assert.equal((yaml.match(/npm install --no-save --package-lock=false --no-audit --no-fund wrangler@4\.173\.1/g)||[]).length,2);
+  assert.equal((yaml.match(/git diff --exit-code -- package\.json package-lock\.json/g)||[]).length,2);
   assert.equal((yaml.match(/needs: \[build, local-browser, built-browser, prepare-apex\]/g)||[]).length,2);
   assert.match(yaml,/name: Download built Studio for apex \/login/);
   assert.match(yaml,/name: Checkout Pages route handler/);
