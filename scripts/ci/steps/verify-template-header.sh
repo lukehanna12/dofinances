@@ -3,7 +3,7 @@ set -euo pipefail
 mode="${1:-all}"
 case "$mode" in
   stream) exec node scripts/ci/run.mjs built-studio ;;
-  all|gpu|cpu) ;;
+  all|gpu|gpu-geometry|gpu-docking|gpu-search|gpu-notification|cpu) ;;
   *) echo "Unknown template qualification shard: $mode" >&2; exit 2 ;;
 esac
 export CI_TEMPLATE_SHARD="$mode"
@@ -40,7 +40,10 @@ export DOFINANCES_SMOKE_TARGET=template-header
 node --input-type=module - <<'JS'
 import {liveSuites} from "./scripts/ci/suites.mjs";
 import {runTasks} from "./scripts/ci/runner.mjs";
-const ids=process.env.CI_TEMPLATE_SHARD==="gpu"?["template-header"]:process.env.CI_TEMPLATE_SHARD==="cpu"?["template-header-cpu"]:["template-header","template-header-cpu"];
+const shards={geometry:"template-header",docking:"template-header-docking",search:"template-header-search",notification:"template-header-notification"};
+const mode=process.env.CI_TEMPLATE_SHARD;
+const ids=mode==="cpu"?["template-header-cpu"]:mode==="gpu"?Object.values(shards):mode==="all"?[...Object.values(shards),"template-header-cpu"]:[shards[mode.slice(4)]];
+if(ids.some(id=>!id))throw Error("Unknown Template GPU shard "+mode);
 const tasks=ids.map(id=>{
  const task=liveSuites.find(t=>t.id===id);
  if(!task||task.retry!=="chrome-startup")throw Error("Missing required template fixture: "+id);
