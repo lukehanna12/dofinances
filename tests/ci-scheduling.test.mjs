@@ -57,11 +57,11 @@ test("every sharded scenario remains mandatory; local fixtures are independently
  for(const t of liveSuites)assert.ok(["chrome-startup","gpu-startup"].includes(t.retry),"Functional failures must not retry: "+t.id);
 });
 test("failures remain failures, later tests run, retries never repeat successful tests",async()=>{
- const tasks=[{id:"pass",attempts:3},{id:"transient",attempts:3},{id:"fail",attempts:2},{id:"after",attempts:1}],calls=[];
+ const tasks=[{id:"pass",attempts:3},{id:"transient",attempts:3,retry:"chrome-startup"},{id:"fail",attempts:2},{id:"after",attempts:1}],calls=[];
  const counts={};
- const results=await runTasks(tasks,{run:async t=>{calls.push(t.id);counts[t.id]=(counts[t.id]||0)+1;return {status:t.id==="fail"||t.id==="transient"&&counts[t.id]===1?1:0,stderr:""};},sleep:async()=>{},log:()=>{},warn:()=>{},error:()=>{}});
- assert.deepEqual(calls,["pass","transient","transient","fail","fail","after"]);
- assert.deepEqual(results.map(r=>[r.id,r.status,r.attempt]),[["pass",0,1],["transient",0,2],["fail",1,2],["after",0,1]]);
+ const results=await runTasks(tasks,{run:async t=>{calls.push(t.id);counts[t.id]=(counts[t.id]||0)+1;return {status:t.id==="fail"||t.id==="transient"&&counts[t.id]===1?1:0,stderr:t.id==="transient"&&counts[t.id]===1?"AssertionError [ERR_ASSERTION]: Chrome DevTools unavailable":""};},sleep:async()=>{},log:()=>{},warn:()=>{},error:()=>{}});
+ assert.deepEqual(calls,["pass","transient","transient","fail","after"]);
+ assert.deepEqual(results.map(r=>[r.id,r.status,r.attempt]),[["pass",0,1],["transient",0,2],["fail",1,1],["after",0,1]]);
  const detail=liveSuites.find(t=>t.id==="detail-apex-desktop");
  const themes=liveSuites.find(t=>t.id==="themes-lp26");
  const studio=liveSuites.find(t=>t.id==="studio-navigation");
