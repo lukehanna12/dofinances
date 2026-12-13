@@ -1,3 +1,4 @@
+import {observeFixtureNetwork} from "./ci/fixture-network.mjs";
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {readFileSync,existsSync,mkdtempSync,rmSync} from "node:fs";
@@ -78,6 +79,7 @@ try{
  };
  const probe='(()=>{const sb=document.getElementById("workspace-sidebar"),r=document.getElementById("regular"),sub=document.getElementById("providers-subnavigation"),dot=document.querySelector("#dg-health .dg-dot"),line=sub.getBoundingClientRect().left+parseFloat(getComputedStyle(sub,"::before").left);return {regularInset:r.getBoundingClientRect().left-sb.getBoundingClientRect().left,gaps:[...sub.querySelectorAll(".pv-provider-child")].map(x=>x.getBoundingClientRect().left-line),animation:getComputedStyle(dot).animationName,health:getComputedStyle(dot).backgroundColor,provider:getComputedStyle(document.querySelector(".pv-provider-mark")).backgroundColor,skill:getComputedStyle(document.querySelector(".pv-provision-protocol-item code")).color}})()';
  await call("Runtime.enable");await call("Page.enable");
+ const finishNetwork=await observeFixtureNetwork(socket,call,"http://127.0.0.1:"+server.address().port);
  await call("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/"});
  for(const [width,state] of [[1440,"desktop"],[1000,"tablet"],[600,"mobile"]]){
   await call("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false});
@@ -98,6 +100,7 @@ try{
   assert.equal((await evaluate(probe)).animation,"dg-health-pulse");
   console.log(state+" inset, three child links, evergreen palette, and loading-only pulse PASS",JSON.stringify(result));
  }
+ finishNetwork();
 }finally{
  socket?.close();chrome.kill("SIGTERM");
  await new Promise(r=>server.close(r));
