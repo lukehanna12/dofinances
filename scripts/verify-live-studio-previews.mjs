@@ -2262,8 +2262,16 @@ try{
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   await cmd("Page.navigate",{url:apex+"/?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
-  await until('document.querySelectorAll("[data-home-project-link]").length===15&&window.__dofPublicRouter?.state==="home"',"live Home project links");
-  await until('document.readyState==="complete"&&document.querySelectorAll(".studio-square-glow").length===15',"live Home shared glow");
+  // Cold live navigation can be slower than local fixture mounting. Observe
+  // the same full initialization contract with a bounded live-start budget.
+  // Retain diagnostics for a genuinely broken module or incomplete DOM.
+  try{
+    await until('document.querySelectorAll("[data-home-project-link]").length===15&&window.__dofPublicRouter?.state==="home"',"live Home project links",600);
+    await until('document.readyState==="complete"&&document.querySelectorAll(".studio-square-glow").length===15',"live Home shared glow",600);
+  }catch(error){
+    console.error("Apex route startup diagnostic",await evalJS('(()=>({url:location.origin+location.pathname,ready:document.readyState,links:document.querySelectorAll("[data-home-project-link]").length,glows:document.querySelectorAll(".studio-square-glow").length,router:window.__dofPublicRouter?.state,root:{...document.getElementById("cta6-mosaic")?.dataset},resources:performance.getEntriesByType("resource").filter(e=>e.initiatorType==="script").map(e=>({path:new URL(e.name).pathname,status:e.responseStatus,duration:e.duration}))}))()'));
+    throw error;
+  }
   // Validate the actual GPU render target before exercising hit testing.
   await waitGPU("Apex live GPU attachment ready");
   await until('document.body.dataset.publicLandingDesign==="mosaic"&&document.body.dataset.studioTopbar==="custom"&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"promoted real Mosaic landing");
