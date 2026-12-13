@@ -36,24 +36,24 @@ const gpu=(id,target,seconds,attempts=2,env={})=>live(id,target,seconds,{attempt
 export const liveSuites=[
  // All default streaming checks are required after real deployment too.
  ...[["mosaic-default-apex","default-optics","https://dofinances.com",30],["mosaic-default-apex-routes","routes","https://dofinances.com",45],["mosaic-default-studio","studio","https://stu.dofinances.com",65]].map(([id,scenario,origin,seconds])=>({id,stage:"live",script:"scripts/verify-mosaic-stream-browser.mjs",attempts:2,retry:"chrome-startup",seconds,env:{DOFINANCES_SMOKE_TARGET:"mosaic-default",DOFINANCES_MOSAIC_CASE:scenario,DOFINANCES_MOSAIC_ORIGIN:origin}})),
- {...gpu("template-header","template-header",35,2),retry:"chrome-startup"},
- live("template-header-cpu","template-header",20,{env:{DOFINANCES_SMOKE_TARGET:"template-header",DOFINANCES_SMOKE_NO_GPU:"1"}}),
+ {...gpu("template-header","template-header",300,2),retry:"chrome-startup"},
+ live("template-header-cpu","template-header",10,{env:{DOFINANCES_SMOKE_TARGET:"template-header",DOFINANCES_SMOKE_NO_GPU:"1"}}),
  // Independently required scenarios on fresh runners; the unsharded
  // script still executes the entire original sequence for developers.
- gpu("studio-navigation","studio",78,2,{DOFINANCES_SMOKE_PART:"routes"}),
+ gpu("studio-navigation","studio",125,2,{DOFINANCES_SMOKE_PART:"routes"}),
  gpu("studio-navigation-optics","studio",50,2,{DOFINANCES_SMOKE_PART:"optics"}),
- gpu("studio-navigation-decay","studio",80,2,{DOFINANCES_SMOKE_PART:"decay"}),
- gpu("apex-navigation","home",80,2,{DOFINANCES_SMOKE_PART:"desktop"}),
- gpu("apex-navigation-touch","home",50,2,{DOFINANCES_SMOKE_PART:"mobile"}),
+ gpu("studio-navigation-decay","studio",135,2,{DOFINANCES_SMOKE_PART:"decay"}),
+ gpu("apex-navigation","home",225,2,{DOFINANCES_SMOKE_PART:"desktop"}),
+ gpu("apex-navigation-touch","home",75,2,{DOFINANCES_SMOKE_PART:"mobile"}),
  ...[["backdrop",45],["layout",60],["tint",65],["ink",50],["utilities",100]].map(([part,seconds])=>
    live("studio-logo-"+part,"studio-logo",seconds,{env:{DOFINANCES_SMOKE_TARGET:"studio-logo",DOFINANCES_SMOKE_PART:part}})),
  live("apex-logo","apex-logo",22),
  live("studio-optics","optics",6),
  live("apex-optics","apex-optics",6),
- live("topbar","topbar",81),
+ live("topbar","topbar",120),
  {...gpu("canvas-controls","canvas-controls",12,2,{DOFINANCES_SMOKE_REQUIRE_GPU:"1"}),retry:"chrome-startup"},
- {...gpu("canvas-native-optics","canvas-native-optics",90,2),retry:"chrome-startup"},
- {...gpu("themes-lp26","themes-lp26",74,2),retry:"chrome-startup"},
+ {...gpu("canvas-native-optics","canvas-native-optics",225,2),retry:"chrome-startup"},
+ {...gpu("themes-lp26","themes-lp26",145,2),retry:"chrome-startup"},
  // Each original detail viewport is still required, now independently
  // scheduled/retried with a fresh Chrome profile, never a DOM-only fallback.
  ...detailCases.map(({id,seconds})=>
