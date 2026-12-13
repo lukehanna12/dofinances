@@ -444,15 +444,17 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
 body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu :is(#public-menu-toggle,#public-menu-panel){display:none!important}
 @media(max-width:748px){
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
-    box-sizing:border-box;padding-inline-start:40px;justify-content:safe center;
+    /* The Studio shell already reserves its left control slot in the
+     * inner row (60px). Do not reserve the same space a second time. */
+    box-sizing:border-box;padding-inline-start:0;justify-content:safe center;
   }
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control{
-    margin:0;padding-inline:clamp(5px,1.8vw,10px);
+    margin:0;padding-inline:clamp(3px,calc((100vw - 320px) / 12 + 3px),10px);
   }
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control:not(:last-child)::after{right:0}
 }
-@media(600px < width <= 748px){
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{padding-inline-start:60px}
+@media(max-width:748px){
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-inner{gap:6px}
 }
 @media(min-width:749px){
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
