@@ -31,7 +31,7 @@ export function landingControls(html,{exampleUtilities=false}={}){
  const extra=(name,label)=>'<button class="cta6-action studio-corner-clock" type="button" data-studio-extra-clock="'+name+'" data-glass-text="clock-text" data-glass-material="clock-text">'+label+'</button>';
  return html.replace(/(<button class="cta6-action studio-utility-square"[^>]*data-studio-utility="settings"[^]*?<\/button>)/,'$1\n              '+extra("signin","Sign in")+'\n              '+extra("downloads","Downloads")+'\n              '+extra("settings","Settings"));
 }
-export function studioGlowSurface(source){
+export function studioGlowSurface(source,{synchronizeAudit=true}={}){
  // Rebuild actual material-space wire/filament geometry, not just its CSS mask.
  source=replace(source,'ICON=.49,R=ICON/24','ICON=.70,R=ICON/24');
  source=source.replaceAll('.255','((1-ICON)/2)');
@@ -99,6 +99,14 @@ export function sampleOpticalPresentation(state,size,audit=false){`);
  source=replace(source,'writeFrame(state);return max>0;','writeFrame(state);return state.maximum>0;');
  source=replace(source,'state.canvas.width=state.canvas.height=1;state.presentation=null;state.presentationUniform=null;','state.canvas.width=state.canvas.height=1;state.presentation=null;state.presentationUniform=null;state.iconPresentation=null;');
  source=replace(source,'state.presentation=null;state.presentationUniform=null;}}','state.presentation=null;state.presentationUniform=null;state.iconPresentation=null;}}');
+ // Studio's live worker audit must describe the same accepted backing
+ // store as the canvas. The separately authorized apex asset stays exact.
+ if(synchronizeAudit){
+  source=replace(source,'  if(m.kind==="ready"||m.kind==="frame"||m.kind==="audit"){\n    if(m.size!==state.size){\n      state.size=m.size;state.values=null;state.peak=null;\n    }','  if(m.kind==="ready"||m.kind==="frame"||m.kind==="audit"){\n    // Reject stale backing extents before publishing their audit.\n    if(m.kind!=="ready"&&m.size!==state.desiredSize){\n      pendingResizes.set(state.id,state);queueFlush();return;\n    }\n    if(m.size!==state.size){\n      state.size=m.size;state.values=null;state.peak=null;state.rendered=null;\n    }');
+  source=replace(source,'      if(pixels&&state.maximum){message.pixels=frame.pixels;transfers.push(message.pixels.buffer);}','      if((pixels||state.audit)&&state.maximum){message.pixels=frame.pixels;transfers.push(message.pixels.buffer);}');
+  source=replace(source,'    if(pixels&&!state.maximum){message.clear=true;','    if((pixels||state.audit)&&!state.maximum){message.clear=true;');
+  source=replace(source,'            if(resized&&state.maximum)send("frame",state,true,true,{from,to:state.size,previousMaximum,maximum:state.maximum,mesh:state.meshAudit});','            if(resized||state.audit)send("frame",state,true,true,resized?{from,to:state.size,previousMaximum,maximum:state.maximum,mesh:state.meshAudit}:null);');
+ }
  return source;
 }
 export function studioIconGlow(source){
