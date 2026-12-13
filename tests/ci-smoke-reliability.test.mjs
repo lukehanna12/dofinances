@@ -18,7 +18,7 @@ test("Both live browser contracts remain required on independent runners",()=>{
  const studio=lanes.find(l=>l.tasks.some(t=>t.env.DOFINANCES_SMOKE_TARGET==="studio"));
  const apex=lanes.find(l=>l.tasks.some(t=>t.env.DOFINANCES_SMOKE_TARGET==="home"));
  assert.ok(studio&&apex&&studio!==apex);
- assert.match(workflow,/smoke-browser:[\s\S]*?needs: \[deploy, deploy-host-router\][\s\S]*?runs-on: ubuntu-latest[\s\S]*?fail-fast: false[\s\S]*?node scripts\/ci\/run\.mjs live/);
+ assert.match(workflow,/smoke-browser:[\s\S]*?needs: \[deploy, deploy-host-router\][\s\S]*?runs-on: ubuntu-24\.04[\s\S]*?fail-fast: false[\s\S]*?node scripts\/ci\/run\.mjs live/);
  assert.doesNotMatch(workflow,/continue-on-error:\s*true/);
  assert.match(script,/if\(!process\.env\.DOFINANCES_SMOKE_TARGET\)execFileSync/);
 });
