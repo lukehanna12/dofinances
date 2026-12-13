@@ -66,7 +66,7 @@ export function mountControlPreview({surface,source,signal}){
  host.append(content,notice);document.body.append(host);
  let selected=null,settings=normalizeControlSettings(),ui=null,mounted=null,scene=null,pixelKey=null,pixelStorage=null,sceneKey=null,frame=0,generation=0,loading=null,disposed=false,configured=null,committedKey=null;
  const loadAPI=()=>loading??=import("./studio-notification.mjs");
- const sourceKey=src=>src?.ready?JSON.stringify([src.revision,src.url,src.fit,src.rect,src.veil]):null;
+ const sourceKey=src=>src?.ready?JSON.stringify([src.revision,src.url,src.fit,src.rect,src.veil,src.viewport]):null;
  function pending(){host.dataset.status="loading";content.style.visibility="hidden";content.inert=true;notice.hidden=true;}
  function report(error){
   host.dataset.status=error.name==="UnsupportedControlBackdrop"?"unsupported":"error";host.dataset.error=String(error);content.style.visibility="hidden";content.inert=true;
