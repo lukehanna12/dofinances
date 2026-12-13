@@ -2108,16 +2108,19 @@ try{
   // library at its reported frame progress; no separately fitted curve.
   const notificationTrace=await evalJS(`(async()=>{
     const lp=await import("/assets/studio-notification.mjs"),b=document.getElementById("studio-preview-toggle"),sidebar=document.getElementById("studio-preview-sidebar"),r=b.getBoundingClientRect(),s=lp.advanceNotification(lp.advanceNotification(lp.advanceNotification(lp.notificationState(),"show"),"arrive"),"close");
-    const samples=[];let ordered=true;const started=performance.now();
+    const samples=[];let ordered=true;const started=performance.now();let lastProgressAt=started,lastProgress=-1;
     const trace=new MutationObserver(()=>{
       if(b.dataset.lp26NotificationClose!=="active")return;
       const t=Number(b.dataset.lp26NotificationProgress),expected=lp.notificationPose(s,t,r.width,r.height),actual=getComputedStyle(b),m=new DOMMatrix(actual.transform);
       ordered&&=sidebar.dataset.open==="false";
       samples.push({t,expected:[expected.opacity,...expected.translation,...expected.scale],actual:[Number(actual.opacity),m.e,m.f,m.a,m.d]});
+      if(t>lastProgress){lastProgress=t;lastProgressAt=performance.now();}
     });
     trace.observe(b,{attributes:true,attributeFilter:["data-lp26-notification-progress"]});b.click();
     const initialPhase=document.body.dataset.studioNavPhase;
-    while((sidebar.dataset.open!=="true"||b.dataset.lp26NotificationClose!=="dismissed")&&performance.now()-started<15000)await new Promise(requestAnimationFrame);
+    // Native animation time deliberately advances only on presented frames.
+    // Bound both total duration and lack of progress, not nominal wall time.
+    while((sidebar.dataset.open!=="true"||b.dataset.lp26NotificationClose!=="dismissed")&&performance.now()-started<75000&&performance.now()-lastProgressAt<18000)await new Promise(requestAnimationFrame);
     trace.disconnect();
     return {samples,ordered,initialPhase,finished:b.dataset.lp26NotificationClose,duration:Number(b.dataset.lp26NotificationDuration),expectedDuration:lp.notificationDuration("close")};
   })()`);
@@ -2235,7 +2238,8 @@ try{
   await waitGPU("Direct template GPU attachment");
   await evalJS('document.getElementById("public-route-content").scrollTop=0');
   await until('document.getElementById("public-route-content").scrollTop<1',"Template hero visible after deep-link check");
-  await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true',"Template source ready");
+  try{await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true&&window.__dashboardWebGPU?.resizePending!==true',"Template source ready",600);}
+   catch(error){console.error("Template direct-source diagnostic",await evalJS('(()=>({route:location.pathname,scroll:document.getElementById("public-route-content")?.scrollTop,hero:document.querySelector(".project-detail-hero")?.getBoundingClientRect().toJSON(),source:window.__dashboardWebGPU?.themesLP26?.detailSource,errors:window.__dashboardWebGPU?.errors,frames:window.__dashboardWebGPU?.studioRouteGpuFramesInFlight}))()'));throw error;}
   assert.deepEqual(await evalJS('window.__dashboardWebGPU.themesLP26.activeSurfaces.slice().sort()'),["back","clock","hero-and-icon"]);
   await evalJS('document.getElementById("studio-preview-collapse").click()');
   await until('document.body.dataset.studioNavPhase==="closed"',"Direct template sidebar closed");
