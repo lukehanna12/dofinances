@@ -1,0 +1,50 @@
+name: Requalify live GPU startup
+on:
+  push:
+    branches: [ci-live-startup-repeat-v2]
+permissions:
+  contents: read
+jobs:
+  startup:
+    name: Live startup ${{ matrix.task }} independent run ${{ matrix.sample }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [studio-navigation]
+        sample: [1, 2]
+    env:
+      CI_STUDIO_DIGEST: b58472b72051721dc70cd8b8b6191bb1223f0b983be9c402732086e141880987
+      CI_APEX_DIGEST: 2e2530a8524eb328bb0063ff8a7bc4c133904fc7ebac2cd7bca68a60fae6e173
+      EXPECTED_LIVE_COMMIT: 7d30662ba8d29188e554ae99a8f69145609b157b
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - name: Confirm exact deployed release before test
+        run: GITHUB_SHA="$EXPECTED_LIVE_COMMIT" node scripts/ci/release-evidence.mjs live-once
+      - name: Execute the complete previously failing scenario
+        env:
+          CI_TASK: ${{ matrix.task }}
+          CI_RECEIPTS_DIR: ${{ runner.temp }}/ci-receipts
+        run: |
+          node --input-type=module <<'JS'
+          import {liveSuites} from "./scripts/ci/suites.mjs";
+          import {runTasks} from "./scripts/ci/runner.mjs";
+          const task=liveSuites.find(t=>t.id===process.env.CI_TASK);
+          if(!task)throw Error("Missing exact task");
+          const result=await runTasks([{...task,attempts:1}]);
+          process.exitCode=result.every(r=>r.status===0)?0:1;
+          JS
+      - name: Confirm release identity remained stable
+        if: always()
+        run: GITHUB_SHA="$EXPECTED_LIVE_COMMIT" node scripts/ci/release-evidence.mjs live-once
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startup-${{ matrix.task }}-${{ matrix.sample }}
+          path: ${{ runner.temp }}/ci-receipts/
+          if-no-files-found: ignore
+          retention-days: 7
