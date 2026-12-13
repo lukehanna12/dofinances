@@ -141,23 +141,32 @@ try{
     near(study.titles[0][0],48.01);near(study.titles[0][1],262.37);near(study.titles[1][0],34.34);near(study.titles[1][1],338.73);
     near(study.badges[0][0],42.41);for(const b of study.badges)near(b[1],471.10);
     for(let i=1;i<study.badges.length;i++)near(study.badges[i][0]-study.badges[i-1][0]-study.badges[i-1][2],15.5);
-    assert.equal(study.labels.length,4);[233.09,307.81,383.61,448.88].forEach((x,i)=>near(study.labels[i][0],x));for(const b of study.labels)near(b[1],4.27);
+    assert.equal(study.labels.length,3);[233.09,307.81,383.61].forEach((x,i)=>near(study.labels[i][0],x));for(const b of study.labels)near(b[1],4.27);
     // Preserve the 28.13px right inset relative to the content box, including classic scrollbar platforms.
     near(study.icon[0],study.contentWidth-101.67);near(study.icon[1]+study.icon[3]/2,study.band[1]+study.band[3]/2);near(study.icon[2],73.54);near(study.icon[3],73.54);
     near(study.artwork[0],0);near(study.artwork[1],44);near(study.artwork[2],study.contentWidth);
     await verifyBand();
     console.log("PASS: approved 1037px stagger, badge average and spacing, navigation height and artwork",JSON.stringify(study));
+    const templateNav='(()=>{const l=document.getElementById("global-menu-links"),p=document.getElementById("public-menu-panel"),m=document.getElementById("public-menu-toggle"),s=document.querySelector(".studio-template-search"),b=document.querySelector("[data-studio-template-dock-back]"),bar=document.getElementById("global-menu"),nodes=[...l.children],r=nodes.map(n=>n.getBoundingClientRect());return {labels:nodes.map(n=>n.textContent.trim()),dividers:nodes.filter(n=>getComputedStyle(n,"::after").content!=="none").length,menu:getComputedStyle(m).display,overflow:p.children.length,fit:r.every((q,i)=>q.left>=0&&q.right<=s.getBoundingClientRect().left+.5&&(i===0||q.left>=r[i-1].right-.5)),backClear:!bar.hasAttribute("data-studio-template-docked")||r[0].left>=b.getBoundingClientRect().right-.5}})()';
+    async function verifyTemplateNav(){
+      await until('('+templateNav+').labels.join(",")==="Home,About,Contact"',"Template has three links");
+      const q=await evalJS(templateNav);
+      assert.deepEqual(q.labels,["Home","About","Contact"]);
+      assert.equal(q.dividers,2);assert.equal(q.menu,"none");assert.equal(q.overflow,0);
+      assert.ok(q.fit&&q.backClear,JSON.stringify(q));
+    }
+    await verifyTemplateNav();
     for(const width of [748,600,390]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:923,deviceScaleFactor:1,mobile:false});
       await until(`document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="${width}"`,"Mobile title viewport measured");
       verifyTitle(await evalJS(layout));
+      await verifyTemplateNav();
       await verifyBand();
     }
-    // Restore the original compact overflow layout, keeping the independent
-    // icon-size and horizontal-alignment preferences and new vertical center.
+    // Verify the smallest supported compact layout and the hero icon.
     await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:false});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="320"',"Compact viewport measured");
-    await until('document.querySelector("#global-menu").dataset.customOverflow==="true"',"Original compact overflow restored");
+    await verifyTemplateNav();
     verifyTitle(await evalJS(layout));
     await verifyBand();
     const mobileIcon=await evalJS('(()=>{const i=document.querySelector(".project-detail-hero .project-showcase-number").getBoundingClientRect(),b=document.querySelector(".project-showcase-regular-boundary").getBoundingClientRect(),g=document.querySelector("#studio-custom-github svg").getBoundingClientRect();return {width:i.width,center:i.top+i.height/2,bandCenter:b.top+b.height/2,x:i.left+i.width/2,github:g.left+g.width/2}})()');
@@ -270,6 +279,11 @@ try{
         await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:600,deviceScaleFactor:1,mobile:false});
         await until('window.__dashboardWebGPU?.resizeSubmissions>'+priorResize+'&&window.__dashboardWebGPU?.resizePending!==true',"Rebuild while compact header is docked",360);
         assert.deepEqual(await evalJS(coordinates),{scene:44,canvas:44,outlet:44,header:44},"Docked overlay never moves the optical scene");
+        await evalJS('document.querySelector("[data-studio-template-search]").click()');
+        await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="false"',"Compact search collapsed for navigation check");
+        await verifyTemplateNav();
+        await evalJS('document.querySelector("[data-studio-template-search]").click()');
+        await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="true"',"Restore compact search");
         assert.ok(await evalJS('!document.querySelector("[data-project-detail-clock]").hasAttribute("data-studio-title-arc")'),"Stacked navigation does not dock title");
         await evalJS('document.querySelector("[data-studio-template-search]").click()');
         await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="false"',"Compact search cancelled");
