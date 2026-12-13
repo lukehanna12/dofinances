@@ -1,6 +1,8 @@
-import {spawn} from "node:child_process";
+import {spawn,execFileSync} from "node:child_process";
+import {release as osRelease} from "node:os";
+import {createHash} from "node:crypto";
 import {performance} from "node:perf_hooks";
-import {mkdirSync,writeFileSync,renameSync} from "node:fs";
+import {mkdirSync,writeFileSync,renameSync,readFileSync} from "node:fs";
 import {join} from "node:path";
 import {root} from "./suites.mjs";
 
@@ -59,9 +61,23 @@ function writeReceipt(receipt){
  writeFileSync(tmp,JSON.stringify(receipt,null,2)+"\n");renameSync(tmp,path);
 }
 
+// Environment evidence is diagnostic until a complete dependency closure
+// is qualified. A receipt without such a closure is never reusable.
+function environmentEvidence(){
+ let browser=null;
+ for(const candidate of [process.env.CHROME_BIN,"google-chrome-stable","google-chrome","chromium","chromium-browser"].filter(Boolean)){
+  try{browser=execFileSync(candidate,["--version"],{encoding:"utf8",timeout:5000,stdio:["ignore","pipe","ignore"]}).trim();if(browser)break;}catch{}
+ }
+ return {node:process.version,platform:process.platform,arch:process.arch,kernel:osRelease(),browser,runnerImage:process.env.ImageOS||null,runnerImageVersion:process.env.ImageVersion||null};
+}
+function taskEvidence(task){
+ if(!task.script)return null;
+ const digest=createHash("sha256").update(readFileSync(join(root,task.script))).digest("hex");
+ return {script:task.script,scriptDigest:digest,stage:task.stage||null,declaredEnvironment:task.env||{},retry:task.retry||null};
+}
 export async function runTasks(tasks,{run=execute,sleep=ms=>new Promise(r=>setTimeout(r,ms)),log=console.log,warn=console.warn,error=console.error}={}){
  if(!tasks.length)throw Error("Empty CI lane");
- const results=[];
+ const results=[],environment=process.env.CI_RECEIPTS_DIR?environmentEvidence():null;
  for(const task of tasks){
   let result={status:1},attempt=0;
   const start=performance.now(),history=[];
@@ -80,7 +96,7 @@ export async function runTasks(tasks,{run=execute,sleep=ms=>new Promise(r=>setTi
    }
   }
   const seconds=((performance.now()-start)/1000).toFixed(1);
-  const receipt={id:task.id,status:result.status,attempt,seconds,kind:classifyFailure(result),history,commit:process.env.GITHUB_SHA||null,node:process.version,platform:process.platform,arch:process.arch};
+  const receipt={id:task.id,status:result.status,attempt,seconds,kind:classifyFailure(result),history,commit:process.env.GITHUB_SHA||null,node:process.version,platform:process.platform,arch:process.arch,environment,input:environment?taskEvidence(task):null};
   results.push(receipt);writeReceipt(receipt);
   log("CI_RECEIPT "+JSON.stringify(receipt));
   if(result.status!==0)error("::error::"+task.id+" failed after "+attempt+" attempts");
