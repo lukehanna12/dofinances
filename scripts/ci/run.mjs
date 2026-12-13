@@ -7,7 +7,7 @@ if(stage==="plan"){
  process.exit(0);
 }
 const results=await runTasks(tasksFor(stage,arg===undefined?undefined:Number(arg)));
-const table=["| Test | Result | Attempts | Seconds |","| --- | --- | ---: | ---: |",...results.map(r=>"| "+r.id+" | "+(r.status===0?"Passed":"FAILED")+" | "+r.attempt+" | "+r.seconds+" |")].join("\n");
+const table=["| Test | Result | Attempts | Seconds |","| --- | --- | ---: | ---: |",...results.map(r=>"| "+r.id+" | "+(r.status===0?(r.mode==="reused"?"REUSED (two clean runs)":"Passed"):"FAILED")+" | "+r.attempt+" | "+r.seconds+" |")].join("\n");
 console.log(table);
 if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,"### "+stage+(arg===undefined?"":" lane "+arg)+"\n\n"+table+"\n");
 if(results.some(r=>r.status!==0))process.exitCode=1;
