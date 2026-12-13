@@ -96,3 +96,26 @@ export async function observeGPUReadiness(read,label,{attempts=130,completionAtt
  // renderer may require a separate bounded interval after submission.
  return observeUntil(async()=>{const s=await sample();return ready(s)?s:false;},label+" first-frame completion",{...options,attempts:completionAttempts});
 }
+
+/** Capture bounded network and script failure evidence; never print response
+ * bodies, request headers, cookies, or query strings. */
+export function browserDiagnostics(socket){
+ const requests=new Map(),failures=[],exceptions=[];
+ const trimURL=value=>{try{const url=new URL(value);return url.origin+url.pathname;}catch{return "";}}
+ const push=(array,item)=>{array.push(item);if(array.length>30)array.shift();};
+ socket.addEventListener("message",event=>{
+  let m;try{m=JSON.parse(event.data);}catch{return;}
+  const p=m.params||{};
+  if(m.method==="Network.requestWillBeSent"){
+   requests.set(p.requestId,{url:trimURL(p.request?.url),type:p.type});
+   if(requests.size>4096)requests.delete(requests.keys().next().value);
+  }else if(m.method==="Network.responseReceived"&&p.response?.status>=400){
+   push(failures,{...requests.get(p.requestId),url:trimURL(p.response.url),status:p.response.status,type:p.type});
+  }else if(m.method==="Network.loadingFailed"&&!p.canceled){
+   push(failures,{...requests.get(p.requestId),error:String(p.errorText||"").slice(0,120),type:p.type});
+  }else if(m.method==="Runtime.exceptionThrown"){
+   const e=p.exceptionDetails||{};push(exceptions,{url:trimURL(e.url),line:e.lineNumber,column:e.columnNumber,type:e.exception?.className||e.text});
+  }
+ });
+ return {snapshot:()=>({failures:[...failures],exceptions:[...exceptions]}),reset:()=>{requests.clear();failures.length=0;exceptions.length=0;}};
+}
