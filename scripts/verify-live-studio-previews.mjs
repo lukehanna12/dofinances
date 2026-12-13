@@ -378,8 +378,26 @@ try{
     await waitGPU("Canvas native control optical source",360);
     await until('!!document.getElementById("canvas-native-control-preview")',"Control preview mounted",360);
     const host='document.getElementById("canvas-native-control-preview")',receipt='document.body.__studioCanvasBackdropReceipt';
-    const ready=async id=>until(host+'?.dataset.mountedChoice==='+JSON.stringify(id)+'&&'+host+'.dataset.status==="ready"&&'+host+'.dataset.sourceRevision==='+receipt+'?.revision',"Committed native control "+id,360);
-    const choice=async (category,id=category)=>{await evalJS('document.querySelector("[data-control-choice='+category+']").click()');await evalJS('document.querySelector("[data-control-variant='+id+']")?.click()');await ready(id);};
+    const ready=async id=>{
+      try{await until(host+'?.dataset.mountedChoice==='+JSON.stringify(id)+'&&'+host+'.dataset.status==="ready"&&'+host+'.dataset.sourceRevision==='+receipt+'?.revision&&'+receipt+'?.viewport[2]===devicePixelRatio',"Committed native control "+id,360);}
+      catch(error){console.error("Native control commit diagnostic",await evalJS('(()=>({host:{...'+host+'?.dataset},viewport:[innerWidth,innerHeight,devicePixelRatio],receipt:'+receipt+',sourceError:document.body.__studioCanvasBackdropError,resizePending:window.__dashboardWebGPU?.resizePending,outputLattice:window.__dashboardWebGPU?.outputLattice}))()'));throw error;}
+    };
+    const density=async value=>{
+      await cmd("Emulation.setDeviceMetricsOverride",{width:960,height:720,deviceScaleFactor:value,mobile:false});
+      await until("devicePixelRatio==="+value,"Canvas emulated density "+value);
+      // CDP density-only emulation can omit the real viewport notification.
+      // Use the production resize event, then require the committed GPU receipt.
+      await evalJS('window.dispatchEvent(new Event("resize"))');
+      await until(receipt+'?.viewport[2]==='+value+'&&window.__dashboardWebGPU?.resizePending!==true',"Canvas GPU source at density "+value,360);
+    };
+    const choice=async (category,id=category)=>{
+      await evalJS('document.querySelector("[data-control-choice='+category+']").click()');
+      if(id!==category){
+        await until('!!document.querySelector("#canvas-control-specific [data-control-variant='+id+']")',"Control variant "+id);
+        await evalJS('document.querySelector("#canvas-control-specific [data-control-variant='+id+']").click()');
+      }else await evalJS('document.querySelector("#canvas-control-specific [data-control-variant='+id+']")?.click()');
+      await ready(id);
+    };
     const proof=compare=>evalJS(host+'.__controlProof({compare:'+compare+'})');
     const results=[],sourceProbes=[];
     async function probe(label){
@@ -434,8 +452,7 @@ try{
       }finally{await mouse("mouseReleased",...p.thumb,"left",0);}
     };
     await hold("ordinary toggle held, 1x");
-    await cmd("Emulation.setDeviceMetricsOverride",{width:960,height:720,deviceScaleFactor:2,mobile:false});
-    await until("devicePixelRatio===2","Retina viewport");
+    await density(2);
     await choice("toggle","glass-toggle");
     await evalJS('document.querySelector("#canvas-material-toggles [data-glass-choice=scheme][data-glass-value=light]").click()');
     await until(host+'.dataset.scheme==="light"&&'+host+'.dataset.status==="ready"',"Light control scheme",360);
@@ -456,7 +473,7 @@ try{
     assert.equal(await evalJS(receipt+'.veil'),null,"Custom authored backdrop must not acquire default veil");await probe("gradient backdrop");
     // The original wallpaper is still full resolution and uses the same
     // authored veil and cover mapping reported by the compositor.
-    await cmd("Emulation.setDeviceMetricsOverride",{width:960,height:720,deviceScaleFactor:1,mobile:false});
+    await density(1);
     await evalJS('document.querySelector("#mosaic-canvas-study [data-backdrop=photo]").click();document.querySelector("#canvas-tool-rail [data-section=controls]").click()');
     await choice("toggle");
     const defaultProof=await proof(false),defaultReceipt=await evalJS(receipt);
@@ -1658,6 +1675,7 @@ try{
         const step=async(ms,power,target,position=focus)=>{
           const t=base+ms;m.updateSurfaceLight(state,power,target,position,t);
           const f=await wait(v=>v.time===t&&!!v.rendered,"presented optical timestamp "+ms);
+          if(f.maximum>0&&(c.width!==f.size||c.height!==f.size))throw Error("Optical audit and actual backing extent disagree: "+JSON.stringify({time:t,auditSize:f.size,width:c.width,height:c.height}));
           return {rim:f.perimeterStrength,maximum:f.maximum,backend:f.backend,mesh:f.mesh.model,size:f.size,values:f.values.slice(),emitted:f.rendered.slice(),pixels:c.getContext("2d").getImageData(0,0,c.width,c.height).data};
         };
         const reference=await step(0,.75,.75),first=await step(100,1,1),rise=await step(145,1,1),peak=await step(190,1,1),half=await step(235,.985,0,null),off=await step(280,.97,0,null);
