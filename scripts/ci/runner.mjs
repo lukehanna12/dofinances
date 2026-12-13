@@ -36,6 +36,7 @@ export function classifyFailure(result){
  const observation=observations.at(-1);
  if(observation){
   if(observation.kind==="transport")return "browser-transport";
+  if(observation.kind==="renderer-failure")return "renderer-failure";
   if(["test-expression","test-observation-error"].includes(observation.kind))return "test-observation-error";
  }
  const functionalAssertion=diagnostic.split("\n").some(line=>/^AssertionError/.test(line)&&!/^AssertionError \[ERR_ASSERTION\]: (?:Chrome DevTools unavailable|Chromium remote-debugging port unavailable:|Chromium failed to expose DevTools|Chrome DevTools did not become ready|No Chrome DevTools port|Chrome remote debugging port unavailable;|Chromium debugging port unavailable:)/.test(line));
