@@ -3,7 +3,7 @@
 import {createHash} from "node:crypto";
 import {execFileSync} from "node:child_process";
 import {readFileSync,lstatSync,existsSync,readdirSync} from "node:fs";
-import {join,resolve} from "node:path";
+import {join} from "node:path";
 import {artifactInventory} from "./release-evidence.mjs";
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const sorted=values=>[...new Set(values)].sort();
@@ -13,8 +13,7 @@ const scopes={
  "sidebar-olive-health":["sites/_apex/app/assets/","sites/_apex/assets/"],
  "collections-glass":["sites/_apex/app/","sites/_apex/assets/"],
  "readme-markdown":["sites/_apex/app/","sites/_apex/assets/"],
- "canvas-color-picker":["studio/previews/"],
- "public-home":["sites/_apex/"]
+ "canvas-color-picker":["studio/previews/"]
 };
 const isMatch=(path,prefix)=>prefix.endsWith("/")?path.startsWith(prefix):path===prefix;
 const hex=/^[a-f0-9]{64}$/;
@@ -52,7 +51,7 @@ export function qualificationKey(task,{root,environment,artifactRoot,exactTempla
 }
 function readJSON(path){try{return JSON.parse(readFileSync(path,"utf8"));}catch{return null;}}
 function validFresh(receipt,key,task,run){
- return receipt?.schema===2&&receipt.id===task.id&&receipt.key===key&&receipt.status===0&&receipt.mode==="fresh"&&receipt.attempt===1&&receipt.history?.length===1&&receipt.history[0].kind==="pass"&&receipt.history[0].status===0&&receipt.runId===run.runId&&receipt.commit===run.commit&&receipt.runAttempt===run.runAttempt;
+ return receipt?.schema===2&&receipt.id===task.id&&receipt.key===key&&receipt.status===0&&receipt.mode==="fresh"&&receipt.attempt===1&&receipt.history?.length===1&&receipt.history[0].kind==="pass"&&receipt.history[0].status===0&&receipt.network?.localOnly===true&&receipt.network.requests>0&&receipt.runId===run.runId&&receipt.commit===run.commit&&receipt.runAttempt===run.runAttempt;
 }
 export function reusableEvidence(task,key,evidenceRoot){
  if(!key||!hex.test(key)||!evidenceRoot||!existsSync(evidenceRoot))return null;
