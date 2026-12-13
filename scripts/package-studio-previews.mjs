@@ -5,6 +5,7 @@ import {resolve,join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
 import {prepareStudioProjectTemplate} from "../studio/previews/project-template.mjs";
+import {prepareStudioTemplateNavigation} from "../studio/previews/project-template-navigation.mjs";
 import {landingControls,studioGlowSurface,studioIconGlow} from "../studio/previews/studio-landing-controls.mjs";
 import {prepareMosaicShader} from "../studio/previews/mosaic-shader-tools.js";
 import {prepareStudioCanvasHost,studioCanvasHosts} from "./studio-canvas-renderer.mjs";
@@ -34,7 +35,7 @@ function decorate(html){
   const body=overlay()+'\n<script type="module" src="/assets/studio-tooltips.js?v='+version("studio-tooltips.js")+'"></script>'+'\n<script type="module" src="/assets/studio-preview.js?v='+version("studio-preview.js")+'"></script>\n';
   return once(once(html,"</head>",head+"</head>"),"</body>",body+"</body>");
 }
-export function packageStudio(output,{utilityRestColor=true,canvasControls=true}={}){
+export function packageStudio(output,{utilityRestColor=true,canvasControls=true,templateNavigation=true}={}){
   const dest=resolve(output);
   if(dest!==join(repo,"dist")&&!dest.startsWith("/tmp/")&&!dest.startsWith("/private/var/")&&!dest.startsWith("/var/folders/"))throw Error("Invalid Studio output directory");
   rmSync(dest,{recursive:true,force:true});mkdirSync(join(dest,"assets"),{recursive:true});
@@ -46,6 +47,9 @@ export function packageStudio(output,{utilityRestColor=true,canvasControls=true}
   for(const [file,edit] of [["public-home-glow-surface.js",source=>studioGlowSurface(source,{synchronizeAudit:canvasControls})],["public-home-icon-glow.js",studioIconGlow]]){const path=join(assets,file);writeFileSync(path,edit(readFileSync(path,"utf8")));}
   const optics=prepareLandingOptics(assets);
   for(const file of ["studio-preview.css","studio-preview.js","studio-route-navigation.js","studio-route-surfaces.js","studio-topbar.css","studio-topbar.js","mosaic-shader-tools.js","mosaic-lab.js","mosaic-lab.css","mosaic-screen-clock.js","mosaic-states.js","mosaic-interaction.js","mosaic-canvas-study.js","mosaic-canvas-study.css","canvas-controls.js","canvas-controls.css","canvas-control-preview.js","canvas-shapes.js","canvas-object-geometry.js","canvas-wallpapers.js","canvas-gallery-actions.js","canvas-gallery-glass-worker.js","studio-tooltips.js","studio-tooltips.css","project-template-topbar.mjs","project-template-search.js"])cpSync(join(src,file),join(assets,file));
+  const topbarPath=join(assets,"studio-topbar.js");
+  if(templateNavigation)writeFileSync(topbarPath,prepareStudioTemplateNavigation(readFileSync(topbarPath,"utf8")));
+  const topbarVersion=createHash("sha256").update(readFileSync(topbarPath)).digest("hex").slice(0,16);
   // Only the landing screen loads the editable material. The shared canonical
   // shader and LP26 are untouched; project-example keeps the original source.
   const dash=join(assets,"home-dashboard");
@@ -88,12 +92,12 @@ export function packageStudio(output,{utilityRestColor=true,canvasControls=true}
       decorated=decorated.replace(/(<button class="global-menu-control"[^>]*>)([^<]+)(<\/button>)/g,'$1<span class="studio-custom-text">$2</span>$3');
       decorated=once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-topbar="custom"');
       decorated=once(decorated,"</head>",'<link rel="stylesheet" href="/assets/studio-topbar.css?v='+version("studio-topbar.css")+'">\n</head>');
-      decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar.js?v='+version("studio-topbar.js")+'"></script>\n</body>');
+      decorated=once(decorated,"</body>",'<script type="module" src="/assets/studio-topbar.js?v='+topbarVersion+'"></script>\n</body>');
     }
     if(page==="landing-page"){
       // Canvas is the same real preview and GPU pipeline with an independent
       // editor overlay. Landing remains a clean preview with live interactions.
-      const canvas=once(once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-canvas="true" data-canvas-study="specimen"'),'<script type="module" src="/assets/studio-topbar.js?v='+version("studio-topbar.js")+'"></script>\n',"");
+      const canvas=once(once(decorated,'data-studio-preview="landing-page"','data-studio-preview="landing-page" data-studio-canvas="true" data-canvas-study="specimen"'),'<script type="module" src="/assets/studio-topbar.js?v='+topbarVersion+'"></script>\n',"");
       const drawer='<aside id="studio-mosaic-drawer" aria-label="Mosaic material controls" data-open="false" inert></aside>\n<button id="studio-mosaic-toggle" type="button" aria-controls="studio-mosaic-drawer" aria-expanded="false"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg><span>Mosaic controls</span></button>\n';
       // The synchronous navigation bootstrap creates the tint controls,
       // so both drawer nodes must precede that script in document order.

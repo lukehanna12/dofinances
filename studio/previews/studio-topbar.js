@@ -27,17 +27,6 @@ function createCustomLayout(){
     const focused=document.activeElement,wasOpen=!panel.hidden;
     // All original nodes are retained; measure the real font and padding in
     // the actual flex row, once per resize. No persistent measurement clone.
-    // Project Template deliberately has three links at every width, never
-    // an overflow menu. Retain the original nodes for the other routes.
-    if(document.body.dataset.studioDetailRoute==="project-template"){
-      const templateLabels=labels.filter(el=>["Home","About","Contact"].includes(el.textContent.trim()));
-      links.replaceChildren(...templateLabels);panel.replaceChildren();
-      bar.dataset.customOverflow="none";close();
-      lastGeometry=geometry();
-      if((labels.includes(focused)&&!templateLabels.includes(focused))||focused===menu)templateLabels[0]?.focus({preventScroll:true});
-      else if(templateLabels.includes(focused))focused.focus({preventScroll:true});
-      return;
-    }
     links.append(...labels);panel.replaceChildren();
     bar.dataset.customOverflow="none";
     if(document.body.dataset.studioTopbar==="custom")for(const el of labels){
@@ -76,7 +65,6 @@ function createCustomLayout(){
   // intrinsic label widths on first load.
   const observer=new ResizeObserver(()=>layout());
   observer.observe(inner);observer.observe(links);
-  new MutationObserver(()=>layout(true)).observe(document.body,{attributes:true,attributeFilter:["data-studio-detail-route"]});
   for(const label of labels)observer.observe(label);
   document.fonts?.ready.then(()=>layout(true));
   document.fonts?.addEventListener("loadingdone",()=>layout(true));

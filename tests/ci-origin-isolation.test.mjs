@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,mkdtempSync,rmSync} from "node:fs";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {createHash} from "node:crypto";
+import {prepareStudioTemplateNavigation} from "../studio/previews/project-template-navigation.mjs";
+import {packageStudio} from "../scripts/package-studio-previews.mjs";
+test("Studio Template topbar policy never enters the authorized Apex promotion source",t=>{
+ const shared=readFileSync(new URL("../studio/previews/studio-topbar.js",import.meta.url),"utf8");
+ assert.doesNotMatch(shared,/studioDetailRoute==="project-template"/);
+ const adapted=prepareStudioTemplateNavigation(shared);
+ assert.match(adapted,/studioDetailRoute==="project-template"/);
+ assert.match(adapted,/\["Home","About","Contact"\]/);
+ assert.match(adapted,/attributeFilter:\["data-studio-detail-route"\]/);
+ assert.throws(()=>prepareStudioTemplateNavigation(adapted.replace('    links.append(...labels);panel.replaceChildren();','    changed();')),/source contract changed/);
+ const temp=mkdtempSync(join(tmpdir(),"topbar-origin-isolation-"));t.after(()=>rmSync(temp,{recursive:true,force:true}));
+ const studio=packageStudio(join(temp,"studio")),apex=packageStudio(join(temp,"apex"),{utilityRestColor:false,canvasControls:false,templateNavigation:false});
+ assert.equal(readFileSync(join(studio,"assets/studio-topbar.js"),"utf8"),adapted);
+ assert.equal(readFileSync(join(apex,"assets/studio-topbar.js"),"utf8"),shared);
+ const digest=createHash("sha256").update(adapted).digest("hex").slice(0,16);
+ assert.ok(readFileSync(join(studio,"project-template.html"),"utf8").includes("/assets/studio-topbar.js?v="+digest));
+});
