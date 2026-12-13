@@ -19,7 +19,7 @@ jobs:
       contents: read
       packages: read
     name: Test and build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -27,7 +27,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.23.5'
           registry-url: https://npm.pkg.github.com
           scope: '@lukehanna12'
       - name: Install verified LP26 dependency
@@ -65,6 +65,9 @@ jobs:
       - name: Package public Studio previews and Canvas
         run: bash scripts/ci/steps/package-studio.sh
 
+      - name: Stamp exact Studio artifact identity
+        run: node scripts/ci/release-evidence.mjs stamp dist studio
+
       - name: Save exact Studio Pages distribution
         shell: bash
         run: |
@@ -82,7 +85,7 @@ jobs:
 
   local-browser:
     name: Pre-deployment browser fixtures (lane ${{ matrix.lane }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -92,56 +95,84 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22.23.5'
       - name: Run automatically discovered standalone browser fixtures
+        env:
+          CI_RECEIPTS_DIR: ${{ runner.temp }}/ci-receipts
         run: node scripts/ci/run.mjs local "${{ matrix.lane }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-receipts-local-${{ matrix.lane }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-receipts/
+          if-no-files-found: ignore
+          retention-days: 7
 
   built-browser:
     name: Pre-deployment exact-artifact qualification (${{ matrix.surface }})
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        surface: [login, template]
+        surface: [login, template-gpu, template-cpu, studio-stream]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22.23.5'
       - uses: actions/download-artifact@v4
         if: matrix.surface == 'login'
         with:
           name: dofinances-dist
           path: dist
       - uses: actions/download-artifact@v4
-        if: matrix.surface == 'template'
+        if: matrix.surface != 'login'
         with:
           name: dofinances-studio-pages
           path: ${{ runner.temp }}/studio-pages
       - name: Verify and unpack exact Studio build
-        if: matrix.surface == 'template'
+        if: matrix.surface != 'login'
         run: |
           set -euo pipefail
           (cd "$RUNNER_TEMP/studio-pages" && sha256sum -c dist.tar.sha256)
           mkdir -p dist
           tar -xf "$RUNNER_TEMP/studio-pages/dist.tar" -C dist
+          node scripts/ci/release-evidence.mjs verify dist studio
       - name: Verify persistent shell and reversible login route in Chromium
         if: matrix.surface == 'login'
+        env:
+          CI_RECEIPTS_DIR: ${{ runner.temp }}/ci-receipts
         run: node scripts/ci/run.mjs built
-      - name: Qualify actual Studio header and font rendering before deployment
-        if: matrix.surface == 'template'
-        run: bash scripts/ci/steps/verify-template-header.sh
+      - name: Qualify independent Studio exact-artifact scenario
+        if: matrix.surface != 'login'
+        env:
+          CI_RECEIPTS_DIR: ${{ runner.temp }}/ci-receipts
+          CI_SURFACE: ${{ matrix.surface }}
+        run: |
+          case "$CI_SURFACE" in
+            template-gpu) bash scripts/ci/steps/verify-template-header.sh gpu ;;
+            template-cpu) bash scripts/ci/steps/verify-template-header.sh cpu ;;
+            studio-stream) bash scripts/ci/steps/verify-template-header.sh stream ;;
+            *) exit 2 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-receipts-built-${{ matrix.surface }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-receipts/
+          if-no-files-found: ignore
+          retention-days: 7
 
   deploy:
     name: Deploy to Cloudflare Pages
-    needs: [build, local-browser, built-browser]
+    needs: [build, local-browser, built-browser, prepare-apex]
     if: >-
       ${{ github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' &&
           vars.DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: cloudflare-production
     permissions:
       contents: read
@@ -149,21 +180,28 @@ jobs:
     concurrency:
       group: dofinances-production
       cancel-in-progress: false
+    outputs:
+      release_digest: ${{ steps.identity.outputs.digest }}
     steps:
       - name: Checkout Pages route handler
         uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
       - name: Download qualified Studio Pages distribution
         uses: actions/download-artifact@v4
         with:
           name: dofinances-studio-pages
           path: ${{ runner.temp }}/studio-pages
       - name: Verify and unpack exact build artifact
+        id: identity
         shell: bash
         run: |
           set -euo pipefail
           (cd "$RUNNER_TEMP/studio-pages" && sha256sum -c dist.tar.sha256)
           mkdir -p dist
           tar -xf "$RUNNER_TEMP/studio-pages/dist.tar" -C dist
+          node scripts/ci/release-evidence.mjs verify dist studio
       - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
@@ -172,15 +210,11 @@ jobs:
           command: pages deploy dist --project-name=dofinances-studio --branch=main
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
-  deploy-host-router:
-    name: Deploy Git-managed host/page router
-    needs: [build, local-browser, built-browser]
-    if: >-
-      ${{ github.event_name != 'pull_request' &&
-          github.ref == 'refs/heads/main' &&
-          vars.DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
-    environment: cloudflare-production
+  prepare-apex:
+    name: Prepare and verify exact Apex distribution
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: read
@@ -189,7 +223,7 @@ jobs:
         uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.23.5'
           registry-url: https://npm.pkg.github.com
           scope: '@lukehanna12'
       - name: Install verified apex LP26 dependency
@@ -210,6 +244,53 @@ jobs:
           APEX_LP26_DETAIL_CLIP: '1'
           APEX_LP26_AUTHORIZED_RELEASE: '1'
         run: node scripts/package-apex-lp26.mjs sites/_apex
+      - name: Stamp exact Apex artifact identity
+        run: node scripts/ci/release-evidence.mjs stamp sites/_apex apex
+      - name: Seal complete Worker asset tree
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/apex-sites"
+          tar -cf "$RUNNER_TEMP/apex-sites/sites.tar" -C sites .
+          (cd "$RUNNER_TEMP/apex-sites" && sha256sum sites.tar > sites.tar.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dofinances-apex-sites
+          path: ${{ runner.temp }}/apex-sites/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 3
+
+  deploy-host-router:
+    name: Deploy Git-managed host/page router
+    needs: [build, local-browser, built-browser, prepare-apex]
+    if: >-
+      ${{ github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    environment: cloudflare-production
+    permissions:
+      contents: read
+    outputs:
+      release_digest: ${{ steps.identity.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dofinances-apex-sites
+          path: ${{ runner.temp }}/apex-sites
+      - name: Verify and unpack the qualified exact Apex artifact
+        id: identity
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/apex-sites" && sha256sum -c sites.tar.sha256)
+          rm -rf sites
+          mkdir sites
+          tar -xf "$RUNNER_TEMP/apex-sites/sites.tar" -C sites
+          node scripts/ci/release-evidence.mjs verify sites/_apex apex
       - name: Publish Git-managed Worker (routes managed separately)
         uses: cloudflare/wrangler-action@v4
         with:
@@ -224,14 +305,37 @@ jobs:
       ${{ github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' &&
           vars.DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
       - name: Checkout UI validation script
         uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - name: Confirm both exact releases are being served
+        env:
+          CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
+          CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
+        run: node scripts/ci/release-evidence.mjs live
       - name: Run every HTTP, asset and security probe
+        env:
+          CI_RECEIPTS_DIR: ${{ runner.temp }}/ci-receipts
         run: node scripts/ci/run.mjs http
+      - name: Confirm release identity remained stable
+        if: always()
+        env:
+          CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
+          CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
+        run: node scripts/ci/release-evidence.mjs live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-receipts-http-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-receipts/
+          if-no-files-found: ignore
+          retention-days: 7
 
   smoke-browser:
     name: Live browser qualification (lane ${{ matrix.lane }})
@@ -240,7 +344,7 @@ jobs:
       ${{ github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' &&
           vars.DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -248,7 +352,29 @@ jobs:
         lane: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - name: Confirm both exact releases are being served
+        env:
+          CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
+          CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
+        run: node scripts/ci/release-evidence.mjs live
       - name: Run balanced browser lane (independent failure and retry receipts)
         env:
           CI_LANE: ${{ matrix.lane }}
+          CI_RECEIPTS_DIR: ${{ runner.temp }}/ci-receipts
         run: node scripts/ci/run.mjs live "$CI_LANE"
+      - name: Confirm release identity remained stable
+        if: always()
+        env:
+          CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
+          CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
+        run: node scripts/ci/release-evidence.mjs live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-receipts-live-${{ matrix.lane }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-receipts/
+          if-no-files-found: ignore
+          retention-days: 7
