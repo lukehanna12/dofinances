@@ -7,6 +7,8 @@ import {tmpdir} from "node:os";
 import {join,resolve,extname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {promoteLanding} from "./promote-studio-landing.mjs";
+import {createCommandTransport,observeUntil,pageEvaluationError} from "./ci/browser-observation.mjs";
+import {observeBrowserStartup} from "./ci/browser-startup-evidence.mjs";
 import {createMosaicArrangement,createMosaicWindow,streamFadeCount,streamFadeColumn,streamOpacity} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-stream.js";
 import {mosaicViewportLayout} from "../sites/_apex/assets/home-dashboard/dashboard-mosaic-lifecycle.js";
 import {PROJECT_SHOWCASE,sortHomeProjectShowcase,publicProjectIconSource} from "../sites/_apex/assets/public-projects-catalog.js";
@@ -58,11 +60,17 @@ try{
  const tab=await fetch("http://127.0.0.1:"+port+"/json/new?about:blank",{method:"PUT"}).then(r=>r.json());
  socket=new WebSocket(tab.webSocketDebuggerUrl);
  await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});
- let seq=0;const pending=new Map();
- socket.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);};
- const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
- const js=async expression=>{const r=await cmd("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
- const until=async(expr,label,timeout=90000)=>{const start=Date.now();while(Date.now()-start<timeout){try{if(await js(expr))return;}catch{}await wait(120);}throw Error("Timeout "+label+" "+JSON.stringify(await js('({url:location.href,audit:window.__dashboardWebGPU,root:document.querySelector("#cta6-mosaic")?.dataset})')).slice(0,9000));};
+ const {command:cmd}=createCommandTransport(socket);
+ const js=async expression=>{const r=await cmd("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw pageEvaluationError(r.exceptionDetails);return r.result.value;};
+ const startupEvidence=await observeBrowserStartup(socket,cmd);
+ const until=async(expr,label,timeout=90000)=>{
+  try{return await observeUntil(()=>js(expr),label,{attempts:Math.ceil(timeout/120),interval:120,onFailure:e=>console.error("CI_OBSERVATION "+JSON.stringify(e))});}
+  catch(error){
+   console.error("CI_STARTUP "+JSON.stringify(startupEvidence.snapshot()));
+   try{console.error("Mosaic diagnostic",JSON.stringify(await js('({url:location.origin+location.pathname,ready:document.readyState,audit:window.__dashboardWebGPU,root:{...document.querySelector("#cta6-mosaic")?.dataset}})')).slice(0,9000));}catch{}
+   throw error;
+  }
+ };
  const resize=async(width,height,{mobile=false,dpr=1}={})=>{
    await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:dpr,mobile});
    await until('innerWidth==='+width+'&&window.__dashboardWebGPU?.outputLattice?.width==='+Math.floor(width*dpr)+'&&window.__dashboardWebGPU?.resizePending!==true&&window.__dashboardWebGPU?.mosaicStream?.tracks>0',"resize "+width);
@@ -97,6 +105,7 @@ try{
  async function homeStart(path="/",width=390,height=800){
    await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
    await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+   startupEvidence.reset();
    await cmd("Page.navigate",{url:origin+path+query});
    await until('location.href==='+JSON.stringify(origin+path+query)+'&&window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.mosaicStream',"startup "+path);
    assert.equal(await js("window.__dashboardWebGPU.offscreenPixelProof[3]"),255);
