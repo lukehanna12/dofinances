@@ -74,12 +74,13 @@ try{
   const touch=(type,x,y,timestamp)=>cmd("Input.dispatchTouchEvent",{type,...(timestamp===undefined?{}:{timestamp}),touchPoints:type==="touchEnd"?[]:[{x,y,id:1,radiusX:4,radiusY:4,force:1}]});
   const mouse=(type,x,y,button="none",buttons=0)=>cmd("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
   const smokePart=process.env.DOFINANCES_SMOKE_PART||"all";
-  const partCatalog={"studio-logo":["backdrop","layout","tint","ink","utilities"],studio:["optics","decay","routes"],home:["desktop","mobile"]};
+  const partCatalog={"studio-logo":["backdrop","layout","tint","ink","utilities"],studio:["optics","decay","routes"],home:["desktop","mobile"],"template-header":["geometry","docking","search","notification"]};
   assert.ok(smokePart==="all"||partCatalog[process.env.DOFINANCES_SMOKE_TARGET]?.includes(smokePart),"Unknown smoke shard "+smokePart);
   const covers=name=>smokePart==="all"||smokePart===name;
   if(process.env.DOFINANCES_SMOKE_TARGET==="template-header"){
     const origin=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     const cpu=process.env.DOFINANCES_SMOKE_NO_GPU==="1";
+    const geometry=cpu||covers("geometry"),docking=cpu||covers("docking"),search=!cpu&&covers("search"),notification=!cpu&&covers("notification");
     await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())});
     await until('!!document.querySelector("[data-project-detail=project-template].is-settled")',"Template route mounted",360);
     const layout='(()=>{const t=document.querySelector("[data-project-detail-clock]"),lines=[...t.querySelectorAll(".project-showcase-title-line")],b=document.querySelector(".project-detail-badges"),br=b.getBoundingClientRect(),r=lines.map(n=>n.getBoundingClientRect()),size=parseFloat(getComputedStyle(t).fontSize);return {base:size,ratios:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)/size),transforms:lines.map(n=>getComputedStyle(n).transform),sizes:lines.map(n=>parseFloat(getComputedStyle(n).fontSize)),stagger:r[0].left>br.left&&br.left>r[1].left,stacked:r[0].top<r[1].top&&r[1].bottom<=br.top+.5,fit:r[1].right<=innerWidth+.5,width:innerWidth,finalWidth:r.at(-1).width,inkGapError:(()=>{const c=document.createElement("canvas").getContext("2d"),ls=lines,rs=r,ref=[75.7212,102.739],lh=[1.1243878860873837,1.11087318350383];const edges=(i,size,height)=>{const st=getComputedStyle(ls[i]);c.font=st.fontStyle+" "+st.fontWeight+" "+size+"px "+st.fontFamily;c.direction=st.direction;if("letterSpacing" in c)c.letterSpacing=(-.035*size)+"px";if("fontKerning" in c)c.fontKerning=st.fontKerning;const m=c.measureText(ls[i].textContent),a=m.fontBoundingBoxAscent||m.actualBoundingBoxAscent||0,b=m.fontBoundingBoxDescent||m.actualBoundingBoxDescent||0,baseline=(height-a-b)/2+a;return [baseline-m.actualBoundingBoxAscent,height-baseline-m.actualBoundingBoxDescent]};const current=rs[1].top-rs[0].bottom+edges(0,parseFloat(getComputedStyle(ls[0]).fontSize),rs[0].height)[1]+edges(1,parseFloat(getComputedStyle(ls[1]).fontSize),rs[1].height)[0];const expected=-8.78+edges(0,ref[0],ref[0]*lh[0])[1]+edges(1,ref[1],ref[1]*lh[1])[0];return current-expected})()};})()';
@@ -119,10 +120,19 @@ try{
       await until('window.__dashboardWebGPU?.projectTemplateSearch?.instances===1',"Shared search face");
       await verifyBand();
     }
+    const templateNav='(()=>{const l=document.getElementById("global-menu-links"),p=document.getElementById("public-menu-panel"),m=document.getElementById("public-menu-toggle"),s=document.querySelector(".studio-template-search"),b=document.querySelector("[data-studio-template-dock-back]"),bar=document.getElementById("global-menu"),nodes=[...l.children],r=nodes.map(n=>n.getBoundingClientRect());return {viewport:innerWidth,linkRect:l.getBoundingClientRect().toJSON(),labelRects:r.map(q=>q.toJSON()),searchRect:s.getBoundingClientRect().toJSON(),backRect:b.getBoundingClientRect().toJSON(),githubRect:document.querySelector("[data-studio-template-dock-github]").getBoundingClientRect().toJSON(),labels:nodes.map(n=>n.textContent.trim()),dividers:nodes.filter(n=>getComputedStyle(n,"::after").content!=="none").length,menu:getComputedStyle(m).display,overflow:p.children.length,fit:r.every((q,i)=>q.left>=0&&q.right<=s.getBoundingClientRect().left+.5&&(i===0||q.left>=r[i-1].right-.5)),backClear:!bar.hasAttribute("data-studio-template-docked")||r[0].left>=b.getBoundingClientRect().right-.5}})()';
+    async function verifyTemplateNav(){
+      await until('('+templateNav+').labels.join(",")==="Home,About,Contact"',"Template has three links");
+      const q=await evalJS(templateNav);
+      assert.deepEqual(q.labels,["Home","About","Contact"]);
+      assert.equal(q.dividers,2);assert.equal(q.menu,"none");assert.equal(q.overflow,0);
+      assert.ok(q.fit&&q.backClear,JSON.stringify(q));
+    }
     // User-approved viewport study. Compare the rendered layout rather than replaying editor offsets.
     await cmd("Emulation.setDeviceMetricsOverride",{width:1037,height:923,deviceScaleFactor:2,mobile:false});
     await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="1037"',"Reference viewport measured",360);
     await evalJS('document.fonts.ready');
+    if(geometry){
     const study=await evalJS('(()=>{const r=n=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height]},q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)].map(r);return {titles:all(".project-showcase-title-line"),badges:all(".project-detail-badge"),labels:all("#global-menu .global-menu-links .global-menu-control"),icon:r(q(".project-detail-hero .project-showcase-number")),band:r(q(".project-detail-hero .project-showcase-regular-boundary")),artwork:r(q(".project-showcase-artwork")),contentWidth:q(".project-detail-hero").getBoundingClientRect().width};})()');
     const near=(a,b,t=.12)=>assert.ok(Math.abs(a-b)<=t,JSON.stringify({actual:a,expected:b,study}));
     near(study.titles[0][0],48.01);near(study.titles[0][1],262.37);near(study.titles[1][0],34.34);near(study.titles[1][1],338.73);
@@ -134,14 +144,6 @@ try{
     near(study.artwork[0],0);near(study.artwork[1],44);near(study.artwork[2],study.contentWidth);
     await verifyBand();
     console.log("PASS: approved 1037px stagger, badge average and spacing, navigation height and artwork",JSON.stringify(study));
-    const templateNav='(()=>{const l=document.getElementById("global-menu-links"),p=document.getElementById("public-menu-panel"),m=document.getElementById("public-menu-toggle"),s=document.querySelector(".studio-template-search"),b=document.querySelector("[data-studio-template-dock-back]"),bar=document.getElementById("global-menu"),nodes=[...l.children],r=nodes.map(n=>n.getBoundingClientRect());return {viewport:innerWidth,linkRect:l.getBoundingClientRect().toJSON(),labelRects:r.map(q=>q.toJSON()),searchRect:s.getBoundingClientRect().toJSON(),backRect:b.getBoundingClientRect().toJSON(),githubRect:document.querySelector("[data-studio-template-dock-github]").getBoundingClientRect().toJSON(),labels:nodes.map(n=>n.textContent.trim()),dividers:nodes.filter(n=>getComputedStyle(n,"::after").content!=="none").length,menu:getComputedStyle(m).display,overflow:p.children.length,fit:r.every((q,i)=>q.left>=0&&q.right<=s.getBoundingClientRect().left+.5&&(i===0||q.left>=r[i-1].right-.5)),backClear:!bar.hasAttribute("data-studio-template-docked")||r[0].left>=b.getBoundingClientRect().right-.5}})()';
-    async function verifyTemplateNav(){
-      await until('('+templateNav+').labels.join(",")==="Home,About,Contact"',"Template has three links");
-      const q=await evalJS(templateNav);
-      assert.deepEqual(q.labels,["Home","About","Contact"]);
-      assert.equal(q.dividers,2);assert.equal(q.menu,"none");assert.equal(q.overflow,0);
-      assert.ok(q.fit&&q.backClear,JSON.stringify(q));
-    }
     await verifyTemplateNav();
     for(const width of [748,600,390]){
       await cmd("Emulation.setDeviceMetricsOverride",{width,height:923,deviceScaleFactor:1,mobile:false});
@@ -163,7 +165,14 @@ try{
     await until('!!document.querySelector("#project-section-examples [data-framecn-section]")',"Last section mounted");
     const footerGap=await evalJS('document.querySelector(".studio-template-watermark").getBoundingClientRect().top-document.querySelector("#project-section-examples [data-framecn-section]").getBoundingClientRect().bottom');
     assert.ok(footerGap>=0&&footerGap<=24,"Compact footer gap: "+footerGap);
-
+    }
+    // Each independent shard must observe the current GPU viewport, not
+    // inherit a readiness assumption from a different browser process.
+    if(!cpu&&(docking||search)){
+      await until('window.__dashboardWebGPU?.resizePending!==true&&window.__dashboardWebGPU?.projectTemplateSearch?.instances===1',"Reference search attachment ready",360);
+      if(offscreen){const proof=await evalJS('window.__dashboardGpuControls.clockDisplayProof([1,45,1,1],"pixels")');assert.equal(proof.pixels[3],255);}
+    }
+    if(docking){
     const header='(()=>{const b=document.getElementById("global-menu"),r=b.getBoundingClientRect(),l=getComputedStyle(b,"::after");return {x:r.x,y:r.y,w:r.width,h:r.height,line:l.top,lineHeight:l.height,borderColor:l.backgroundColor,background:getComputedStyle(b).backgroundColor,position:getComputedStyle(b).position};})()';
     const water=await evalJS('(()=>{const r=document.querySelector("#public-route-content"),f=document.querySelector(".studio-template-watermark");return {top:f.getBoundingClientRect().top,viewport:r.getBoundingClientRect().bottom,inside:!!f.closest("[data-project-detail=project-template]"),position:getComputedStyle(f).position};})()');
     assert.ok(water.inside&&water.position!=="fixed"&&water.top>water.viewport,"Watermark belongs to page end");
@@ -208,7 +217,8 @@ try{
     await until('document.querySelector(".studio-template-watermark").getBoundingClientRect().bottom<=innerHeight+1',"Watermark scrolls into view at page end");
     await evalJS('document.getElementById("public-route-content").scrollTop=0');
     await until('Number(document.getElementById("global-menu").dataset.studioGithubPhase)===0',"GitHub restored before search checks");
-    if(!cpu){
+    }
+    if(search){
       const expandedFrom=await evalJS("window.__dashboardWebGPU.projectTemplateSearch.frames");
       await evalJS('document.querySelector("[data-studio-template-search]").click()');
       const searchState='(()=>{const b=document.querySelector("[data-studio-template-search]"),f=document.querySelector(".studio-template-search .public-projects-search-field");return {expanded:b?.getAttribute("aria-expanded"),width:f?.getBoundingClientRect().width,opacity:Number(getComputedStyle(f).opacity),audit:window.__dashboardWebGPU?.projectTemplateSearch,gpu:window.__dashboardWebGPU?.status,errors:window.__dashboardWebGPU?.errors,inFlight:window.__dashboardWebGPU?.studioRouteGpuFramesInFlight};})()';
@@ -241,14 +251,16 @@ try{
         await searchDrawn(1,collapsedFrom,"Shared collapsed input");
       }catch(error){console.error("Search transition diagnostic",await evalJS(searchState));throw error;}
     }
-    await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
-    await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="390"',"Compact title measured",360);
-    verifyTitle(await evalJS(layout));
+    if(geometry||search){
+      await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+      await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="390"',"Compact title measured",360);
+      verifyTitle(await evalJS(layout));
+    }
     // Exercise the same search sequence on a fresh compact viewport.
     // Keep the hero partly visible and fence a real GPU submission after
     // each scroll; the offscreen harness need not expose a route audit
     // record when all its glass panes are culled.
-    if(!cpu){
+    if(search){
       await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:false});
       await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"&compact-search-regression=1"});
       await until('!!document.querySelector("[data-project-detail=project-template].is-settled")&&!!document.querySelector("[data-studio-template-search]")',"Compact regression route mounted",360);
@@ -286,7 +298,14 @@ try{
     console.log("PASS: "+(cpu?"CPU":"GPU")+" solid black bar, preserved search, actual font sizes, approved badge layout and stationary header");
     assert.ok(await evalJS('!document.querySelector(".template-layout-toolbar,.template-layout-overlay")&&!document.body.hasAttribute("data-template-layout-editing")'),"Temporary layout editor is not present");
     console.log("PASS: temporary Project Template layout editor removed");
-    if(!cpu){
+    if(notification){
+      if(!search){
+        await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:600,deviceScaleFactor:1,mobile:false});
+        await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"&notification-shard=1"});
+        await until('!!document.querySelector("[data-project-detail=project-template].is-settled")&&!!document.querySelector("[data-studio-template-search]")',"Notification compact route mounted",360);
+        await waitGPU("Notification compact GPU ready",360);
+        await until('document.querySelector("[data-project-detail-clock]")?.dataset.projectDetailMeasuredViewport==="320"&&window.__dashboardWebGPU?.resizePending!==true&&Number(document.getElementById("global-menu").dataset.studioGithubPhase)===0',"Notification compact viewport measured",360);
+      }
       // Verify the LP26 pose itself and the actual shared optical geometry
       // for both appearances of the Back button, not just final hidden state.
       for(const docked of [false,true]){
@@ -321,11 +340,14 @@ try{
       await until('!document.getElementById("global-menu").hasAttribute("data-studio-template-docked")',"Restore undocked Template");
       console.log("PASS: native LP26 back cancellation pose and live glass geometry in both locations");
     }
+    if(cpu||notification){
+    await until('!!document.querySelectorAll("[data-framecn-section]")[3]?.shadowRoot?.querySelectorAll("[data-slot=tabs-trigger]")[1]',"FrameCN build tab mounted");
     await evalJS('document.querySelectorAll("[data-framecn-section]")[3].shadowRoot.querySelectorAll("[data-slot=tabs-trigger]")[1].click()');
     const commandPanelMatches='(()=>{const r=document.querySelectorAll("[data-framecn-section]")[3]?.shadowRoot,t=r?.querySelectorAll("[data-slot=tabs-trigger]")[1],id=t?.getAttribute("aria-controls"),p=id&&r.getElementById(id);return !!(t?.getAttribute("aria-selected")==="true"&&p&&p.getAttribute("aria-labelledby")===t.id&&!p.hidden&&getComputedStyle(p).display!=="none"&&p.querySelector("[data-slot=code-block]")?.textContent.trim()==="$ node scripts/package-studio-previews.mjs dist");})()';
     await until(commandPanelMatches,"Selected command corresponds to actual build action");
     assert.ok(await evalJS(commandPanelMatches),"Selected command corresponds to actual build action");
     console.log("PASS: selected FrameCN Build tab displays the exact build command");
+    }
   }else if(process.env.DOFINANCES_SMOKE_TARGET==="detail-artwork"){
     const studio=process.env.STUDIO_PREVIEW_ORIGIN||"https://stu.dofinances.com";
     const apex=process.env.APEX_PREVIEW_ORIGIN||"https://dofinances.com";
