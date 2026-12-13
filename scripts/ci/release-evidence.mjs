@@ -1,7 +1,7 @@
 // Content-addressed release identity. The public marker is only an identity
 // receipt; the full local inventory is hashed and verified before publication.
 import {createHash} from "node:crypto";
-import {lstatSync,readdirSync,readFileSync,writeFileSync,appendFileSync} from "node:fs";
+import {lstatSync,readdirSync,readFileSync,writeFileSync,appendFileSync,renameSync,existsSync} from "node:fs";
 import {join,resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {setTimeout as delay} from "node:timers/promises";
@@ -14,8 +14,8 @@ export function artifactInventory(root){
  function visit(dir,prefix=""){
   for(const name of readdirSync(dir).sort()){
    const relative=prefix+name,abs=join(dir,name);
-   if(relative===RELEASE_FILE)continue;
    const st=lstatSync(abs);
+   if(relative===RELEASE_FILE){if(!st.isFile())throw Error("Non-regular release marker");continue;}
    if(st.isDirectory())visit(abs,relative+"/");
    else if(st.isFile()){
     const bytes=readFileSync(abs);entries.push([relative,bytes.length,hash(bytes)]);
@@ -37,16 +37,20 @@ export function stampRelease(root,origin,commit){
  const {files,digest}=artifactInventory(root);
  const marker={schema:1,origin,commit,digest,files};
  validateRelease(marker,{origin,commit,digest});
- writeFileSync(join(root,RELEASE_FILE),JSON.stringify(marker)+"\n");
+ const file=join(root,RELEASE_FILE),temp=file+".tmp";
+ if(existsSync(temp))throw Error("Unexpected temporary release marker");
+ writeFileSync(temp,JSON.stringify(marker)+"\n",{flag:"wx"});renameSync(temp,file);
  return marker;
 }
 export function verifyRelease(root,origin,commit){
- const marker=JSON.parse(readFileSync(join(root,RELEASE_FILE),"utf8")),inventory=artifactInventory(root);
+ const inventory=artifactInventory(root),marker=JSON.parse(readFileSync(join(root,RELEASE_FILE),"utf8"));
  validateRelease(marker,{origin,commit,digest:inventory.digest});
  if(marker.files!==inventory.files)throw Error("Release file count mismatch");
  return marker;
 }
 export async function waitForRelease(url,expected,{attempts=12,intervalMs=2000,fetcher=fetch,pause=delay}={}){
+ if(!Number.isInteger(attempts)||attempts<1)throw Error("Invalid release observation budget");
+ validateRelease({...expected,schema:1,files:1},expected);
  let last;
  for(let i=0;i<attempts;i++){
   try{
@@ -65,11 +69,11 @@ async function main(){
   const result=action==="stamp"?stampRelease(root,origin,commit):verifyRelease(root,origin,commit);
   console.log("CI_RELEASE "+JSON.stringify(result));
   if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,"digest="+result.digest+"\n");
- }else if(action==="live"){
+ }else if(action==="live"||action==="live-once"){
   for(const [origin,url,digest] of [["studio","https://stu.dofinances.com/",process.env.CI_STUDIO_DIGEST],["apex","https://dofinances.com/",process.env.CI_APEX_DIGEST]]){
-   const result=await waitForRelease(url,{origin,commit,digest});
+   const result=await waitForRelease(url,{origin,commit,digest},{attempts:action==="live-once"?1:12});
    console.log("CI_LIVE_RELEASE "+JSON.stringify(result));
   }
- }else throw Error("Expected stamp, verify, or live");
+ }else throw Error("Expected stamp, verify, live, or live-once");
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await main();
