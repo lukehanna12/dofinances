@@ -279,14 +279,11 @@ try{
         await cmd("Emulation.setDeviceMetricsOverride",{width:320,height:600,deviceScaleFactor:1,mobile:false});
         await until('window.__dashboardWebGPU?.resizeSubmissions>'+priorResize+'&&window.__dashboardWebGPU?.resizePending!==true',"Rebuild while compact header is docked",360);
         assert.deepEqual(await evalJS(coordinates),{scene:44,canvas:44,outlet:44,header:44},"Docked overlay never moves the optical scene");
-        await evalJS('document.querySelector("[data-studio-template-search]").click()');
-        await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="false"',"Compact search collapsed for navigation check");
-        await verifyTemplateNav();
-        await evalJS('document.querySelector("[data-studio-template-search]").click()');
-        await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="true"',"Restore compact search");
+
         assert.ok(await evalJS('!document.querySelector("[data-project-detail-clock]").hasAttribute("data-studio-title-arc")'),"Stacked navigation does not dock title");
         await evalJS('document.querySelector("[data-studio-template-search]").click()');
         await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="false"',"Compact search cancelled");
+        await verifyTemplateNav();
         const returning=await evalJS('window.__dashboardWebGPU.frameCount');
         await evalJS('document.getElementById("public-route-content").scrollTop=0');
         await until('document.getElementById("global-menu").offsetHeight===44&&Number(document.getElementById("global-menu").dataset.studioGithubPhase)===0&&document.getElementById("public-route-content").scrollTop===0&&window.__dashboardWebGPU.frameCount>'+returning,"Compact search returned to hero",360);
