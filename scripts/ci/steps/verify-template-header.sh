@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
+mode="${1:-all}"
+case "$mode" in
+  stream) exec node scripts/ci/run.mjs built-studio ;;
+  all|gpu|cpu) ;;
+  *) echo "Unknown template qualification shard: $mode" >&2; exit 2 ;;
+esac
+export CI_TEMPLATE_SHARD="$mode"
 python3 -u - <<'PY' >/tmp/dofinances-template-http.log 2>&1 &
 import os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -15,10 +22,17 @@ ThreadingHTTPServer(("127.0.0.1",18761),Handler).serve_forever()
 PY
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
+ready=false
 for i in {1..50}; do
- if curl -fsS http://127.0.0.1:18761/project-template >/dev/null 2>&1; then break; fi
+ if curl -fsS http://127.0.0.1:18761/project-template >/dev/null 2>&1; then ready=true; break; fi
+ kill -0 "$server" 2>/dev/null || { cat /tmp/dofinances-template-http.log >&2; exit 1; }
  sleep .1
 done
+if [[ "$ready" != true ]]; then
+ cat /tmp/dofinances-template-http.log >&2
+ echo "Exact-artifact HTTP server unavailable" >&2
+ exit 1
+fi
 export STUDIO_PREVIEW_ORIGIN=http://127.0.0.1:18761
 export DOFINANCES_SMOKE_TARGET=template-header
 # Reuse the existing per-fixture Chrome-startup-only retry policy.
@@ -26,7 +40,8 @@ export DOFINANCES_SMOKE_TARGET=template-header
 node --input-type=module - <<'JS'
 import {liveSuites} from "./scripts/ci/suites.mjs";
 import {runTasks} from "./scripts/ci/runner.mjs";
-const tasks=["template-header","template-header-cpu"].map(id=>{
+const ids=process.env.CI_TEMPLATE_SHARD==="gpu"?["template-header"]:process.env.CI_TEMPLATE_SHARD==="cpu"?["template-header-cpu"]:["template-header","template-header-cpu"];
+const tasks=ids.map(id=>{
  const task=liveSuites.find(t=>t.id===id);
  if(!task||task.retry!=="chrome-startup")throw Error("Missing required template fixture: "+id);
  return task;
@@ -36,4 +51,4 @@ if(results.some(r=>r.status!==0))process.exitCode=1;
 JS
 
 # Independent default-streaming checks use the exact same Studio distribution.
-node scripts/ci/run.mjs built-studio
+if [[ "$mode" == all ]]; then node scripts/ci/run.mjs built-studio; fi
