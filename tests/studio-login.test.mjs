@@ -107,7 +107,8 @@ test("Retired Studio workspace is a historical fixture while apex /login keeps A
   assert.match(glassCSS, /glass-scene-neutral|glass-scene-prism/);
   assert.match(glassJS, /glass-scene-toggle/);
   assert.match(oracle, /function onPaneResize\(\)/);
-  const pages = workflow.split("  deploy:\n")[1].split("\n  deploy-host-router:")[0];
+  const pages = workflow.split("  deploy:\n")[1].split("\n  prepare-apex:")[0];
+  const apexPreparation = workflow.split("  prepare-apex:\n")[1].split("\n  deploy-host-router:")[0];
   const hostRouter = workflow.split("  deploy-host-router:\n")[1].split("\n  smoke:")[0];
   const build=workflow.split("  build:\n")[1].split("\n  local-browser:")[0];
   assert.match(build,/bash scripts\/ci\/steps\/package-studio\.sh/);
@@ -115,9 +116,13 @@ test("Retired Studio workspace is a historical fixture while apex /login keeps A
   assert.match(pages,/name: dofinances-studio-pages/);
   assert.match(pages,/sha256sum -c dist\.tar\.sha256/);
   assert.doesNotMatch(pages+await load("../scripts/ci/steps/package-studio.sh"),/cp studio\/sidebar\/index\.html/);
-  assert.match(hostRouter,/bash scripts\/ci\/steps\/package-apex\.sh/);
+  assert.match(apexPreparation,/bash scripts\/ci\/steps\/package-apex\.sh/);
+  assert.match(apexPreparation,/APEX_LP26_AUTHORIZED_RELEASE: '1'/);
+  assert.match(hostRouter,/name: dofinances-apex-sites/);
+  assert.match(hostRouter,/sha256sum -c sites\.tar\.sha256/);
+  assert.doesNotMatch(hostRouter,/bash scripts\/ci\/steps\/package-apex\.sh/);
   assert.match(await load("../scripts/ci/steps/package-apex.sh"), /sites\/_apex\/index\.html > sites\/_apex\/login\/index\.html/);
-  assert.doesNotMatch(hostRouter+await load("../scripts/ci/steps/package-apex.sh"), /studio\/sidebar|studio\/blank/);
+  assert.doesNotMatch(apexPreparation+hostRouter+await load("../scripts/ci/steps/package-apex.sh"), /studio\/sidebar|studio\/blank/);
   const probes=await load("../scripts/ci/http/04-studio-routes.sh");
   assert.match(probes,/id="studio-preview-toggle"/);
   assert.match(probes, /grep -Fq 'dofinances-app-shell' "\$body"/);

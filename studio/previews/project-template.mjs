@@ -448,13 +448,13 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
      * inner row (60px). Do not reserve the same space a second time. */
     box-sizing:border-box;padding-inline-start:0;justify-content:safe center;
   }
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control{
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu :is(.global-menu-links,#public-menu-panel) .global-menu-control{
     margin:0;padding-inline:clamp(3px,calc((100vw - 320px) / 12 + 3px),10px);
   }
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control:not(:last-child)::after{right:0}
 }
 @media(max-width:748px){
-  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-inner{gap:6px}
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-inner{gap:6px;padding-inline-start:48px}
 }
 @media(min-width:749px){
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{

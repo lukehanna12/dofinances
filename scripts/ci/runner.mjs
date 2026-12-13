@@ -1,5 +1,9 @@
-import {spawn} from "node:child_process";
+import {spawn,execFileSync} from "node:child_process";
+import {release as osRelease} from "node:os";
+import {createHash} from "node:crypto";
 import {performance} from "node:perf_hooks";
+import {mkdirSync,writeFileSync,renameSync,readFileSync} from "node:fs";
+import {join} from "node:path";
 import {root} from "./suites.mjs";
 
 export function execute(task){
@@ -18,32 +22,71 @@ export function execute(task){
  });
 }
 
-export function shouldRetry(task,result){
- if(result.status===0)return false;
- // Chrome's DevTools port is a fixture-launch prerequisite, not a
- // functional assertion. Some shared runners never publish it.
+export function classifyFailure(result){
+ if(result.status===0)return "pass";
+ if(result.error)return "process-launch";
+ if(result.signal)return "process-terminated";
  const diagnostic=result.stderr||"";
  const chromeStartup=/^AssertionError \[ERR_ASSERTION\]: (?:Chrome DevTools unavailable|Chromium remote-debugging port unavailable:|Chromium failed to expose DevTools|Chrome DevTools did not become ready|No Chrome DevTools port|Chrome remote debugging port unavailable;|Chromium debugging port unavailable:)/m.test(diagnostic)
    ||/^Error: (?:Chrome exited unexpectedly|Chrome quit:|Chromium exited before starting|Chromium exited before DevTools started|Chrome exited early|Chrome exited before debugging was ready\.|Chrome exited |CI_BROWSER_STARTUP:)/m.test(diagnostic);
- if(task.retry==="chrome-startup")return chromeStartup;
- if(task.retry==="gpu-startup"){
-  // Only an uncompleted real GPU initialization or Chrome startup may
-  // retry. An optical, coordinate, or geometry assertion never does.
-  return chromeStartup||(!/AssertionError/.test(result.stderr)&&/^Error: Timeout verifying Detail artwork GPU (?:\/projects\/bootscript|\/project-template|\/themes)\s*$/m.test(result.stderr));
+
+ // Do not classify a mixed functional failure as a retryable startup error.
+ const observations=[...diagnostic.matchAll(/^CI_OBSERVATION (.+)$/gm)].map(m=>{try{return JSON.parse(m[1]);}catch{return null;}}).filter(Boolean);
+ const observation=observations.at(-1);
+ if(observation){
+  if(observation.kind==="transport")return "browser-transport";
+  if(["test-expression","test-observation-error"].includes(observation.kind))return "test-observation-error";
  }
- return true; // preserve the historically authorized retry policy
+ const functionalAssertion=diagnostic.split("\n").some(line=>/^AssertionError/.test(line)&&!/^AssertionError \[ERR_ASSERTION\]: (?:Chrome DevTools unavailable|Chromium remote-debugging port unavailable:|Chromium failed to expose DevTools|Chrome DevTools did not become ready|No Chrome DevTools port|Chrome remote debugging port unavailable;|Chromium debugging port unavailable:)/.test(line));
+ if(functionalAssertion)return "assertion-failure";
+ if(chromeStartup)return "chrome-startup";
+ if(/^Error: Timeout verifying Detail artwork GPU (?:\/projects\/bootscript|\/project-template|\/themes)\s*$/m.test(diagnostic)||observation?.kind==="condition-timeout"&&/^Detail artwork GPU (?:\/projects\/bootscript|\/project-template|\/themes)$/.test(observation.label))return "gpu-startup";
+ if(observation?.kind==="condition-timeout"||/^Error: Timeout verifying /m.test(diagnostic))return "condition-timeout";
+ if(/Page script exception:|ReferenceError:|SyntaxError:|TypeError:/.test(diagnostic))return "test-or-runtime-exception";
+ return "unclassified-failure";
+}
+export function shouldRetry(task,result){
+ const kind=classifyFailure(result);
+ return kind==="chrome-startup"&&["chrome-startup","gpu-startup"].includes(task.retry)
+  ||kind==="gpu-startup"&&task.retry==="gpu-startup";
+}
+function writeReceipt(receipt){
+ const dir=process.env.CI_RECEIPTS_DIR;
+ if(!dir)return;
+ mkdirSync(dir,{recursive:true});
+ // Only known suite identifiers and bounded metadata, never process env or
+ // arbitrary browser output. Logs remain in the Actions job.
+ const key=receipt.id.replace(/[^a-zA-Z0-9_.-]/g,"_");
+ const path=join(dir,key+".json"),tmp=path+".tmp";
+ writeFileSync(tmp,JSON.stringify(receipt,null,2)+"\n");renameSync(tmp,path);
 }
 
+// Environment evidence is diagnostic until a complete dependency closure
+// is qualified. A receipt without such a closure is never reusable.
+function environmentEvidence(){
+ let browser=null;
+ for(const candidate of [process.env.CHROME_BIN,"google-chrome-stable","google-chrome","chromium","chromium-browser"].filter(Boolean)){
+  try{browser=execFileSync(candidate,["--version"],{encoding:"utf8",timeout:5000,stdio:["ignore","pipe","ignore"]}).trim();if(browser)break;}catch{}
+ }
+ return {node:process.version,platform:process.platform,arch:process.arch,kernel:osRelease(),browser,runnerImage:process.env.ImageOS||null,runnerImageVersion:process.env.ImageVersion||null};
+}
+function taskEvidence(task){
+ if(!task.script)return null;
+ const digest=createHash("sha256").update(readFileSync(join(root,task.script))).digest("hex");
+ return {script:task.script,scriptDigest:digest,stage:task.stage||null,declaredEnvironment:task.env||{},retry:task.retry||null};
+}
 export async function runTasks(tasks,{run=execute,sleep=ms=>new Promise(r=>setTimeout(r,ms)),log=console.log,warn=console.warn,error=console.error}={}){
  if(!tasks.length)throw Error("Empty CI lane");
- const results=[];
+ const results=[],environment=process.env.CI_RECEIPTS_DIR?environmentEvidence():null;
  for(const task of tasks){
   let result={status:1},attempt=0;
-  const start=performance.now();
+  const start=performance.now(),history=[];
   for(;attempt<task.attempts;){
    attempt++;
    log("::group::"+task.id+" (attempt "+attempt+"/"+task.attempts+")");
-   result=await run(task);
+   const attemptStart=performance.now();
+   try{result=await run(task);}catch(error){result={status:1,error,stderr:""};}
+   history.push({attempt,status:result.status,kind:classifyFailure(result),signal:result.signal||null,elapsedMs:Math.round(performance.now()-attemptStart)});
    if(result.signal)error("Process terminated: "+result.signal);
    log("::endgroup::");
    if(result.status===0||!shouldRetry(task,result))break;
@@ -53,7 +96,9 @@ export async function runTasks(tasks,{run=execute,sleep=ms=>new Promise(r=>setTi
    }
   }
   const seconds=((performance.now()-start)/1000).toFixed(1);
-  results.push({id:task.id,status:result.status,attempt,seconds});
+  const receipt={id:task.id,status:result.status,attempt,seconds,kind:classifyFailure(result),history,commit:process.env.GITHUB_SHA||null,node:process.version,platform:process.platform,arch:process.arch,environment,input:environment?taskEvidence(task):null};
+  results.push(receipt);writeReceipt(receipt);
+  log("CI_RECEIPT "+JSON.stringify(receipt));
   if(result.status!==0)error("::error::"+task.id+" failed after "+attempt+" attempts");
  }
  return results;

@@ -5,6 +5,7 @@ import {existsSync,readFileSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {detailCases} from "./ci/detail-cases.mjs";
+import {createCommandTransport,observeUntil,pageEvaluationError} from "./ci/browser-observation.mjs";
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let binary=null;
@@ -43,35 +44,21 @@ try{
   const tab=await fetch("http://127.0.0.1:"+port+"/json/new?about:blank",{method:"PUT"}).then(r=>r.json());
   socket=new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
-  let seq=0;
-  const pending=new Map();
-  socket.onmessage=event=>{
-    const response=JSON.parse(event.data);
-    if(!response.id)return;
-    const item=pending.get(response.id);
-    if(!item)return;
-    pending.delete(response.id);
-    response.error?item.reject(Error(JSON.stringify(response.error))):item.resolve(response.result);
-  };
-  const cmd=(method,params={})=>new Promise((resolve,reject)=>{
+  const {command}=createCommandTransport(socket);
+  const cmd=(method,params={})=>{
     if(method==="Page.navigate"&&/^https?:/.test(params.url)){
       const url=new URL(params.url);url.searchParams.set("mosaic-stream","0");params={...params,url:url.href};
     }
-    const id=++seq;pending.set(id,{resolve,reject});
-    socket.send(JSON.stringify({id,method,params}));
-  });
+    return command(method,params);
+  };
   const evalJS=async code=>{
     const r=await cmd("Runtime.evaluate",{expression:code,returnByValue:true,awaitPromise:true});
-    if(r.exceptionDetails)throw Error("Page script exception: "+JSON.stringify(r.exceptionDetails));
+    if(r.exceptionDetails)throw pageEvaluationError(r.exceptionDetails);
     return r.result.value;
   };
-  const until=async(code,label,attempts=130)=>{
-    for(let i=0;i<attempts;i++){
-      try{if(await evalJS(code))return;}catch{}
-      await pause(140);
-    }
-    throw Error("Timeout verifying "+label);
-  };
+  const until=(code,label,attempts=130)=>observeUntil(()=>evalJS(code),label,{
+    attempts,interval:140,onFailure:evidence=>console.error("CI_OBSERVATION "+JSON.stringify(evidence))
+  });
   await cmd("Runtime.enable");
   await cmd("Page.enable");
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
@@ -147,7 +134,7 @@ try{
     near(study.artwork[0],0);near(study.artwork[1],44);near(study.artwork[2],study.contentWidth);
     await verifyBand();
     console.log("PASS: approved 1037px stagger, badge average and spacing, navigation height and artwork",JSON.stringify(study));
-    const templateNav='(()=>{const l=document.getElementById("global-menu-links"),p=document.getElementById("public-menu-panel"),m=document.getElementById("public-menu-toggle"),s=document.querySelector(".studio-template-search"),b=document.querySelector("[data-studio-template-dock-back]"),bar=document.getElementById("global-menu"),nodes=[...l.children],r=nodes.map(n=>n.getBoundingClientRect());return {labels:nodes.map(n=>n.textContent.trim()),dividers:nodes.filter(n=>getComputedStyle(n,"::after").content!=="none").length,menu:getComputedStyle(m).display,overflow:p.children.length,fit:r.every((q,i)=>q.left>=0&&q.right<=s.getBoundingClientRect().left+.5&&(i===0||q.left>=r[i-1].right-.5)),backClear:!bar.hasAttribute("data-studio-template-docked")||r[0].left>=b.getBoundingClientRect().right-.5}})()';
+    const templateNav='(()=>{const l=document.getElementById("global-menu-links"),p=document.getElementById("public-menu-panel"),m=document.getElementById("public-menu-toggle"),s=document.querySelector(".studio-template-search"),b=document.querySelector("[data-studio-template-dock-back]"),bar=document.getElementById("global-menu"),nodes=[...l.children],r=nodes.map(n=>n.getBoundingClientRect());return {viewport:innerWidth,linkRect:l.getBoundingClientRect().toJSON(),labelRects:r.map(q=>q.toJSON()),searchRect:s.getBoundingClientRect().toJSON(),backRect:b.getBoundingClientRect().toJSON(),githubRect:document.querySelector("[data-studio-template-dock-github]").getBoundingClientRect().toJSON(),labels:nodes.map(n=>n.textContent.trim()),dividers:nodes.filter(n=>getComputedStyle(n,"::after").content!=="none").length,menu:getComputedStyle(m).display,overflow:p.children.length,fit:r.every((q,i)=>q.left>=0&&q.right<=s.getBoundingClientRect().left+.5&&(i===0||q.left>=r[i-1].right-.5)),backClear:!bar.hasAttribute("data-studio-template-docked")||r[0].left>=b.getBoundingClientRect().right-.5}})()';
     async function verifyTemplateNav(){
       await until('('+templateNav+').labels.join(",")==="Home,About,Contact"',"Template has three links");
       const q=await evalJS(templateNav);
@@ -283,6 +270,7 @@ try{
         assert.ok(await evalJS('!document.querySelector("[data-project-detail-clock]").hasAttribute("data-studio-title-arc")'),"Stacked navigation does not dock title");
         await evalJS('document.querySelector("[data-studio-template-search]").click()');
         await until('document.querySelector("[data-studio-template-search]").getAttribute("aria-expanded")==="false"',"Compact search cancelled");
+        await until('getComputedStyle(document.getElementById("global-menu-links")).visibility==="visible"&&document.querySelector(".studio-template-search .public-projects-search-field").getBoundingClientRect().width===0',"Compact search fully collapsed before checking navigation");
         await verifyTemplateNav();
         const returning=await evalJS('window.__dashboardWebGPU.frameCount');
         await evalJS('document.getElementById("public-route-content").scrollTop=0');
