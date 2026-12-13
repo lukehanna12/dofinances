@@ -16,10 +16,11 @@ export function observationErrorKind(error){
  // application assertion and may be observed again before the deadline.
  return /Execution context was destroyed|Cannot find context with specified id|Cannot find default execution context/i.test(errorText(error))?"navigation-context":"observation-exception";
 }
-export async function observeUntil(read,label,{attempts=130,interval=140,pause=sleep,now=()=>performance.now(),onFailure=()=>{}}={}){
+export async function observeUntil(read,label,{attempts=130,interval=140,deadlineMs=Infinity,pause=sleep,now=()=>performance.now(),onFailure=()=>{}}={}){
  if(!Number.isInteger(attempts)||attempts<1)throw new TypeError("Invalid observation budget");
- const started=now();let falseSamples=0,exceptions=0,lastError=null,lastKind=null,lastValue=null;
- for(let i=0;i<attempts;i++){
+ const started=now();let falseSamples=0,exceptions=0,lastError=null,lastKind=null,lastValue=null,observed=0;
+ for(let i=0;i<attempts&&(i===0||now()-started<deadlineMs);i++){
+  observed=i+1;
   try{
    lastValue=await read();
    if(lastValue)return lastValue;
@@ -33,10 +34,10 @@ export async function observeUntil(read,label,{attempts=130,interval=140,pause=s
     throw new CIObservationError(lastKind,label,evidence,error);
    }
   }
-  if(i+1<attempts)await pause(interval);
+  if(i+1<attempts&&now()-started<deadlineMs)await pause(Math.min(interval,deadlineMs-(now()-started)));
  }
  const kind=exceptions>0&&falseSamples===0&&lastKind!=="navigation-context"?"test-observation-error":"condition-timeout";
- const evidence={label,attempts,falseSamples,exceptions,elapsedMs:Math.round(now()-started),lastError:lastError?errorText(lastError):null,lastKind,lastValue:lastValue===undefined?null:lastValue};
+ const evidence={label,attempts:observed,falseSamples,exceptions,elapsedMs:Math.round(now()-started),lastError:lastError?errorText(lastError):null,lastKind,lastValue:lastValue===undefined?null:lastValue};
  onFailure({...evidence,kind});
  throw new CIObservationError(kind,label,evidence,lastError);
 }
