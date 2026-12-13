@@ -182,12 +182,24 @@ try{
     const initial=await evalJS(header);assert.equal(initial.y,0);assert.equal(initial.h,44);assert.equal(initial.line,"44px");assert.equal(initial.lineHeight,"1px");assert.equal(initial.borderColor,"rgba(0, 0, 0, 0.5)");assert.equal(initial.background,"rgb(0, 0, 0)");assert.equal(initial.position,"fixed");
     const restBack=await evalJS('document.querySelector("[data-project-detail-back]").getBoundingClientRect().top');
     const initialSearch=await evalJS('document.querySelector("[data-studio-template-search]").getBoundingClientRect().left');
-    const gitBox=await evalJS('(()=>{const r=document.querySelector("#studio-custom-github svg").getBoundingClientRect(),b=document.getElementById("global-menu").getBoundingClientRect();return {threshold:r.top-b.bottom,height:r.height}})()');
+    // Measure the unanimated wrapper, not the transformed outgoing glyph.
+    // A viewport resize can otherwise leave the sampled SVG in an old pose.
+    await until('(()=>{const o=document.getElementById("public-route-content"),b=document.getElementById("global-menu"),w=document.getElementById("studio-custom-github-position");return o.scrollTop===0&&Number(b.dataset.studioGithubPhase)===0&&w?.offsetWidth>0&&w.getBoundingClientRect().width>0})()', "GitHub resting wrapper measured",360);
+    const gitBox=await evalJS('(()=>{const w=document.getElementById("studio-custom-github-position"),svg=w.querySelector("svg"),r=w.getBoundingClientRect(),b=document.getElementById("global-menu").getBoundingClientRect(),scale=r.width/w.offsetWidth,height=svg.offsetHeight*scale;return {threshold:r.top+(w.offsetHeight-svg.offsetHeight)*scale/2-b.bottom,height,viewport:innerWidth}})()');
+    assert.ok(Number.isFinite(gitBox.threshold)&&gitBox.threshold>=0&&gitBox.height>0,JSON.stringify(gitBox));
     const gitState='(()=>{const b=document.getElementById("global-menu"),s=document.querySelector("[data-studio-template-search]").getBoundingClientRect(),g=document.querySelector("[data-studio-template-dock-github]").getBoundingClientRect();return {phase:Number(b.dataset.studioGithubPhase),overlap:Number(b.dataset.studioGithubOverlap),search:s.left,searchRight:s.right,gitLeft:g.left,gitY:g.top,searchY:s.top,icon:!!document.querySelector(".studio-template-dock-logo"),height:b.offsetHeight}})()';
-    await evalJS('document.getElementById("public-route-content").scrollTop='+Math.max(0,Math.floor(gitBox.threshold)));
-    await until('Number(document.getElementById("global-menu").dataset.studioGithubPhase)<=.2',"GitHub pre-trigger pose");
-    await evalJS('document.getElementById("public-route-content").scrollTop='+Math.ceil(gitBox.threshold+gitBox.height*.05+2));
-    await until('Number(document.getElementById("global-menu").dataset.studioGithubPhase)===2',"GitHub completes forward handoff");
+    const beforeTrigger=Math.max(0,Math.floor(gitBox.threshold)),afterTrigger=Math.ceil(gitBox.threshold+gitBox.height*.05+2);
+    const scrollPosition='document.getElementById("public-route-content").scrollTop';
+    await evalJS(scrollPosition+'='+beforeTrigger);
+    await until(scrollPosition+'==='+beforeTrigger+'&&Number(document.getElementById("global-menu").dataset.studioGithubOverlap)<.05&&Number(document.getElementById("global-menu").dataset.studioGithubPhase)<=.2',"GitHub pre-trigger pose");
+    await evalJS(scrollPosition+'='+afterTrigger);
+    try{
+      await until(scrollPosition+'==='+afterTrigger+'&&Number(document.getElementById("global-menu").dataset.studioGithubOverlap)>=.05',"GitHub crosses the measured overlap threshold",360);
+      await until('Number(document.getElementById("global-menu").dataset.studioGithubPhase)===2',"GitHub completes forward handoff",360);
+    }catch(error){
+      console.error("GitHub handoff diagnostic",JSON.stringify({gitBox,beforeTrigger,afterTrigger,actualScroll:await evalJS(scrollPosition),state:await evalJS(gitState)}));
+      throw error;
+    }
     const dock=await evalJS(gitState);
     assert.ok(dock.overlap>=.05&&dock.search<initialSearch-30&&dock.gitLeft>=dock.searchRight+4&&Math.abs(dock.gitY-dock.searchY)<.1&&!dock.icon&&dock.height===44,JSON.stringify(dock));
     assert.deepEqual(await evalJS(header),initial);
