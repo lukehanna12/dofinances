@@ -193,12 +193,14 @@ jobs:
     environment: cloudflare-production
     permissions:
       contents: read
+      actions: read
       deployments: write
     concurrency:
       group: dofinances-production
       cancel-in-progress: false
     outputs:
-      release_digest: ${{ steps.identity.outputs.digest }}
+      release_digest: ${{ steps.publication.outputs.digest }}
+      release_commit: ${{ steps.publication.outputs.commit }}
     steps:
       - name: Checkout Pages route handler
         uses: actions/checkout@v6
@@ -219,7 +221,17 @@ jobs:
           mkdir -p dist
           tar -xf "$RUNNER_TEMP/studio-pages/dist.tar" -C dist
           node scripts/ci/release-evidence.mjs verify dist studio
+      - name: Determine whether exact qualified publication remains active
+        id: decision
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: '7d0d4c74836717a4d23784bbf8d5ccd7'
+          GH_TOKEN: ${{ github.token }}
+          CI_FORCE_PUBLISH: ${{ vars.CI_FORCE_PUBLISH }}
+        run: node scripts/ci/publication-evidence.mjs decide studio "$RUNNER_TEMP/publication-studio"
       - name: Publish to Cloudflare Pages
+        id: publish
+        if: steps.decision.outputs.skip != 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           wranglerVersion: "4.173.1"
@@ -227,6 +239,20 @@ jobs:
           accountId: '7d0d4c74836717a4d23784bbf8d5ccd7'
           command: pages deploy dist --project-name=dofinances-studio --branch=main
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+      - name: Confirm the actual publication identity
+        id: publication
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: '7d0d4c74836717a4d23784bbf8d5ccd7'
+          CI_PAGES_DEPLOYMENT_ID: ${{ steps.publish.outputs.pages-deployment-id }}
+          CI_WRANGLER_OUTPUT: ${{ steps.publish.outputs.command-output }}
+        run: node scripts/ci/publication-evidence.mjs finish studio "$RUNNER_TEMP/publication-studio"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-publication-studio-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publication-studio/publication.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   prepare-apex:
     name: Prepare and verify exact Apex distribution
@@ -289,8 +315,10 @@ jobs:
     environment: cloudflare-production
     permissions:
       contents: read
+      actions: read
     outputs:
-      release_digest: ${{ steps.identity.outputs.digest }}
+      release_digest: ${{ steps.publication.outputs.digest }}
+      release_commit: ${{ steps.publication.outputs.commit }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
@@ -309,13 +337,37 @@ jobs:
           mkdir sites
           tar -xf "$RUNNER_TEMP/apex-sites/sites.tar" -C sites
           node scripts/ci/release-evidence.mjs verify sites/_apex apex
+      - name: Determine whether exact qualified publication remains active
+        id: decision
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: '7d0d4c74836717a4d23784bbf8d5ccd7'
+          GH_TOKEN: ${{ github.token }}
+          CI_FORCE_PUBLISH: ${{ vars.CI_FORCE_PUBLISH }}
+        run: node scripts/ci/publication-evidence.mjs decide apex "$RUNNER_TEMP/publication-apex"
       - name: Publish Git-managed Worker (routes managed separately)
+        id: publish
+        if: steps.decision.outputs.skip != 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           wranglerVersion: "4.173.1"
           apiToken: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           accountId: '7d0d4c74836717a4d23784bbf8d5ccd7'
           command: deploy --config edge/wrangler.jsonc
+      - name: Confirm the actual publication identity
+        id: publication
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: '7d0d4c74836717a4d23784bbf8d5ccd7'
+          CI_PAGES_DEPLOYMENT_ID: ${{ steps.publish.outputs.pages-deployment-id }}
+          CI_WRANGLER_OUTPUT: ${{ steps.publish.outputs.command-output }}
+        run: node scripts/ci/publication-evidence.mjs finish apex "$RUNNER_TEMP/publication-apex"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-publication-apex-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publication-apex/publication.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   smoke:
     name: Live HTTP, assets and security qualification
@@ -338,6 +390,8 @@ jobs:
         env:
           CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
           CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
+          CI_STUDIO_COMMIT: ${{ needs.deploy.outputs.release_commit }}
+          CI_APEX_COMMIT: ${{ needs.deploy-host-router.outputs.release_commit }}
         run: node scripts/ci/release-evidence.mjs live
       - name: Run every HTTP, asset and security probe
         env:
@@ -348,6 +402,8 @@ jobs:
         env:
           CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
           CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
+          CI_STUDIO_COMMIT: ${{ needs.deploy.outputs.release_commit }}
+          CI_APEX_COMMIT: ${{ needs.deploy-host-router.outputs.release_commit }}
         run: node scripts/ci/release-evidence.mjs live-once
       - uses: actions/upload-artifact@v4
         if: always()
@@ -380,6 +436,8 @@ jobs:
         env:
           CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
           CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
+          CI_STUDIO_COMMIT: ${{ needs.deploy.outputs.release_commit }}
+          CI_APEX_COMMIT: ${{ needs.deploy-host-router.outputs.release_commit }}
         run: node scripts/ci/release-evidence.mjs live
       - name: Run balanced browser lane (independent failure and retry receipts)
         env:
@@ -391,6 +449,8 @@ jobs:
         env:
           CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
           CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
+          CI_STUDIO_COMMIT: ${{ needs.deploy.outputs.release_commit }}
+          CI_APEX_COMMIT: ${{ needs.deploy-host-router.outputs.release_commit }}
         run: node scripts/ci/release-evidence.mjs live-once
       - uses: actions/upload-artifact@v4
         if: always()
