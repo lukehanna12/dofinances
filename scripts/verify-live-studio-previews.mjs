@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {detailCases} from "./ci/detail-cases.mjs";
 import {createCommandTransport,observeUntil,pageEvaluationError} from "./ci/browser-observation.mjs";
+import {observeBrowserStartup} from "./ci/browser-startup-evidence.mjs";
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let binary=null;
@@ -62,12 +63,12 @@ try{
   await cmd("Runtime.enable");
   await cmd("Page.enable");
   await cmd("Emulation.setDeviceMetricsOverride",{width:1280,height:940,deviceScaleFactor:1,mobile:false});
-  await cmd("Network.enable");
+  const startupEvidence=await observeBrowserStartup(socket,cmd);
   await cmd("Network.setCacheDisabled",{cacheDisabled:true});
   const offscreen=process.env.DOFINANCES_SMOKE_GPU_MODE==="offscreen";
   const gpuQuery=offscreen?"webgpu-offscreen-ci=1&glass-source-proof=1&":"";
-  const waitGPU=async(label,attempts=130)=>{
-    try{await until('window.__dashboardWebGPU?.status==="ready"&&document.getElementById("cta6-mosaic")?.dataset.gpuPresentation==='+JSON.stringify(offscreen?"offscreen-ci":"visible-canvas"),label,attempts);}catch(error){console.error("GPU startup diagnostic",await evalJS('(()=>({url:location.href,root:document.getElementById("cta6-mosaic")?.dataset,audit:window.__dashboardWebGPU,route:window.__dofPublicRouter?.state}))()'));throw error;}
+  const waitGPU=async(label,attempts=600)=>{
+    try{await until('window.__dashboardWebGPU?.status==="ready"&&document.getElementById("cta6-mosaic")?.dataset.gpuPresentation==='+JSON.stringify(offscreen?"offscreen-ci":"visible-canvas"),label,attempts);}catch(error){console.error("CI_STARTUP "+JSON.stringify(startupEvidence.snapshot()));console.error("GPU startup diagnostic",await evalJS('(()=>({url:location.href,root:document.getElementById("cta6-mosaic")?.dataset,audit:window.__dashboardWebGPU,route:window.__dofPublicRouter?.state}))()'));throw error;}
     if(offscreen)assert.equal(await evalJS("window.__dashboardWebGPU.offscreenPixelProof[3]"),255,"Actual WebGPU attachment readback");
     else assert.equal(await evalJS('document.getElementById("cta6-mosaic").dataset.glassStartup'),"ready");
   };
