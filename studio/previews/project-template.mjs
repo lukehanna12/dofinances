@@ -438,6 +438,22 @@ body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"
   margin:0;translate:none;gap:calc(15.5 * var(--studio-study-unit));
   max-width:calc(100% - 42.41 * var(--studio-study-unit) - var(--studio-study-inset-extra));
 }
+/* Template navigation never overflows into a hamburger. Reserve the
+ * absolute Back slot at compact widths; Search and GitHub reserve space
+ * in the existing flex actions. The original separators remain intact. */
+body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu :is(#public-menu-toggle,#public-menu-panel){display:none!important}
+@media(max-width:748px){
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
+    box-sizing:border-box;padding-inline-start:40px;justify-content:safe center;
+  }
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control{
+    margin:0;padding-inline:clamp(5px,1.8vw,10px);
+  }
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links .global-menu-control:not(:last-child)::after{right:0}
+}
+@media(600px < width <= 748px){
+  body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{padding-inline-start:60px}
+}
 @media(min-width:749px){
   body.public-home[data-studio-preview="landing-page"][data-studio-topbar="custom"][data-studio-detail-route="project-template"]:not([data-studio-canvas]) #global-menu .global-menu-links{
     justify-content:flex-start;box-sizing:border-box;padding-inline-start:max(0px,calc(233.09 * 100vw / 1037 - 60px));
