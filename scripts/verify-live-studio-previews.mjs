@@ -1765,8 +1765,8 @@ try{
     const m=await import(document.querySelector('script[src*="public-home-icon-glow"]').src);
     const rows=[...document.querySelectorAll(".cta6-tile--icon")].map(t=>{
       const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect(),s=getComputedStyle(t);
-      return {slug:t.dataset.homeProjectIcon,r,i,radius:(parseFloat(s.borderTopLeftRadius)||0)*r.width/Math.max(1,t.offsetWidth),alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)};
-    }).filter(t=>t.alpha>.025);
+      return {slug:t.dataset.homeProjectIcon,r,i,radius:(parseFloat(s.borderTopLeftRadius)||0)*r.width/Math.max(1,t.hasAttribute("data-mosaic-mobile-geometry")?Number.parseFloat(t.style.width):t.offsetWidth),alpha:Number(s.opacity)*Number(s.getPropertyValue("--public-icon-spatial-alpha")||1)};
+    }).filter(t=>t.alpha>=.025);
     const choices=[];
     for(const q of rows){
       if(q.alpha<.55)continue;
@@ -1775,7 +1775,11 @@ try{
       // one arbitrary distance. Every candidate lies strictly outside
       // the old 150% rectangular reach, and inside the current reach.
       for(const distance of [.755,.77,.79,.81,.83,.85,.87])for(const along of [0,-.15,.15,-.30,.30,-.45,.45,-.60,.60]){
-        for(const [x,y] of [[cx+along*r.width,cy-distance*r.height],[cx+along*r.width,cy+distance*r.height],[cx-distance*r.width,cy+along*r.height],[cx+distance*r.width,cy+along*r.height]]){
+        for(const [rawX,rawY] of [[cx+along*r.width,cy-distance*r.height],[cx+along*r.width,cy+distance*r.height],[cx-distance*r.width,cy+along*r.height],[cx+distance*r.width,cy+along*r.height]]){
+          // CDP and native mouse events need not preserve fractional coordinates.
+          // Rank the exact delivered point, still strictly outside the old reach.
+          const x=Math.round(rawX),y=Math.round(rawY);
+          if(Math.max(Math.abs(x-cx)/r.width,Math.abs(y-cy)/r.height)<=.75)continue;
           const hit=document.elementFromPoint(x,y);
           if(!hit?.closest(".dashboard-home")||hit.closest("button,a:not([data-home-project-link]),#studio-preview-sidebar,#studio-preview-toggle,#global-menu,.cta6-bottom-action,#public-menu-panel,input,select,textarea"))continue;
           const rank=rows.map(v=>({slug:v.slug,power:m.iconGlowAt(x,y,v.r,v.i,v.radius)})).sort((a,b)=>b.power-a.power);
@@ -1797,9 +1801,15 @@ try{
     wideMouse=await expandedPoint();
   }
   assert.ok(wideMouse,"Cursor target beyond former 150% reach; "+JSON.stringify(await evalJS('({gpu:document.body.dataset.gpuScene,tiles:[...document.querySelectorAll(".cta6-tile--icon")].map(t=>({slug:t.dataset.homeProjectIcon,opacity:getComputedStyle(t).opacity,alpha:getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha"),rect:t.getBoundingClientRect().toJSON()}))})')));
+  await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:5,y:5});
+  const marginSelector=JSON.stringify('[data-home-project-icon="'+wideMouse.slug+'"]');
+  const pointerBefore=await evalJS("performance.now()");
   await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:wideMouse.x,y:wideMouse.y});
-  await pause(160);
-  assert.ok(await evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+wideMouse.slug+'"]')+').style.getPropertyValue("--studio-icon-glow"))')>.1,"Cursor lights newly expanded margin");
+  const marginRead='(()=>{const t=document.querySelector('+marginSelector+');return {time:t.__dofGlowSampleTime||0,target:Number(t.style.getPropertyValue("--studio-glow-target")),power:Number(t.style.getPropertyValue("--studio-icon-glow"))}})()';
+  // A busy software GPU can delay RAF beyond an arbitrary wall-clock sleep.
+  // Require a new real controller sample AND the unchanged illumination threshold.
+  try{await until('(()=>{const q='+marginRead+';return q.time>='+pointerBefore+'&&q.target>.1&&q.power>.1})()',"Cursor lights newly expanded margin",130);}
+  catch(error){console.error("Expanded margin diagnostic",JSON.stringify({point:wideMouse,observed:await evalJS(marginRead),pointerBefore}));throw error;}
   const glowTarget=await evalJS('(()=>{for(const t of document.querySelectorAll(".cta6-tile--icon")){const r=t.getBoundingClientRect(),i=t.querySelector("img").getBoundingClientRect();if(r.left>250&&r.right<1000&&r.top>120&&r.bottom<450&&Number(getComputedStyle(t).getPropertyValue("--public-icon-spatial-alpha")||1)>.7)return {slug:t.dataset.homeProjectIcon,x:r.x+r.width/2,y:r.y+5,outerY:r.y-r.height*.12,coreY:r.y+r.height*.15,cornerX:r.x+r.width*.105,cornerY:r.y+r.height*.105,cx:i.x+i.width/2,cy:i.y+i.height/2}}return null})()');
   assert.ok(glowTarget,"Visible glow target");
   const intensity=()=>evalJS('Number(document.querySelector('+JSON.stringify('[data-home-project-icon="'+glowTarget.slug+'"]')+').style.getPropertyValue("--studio-glow-target"))');
