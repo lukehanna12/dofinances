@@ -1,0 +1,25 @@
+name: Capture existing resolved dependency lock
+on:
+  push:
+    branches: [ci-lock-capture]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Retrieve existing validated lock artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 49079347298 --repo "$GITHUB_REPOSITORY" --name ci-resolved-dependency-lock-attempt-1 --dir "$RUNNER_TEMP/lock"
+          cd "$RUNNER_TEMP/lock"
+          echo '3709772a523cfca06de8ed1d6fc889737f65144b7e94d22b1e8e35e50a2c8209  package-lock.json' | sha256sum -c -
+          python3 - <<'PY'
+          import base64, pathlib
+          data=base64.b64encode(pathlib.Path("package-lock.json").read_bytes()).decode()
+          for i in range(0,len(data),4000): print("CI_LOCK_CHUNK %04d %s"%(i//4000,data[i:i+4000]))
+          PY
