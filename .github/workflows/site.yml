@@ -38,6 +38,13 @@ jobs:
           node scripts/verify-lp26-dependency.mjs
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Preserve resolved dependency lock for reproducibility review
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-resolved-dependency-lock-attempt-${{ github.run_attempt }}
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
       - name: Run tests
         run: |
           node --check scripts/verify-live-studio-previews.mjs
@@ -315,6 +322,7 @@ jobs:
         with:
           node-version: '22.23.5'
       - name: Confirm both exact releases are being served
+        id: release-ready
         env:
           CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
           CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
@@ -324,11 +332,11 @@ jobs:
           CI_RECEIPTS_DIR: ${{ runner.temp }}/ci-receipts
         run: node scripts/ci/run.mjs http
       - name: Confirm release identity remained stable
-        if: always()
+        if: ${{ !cancelled() && steps.release-ready.outcome == 'success' }}
         env:
           CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
           CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
-        run: node scripts/ci/release-evidence.mjs live
+        run: node scripts/ci/release-evidence.mjs live-once
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -356,6 +364,7 @@ jobs:
         with:
           node-version: '22.23.5'
       - name: Confirm both exact releases are being served
+        id: release-ready
         env:
           CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
           CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
@@ -366,11 +375,11 @@ jobs:
           CI_RECEIPTS_DIR: ${{ runner.temp }}/ci-receipts
         run: node scripts/ci/run.mjs live "$CI_LANE"
       - name: Confirm release identity remained stable
-        if: always()
+        if: ${{ !cancelled() && steps.release-ready.outcome == 'success' }}
         env:
           CI_STUDIO_DIGEST: ${{ needs.deploy.outputs.release_digest }}
           CI_APEX_DIGEST: ${{ needs.deploy-host-router.outputs.release_digest }}
-        run: node scripts/ci/release-evidence.mjs live
+        run: node scripts/ci/release-evidence.mjs live-once
       - uses: actions/upload-artifact@v4
         if: always()
         with:
