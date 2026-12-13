@@ -70,8 +70,8 @@ async function main(){
   console.log("CI_RELEASE "+JSON.stringify(result));
   if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,"digest="+result.digest+"\n");
  }else if(action==="live"||action==="live-once"){
-  for(const [origin,url,digest] of [["studio","https://stu.dofinances.com/",process.env.CI_STUDIO_DIGEST],["apex","https://dofinances.com/",process.env.CI_APEX_DIGEST]]){
-   const result=await waitForRelease(url,{origin,commit,digest},{attempts:action==="live-once"?1:12});
+  for(const [origin,url,digest,releaseCommit] of [["studio","https://stu.dofinances.com/",process.env.CI_STUDIO_DIGEST,process.env.CI_STUDIO_COMMIT||commit],["apex","https://dofinances.com/",process.env.CI_APEX_DIGEST,process.env.CI_APEX_COMMIT||commit]]){
+   const result=await waitForRelease(url,{origin,commit:releaseCommit,digest},{attempts:action==="live-once"?1:12});
    console.log("CI_LIVE_RELEASE "+JSON.stringify(result));
   }
  }else throw Error("Expected stamp, verify, live, or live-once");
