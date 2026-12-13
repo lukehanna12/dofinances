@@ -37,7 +37,7 @@ jobs:
           npm install --prefix studio/lp26 --ignore-scripts --no-audit --no-fund --package-lock=false
           node scripts/verify-lp26-dependency.mjs
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Preserve resolved dependency lock for reproducibility review
         uses: actions/upload-artifact@v4
         with:
@@ -133,7 +133,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        surface: [login, template-gpu, template-cpu, studio-stream]
+        surface: [login, template-gpu-geometry, template-gpu-docking, template-gpu-search, template-gpu-notification, template-cpu, studio-stream]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
@@ -169,7 +169,7 @@ jobs:
           CI_SURFACE: ${{ matrix.surface }}
         run: |
           case "$CI_SURFACE" in
-            template-gpu) bash scripts/ci/steps/verify-template-header.sh gpu ;;
+            template-gpu-*) bash scripts/ci/steps/verify-template-header.sh "${CI_SURFACE#template-}" ;;
             template-cpu) bash scripts/ci/steps/verify-template-header.sh cpu ;;
             studio-stream) bash scripts/ci/steps/verify-template-header.sh stream ;;
             *) exit 2 ;;
@@ -222,6 +222,7 @@ jobs:
       - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
+          wranglerVersion: "4.173.1"
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: '7d0d4c74836717a4d23784bbf8d5ccd7'
           command: pages deploy dist --project-name=dofinances-studio --branch=main
@@ -311,6 +312,7 @@ jobs:
       - name: Publish Git-managed Worker (routes managed separately)
         uses: cloudflare/wrangler-action@v4
         with:
+          wranglerVersion: "4.173.1"
           apiToken: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           accountId: '7d0d4c74836717a4d23784bbf8d5ccd7'
           command: deploy --config edge/wrangler.jsonc
