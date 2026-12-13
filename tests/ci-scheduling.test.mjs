@@ -84,7 +84,7 @@ test("failures remain failures, later tests run, retries never repeat successful
 });
 test("both production deployments require all pre-deploy gates and all live checks require both deployments",()=>{
  assert.equal((workflow.match(/needs: \[build, local-browser, built-browser, prepare-apex\]/g)||[]).length,2);
- assert.match(workflow,/built-browser:[\s\S]*?needs: build[\s\S]*?surface: \[login, template-gpu, template-cpu, studio-stream\]/);
+ assert.match(workflow,/built-browser:[\s\S]*?needs: build[\s\S]*?surface: \[login, template-gpu-geometry, template-gpu-docking, template-gpu-search, template-gpu-notification, template-cpu, studio-stream\]/);
  assert.equal((workflow.match(/needs: \[deploy, deploy-host-router\]/g)||[]).length,2);
  assert.equal((workflow.match(/vars\.DEPLOY_ENABLED == 'true'/g)||[]).length,4);
  assert.doesNotMatch(workflow,/continue-on-error:\s*true/);
@@ -99,7 +99,12 @@ test("both production deployments require all pre-deploy gates and all live chec
  assert.match(workflow,/name: dofinances-studio-pages[\s\S]*?name: dofinances-studio-pages[\s\S]*?sha256sum -c dist\.tar\.sha256/);
  assert.match(workflow,/prepare-apex:[\s\S]*?APEX_LP26_AUTHORIZED_RELEASE: '1'[\s\S]*?name: dofinances-apex-sites/);
  assert.match(workflow,/deploy-host-router:[\s\S]*?name: dofinances-apex-sites[\s\S]*?sha256sum -c sites\.tar\.sha256[\s\S]*?Publish Git-managed Worker/);
- for(const shard of ["gpu","cpu","stream"])assert.ok(workflow.includes("verify-template-header.sh "+shard));
+ for(const shard of ["cpu","stream"])assert.ok(workflow.includes("verify-template-header.sh "+shard));
+ assert.ok(workflow.includes('verify-template-header.sh "${CI_SURFACE#template-}"'));
+ const gpuTemplate=liveSuites.filter(t=>t.env.DOFINANCES_SMOKE_TARGET==="template-header"&&t.env.DOFINANCES_SMOKE_NO_GPU!=="1");
+ assert.deepEqual(gpuTemplate.map(t=>t.env.DOFINANCES_SMOKE_PART).sort(),["docking","geometry","notification","search"]);
+ assert.ok(gpuTemplate.every(t=>t.env.DOFINANCES_SMOKE_GPU_MODE==="offscreen"));
+ for(const part of ["docking","geometry","notification","search"])assert.ok(script.includes('covers("'+part+'")'));
  assert.equal((workflow.match(/release-evidence\.mjs live/g)||[]).length,4);
  assert.doesNotMatch(workflow,/ubuntu-latest|node-version: ['"]?22['"]?\s*\n/);
 
