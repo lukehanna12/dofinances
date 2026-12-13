@@ -11,9 +11,16 @@ const common=["scripts/ci/","package.json","package-lock.json",".github/workflow
 const scopes={
  "dashboard-home-centering":["sites/_apex/app/assets/dashboard-home.css"],
  "sidebar-olive-health":["sites/_apex/app/assets/","sites/_apex/assets/"],
- "collections-glass":["sites/_apex/app/","sites/_apex/assets/"],
  "readme-markdown":["sites/_apex/app/","sites/_apex/assets/"],
  "canvas-color-picker":["studio/previews/"]
+};
+// Changes to a reviewed harness invalidate its closure until it is audited
+// again; changing the test cannot silently add undeclared dependencies.
+const audited={
+ "dashboard-home-centering":"4551c6f81e03523d8c66668a098946c6a2c4ca9a",
+ "sidebar-olive-health":"3b41ab40ae8540b5ee2e05346244422d9b356a4c",
+ "readme-markdown":"8aa1a8da8ae9072dbede0b94f527b962d9c49ece",
+ "canvas-color-picker":"dafe47bdba9f048d167d554aedd74e1e4b9d8d7a"
 };
 const isMatch=(path,prefix)=>prefix.endsWith("/")?path.startsWith(prefix):path===prefix;
 const hex=/^[a-f0-9]{64}$/;
@@ -42,7 +49,11 @@ export function qualificationKey(task,{root,environment,artifactRoot,exactTempla
  if(!qualifiedEnvironment(environment))return null;
  let inputs;
  const scope=fixtureScope(task);
- if(scope)inputs={kind:"closed-fixture-v1",source:sourceFingerprint(root,scope)};
+ if(scope){
+  const blob=execFileSync("git",["hash-object",task.script],{cwd:root,encoding:"utf8"}).trim();
+  if(blob!==audited[task.id])return null;
+  inputs={kind:"closed-fixture-v1",source:sourceFingerprint(root,scope)};
+ }
  else if(exactTemplate&&["template-header","template-header-cpu"].includes(task.id)){
   const digest=artifactInventory(artifactRoot).digest;
   inputs={kind:"exact-studio-v1",artifact:digest,source:sourceFingerprint(root,[...common,task.script])};
