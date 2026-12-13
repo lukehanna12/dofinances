@@ -1,5 +1,6 @@
 /* Real promoted landing attachment. No fake GPU readiness or optical pixels. */
 import assert from "node:assert/strict";
+import {createCommandTransport,observeUntil,pageEvaluationError,browserDiagnostics} from "./ci/browser-observation.mjs";
 import {createServer} from "node:http";
 import {spawn,execFileSync} from "node:child_process";
 import {cpSync,readFileSync,existsSync,mkdtempSync,rmSync} from "node:fs";
@@ -58,11 +59,13 @@ try{
  const tab=await fetch("http://127.0.0.1:"+port+"/json/new?about:blank",{method:"PUT"}).then(r=>r.json());
  socket=new WebSocket(tab.webSocketDebuggerUrl);
  await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});
- let seq=0;const pending=new Map();
- socket.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);};
- const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
- const js=async expression=>{const r=await cmd("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
- const until=async(expr,label,timeout=90000)=>{const start=Date.now();while(Date.now()-start<timeout){try{if(await js(expr))return;}catch{}await wait(120);}throw Error("Timeout "+label+" "+JSON.stringify(await js('({url:location.href,audit:window.__dashboardWebGPU,root:document.querySelector("#cta6-mosaic")?.dataset})')).slice(0,9000));};
+ const {command:cmd}=createCommandTransport(socket);
+ const diagnostics=browserDiagnostics(socket);
+ const js=async expression=>{const r=await cmd("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw pageEvaluationError(r.exceptionDetails);return r.result.value;};
+ const until=async(expr,label,timeout=90000)=>{
+   try{return await observeUntil(()=>js(expr),label,{attempts:Math.ceil(timeout/120)+1,interval:120,deadlineMs:timeout,onFailure:evidence=>console.error("CI_OBSERVATION "+JSON.stringify(evidence))});}
+   catch(error){console.error("CI_BROWSER_DIAGNOSTICS "+JSON.stringify(diagnostics.snapshot()));try{console.error("Mosaic observation diagnostic "+JSON.stringify(await js('({url:location.href,ready:document.readyState,body:document.body?.dataset,bootSources:!!window.__dofGlassStartupSources,audit:window.__dashboardWebGPU,root:document.querySelector("#cta6-mosaic")?.dataset})')).slice(0,9000));}catch(diagnostic){console.error("Mosaic diagnostic unavailable",diagnostic.message);}throw error;}
+ };
  const resize=async(width,height,{mobile=false,dpr=1}={})=>{
    await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:dpr,mobile});
    await until('innerWidth==='+width+'&&window.__dashboardWebGPU?.outputLattice?.width==='+Math.floor(width*dpr)+'&&window.__dashboardWebGPU?.resizePending!==true&&window.__dashboardWebGPU?.mosaicStream?.tracks>0',"resize "+width);
@@ -91,12 +94,13 @@ try{
    assert.deepEqual(s.cells.map(c=>[c.key,c.icon]).sort(),f.visible.map(d=>[d.key,d.icon]).sort());
    assert.ok(s.cells.every(c=>c.icon!==null||!c.surface));
  }
- await cmd("Page.enable");await cmd("Runtime.enable");
+ await cmd("Page.enable");await cmd("Runtime.enable");await cmd("Network.enable");await cmd("Network.setCacheDisabled",{cacheDisabled:true});
  const origin=externalOrigin||"http://127.0.0.1:"+server.address().port;
- const query="?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-clock-proof=1&mosaic-route-proof=1";
+ const query="?webgpu-offscreen-ci=1&glass-source-proof=1&mosaic-clock-proof=1&mosaic-route-proof=1"+(externalOrigin&&process.env.GITHUB_SHA?"&release="+encodeURIComponent(process.env.GITHUB_SHA):"");
  async function homeStart(path="/",width=390,height=800){
    await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
    await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+   diagnostics.reset();
    await cmd("Page.navigate",{url:origin+path+query});
    await until('location.href==='+JSON.stringify(origin+path+query)+'&&window.__dashboardWebGPU?.status==="ready"&&window.__dashboardWebGPU?.mosaicStream',"startup "+path);
    assert.equal(await js("window.__dashboardWebGPU.offscreenPixelProof[3]"),255);

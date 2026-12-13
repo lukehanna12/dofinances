@@ -1,10 +1,11 @@
 import {spawn,execFileSync} from "node:child_process";
-import {release as osRelease} from "node:os";
+import {release as osRelease,cpus} from "node:os";
 import {createHash} from "node:crypto";
 import {performance} from "node:perf_hooks";
-import {mkdirSync,writeFileSync,renameSync,readFileSync} from "node:fs";
+import {mkdirSync,writeFileSync,renameSync,readFileSync,existsSync,realpathSync} from "node:fs";
 import {join} from "node:path";
 import {root} from "./suites.mjs";
+import {qualificationKey,reusableEvidence} from "./incremental-evidence.mjs";
 
 export function execute(task){
  return new Promise(resolve=>{
@@ -35,6 +36,7 @@ export function classifyFailure(result){
  const observation=observations.at(-1);
  if(observation){
   if(observation.kind==="transport")return "browser-transport";
+  if(observation.kind==="renderer-failure")return "renderer-failure";
   if(["test-expression","test-observation-error"].includes(observation.kind))return "test-observation-error";
  }
  const functionalAssertion=diagnostic.split("\n").some(line=>/^AssertionError/.test(line)&&!/^AssertionError \[ERR_ASSERTION\]: (?:Chrome DevTools unavailable|Chromium remote-debugging port unavailable:|Chromium failed to expose DevTools|Chrome DevTools did not become ready|No Chrome DevTools port|Chrome remote debugging port unavailable;|Chromium debugging port unavailable:)/.test(line));
@@ -64,11 +66,35 @@ function writeReceipt(receipt){
 // Environment evidence is diagnostic until a complete dependency closure
 // is qualified. A receipt without such a closure is never reusable.
 function environmentEvidence(){
- let browser=null;
- for(const candidate of [process.env.CHROME_BIN,"google-chrome-stable","google-chrome","chromium","chromium-browser"].filter(Boolean)){
-  try{browser=execFileSync(candidate,["--version"],{encoding:"utf8",timeout:5000,stdio:["ignore","pipe","ignore"]}).trim();if(browser)break;}catch{}
+ let browser=null,browserDigest=null,fontsDigest=null,cpu=null;
+ for(const candidate of ["google-chrome-stable","google-chrome","chromium","chromium-browser"]){
+  try{
+   const executable=execFileSync("which",[candidate],{encoding:"utf8",timeout:5000}).trim();
+   browser=execFileSync(executable,["--version"],{encoding:"utf8",timeout:5000,stdio:["ignore","pipe","ignore"]}).trim();
+   const actual=existsSync("/opt/google/chrome/chrome")&&realpathSync(executable).startsWith("/opt/google/chrome/")?"/opt/google/chrome/chrome":realpathSync(executable);
+   const h=createHash("sha256");h.update(readFileSync(actual));
+   for(const name of ["libEGL.so","libGLESv2.so","libvk_swiftshader.so","resources.pak","chrome_100_percent.pak","chrome_200_percent.pak","icudtl.dat"]){
+    const path=join(actual,"..",name);if(existsSync(path))h.update(name).update(readFileSync(path));
+   }
+   browserDigest=h.digest("hex");break;
+  }catch{}
  }
- return {node:process.version,platform:process.platform,arch:process.arch,kernel:osRelease(),browser,runnerImage:process.env.ImageOS||null,runnerImageVersion:process.env.ImageVersion||null};
+ try{
+  const files=[...new Set(execFileSync("fc-list",["-f","%{file}\\n"],{encoding:"utf8",timeout:5000}).trim().split("\n").filter(Boolean))].sort();
+  const h=createHash("sha256");
+  for(const file of files)h.update(file).update(createHash("sha256").update(readFileSync(file)).digest());
+  if(files.length)fontsDigest=h.digest("hex");
+ }catch{}
+ try{
+  const features=readFileSync("/proc/cpuinfo","utf8").split("\n").filter(l=>/^(model name|flags|vendor_id|cpu family|model\s|stepping|microcode)\s*:/.test(l));
+  cpu=createHash("sha256").update(JSON.stringify([cpus().length,[...new Set(features)].sort()])).digest("hex");
+ }catch{}
+ return {node:process.version,platform:process.platform,arch:process.arch,kernel:osRelease(),browser,browserDigest,fontsDigest,cpu,runnerImage:process.env.ImageOS||null,runnerImageVersion:process.env.ImageVersion||null};
+}
+function networkEvidence(stderr){
+ const lines=[...(stderr||"").matchAll(/^CI_NETWORK (.+)$/gm)];
+ if(lines.length!==1)return null;
+ try{const e=JSON.parse(lines[0][1]);return e.localOnly===true&&e.requests>0&&e.external===0&&e.invalid===0?e:null;}catch{return null;}
 }
 function taskEvidence(task){
  if(!task.script)return null;
@@ -79,6 +105,15 @@ export async function runTasks(tasks,{run=execute,sleep=ms=>new Promise(r=>setTi
  if(!tasks.length)throw Error("Empty CI lane");
  const results=[],environment=process.env.CI_RECEIPTS_DIR?environmentEvidence():null;
  for(const task of tasks){
+  let key=null;
+  // A missing or unqualified dependency closure always executes fresh.
+  if(environment)try{key=qualificationKey(task,{root,environment});}catch(e){warn("CI_EVIDENCE_KEY_UNAVAILABLE "+task.id+" "+e.message.slice(0,300));}
+  const provenance={schema:2,runId:process.env.GITHUB_RUN_ID||null,runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT)||null,commit:process.env.GITHUB_SHA||null};
+  const retained=process.env.GITHUB_REF==="refs/heads/main"&&task.stage==="local"?reusableEvidence(task,key,process.env.CI_EVIDENCE_ROOT):null;
+  if(retained){
+   const receipt={...provenance,id:task.id,status:0,attempt:0,seconds:"0.0",kind:"pass",mode:"reused",key,retained,history:[],environment,input:taskEvidence(task)};
+   results.push(receipt);writeReceipt(receipt);log("CI_RECEIPT "+JSON.stringify(receipt));continue;
+  }
   let result={status:1},attempt=0;
   const start=performance.now(),history=[];
   for(;attempt<task.attempts;){
@@ -96,7 +131,7 @@ export async function runTasks(tasks,{run=execute,sleep=ms=>new Promise(r=>setTi
    }
   }
   const seconds=((performance.now()-start)/1000).toFixed(1);
-  const receipt={id:task.id,status:result.status,attempt,seconds,kind:classifyFailure(result),history,commit:process.env.GITHUB_SHA||null,node:process.version,platform:process.platform,arch:process.arch,environment,input:environment?taskEvidence(task):null};
+  const receipt={...provenance,id:task.id,status:result.status,attempt,seconds,kind:classifyFailure(result),mode:"fresh",key,history,network:networkEvidence(result.stderr),node:process.version,platform:process.platform,arch:process.arch,environment,input:environment?taskEvidence(task):null};
   results.push(receipt);writeReceipt(receipt);
   log("CI_RECEIPT "+JSON.stringify(receipt));
   if(result.status!==0)error("::error::"+task.id+" failed after "+attempt+" attempts");

@@ -1,3 +1,4 @@
+import {observeFixtureNetwork} from "./ci/fixture-network.mjs";
 /*
  * Real-browser regression for in-place README Markdown input rules.
  * Uses an isolated localhost fixture, never account credentials or production.
@@ -160,6 +161,7 @@ try{
   await command("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
  };
  await command("Runtime.enable");await command("Page.enable");
+ const finishNetwork=await observeFixtureNetwork(socket,command,"http://127.0.0.1:"+server.address().port);
  await command("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/"});
  await until('window.__rulesReady===true',"module load");
  assert.equal(await reset(),true,"README must be focused");
@@ -350,6 +352,7 @@ try{
  console.log("Docs subtitle, subdued blue controls and desktop/mobile spacing browser checks passed.");
  console.log("Docs canvas computed-color and route-scope browser tests passed.");
  console.log("README live Markdown typing plus undo/redo browser tests passed.");
+ finishNetwork();
 }finally{
  try{socket?.close();}catch{}
  chrome.kill("SIGTERM");

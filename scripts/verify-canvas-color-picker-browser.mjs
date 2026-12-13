@@ -1,3 +1,4 @@
+import {observeFixtureNetwork} from "./ci/fixture-network.mjs";
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {readFileSync,mkdtempSync,existsSync,rmSync} from "node:fs";
@@ -26,7 +27,8 @@ try{
  socket.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);}};
  const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params}));});
  const ev=async expression=>{const r=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
- await send("Page.enable");await send("Runtime.enable");await send("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/"});
+ await send("Page.enable");await send("Runtime.enable");const finishNetwork=await observeFixtureNetwork(socket,send,"http://127.0.0.1:"+server.address().port);
+ await send("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/"});
  for(let i=0;i<100&&!await ev("!!window.controller");i++)await delay(50);assert.ok(await ev("!!window.controller"));
  const p='document.querySelector(".canvas-color-popover")',vis='n=>n&&n.getClientRects().length>0';
  const read=()=>ev(`(()=>{const p=${p},r=p.getBoundingClientRect(),visible=${vis};return {bounds:[r.left,r.top,r.right,r.bottom],buttons:[...p.querySelectorAll(".picker-options button")].filter(visible).map(b=>b.textContent),alpha:visible(p.querySelector('[aria-label="Alpha slider"]')),axis:visible(p.querySelector(".picker-axis")),hex:visible(p.querySelector('[aria-label="Hexadecimal color"]')),drop:visible(p.querySelector('[aria-label="Sample color"]')),copy:visible(p.querySelector('[aria-label="Copy hex color"]'))}})()`);
@@ -89,4 +91,5 @@ try{
  assert.deepEqual(pixels.checker,[[171,205,239,255],[18,52,86,255],[18,52,86,255],[171,205,239,255]]);
  console.log("PASS: decoded production backdrop pixels for all six palette variants");
 
+ finishNetwork();
 }finally{try{socket?.close();}catch{}if(chrome&&chrome.exitCode===null){chrome.kill("SIGTERM");await delay(200);}server.close();try{rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});}catch{}}

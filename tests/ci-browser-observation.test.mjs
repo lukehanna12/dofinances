@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {observeUntil,createCommandTransport,pageEvaluationError} from "../scripts/ci/browser-observation.mjs";
+import {observeUntil,createCommandTransport,pageEvaluationError,observeGPUReadiness} from "../scripts/ci/browser-observation.mjs";
 import {classifyFailure,shouldRetry,runTasks} from "../scripts/ci/runner.mjs";
 
 test("observation records transient failures, waits for a real predicate, never guesses readiness",async()=>{
@@ -63,4 +63,24 @@ test("every attempt has a receipt and recovered infrastructure is visible",async
  });
  assert.equal(receipt.status,0);
  assert.deepEqual(receipt.history.map(a=>[a.attempt,a.status,a.kind]),[[1,1,"chrome-startup"],[2,0,"pass"]]);
+});
+
+test("GPU startup earns a second bounded budget only after a real frame submission",async()=>{
+ const initializing={status:"initializing",expected:"offscreen-ci",frameCount:1,submitted:true,errorCount:0};
+ const ready={...initializing,status:"ready",presentation:"offscreen-ci"};
+ let count=0;
+ const actual=await observeGPUReadiness(()=>++count<5?initializing:ready,"GPU",{attempts:2,completionAttempts:5,pause:async()=>{}});
+ assert.deepEqual(actual,ready);assert.equal(count,5);
+ count=0;
+ await assert.rejects(observeGPUReadiness(()=>{count++;return {...initializing,submitted:false};},"GPU",{attempts:2,completionAttempts:5,pause:async()=>{}}),e=>e.kind==="condition-timeout");
+ assert.equal(count,2);
+ await assert.rejects(observeGPUReadiness(()=>initializing,"GPU",{attempts:2,completionAttempts:2,pause:async()=>{}}),e=>e.kind==="condition-timeout"&&e.message.includes("first-frame completion"));
+});
+test("terminal GPU states and wrong presentation fail immediately, without retry",async()=>{
+ for(const state of [{status:"unavailable"},{status:"ready",presentation:"fallback",expected:"offscreen-ci"}]){
+  let calls=0;
+  await assert.rejects(observeGPUReadiness(()=>{calls++;return state;},"GPU",{attempts:20,pause:async()=>{}}),e=>e.kind==="renderer-failure");
+  assert.equal(calls,1);
+ }
+ assert.equal(shouldRetry({retry:"gpu-startup"},{status:1,stderr:'CI_OBSERVATION {"kind":"renderer-failure","label":"Detail artwork GPU /themes"}'}),false);
 });

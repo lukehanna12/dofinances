@@ -1,3 +1,4 @@
+import {observeFixtureNetwork} from "./ci/fixture-network.mjs";
 /*
  * Actual browser geometry regression for the Dashboard Home composition.
  * Uses the production CSS and a public structural fixture (no login data).
@@ -77,6 +78,7 @@ try{
  // Prevent the intentional 0.85-to-1 entrance scale from contaminating
  // settled tile geometry; reduced-motion uses the production CSS fallback.
  await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+ const finishNetwork=await observeFixtureNetwork(socket,send,"http://127.0.0.1:"+server.address().port);
  await send("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/"});
  let ready=false;
  for(let i=0;i<120;i++){
@@ -120,6 +122,7 @@ try{
   assert.ok(g.scrollWidth<=width+1,"Grid must crop instead of page scrolling: "+JSON.stringify(g));
   process.stdout.write("Dashboard verified at "+width+"x"+height+"\n");
  }
+ finishNetwork();
 }finally{
  try{socket?.close();}catch{}
  if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){
