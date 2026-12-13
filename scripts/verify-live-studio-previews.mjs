@@ -1037,9 +1037,13 @@ try{
         assert.equal(reached.size,total,"Every "+key+" row is reachable without scrolling at "+width+"×"+height);
       }
     }
-    await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(150);
-    await evalJS('if(document.getElementById("studio-mosaic-drawer").dataset.open==="true")document.querySelector(".canvas-inspector-collapse").click()');await pause(280);
+    await cmd("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await until('innerWidth===390&&innerHeight===844&&!document.getElementById("studio-mosaic-drawer").hasAttribute("data-inspector-animating")',"Touch viewport ready");
+    await evalJS('if(document.getElementById("studio-mosaic-drawer").dataset.open==="true")document.querySelector(".canvas-inspector-collapse").click()');
+    // Do not begin a gesture during the asynchronous inspector presentation.
+    await until('(()=>{const d=document.getElementById("studio-mosaic-drawer");return d.dataset.open==="false"&&!d.hasAttribute("data-inspector-animating")&&d.getAnimations().every(a=>a.playState!=="running")})()',"Touch inspector collapse settled");
     await cmd("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+    await until('(()=>{const v=document.getElementById("canvas-viewport"),r=v.getBoundingClientRect(),b=document.querySelector("[data-canvas-specimen]").getBoundingClientRect();return !v.inert&&document.body.dataset.canvasTarget==="specimen"&&r.width>0&&r.height>0&&Math.abs(b.x+b.width/2-r.x-r.width/2)<1&&Math.abs(b.y+b.height/2-r.y-r.height/2)<1&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===v})()',"Touch stage and hit target settled");
     const ct=await evalJS(camera);
     await touch("touchStart",ct.x,ct.y);await touch("touchMove",ct.x+35,ct.y+28);await touch("touchEnd",0,0);
     await until('Number(document.getElementById("canvas-viewport").dataset.panX)>25',"touch pan");
@@ -2141,8 +2145,13 @@ try{
   console.log("PASS: original shared Themes body and glass are unchanged by FrameCN project styling");
   assert.equal(await evalJS('!!document.querySelector(".theme-workbench,[data-theme-selection],link[href*=studio-themes]")'),false);
   console.log("PASS: Themes restored to the shared Project Template presentation");
-  await evalJS('document.querySelector(".project-detail-nav-button:nth-of-type(2)").click()');
+  // Section navigation is enabled only after its history entry and the
+  // retained scrollport have been initialized. Sidebar collapse also changes
+  // the presented geometry, so wait for it before dispatching the click.
+  await until('(()=>{const r=document.querySelector("[data-project-detail=themes]"),s=document.getElementById("public-route-content"),e=history.state?.dofinancesSectionScroll;return !!r&&!!s&&document.body.dataset.studioNavPhase==="closed"&&e?.path===location.pathname+location.search&&e.hash===location.hash&&typeof e.id==="string"&&(s.dataset.projectScrollSync!=="true"||Math.abs((parseFloat(r.style.getPropertyValue("--project-presented-scroll"))||0)-s.scrollTop)<=2)})()',"Themes section history and presentation ready");
+  await evalJS('document.querySelector("[data-project-detail=themes] .project-detail-nav-button[aria-controls=project-section-features]").click()');
   await until('location.pathname==="/themes"&&location.hash==="#features"',"Themes section navigation");
+  await until('document.querySelector("[data-project-detail=themes] .project-detail-nav-button[aria-controls=project-section-features]").getAttribute("aria-current")==="location"',"Themes Features rail selection");
   await until('document.body.dataset.studioNavPhase==="closed"',"themes sidebar closed before back");
   await evalJS('document.querySelector("[data-project-detail-back]").click()');
   await until('location.pathname==="/themes"&&document.getElementById("studio-preview-sidebar").dataset.open==="true"&&document.querySelector(document.body.hasAttribute("data-studio-template-docked")?"[data-studio-template-dock-back]":"[data-project-detail-back]").dataset.lp26NotificationClose==="dismissed"',"themes library close opens sidebar");
