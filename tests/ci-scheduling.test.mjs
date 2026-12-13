@@ -83,8 +83,8 @@ test("failures remain failures, later tests run, retries never repeat successful
  for(const stderr of ["AssertionError: incorrect optics","Error: Timeout verifying Detail artwork GPU source /projects/bootscript","Error: Timeout verifying Fixed artwork GPU coordinate map /projects/bootscript"])assert.equal(shouldRetry(detail,{status:1,stderr}),false);
 });
 test("both production deployments require all pre-deploy gates and all live checks require both deployments",()=>{
- assert.equal((workflow.match(/needs: \[build, local-browser, built-browser\]/g)||[]).length,2);
- assert.match(workflow,/built-browser:[\s\S]*?needs: build[\s\S]*?surface: \[login, template\]/);
+ assert.equal((workflow.match(/needs: \[build, local-browser, built-browser, prepare-apex\]/g)||[]).length,2);
+ assert.match(workflow,/built-browser:[\s\S]*?needs: build[\s\S]*?surface: \[login, template-gpu, template-cpu, studio-stream\]/);
  assert.equal((workflow.match(/needs: \[deploy, deploy-host-router\]/g)||[]).length,2);
  assert.equal((workflow.match(/vars\.DEPLOY_ENABLED == 'true'/g)||[]).length,4);
  assert.doesNotMatch(workflow,/continue-on-error:\s*true/);
@@ -97,6 +97,12 @@ test("both production deployments require all pre-deploy gates and all live chec
  assert.match(workflow,/fail-fast: false/);
  assert.ok(workflow.indexOf("name: dofinances-dist")<workflow.indexOf("run: bash scripts/ci/steps/package-studio.sh"));
  assert.match(workflow,/name: dofinances-studio-pages[\s\S]*?name: dofinances-studio-pages[\s\S]*?sha256sum -c dist\.tar\.sha256/);
+ assert.match(workflow,/prepare-apex:[\s\S]*?APEX_LP26_AUTHORIZED_RELEASE: '1'[\s\S]*?name: dofinances-apex-sites/);
+ assert.match(workflow,/deploy-host-router:[\s\S]*?name: dofinances-apex-sites[\s\S]*?sha256sum -c sites\.tar\.sha256[\s\S]*?Publish Git-managed Worker/);
+ for(const shard of ["gpu","cpu","stream"])assert.ok(workflow.includes("verify-template-header.sh "+shard));
+ assert.equal((workflow.match(/release-evidence\.mjs live/g)||[]).length,4);
+ assert.doesNotMatch(workflow,/ubuntu-latest|node-version: ['"]?22['"]?\s*\n/);
+
 });
 
 test("Mosaic GPU coverage is independently scheduled without removing any device or route case",()=>{
