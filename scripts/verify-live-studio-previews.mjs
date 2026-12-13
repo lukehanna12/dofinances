@@ -2236,7 +2236,11 @@ try{
   await cmd("Page.navigate",{url:origin+"/project-template?"+gpuQuery+"release="+(process.env.GITHUB_SHA||Date.now())+"#features"});
   await until('location.pathname==="/project-template"&&document.querySelector("[data-project-detail=project-template]")&&location.hash==="#features"',"Direct Studio template URL");
   await waitGPU("Direct template GPU attachment");
-  await evalJS('document.getElementById("public-route-content").scrollTop=0');
+  // Cold hash restoration is scheduled on an animation frame after mounting.
+  // Do not race that restoration with our explicit return to the hero.
+  // Confirm the real deep-link scroll and its presented section first.
+  await until('(()=>{const s=document.getElementById("public-route-content"),r=document.querySelector(".public-project-detail"),e=history.state?.dofinancesSectionScroll,b=r?.querySelector(".project-detail-nav-button[aria-current=location]");return !!s&&!!r&&e?.path===location.pathname+location.search&&e.hash==="#features"&&location.hash==="#features"&&s.scrollTop>0&&Math.abs(e.top-s.scrollTop)<=2&&b?.getAttribute("aria-controls")==="project-section-features"&&(s.dataset.projectScrollSync!=="true"||Math.abs((parseFloat(r.style.getPropertyValue("--project-presented-scroll"))||0)-s.scrollTop)<=2)})()',"Direct template feature section restored and presented",600);
+  await evalJS('document.getElementById("public-route-content").scrollTo({top:0,behavior:"instant"})');
   await until('document.getElementById("public-route-content").scrollTop<1',"Template hero visible after deep-link check");
   try{await until('window.__dashboardWebGPU?.themesLP26?.detailSource?.ready===true&&window.__dashboardWebGPU?.resizePending!==true',"Template source ready",600);}
    catch(error){console.error("Template direct-source diagnostic",await evalJS('(()=>({route:location.pathname,scroll:document.getElementById("public-route-content")?.scrollTop,hero:document.querySelector(".project-detail-hero")?.getBoundingClientRect().toJSON(),source:window.__dashboardWebGPU?.themesLP26?.detailSource,errors:window.__dashboardWebGPU?.errors,frames:window.__dashboardWebGPU?.studioRouteGpuFramesInFlight}))()'));throw error;}
