@@ -5,7 +5,7 @@ import {existsSync,readFileSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {detailCases} from "./ci/detail-cases.mjs";
-import {createCommandTransport,observeUntil,pageEvaluationError} from "./ci/browser-observation.mjs";
+import {createCommandTransport,observeUntil,pageEvaluationError,observeGPUReadiness} from "./ci/browser-observation.mjs";
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let binary=null;
@@ -67,7 +67,10 @@ try{
   const offscreen=process.env.DOFINANCES_SMOKE_GPU_MODE==="offscreen";
   const gpuQuery=offscreen?"webgpu-offscreen-ci=1&glass-source-proof=1&":"";
   const waitGPU=async(label,attempts=130)=>{
-    try{await until('window.__dashboardWebGPU?.status==="ready"&&document.getElementById("cta6-mosaic")?.dataset.gpuPresentation==='+JSON.stringify(offscreen?"offscreen-ci":"visible-canvas"),label,attempts);}catch(error){console.error("GPU startup diagnostic",await evalJS('(()=>({url:location.href,root:document.getElementById("cta6-mosaic")?.dataset,audit:window.__dashboardWebGPU,route:window.__dofPublicRouter?.state}))()'));throw error;}
+    const expected=offscreen?"offscreen-ci":"visible-canvas";
+    const state='(()=>{const a=window.__dashboardWebGPU,t=a?.startupTimings;return {status:a?.status,presentation:document.getElementById("cta6-mosaic")?.dataset.gpuPresentation,expected:'+JSON.stringify(expected)+',submitted:Number.isFinite(t?.["submit-first-gpu-frame"])&&Number.isFinite(t?.["wait-first-gpu-frame"]),frameCount:a?.frameCount||0,errorCount:a?.errors?.length||0}})()';
+    try{await observeGPUReadiness(()=>evalJS(state),label,{attempts,onFailure:evidence=>console.error("CI_OBSERVATION "+JSON.stringify(evidence))});}
+    catch(error){try{console.error("GPU startup diagnostic",await evalJS('(()=>({url:location.href,root:document.getElementById("cta6-mosaic")?.dataset,audit:window.__dashboardWebGPU,route:window.__dofPublicRouter?.state}))()'));}catch(diagnostic){console.error("GPU diagnostic unavailable",diagnostic.message);}throw error;}
     if(offscreen)assert.equal(await evalJS("window.__dashboardWebGPU.offscreenPixelProof[3]"),255,"Actual WebGPU attachment readback");
     else assert.equal(await evalJS('document.getElementById("cta6-mosaic").dataset.glassStartup'),"ready");
   };
