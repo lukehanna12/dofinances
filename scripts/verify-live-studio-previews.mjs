@@ -408,6 +408,21 @@ try{
       await until('(async()=>{const r=await '+host+'.__controlProof();return r.tracking&&r.value>.6&&r.pose.thumbMaterial===1})()',"Real slider drag",360);
       r=await exact("slider dragged, 1x");
     }finally{await mouse("mouseReleased",r.thumb[0],r.thumb[1],"left",0);}
+    // The UIKit lens is an explicit motion profile, not a qualified optical
+    // parity assertion. Test the real pointer-driven lift and travel.
+    await choice("segmented","glass-segmented");
+    const lensRest=await proof(false);
+    assert.equal(lensRest.segmentLensProfile,"uikit-motion-preview");
+    assert.equal(lensRest.selected,0);assert.equal(lensRest.lensPose.height,40);
+    const lensStart=lensRest.thumb,lensEnd=[lensRest.rect[0]+lensRest.rect[2]*5/6,lensRest.rect[1]+lensRest.rect[3]/2];
+    await mouse("mouseMoved",...lensStart);await mouse("mousePressed",...lensStart,"left",1);
+    try{
+      await until('(async()=>{const p=await '+host+'.__controlProof();return p.tracking&&p.selected===0&&p.lensPose.height===56&&p.lensPose.progress===1})()',"UIKit lens lifts before dragging",360);
+      await mouse("mouseMoved",...lensEnd,"left",1);
+      await until('(async()=>{const p=await '+host+'.__controlProof();return p.tracking&&p.selected===0&&p.lensPose.center>'+JSON.stringify(lensRest.lensPose.center+ lensRest.rect[2]/2)+'})()',"UIKit lens travels while original selection remains committed",360);
+    }finally{await mouse("mouseReleased",...lensEnd,"left",0);}
+    await until('(async()=>{const p=await '+host+'.__controlProof();return !p.tracking&&p.selected===2&&p.lensPose.height===40&&p.lensPose.progress===0})()',"UIKit lens settles at third segment",360);
+    assert.equal(await evalJS(host+'.dataset.value'),"2");
     await choice("toggle");
     r=await exact("ordinary toggle resting, 1x");
     const hold=async label=>{
@@ -422,14 +437,18 @@ try{
     await cmd("Emulation.setDeviceMetricsOverride",{width:960,height:720,deviceScaleFactor:2,mobile:false});
     await until("devicePixelRatio===2","Retina viewport");
     await choice("toggle","glass-toggle");
-    await evalJS('document.querySelector("[data-control-setting=scheme][data-control-setting-value=light]").click()');
+    await evalJS('document.querySelector("#canvas-material-toggles [data-glass-choice=scheme][data-glass-value=light]").click()');
     await until(host+'.dataset.scheme==="light"&&'+host+'.dataset.status==="ready"',"Light control scheme",360);
     r=await exact("glass toggle light, 2x");assert.equal(r.pixelRatio,2);
     await hold("glass toggle light held, 2x");
-    await evalJS('document.querySelector("[data-control-setting=windowActive][data-control-setting-value=false]").click()');
+    await evalJS('document.querySelector("#canvas-material-toggles [data-glass-choice=active][data-glass-value=false]").click()');
     await until(host+'.dataset.windowActive==="false"&&'+host+'.dataset.status==="ready"',"Inactive control activity",360);
     r=await exact("glass toggle light inactive, 2x");assert.equal(r.windowActive,false);
-    assert.equal(await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)'),specimen,"Controls settings do not change specimen");
+    await until('document.querySelector("[data-canvas-specimen]").dataset.canvasGlassScheme==="light"&&document.querySelector("[data-canvas-specimen]").dataset.canvasGlassActivity==="inactive"',"Shared state reaches the specimen");
+    const sharedSpecimen=JSON.parse(await evalJS('JSON.stringify(document.querySelector("[data-canvas-specimen]").__studioMosaic)')),originalSpecimen=JSON.parse(specimen);
+    assert.deepEqual(sharedSpecimen.glass,{...originalSpecimen.glass,scheme:"light",active:false});
+    assert.ok(await evalJS('!document.querySelector(".canvas-native-control-settings")&&document.querySelectorAll("#canvas-material-toggles [data-glass-choice]").length===4'),"Only shared appearance and activity panels");
+
     const previous=r.sourceRevision;
     assert.ok(await evalJS('(()=>{const h='+host+';document.querySelector("#mosaic-canvas-study [data-backdrop=bands]").click();document.querySelector("#mosaic-canvas-study [data-backdrop=gradient]").click();return h.dataset.status==="loading"&&h.querySelector(".canvas-control-preview-content").style.visibility==="hidden"})()'),"New source immediately hides stale control");
     await until(host+'.dataset.status==="ready"&&'+host+'.dataset.sourceRevision!=='+JSON.stringify(previous)+'&&'+host+'.dataset.sourceRevision==='+receipt+'?.revision&&document.body.dataset.canvasBackdrop==="gradient"',"Latest backdrop commits",360);
@@ -1073,6 +1092,7 @@ try{
       await evalJS('(()=>{const h='+preview+',n=h.querySelector("button,[role=button],[role=switch],[role=slider],[role=tab]")||h.querySelector("[data-lp26-control]");n.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}))})()');
       await pause(180);
       assert.ok(await evalJS('!document.getElementById("studio-tooltip").hasAttribute("data-visible")&&![...'+preview+'.querySelectorAll("[aria-describedby]")].some(n=>n.getAttribute("aria-describedby").split(/\\s+/).includes("studio-tooltip"))'),"No tooltip on rendered control "+id);
+      if(id==="glass-segmented")assert.ok(await evalJS('!!'+preview+'.querySelector("[data-lp26-profile=uikit-motion-preview]")'),"Glass variant mounts the UIKit motion profile");
       if(id==="toggle"){
         await evalJS(preview+'.querySelector("[role=switch]").click()');
         await until(preview+'.querySelector("[role=switch]").getAttribute("aria-checked")==="false"',"Native toggle interaction");

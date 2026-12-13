@@ -27,10 +27,12 @@ export function controlCategory(id){const normalized=normalizeControl(id);return
 export function selectControlCategory(current,id){const c=CONTROL_CATEGORIES.find(c=>c.id===id);return c?controlCategory(current)===c?normalizeControl(current):c.variants[0][0]:normalizeControl(current);}
 export function selectControlVariant(current,id){return controlCategory(current).variants.some(([v])=>v===id)?id:normalizeControl(current);}
 export function normalizeControlSettings(settings){return {scheme:settings?.scheme==="light"?"light":"dark",windowActive:settings?.windowActive!==false};}
+export function controlSettingsFromGlass(glass){return normalizeControlSettings({scheme:glass?.scheme,windowActive:glass?.active});}
 export function controlConfig(id,stageWidth=240,settings){
  const c=CONTROL_CHOICES.find(c=>c.id===normalizeControl(id)),config={kind:c.kind,ariaLabel:c.label,scheme:normalizeControlSettings(settings).scheme,layout:{windowActive:normalizeControlSettings(settings).windowActive},style:c.style??"regular",controlSize:"regular"};
  if(c.kind==="button")config.label="Button";
  if(c.kind.includes("segmented"))Object.assign(config,{items:["One","Two","Three"],selected:0});
+ if(c.kind==="glass-segmented"){const width=Math.max(120,Math.min(300,Math.floor(stageWidth-24)));Object.assign(config,{segmentLensProfile:"uikit-motion-preview",size:[width,48]});}
  if(c.kind==="slider")Object.assign(config,{sliderWidth:Math.max(100,Math.min(240,Math.floor(stageWidth-24))),value:.5});
  if(c.kind.includes("toggle"))config.value=true;
  if(c.kind==="dropdown")Object.assign(config,{items:["First","Second","Third"],selected:0});
@@ -118,6 +120,7 @@ export function mountControlPreview({surface,source,signal}){
     if(config.scheme!==configured.scheme)patch.scheme=config.scheme;
     if(config.layout.windowActive!==configured.layout.windowActive)patch.layout=config.layout;
     if(config.kind==="slider"&&config.sliderWidth!==configured.sliderWidth)patch.sliderWidth=config.sliderWidth;
+    if(config.segmentLensProfile&&config.size[0]!==configured.size[0])patch.size=config.size;
     if(Object.keys(patch).length){pending();mounted.update(patch);configured=config;}
    }
    const view=mounted;await view.whenIdle();
@@ -153,7 +156,7 @@ export function mountControlPreview({surface,source,signal}){
    const result={id,scheme:state.scheme,windowActive:l.windowActive,phase:state.phase,value:state.value,pressed:state.pressed,tracking:state.tracking,
     thumb:thumb?[box.left+thumb[0]+thumb[2]/2,box.top+thumb[1]+thumb[3]/2]:null,
     rect:[box.left,box.top,box.width,box.height],sourceRevision:receipt.revision,sourceSize:[original.width,original.height],sourceOrigin:[...original.origin],sourceStep:[...original.step],pixelRatio:plan.pixelRatio,
-    profiles:l.glass.map(g=>g.profile),pose:l.pose};
+    profiles:l.glass.map(g=>g.profile),pose:l.pose,segmentLensProfile:view.element.dataset.lp26Profile??null,selected:state.selected,lensPose:view.lensPose??null};
    if(sourceProbe){
     const audit=window.__dashboardWebGPU,lattice=audit.outputLattice,scale=audit.sourceLattice?.density??lattice.dpr;
     const w=lattice.sourceWidth,h=lattice.sourceHeight,top=audit.sceneTopCSS,cssHeight=audit.sceneCSSHeight;

@@ -360,7 +360,7 @@ test("Inspector reset resets all owned settings without changing other views",as
  resetInspectorModel(m,"text");assert.deepEqual(m.shape,d.shape);assert.equal(m.fields.font,d.fields.font);assert.equal(m.fields.text,"Keep this");assert.equal(m.fields.scale,2);
  resetInspectorModel(m,"tint");assert.equal(m.glass.style,d.glass.style);assert.equal(m.fields.scale,2);assert.equal(m.fields.grid,3);assert.equal(m.tint.hex,"#ff0000");
  resetInspectorModel(m,"tint",{includeTint:true});assert.deepEqual(m.tint,d.tint);
- m.control="other";resetInspectorModel(m,"controls");assert.equal(m.control,d.control);
+ m.control="other";m.glass.scheme="light";m.glass.active=false;resetInspectorModel(m,"controls");assert.equal(m.control,d.control);assert.equal(m.glass.scheme,"light");assert.equal(m.glass.active,false);assert.ok(!Object.hasOwn(m,"controlSettings"));
 });
 
 test("Canvas scale uses a stronger physical detent with drag hysteresis",async()=>{

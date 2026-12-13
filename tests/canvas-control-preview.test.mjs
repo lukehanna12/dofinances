@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CONTROL_CHOICES,CONTROL_CATEGORIES,normalizeControl,controlCategory,selectControlCategory,selectControlVariant,controlConfig,sourceGeometry,normalizeControlSettings,controlSourceSupported,decodeControlBackdrop} from "../studio/previews/canvas-control-preview.js";
+import {CONTROL_CHOICES,CONTROL_CATEGORIES,normalizeControl,controlCategory,selectControlCategory,selectControlVariant,controlConfig,sourceGeometry,normalizeControlSettings,controlSettingsFromGlass,controlSourceSupported,decodeControlBackdrop} from "../studio/previews/canvas-control-preview.js";
 test("native control gallery covers package control kinds, including all three button appearances",()=>{
  assert.deepEqual([...new Set(CONTROL_CHOICES.map(c=>c.kind))],["button","segmented","glass-segmented","toolbar-segmented","slider","dropdown","toggle","glass-toggle","command-menu"]);
  assert.equal(new Set(CONTROL_CHOICES.map(c=>c.id)).size,11);
@@ -8,6 +8,10 @@ test("native control gallery covers package control kinds, including all three b
  assert.deepEqual(["button","clear-button","prominent-button"].map(id=>controlConfig(id).style),["regular","clear","prominent"]);
  for(const c of CONTROL_CHOICES){const config=controlConfig(c.id,400);assert.equal(config.kind,c.kind);assert.equal(config.scheme,"dark");assert.ok(c.icon.includes("<"));assert.equal(config.ariaLabel,c.label);}
  assert.equal(controlConfig("slider",150).sliderWidth,126);
+ assert.equal(controlConfig("glass-segmented",400).segmentLensProfile,"uikit-motion-preview");
+ assert.deepEqual(controlConfig("glass-segmented",400).size,[300,48]);
+ assert.deepEqual(controlConfig("glass-segmented",200).size,[176,48]);
+ for(const id of ["segmented","toolbar-segmented"])assert.equal(controlConfig(id).segmentLensProfile,undefined);
  assert.deepEqual(sourceGeometry(100,50,100,100,"cover"),{origin:[-49,1],step:[2,2]});
  assert.deepEqual(sourceGeometry(100,50,100,100,"fill"),{origin:[.5,1],step:[1,2]});
 });
@@ -28,7 +32,8 @@ test("six inspector categories partition all eleven native control variants with
  assert.equal(controlCategory("invalid").id,"button");
 });
 
-test("independent Controls settings are admitted by package layout without specimen overrides",()=>{
+test("shared Canvas appearance and activity are admitted by package layout",()=>{
+ assert.deepEqual(controlSettingsFromGlass({style:"clock",scheme:"light",active:false}),{scheme:"light",windowActive:false});
  assert.deepEqual(normalizeControlSettings(),{scheme:"dark",windowActive:true});
  assert.deepEqual(normalizeControlSettings({scheme:"invalid",windowActive:0}),{scheme:"dark",windowActive:true});
  for(const c of CONTROL_CHOICES){

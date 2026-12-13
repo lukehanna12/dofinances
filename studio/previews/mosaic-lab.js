@@ -4,7 +4,7 @@ import {resolvedState,interpolateState} from "./mosaic-states.js";
 import {MATERIAL_DEFAULTS,MATERIAL_CURVES,materialCurve} from "./mosaic-shader-tools.js";
 import {mountCanvasControls,mountColorPopover,inspectorPresentation,bindCanvasRanges,iconButton,GRID_COUNTS,FONT_FAMILIES,TYPOGRAPHY_GLYPH,CANVAS_ICON_STROKE} from "./canvas-controls.js";
 import {mountCanvasStudy} from "./mosaic-canvas-study.js";
-import {CONTROL_CATEGORIES,normalizeControl,normalizeControlSettings,controlCategory,selectControlCategory,selectControlVariant} from "./canvas-control-preview.js";
+import {CONTROL_CATEGORIES,normalizeControl,controlSettingsFromGlass,controlCategory,selectControlCategory,selectControlVariant} from "./canvas-control-preview.js";
 import {CANVAS_STYLES,CANVAS_SHAPE_CATEGORIES,CANVAS_SHAPE_VARIANTS,canvasShapeCategory,changeCanvasShapeVariant,defaultCanvasShape,normalizeCanvasShape,canvasShapeSize,canvasShapePath,isCapturedCapsule} from "./canvas-shapes.js";
 export const CANVAS_MATERIAL_KEY="dofinances.studio.canvas.material.v2";
 export const DEFAULT_TEXT=Object.freeze({text:"LP 26",size:96,font:"system-ui",weight:"700",scale:1,stretchX:1,stretchY:1,rotation:0,gain:1,bold:false,italic:false,underline:false,grid:1});
@@ -24,7 +24,7 @@ export function canvasGlassTag(value){
  const base={clear:3,regular:7,widget:11,dock:15,notification:19,window:23}[style];
  return base+(active?2:0)+(scheme==="light"?1:0);
 }
-export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},shape:defaultCanvasShape(),control:normalizeControl(),controlSettings:normalizeControlSettings(),fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
+export const freshSpecimen=()=>({glass:{...DEFAULT_GLASS},shape:defaultCanvasShape(),control:normalizeControl(),fields:{...DEFAULT_TEXT},tint:{enabled:false,hex:"#ffffff",alpha:1,dual:false,second:"#61758c",angle:0,strength:1,depth:.5},material:{...MATERIAL_DEFAULTS,...Object.fromEntries(MATERIAL_CURVES.map(k=>[k,[1,1,1,1,1]]))}});
 // Reset only the state owned by the selected inspector, including hidden pages.
 export function resetInspectorModel(model,section,{includeTint=false}={}){
  const defaults=freshSpecimen();
@@ -40,11 +40,11 @@ export function resetInspectorModel(model,section,{includeTint=false}={}){
   case "optics":
    model.material=defaults.material;model.fields.gain=defaults.fields.gain;
    break;
-  case "controls":model.control=defaults.control;model.controlSettings=defaults.controlSettings;break;
+  case "controls":model.control=defaults.control;break;
  }
  return model;
 }
-export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={glass:normalizeCanvasGlass(v.glass),shape:normalizeCanvasShape(v.shape,normalizeCanvasGlass(v.glass).style),control:normalizeControl(v.control),controlSettings:normalizeControlSettings(v.controlSettings),fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
+export function readSpecimen(){const d=freshSpecimen();let v={};try{v=JSON.parse(localStorage.getItem(CANVAS_MATERIAL_KEY)||"{}")||{};}catch{}const m={glass:normalizeCanvasGlass(v.glass),shape:normalizeCanvasShape(v.shape,normalizeCanvasGlass(v.glass).style),control:normalizeControl(v.control),fields:{...d.fields,...v.fields},tint:{...d.tint,...v.tint},material:{...d.material,...v.material}};
  const numeric=(n,min,max,fallback)=>Number.isFinite(Number(n))&&n!==null&&n!==""?Math.max(min,Math.min(max,Number(n))):fallback;
  m.fields.text=typeof m.fields.text==="string"?m.fields.text.slice(0,160):d.fields.text;
  m.fields.font=FONT_FAMILIES.includes(m.fields.font)?m.fields.font:d.fields.font;
@@ -337,7 +337,7 @@ export function mountCanvasLab(){
  const rail=el("nav",{id:"canvas-tool-rail",ariaLabel:"Canvas tools"});
  if(!popped){rail.append(tabs);document.body.append(rail);}
  let current="text",railSelected=true,backdropReturn=null;
- function updateControlMode(){window.dispatchEvent(new CustomEvent("dofinances:canvas-control-mode",{detail:current==="controls"?{id:model.control,settings:{...model.controlSettings}}:null}));}
+ function updateControlMode(){window.dispatchEvent(new CustomEvent("dofinances:canvas-control-mode",{detail:current==="controls"?{id:model.control,settings:controlSettingsFromGlass(model.glass)}:null}));}
  function syncNav(){for(const g of groups)g.button.setAttribute("aria-pressed",String(g.key===current&&railSelected));}
  function showPages(){
   drawer.dataset.section=current;
@@ -345,7 +345,7 @@ export function mountCanvasLab(){
   panel.setAttribute("aria-label",groups.find(g=>g.key===current)?.title||"Material settings");
   inspectorReset.disabled=["coe","shine"].includes(current);
   for(const g of groups)g.page.hidden=g.key!==current;
-  paginate();syncNav();updateControlMode();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
+  syncMaterialButtons();paginate();syncNav();updateControlMode();window.dispatchEvent(new Event("dofinances:canvas-panel-moved"));
  }
  function activate(key,open=true){
   if(current!==key){
@@ -481,16 +481,17 @@ export function mountCanvasLab(){
  for(let i=0;i<materialChoices.length;i+=4)materialRows.append(el("div",{className:"canvas-choice-row canvas-material-row"},...materialChoices.slice(i,i+4)));
  glassPanel.append(el("span",{className:"canvas-choice-heading",textContent:"Material"}),materialRows);
  const toggleRow=el("div",{id:"canvas-material-toggles",role:"group",ariaLabel:"Material state"});
- if(!popped)for(const [label,key,options] of [["Appearance","scheme",[["Dark","dark","dark"],["Light","light","light"]]],["Activity","active",[["Active",true,"active"],["Inactive",false,"inactive"]]]]){
+ for(const [label,key,options] of [["Appearance","scheme",[["Dark","dark","dark"],["Light","light","light"]]],["Activity","active",[["Active",true,"active"],["Inactive",false,"inactive"]]]]){
   const segments=el("div",{className:"canvas-glass-segments canvas-grid-segments",role:"group",ariaLabel:label,ariaOrientation:"vertical"});
   for(const [name,value,icon] of options){
    const b=choice(name,glyphs[icon],false);b.dataset.glassChoice=key;b.dataset.glassValue=String(value);
-   b.onclick=()=>{model.glass[key]=value;sync();commit();};glassButtons.push({b,key,value});segments.append(b);
+   b.onclick=()=>{model.glass[key]=value;sync();updateControlMode();commit();};glassButtons.push({b,key,value});segments.append(b);
   }
   toggleRow.append(segments);
  }
  glass.append(glassPanel);
- painters.push(()=>{for(const {b,key,value} of glassButtons){b.setAttribute("aria-pressed",String(model.glass[key]===value));b.disabled=key!=="style"&&model.glass.style==="clock";}});
+ function syncMaterialButtons(){for(const {b,key,value} of glassButtons){b.setAttribute("aria-pressed",String(model.glass[key]===value));b.disabled=key!=="style"&&model.glass.style==="clock"&&current!=="controls";}}
+ painters.push(syncMaterialButtons);
  const text=group("text","Shape");
  const shapeRows=el("div",{className:"canvas-choice-rows",role:"group",ariaLabel:"Shape"});
  const shapeButtons=CANVAS_SHAPE_CATEGORIES.map(([kind,label])=>{
@@ -577,22 +578,7 @@ export function mountCanvasLab(){
  const controlDivider=el("hr",{className:"canvas-shape-divider canvas-control-divider"});
  const controlVariants=el("div",{id:"canvas-control-specific",role:"group",ariaLabel:"Control variant"});
  controls.append(controlRows,controlDivider,controlVariants);
- const controlState=el("div",{className:"canvas-native-control-settings"});
- const stateButtons=[];
- for(const [label,key,choices] of [["Appearance","scheme",[["Dark","dark"],["Light","light"]]],["Activity","windowActive",[["Active",true],["Inactive",false]]]]){
-  const group=el("div",{className:"canvas-native-control-state",role:"group",ariaLabel:"Control "+label.toLowerCase()});
-  group.append(el("span",{className:"canvas-choice-heading",textContent:label}));
-  const row=el("div",{className:"canvas-native-control-state-options"});
-  for(const [name,value] of choices){
-   const b=el("button",{type:"button",textContent:name,ariaLabel:"Control "+name});
-   b.dataset.controlSetting=key;b.dataset.controlSettingValue=String(value);
-   b.onclick=()=>{if(model.controlSettings[key]===value)return;model.controlSettings[key]=value;sync();updateControlMode();deferPersistence();};
-   stateButtons.push({b,key,value});row.append(b);
-  }
-  group.append(row);controlState.append(group);
- }
- controls.append(controlState);
- painters.push(()=>{for(const {b,key,value} of stateButtons)b.setAttribute("aria-pressed",String(model.controlSettings[key]===value));});
+ if(popped)controls.append(toggleRow);
  let variantControlCategory=null;
  painters.push(()=>{
   const category=controlCategory(model.control);

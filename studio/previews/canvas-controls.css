@@ -1021,12 +1021,6 @@ body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row .canvas-choi
 #canvas-native-control-preview[hidden]{display:none!important}
 .canvas-control-preview-notice{max-width:min(280px,70vw);padding:10px 12px;border:1px solid #3f3f46;border-radius:8px;background:#18181b;color:#fafafa;font:12px/1.4 system-ui,sans-serif;text-align:center}
 .canvas-control-preview-notice[hidden]{display:none!important}
-.canvas-native-control-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #27272a}
-.canvas-native-control-state{min-width:0;display:grid;gap:5px}
-.canvas-native-control-state-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
-.canvas-native-control-state-options button{min-width:0;padding:5px 3px;border:1px solid #27272a;border-radius:5px;background:#18181b;color:#a1a1aa;font:500 11px/1.3 system-ui,sans-serif;cursor:pointer}
-.canvas-native-control-state-options button[aria-pressed="true"]{background:#27272a;color:#fafafa;border-color:#52525b}
-.canvas-native-control-state-options button:focus-visible{outline:2px solid #a1a1aa;outline-offset:2px}
 
 body.public-home[data-studio-canvas=true][data-canvas-target=control] .dashboard-home .cta6-bottom-action>[data-canvas-specimen]{display:none!important}
 body[data-canvas-target=control] #canvas-viewport{pointer-events:none}
@@ -1371,3 +1365,6 @@ body[data-studio-canvas=true] #studio-mosaic-lab #canvas-control-specific button
 body[data-studio-canvas=true] #studio-mosaic-lab :is(#canvas-control-specific,.canvas-control-divider)[hidden]{display:none!important}
 @media(pointer:coarse){body[data-studio-canvas=true] #studio-mosaic-lab #canvas-control-specific button{min-height:36px}}
 @media(max-width:350px){body[data-studio-canvas=true] #studio-mosaic-lab .canvas-choice-row.canvas-control-category-row{column-gap:4px;row-gap:6px}}
+
+/* Detached inspector reuses the same shared material state buttons. */
+body[data-studio-canvas=true][data-mosaic-popout=true] #canvas-material-toggles{position:static;transform:none;flex-direction:row;justify-content:center;margin-top:8px}
