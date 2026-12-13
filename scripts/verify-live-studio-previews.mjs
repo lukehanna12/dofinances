@@ -2265,6 +2265,11 @@ try{
   await until('document.body.dataset.publicLandingDesign==="mosaic"&&document.body.dataset.studioTopbar==="custom"&&window.__dashboardWebGPU?.studioProjectsClock?.coverage>0',"promoted real Mosaic landing");
   assert.equal(await evalJS('document.querySelector("#studio-preview-sidebar,#studio-mosaic-drawer")===null'),true);
   assert.equal(await evalJS('document.querySelector("[data-studio-extra-clock=signin]").dataset.publicTarget'),"/login");
+  // The promoted HTML declares custom styling before its ES module mounts.
+  // The legacy static menu initially contains a second set of labels; wait
+  // for the real layout initialization (not for the assertion to become true).
+  // Retain the exact label-multiplicity assertion below.
+  await until('(()=>{const b=document.getElementById("global-menu");return !!document.querySelector("#studio-custom-github-position #studio-custom-github")&&["none","true"].includes(b?.dataset.customOverflow)})()',"Apex custom navigation initialized",360);
   assert.deepEqual((await evalJS('[...document.querySelectorAll("#global-menu-links button,#public-menu-panel button")].map(n=>n.textContent)')).sort(),["Home","About","Work","Contact"].sort());
   await until('document.body.dataset.homeLayout==="centered"||window.__dashboardWebGPU?.studioCornerClocks?.signin?.coverage>0',"real responsive Mosaic controls");
   await until('document.querySelectorAll("[data-home-project-link]:not([inert])").length===15&&!document.getElementById("cta6-mosaic").hasAttribute("aria-hidden")',"live project links exposed after GPU startup");
